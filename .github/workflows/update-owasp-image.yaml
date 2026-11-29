@@ -1,0 +1,73 @@
+#
+# Copyright © 2026 Frank Hossfeld
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+name: Update OWASP image
+
+# Keeps the digest of the OWASP database image in build.yaml current. The image stays pinned by
+# digest; this workflow only proposes the new digest as a pull request to dev, so the diff is
+# reviewed and the owasp job (age check and scan) runs on it before anything is merged.
+#
+# Pull requests that are created with the default GITHUB_TOKEN do not start other workflows. For
+# the build to run on the pull request, store a token (fine-grained PAT or GitHub App token with
+# contents and pull requests write access) as the secret OWASP_IMAGE_UPDATE_TOKEN. Without it the
+# pull request is created anyway, but its checks have to be started by hand (close and reopen it).
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-owasp-image
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.OWASP_IMAGE_UPDATE_TOKEN || github.token }}
+      BRANCH: chore/owasp-image-update
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          token: ${{ secrets.OWASP_IMAGE_UPDATE_TOKEN || github.token }}
+      - name: Update the image digest
+        run: scripts/ci/update-owasp-image.sh --apply
+      - name: Open or update the pull request
+        run: |
+          if git diff --quiet; then
+            echo "The image digest is already current."
+            exit 0
+          fi
+          digest=$(grep -oE 'owasp-maven-action@sha256:[0-9a-f]{64}' .github/workflows/build.yaml)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -am "Update the OWASP database image to ${digest#*@}"
+          # the branch is rebuilt from dev on every run, so an open pull request always carries
+          # exactly one commit with the newest digest
+          git push --force origin "$BRANCH"
+          if [[ -z $(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[].number') ]]; then
+            gh pr create --base dev --head "$BRANCH" \
+              --title "Update the OWASP database image" \
+              --body "New digest of \`nalusolutionsgmbh/owasp-maven-action:latest\` (${digest#*@}), written by scripts/ci/update-owasp-image.sh. The owasp job checks the age of the vulnerability data on this pull request; merge it when the build is green."
+          fi
