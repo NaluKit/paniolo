@@ -37,6 +37,13 @@ reference in `docs/api/<version>.md`.
 - Validators of rules configured with the builder (`rules(Path)`, `facturXRules(Path)`,
   `extendedCtcFrRules(Path)`, `orderXRules(Path)`, `despatchAdviceRules(Path)`) are still compiled
   per instance and held softly; only the packaged rules are shared.
+- Compiling a rule set is faster: the unused `svrl:fired-rule` elements are now removed from a
+  Schematron stylesheet in one pass instead of one by one from a live node list, which walked the
+  stylesheet again after every removal. For the Factur-X EXTENDED rules (about 1,000 elements) this
+  step takes about 2 ms instead of 170 ms, and the whole compilation about 810 ms instead of 940 ms;
+  Factur-X EN 16931 about 500 ms instead of 540 ms. The compiled rules are unchanged
+  (`StreamlineTest` compares the prepared stylesheets of every packaged rule set with the earlier
+  result).
 
 ## [1.2.0] - 2026-11-29
 
