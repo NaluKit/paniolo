@@ -1172,7 +1172,10 @@ does not apply to such a document, so the findings of its rules (`BR-DE`, `BR-DE
 information `XR-NOT-STATED`. A plain EN 16931 invoice without buyer reference is therefore valid
 and shows `BR-DE-15` as information, as in Mustang. A recipient that requires XRechnung rejects on
 these rules with an `AcceptancePolicy`, e.g. `AcceptancePolicy.officialRules().rejectOn("BR-DE-15")`.
-`validate(xml, ValidationProfile.Syntax)` and `InvoiceValidator` apply the rules unchanged.
+The rules of EN 16931 keep their original severities for such a document; the severity overrides of
+the XRechnung scenario apply only to a document that states XRechnung.
+`validate(xml, ValidationProfile.Syntax)` selects the rules the same way, but reports the findings of
+the XRechnung rules with their own severities; `InvoiceValidator` applies the profile unchanged.
 A Factur-X PDF or an explicit Factur-X profile uses the profile selection described below.
 
 `validate` accepts a `String`, `byte[]`, or `InputStream`. The caller manages the stream.

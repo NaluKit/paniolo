@@ -6,6 +6,16 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A document that states only EN 16931 (BT-24 `urn:cen.eu:en16931:2017`) was checked with the
+  severity overrides of the XRechnung scenario, so EN 16931 rules changed their severity: `CII-SR-465`
+  was an error instead of a warning and rejected valid invoices, and `BR-CL-21` was weakened and let
+  invalid invoices pass. `validate(byte[])`, `validate(String)`, `validate(InputStream)` and
+  `validate(byte[], ValidationProfile.Syntax)` now keep the original severities of the EN 16931 rules for
+  a document that does not state XRechnung. The XRechnung rules still report their findings as
+  information; documents that state XRechnung keep the official scenarios and overrides.
+
 ### Changed
 
 - The SBOMs (`*-cyclonedx.json`) of a release now carry a build provenance attestation like the

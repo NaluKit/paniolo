@@ -570,6 +570,23 @@ public record ValidationProfile(String name, Path resourceRoot, Path schema, Lis
   }
 
   /**
+   * Returns this profile with the original flags of its rules: the severity overrides, e.g. the
+   * {@code customLevel} entries of an XRechnung scenario, are dropped. Use it to run the rules of a
+   * CIUS on a document that does not state it, so the rules of EN 16931 keep their original
+   * severities while the rules of the CIUS still report their findings.
+   *
+   * @return the profile without severity overrides
+   */
+  public ValidationProfile withoutSeverityOverrides() {
+    return new ValidationProfile(name,
+                                 resourceRoot,
+                                 schema,
+                                 schematronStylesheets,
+                                 Map.of(),
+                                 documents);
+  }
+
+  /**
    * Loads the plain EN 16931 rules from an extracted KoSIT bundle: the syntax schema and the
    * EN 16931 Schematron, without the German XRechnung CIUS rules and their severity overrides.
    * Used e.g. for the Factur-X / ZUGFeRD profile EN 16931.

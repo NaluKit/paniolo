@@ -1615,7 +1615,9 @@ public final class Paniolo
    *       {@code BR-DE-15}: they do not apply to a document that does not state XRechnung. The
    *       information {@code XR-NOT-STATED} says so. A recipient that requires XRechnung rejects
    *       on them with an {@link io.github.nalukit.paniolo.validation.AcceptancePolicy}, e.g.
-   *       {@code AcceptancePolicy.officialRules().rejectOn("BR-DE-15")}.</li>
+   *       {@code AcceptancePolicy.officialRules().rejectOn("BR-DE-15")}. The rules of EN 16931
+   *       keep their original severities; the severity overrides of the XRechnung scenario do not
+   *       apply to such a document.</li>
    *   <li>An older XRechnung version 1.2, 2.0, 2.1, 2.2 or 2.3 &ndash; the packaged KoSIT release of
    *       that version (see {@code XrechnungRules.LEGACY_VERSIONS}), with the information
    *       {@code XR-OLDER-VERSION}.</li>
@@ -1788,9 +1790,11 @@ public final class Paniolo
   public ValidationResult validate(byte[] xml,
                                    ValidationProfile.Syntax type) {
     PanioloStopWatch watch  = super.logStart("Paniolo.validate");
-    ValidationResult result = validator(type).validate(xml);
     String specificationId = specificationId(type,
                                              reader(xml));
+    ValidationResult result = (statesXrechnung(specificationId) ?
+                               validator(type) :
+                               validatorOriginalSeverities(type)).validate(xml);
     if (statesXrechnung(specificationId) &&
         !SpecificationGenerations.isEn16931Of2026(specificationId) &&
         selectXrechnung(type,
@@ -3600,7 +3604,8 @@ public final class Paniolo
    * information {@code XR-OLDER-VERSION}. An identifier that states XRechnung but matches no
    * version and scenario for the document type is checked against the configured XRechnung rules
    * and made invalid with the error {@code XR-SPECIFICATION-UNSUPPORTED}. A document that does not
-   * state XRechnung is checked against the configured XRechnung rules. A document of
+   * state XRechnung is checked against the configured XRechnung rules with the original severities of
+   * the EN 16931 rules, not with the overrides of the XRechnung scenario. A document of
    * EN 16931:2026 (e.g. XRechnung 4.0) is not checked and reported with the error
    * {@code EN16931-2026-NOT-SUPPORTED}: the rules of EN 16931:2017 would report findings that do
    * not apply to it and miss those that do.
@@ -3617,7 +3622,7 @@ public final class Paniolo
                                                                 ValidationMessage.Stage.SCHEMATRON)));
     }
     if (!statesXrechnung(specificationId)) {
-      return validation.apply(validator(type));
+      return validation.apply(validatorOriginalSeverities(type));
     }
     var selected = selectXrechnung(type,
                                    specificationId);
@@ -3689,20 +3694,42 @@ public final class Paniolo
    */
   private InvoiceValidator validator(ValidationProfile.Syntax type) {
     return validator(type,
-                     true);
+                     ValidatorMode.XRECHNUNG);
+  }
+
+  /**
+   * The validator for a document that does not state XRechnung: the rules of the XRechnung CIUS
+   * report their findings, but the rules of EN 16931 keep their original severities instead of the
+   * overrides of the XRechnung scenario.
+   */
+  private InvoiceValidator validatorOriginalSeverities(ValidationProfile.Syntax type) {
+    return validator(type,
+                     ValidatorMode.EN16931_WITH_XRECHNUNG_RULES);
   }
 
   private InvoiceValidator validator(ValidationProfile.Syntax type,
                                      boolean xrechnung) {
+    return validator(type,
+                     xrechnung ?
+                     ValidatorMode.XRECHNUNG :
+                     ValidatorMode.EN16931);
+  }
+
+  private InvoiceValidator validator(ValidationProfile.Syntax type,
+                                     ValidatorMode mode) {
     Objects.requireNonNull(type,
                            "type");
     return compiled(new ValidatorKey(type,
-                                     xrechnung),
-                    () -> newValidator(xrechnung ?
-                                               ValidationProfile.xrechnung(rules.get(),
-                                                                           type) :
-                                               ValidationProfile.en16931(rules.get(),
-                                                                         type)));
+                                     mode),
+                    () -> newValidator(switch (mode) {
+                      case XRECHNUNG -> ValidationProfile.xrechnung(rules.get(),
+                                                                    type);
+                      case EN16931_WITH_XRECHNUNG_RULES -> ValidationProfile.xrechnung(rules.get(),
+                                                                                       type)
+                                                                             .withoutSeverityOverrides();
+                      case EN16931 -> ValidationProfile.en16931(rules.get(),
+                                                                type);
+                    }));
   }
 
   /**
@@ -3844,7 +3871,13 @@ public final class Paniolo
 
 
 
-  private record ValidatorKey(ValidationProfile.Syntax type, boolean xrechnung) {
+  private enum ValidatorMode {
+    XRECHNUNG,
+    EN16931_WITH_XRECHNUNG_RULES,
+    EN16931
+  }
+
+  private record ValidatorKey(ValidationProfile.Syntax type, ValidatorMode mode) {
   }
 
 
