@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paniolo Bibliotheksvergleich</title>
 <link rel="alternate" hreflang="en" href="feature-matrix.html">
-<meta name="description" content="Vergleichsmatrix von Paniolo mit Java-Bibliotheken für E-Rechnungen (Stand 28. November 2026).">
+<meta name="description" content="Vergleichsmatrix von Paniolo mit Java-Bibliotheken für E-Rechnungen (Stand 29. November 2026).">
 <style>
 :root{
   --bg:#f6f7f9;--surface:#fff;--text:#1c2430;--muted:#5d6878;--line:#dde2ea;--accent:#1f5fbf;
@@ -63,7 +63,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <body>
 <header>
   <h1>Paniolo im Vergleich mit Java-Bibliotheken für E-Rechnungen</h1>
-  <p class="sub">Stand 28. November 2026 · Paniolo 1.1.0 · Mustangproject 2.26.0 · Dokumentations- und Quellvergleich, keine neue gemeinsame Laufzeit- oder Konformitätsprüfung</p>
+  <p class="sub">Stand 29. November 2026 · Paniolo 1.3.0 · Mustangproject 2.26.0 · Dokumentations- und Quellvergleich, keine neue gemeinsame Laufzeit- oder Konformitätsprüfung</p>
   <p>Paniolo deckt einen großen Teil der Rechnungsverarbeitung ab. Die deutlichsten Lücken liegen bei zusätzlichen Länderformaten, einem breiteren Validierungskatalog und allgemeinen PDF-Funktionen. Stärken sind das Rechnungsmodell, direkte UBL-/CII-Schreibwege, nachvollziehbare Importverarbeitung und der Browser-Viewer.</p>
   <nav class="nav" aria-label="Abschnitte">
     <a href="#matrix">Funktionsmatrix</a><a href="#weitere">Weitere Bibliotheken</a><a href="#luecken">Fehlende Fähigkeiten</a>
@@ -87,7 +87,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <label><input type="checkbox" id="diff"> nur Zeilen, in denen Paniolo nicht ✓ hat</label></div>
   <div class="wrap"><table class="matrix" id="t1"></table></div>
   <p class="src">Zählung = Anzahl der ✓ von 22 Zeilen; sie sagt nichts über Qualität oder Feldumfang. Profilnamen belegen keine vollständige Feldgleichheit.
-  Quellen: <a href="https://github.com/NaluKit/paniolo/blob/1.1.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>.</p>
+  Quellen: <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>.</p>
   <ul class="l">
     <li>Order-X, Lieferscheine, Berechnung, Validierung und PDF-Darstellung sind <b>keine exklusiven</b> Paniolo-Funktionen; Mustang bietet sie ebenfalls.</li>
     <li>invoice4j nennt Peppol und digitale Signaturen in der <a href="https://github.com/jcodeforge/invoice4j#roadmap">Roadmap</a> als geplant – das zählt nicht als vorhandener Vorsprung.</li>
@@ -136,12 +136,12 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <li><b>EN 16931:2026 / XRechnung 4.0</b> werden nicht unterstützt. Technische Unterstützung neuer Schemata bei anderen Bibliotheken ist von vollständiger Geschäftsregelprüfung zu unterscheiden.</li>
     <li><b>Browser-Viewer</b> zeigt Prüfergebnisse an, führt die Rechnungsvalidierung aber nicht selbst im Browser aus.</li>
   </ul>
-  <p class="src">Quellen: <a href="https://github.com/NaluKit/paniolo/blob/1.1.0/README.md#scope">Paniolo Scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.1.0/paniolo-rules/README.md">Regeldokumentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.1.0/paniolo-visualizer/README.md">Viewer</a>.</p>
+  <p class="src">Quellen: <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/README.md#scope">Paniolo Scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo-rules/README.md">Regeldokumentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo-visualizer/README.md">Viewer</a>.</p>
 </section>
 </main>
 <footer>
   Ein <b>?</b> ist kein Nachweis, dass eine Funktion unmöglich ist. Die Bibliotheken haben unterschiedliche Aufgaben (XML-Baustein, Prüfengine, vollständige Rechnungsverarbeitung); der Vergleich bewertet nicht deren Qualität.
-  Grundlage: Bibliotheksvergleich vom 28. November 2026.
+  Grundlage: Bibliotheksvergleich vom 28. November 2026; die Angaben zu Paniolo am 29. November 2026 gegen die Dokumentation von 1.3.0 geprüft.
 </footer>
 
 <script>
@@ -214,7 +214,7 @@ function renderOther(){
     h+=`<tr><th><a href="${r[1]}">${esc(r[0])}</a></th><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`});
   document.getElementById("t2").innerHTML=h+"</tbody>";
 }
-const R="https://github.com/NaluKit/paniolo/blob/1.1.0/README.md#scope";
+const R="https://github.com/NaluKit/paniolo/blob/1.3.0/README.md#scope";
 const G=[
 ["KSeF FA(3) lesen und schreiben","Imixs","o","Nicht als Ziel oder Ausschluss genannt. Paniolo deckt EN 16931 in UBL 2.1/CII D16B ab. Die Übermittlung an KSeF wäre zusätzlich eine eigene Funktion; Übermittlung ist generell ausgeschlossen."],
 ["ebInterface lesen und schreiben","ph-ebinterface","o","Nicht dokumentiert; außerhalb des genannten Formatumfangs."],
@@ -237,7 +237,7 @@ const G=[
 ["Java 11/17 unterstützen","Imixs (11), Mustang (11), ph-ubl/ph-cii (17)","b","README: Java 21 ist Voraussetzung (Records u. a.); ein Backport ist nicht geplant. Alternative: Separater Dienst auf Java 21 oder Laufzeit-Upgrade."],
 ["Order-X EXTENDED vollständig","Mustang (Feldumfang abweichend)","g","EXTENDED wird mit COMFORT-Inhalt geschrieben; Details werden vom strengen Leser gemeldet."],
 ["Lieferschein: Gefahrgut, Verpackungs-, Transportangaben; CIDA-Validierung","Mustang (teilweise)","g","Dokumentierte Feldgrenzen; für CIDA ist kein Schema veröffentlicht."],
-["Steuerkategorie B (italienischer Split Payment)","—","b","Das Modell kennt nur S, Z, E, AE, K, G, O, L und M und lehnt B ab. Es bildet B nicht auf eine andere Kategorie ab, weil das die USt-Berechnung verändern würde (TaxCategory, CHANGELOG). Ein Grund, B nicht umzusetzen, ist nicht dokumentiert."],
+["Steuerkategorie B (italienischer Split Payment)","—","b","Das Modell kennt nur S, Z, E, AE, K, G, O, L und M und lehnt B ab. Es bildet B nicht auf eine andere Kategorie ab, weil das die USt-Berechnung verändern würde (README „Not included“, TaxCategory). Ein Grund, B nicht umzusetzen, ist nicht dokumentiert."],
 ["XRechnung-Erweiterung in CII/UBL CreditNote (Unterpositionen, Drittzahlungen)","—","b","README: KoSIT definiert sie nur für UBL Invoice."],
 ["Preise inkl. USt, Positionszeiträume, Zu-/Abschlag-Sequenzen in EXTENDED","—","b","README: Die Factur-X-Regeln erlauben dies nicht."],
 ["Rechnungsvalidierung im Browser ausführen","—","b","Viewer „displays data; it does not execute invoice validation in the browser“; Berichte werden angezeigt."]

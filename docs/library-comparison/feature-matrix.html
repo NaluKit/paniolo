@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paniolo library comparison</title>
-<meta name="description" content="Comparison matrix of Paniolo with Java libraries for e-invoicing (as of 28 November 2026).">
+<meta name="description" content="Comparison matrix of Paniolo with Java libraries for e-invoicing (as of 29 November 2026).">
 <link rel="alternate" hreflang="de" href="index.html">
 <style>
 :root{
@@ -63,7 +63,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <body>
 <header>
   <h1>Paniolo compared with Java libraries for e-invoicing</h1>
-  <p class="sub">As of 28 November 2026 · Paniolo 1.1.0 · Mustangproject 2.26.0 · Comparison of documentation and sources; no new joint runtime or conformance test</p>
+  <p class="sub">As of 29 November 2026 · Paniolo 1.3.0 · Mustangproject 2.26.0 · Comparison of documentation and sources; no new joint runtime or conformance test</p>
   <p>Paniolo covers a large part of invoice processing. The clearest gaps are additional national formats, a broader validation catalogue and general PDF functions. Its strengths are the invoice model, direct UBL and CII writers, traceable import handling and the browser viewer.</p>
   <nav class="nav" aria-label="Sections">
     <a href="#matrix">Feature matrix</a><a href="#others">Other libraries</a><a href="#gaps">Missing capabilities</a>
@@ -87,7 +87,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <label><input type="checkbox" id="diff"> only rows where Paniolo has no ✓</label></div>
   <div class="wrap"><table class="matrix" id="t1"></table></div>
   <p class="src">Count = number of ✓ out of 22 rows; it says nothing about quality or field coverage. Profile names do not prove complete field parity.
-  Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.1.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>.</p>
+  Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>.</p>
   <ul class="l">
     <li>Order-X, delivery notes, calculation, validation and PDF rendering are <b>not exclusive</b> to Paniolo; Mustang offers them as well.</li>
     <li>invoice4j lists Peppol and digital signatures as planned in its <a href="https://github.com/jcodeforge/invoice4j#roadmap">roadmap</a>; they do not count as an existing advantage.</li>
@@ -136,12 +136,12 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <li><b>EN 16931:2026 / XRechnung 4.0</b> are not supported. Technical support for new schemas in other libraries is not the same as complete business rule validation.</li>
     <li><b>The browser viewer</b> displays validation results but does not run invoice validation in the browser itself.</li>
   </ul>
-  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.1.0/README.md#scope">Paniolo scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.1.0/paniolo-rules/README.md">rules documentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.1.0/paniolo-visualizer/README.md">viewer</a>.</p>
+  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/README.md#scope">Paniolo scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo-rules/README.md">rules documentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo-visualizer/README.md">viewer</a>.</p>
 </section>
 </main>
 <footer>
   A <b>?</b> is not proof that a capability is impossible. The libraries have different purposes (XML building block, validation engine, complete invoice processing); the comparison does not rate their quality.
-  Basis: library comparison of 28 November 2026.
+  Basis: library comparison of 28 November 2026; the statements on Paniolo checked against the documentation of 1.3.0 on 29 November 2026.
 </footer>
 
 <script>
@@ -236,7 +236,7 @@ const G=[
 ["Support Java 11/17","Imixs (11), Mustang (11), ph-ubl/ph-cii (17)","b","README: Java 21 is required (records, among others); a backport is not planned. Alternative: a separate service on Java 21 or a runtime upgrade."],
 ["Complete Order-X EXTENDED","Mustang (field coverage differs)","g","EXTENDED is written with COMFORT content; details are reported by the strict reader."],
 ["Delivery note: dangerous goods, packaging, transport details; CIDA validation","Mustang (partly)","g","Documented field limits; no schema is published for CIDA."],
-["Tax category B (Italian split payment)","—","b","The model knows only S, Z, E, AE, K, G, O, L and M and rejects B. It does not map B to another category because that would change the VAT calculation (TaxCategory, CHANGELOG). A reason for not implementing B is not documented."],
+["Tax category B (Italian split payment)","—","b","The model knows only S, Z, E, AE, K, G, O, L and M and rejects B. It does not map B to another category because that would change the VAT calculation (README “Not included”, TaxCategory). A reason for not implementing B is not documented."],
 ["XRechnung extension in CII/UBL CreditNote (sub lines, third-party payments)","—","b","README: KoSIT defines them for UBL Invoice only."],
 ["Prices including VAT, line periods, allowance/charge sequences in EXTENDED","—","b","README: the Factur-X rules do not allow them."],
 ["Run invoice validation in the browser","—","b","The viewer “displays data; it does not execute invoice validation in the browser”; reports are displayed."]
