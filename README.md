@@ -287,7 +287,10 @@ names the missing dependency.
 it is immutable and thread-safe, and it compiles each set of rules once, on the first validation
 that needs it, and reuses it afterwards. `warmUp()` compiles the XRechnung
 rules for UBL and CII at start-up instead, so the first request does not wait for them.
-The compiled rules occupy heap (about 20 to 30 MiB per rule set, 80 MiB after `warmUp()`) and are
+The compiled packaged rules are shared by all instances of a class loader, up to a capacity that
+follows the heap (see [memory and heap sizing](#memory-and-heap-sizing)).
+The compiled rules occupy heap (about 20 to 30 MiB per rule set, 80 MiB after `warmUp()`); rules
+beyond that capacity, and rules configured with the builder, are
 held softly, so under heap pressure the JVM reclaims rules that are not in use and Paniolo compiles
 them again on their next use; see [memory and heap sizing](#memory-and-heap-sizing) before you choose a small container.
 
@@ -1558,14 +1561,46 @@ This is a safety net, not a way to save memory. With a heap that is too small, P
 spends its time compiling rules instead of validating. Size the heap so that the rule sets you use
 **fit** and the net is never needed.
 
+**Since the next release** the compiled *packaged* rules are shared by all `Paniolo` instances of a
+class loader. With 1.2.0, eight separately built instances at 512 MiB held 40 copies of the five
+rule sets of a mixed load, the JVM kept reclaiming them, and the instances spent nearly all their
+time compiling the same rules again (about 80 validations per second instead of more than 3,500).
+Now each rule set is compiled once and held once, whichever instance needs it:
+
+- **What is shared:** only validators of the packaged rules, and only if they are equal in
+  everything that affects compilation and results: document type, rule set, XRechnung version and
+  scenario, severity mode and `ruleStatistics`. Invoices, documents and reports are never shared.
+  Rules configured with `rules(Path)`, `facturXRules(Path)`, `extendedCtcFrRules(Path)`,
+  `orderXRules(Path)` or `despatchAdviceRules(Path)` stay with their instance and are held softly
+  as before.
+- **Capacity:** the shared validators are held strongly up to a capacity of one validator per
+  64 MiB of maximum heap, at least 4 and at most 32 (8 at 512 MiB); a compiled validator of the
+  packaged rules retains about 20 MiB. Beyond the capacity the validator used least recently is
+  dropped; it stays referenced softly and is taken back while the heap has room, otherwise
+  compiled again. Set the system property `paniolo.validatorCache.capacity` to change the
+  capacity; `Paniolo.validatorCacheCapacity()` returns the value in effect.
+- **Compilations:** at most one different validator is compiled at a time, because a compilation
+  temporarily needs far more heap than the result (see below). Requests for the same validator
+  wait for that one compilation. Validation with compiled validators is not limited. Set the system
+  property `paniolo.validatorCache.compilationLimit` to allow more parallel compilations;
+  `Paniolo.validatorCompilationLimit()` returns the value in effect.
+
+Both properties are read once, when `Paniolo` is loaded.
+
+| 8 workers, 512 MiB, 24 mixed documents, 20 s | 1.2.0     | with shared rules |
+|----------------------------------------------|-----------|-------------------|
+| eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
+| one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
+
 ### Recommended configuration
 
-**1. One `Paniolo` instance per application.** The instance owns the cache, so every additional
-instance holds its own copy of the rules and compiles them again. Do not create `Paniolo` per
-request, per tenant, or per thread; do not call `Paniolo.builder()` in a request. It is immutable
-and thread-safe (see [thread safety](#thread-safety-and-multi-user-use)); share it as a singleton
-or a container bean. If different customers need different rule bundles, keep one instance per
-bundle, never one per customer, and add the heap of each bundle.
+**1. One `Paniolo` instance per application.** Separate instances with the packaged rules no
+longer compile or hold the rules twice, but rules configured with the builder belong to their
+instance, so every additional instance with such rules holds its own copy and compiles them again.
+Do not create `Paniolo` per request, per tenant, or per thread; do not call `Paniolo.builder()` in a
+request. It is immutable and thread-safe (see [thread safety](#thread-safety-and-multi-user-use));
+share it as a singleton or a container bean. If different customers need different rule bundles,
+keep one instance per bundle, never one per customer, and add the heap of each bundle.
 
 **2. Compile at start-up, not in the first request.** `warmUp()` compiles the XRechnung rules for
 UBL and CII before the first request, while nobody is waiting, and shows a wrong rule bundle at

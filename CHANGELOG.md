@@ -6,6 +6,38 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Several separately built `Paniolo` instances with the same configuration each compiled and held
+  their own copy of the rules. With eight instances and a 512 MiB heap, the JVM kept reclaiming the
+  softly held copies and the instances spent nearly all their time compiling the same rules again:
+  about 80 instead of more than 3,500 validations per second, with a 95th percentile of about
+  780 ms. The validators of the packaged rules are now shared by all instances of a class loader,
+  compiled once and held strongly up to a capacity; the same load reaches about 3,850 validations
+  per second, as fast as one shared instance.
+
+### Added
+
+- `Paniolo.validatorCacheCapacity()` and the system property `paniolo.validatorCache.capacity`:
+  the number of compiled validators of the packaged rules all instances hold together; by default
+  one per 64 MiB of maximum heap, at least 4 and at most 32. Validators beyond the capacity are
+  dropped least recently used first, referenced softly and taken back while the heap has room.
+- `Paniolo.validatorCompilationLimit()` and the system property
+  `paniolo.validatorCache.compilationLimit`: the number of different validators compiled at the same
+  time, by default 1, so the temporary heap of several compilations does not add up. Requests for
+  the same validator wait for one compilation; validation itself is not limited.
+- Tests for the shared cache (`SharedCacheTest`, `SharedValidatorsTest`): one compilation per
+  validator for eight cold instances, failed compilations, the compilation limit, nested requests,
+  eviction, separation of severity modes, rule statistics and configured rules, XRechnung revisions
+  validated in parallel, equally named rule directories with different rules, 1,000 discarded
+  instances, and that the cache does not keep instances, results or reports reachable.
+
+### Changed
+
+- Validators of rules configured with the builder (`rules(Path)`, `facturXRules(Path)`,
+  `extendedCtcFrRules(Path)`, `orderXRules(Path)`, `despatchAdviceRules(Path)`) are still compiled
+  per instance and held softly; only the packaged rules are shared.
+
 ## [1.2.0] - 2026-11-29
 
 Keeps the original severities of the EN 16931 rules for documents that do not state XRechnung,

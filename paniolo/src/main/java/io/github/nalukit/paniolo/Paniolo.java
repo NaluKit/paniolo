@@ -89,6 +89,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -97,6 +98,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.ServiceLoader;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -216,6 +218,30 @@ import java.util.function.Supplier;
  * ({@link Builder#unknownDocuments(UnknownDocumentHandling)}). None of them changes the official
  * validity of a supported document.
  *
+ * <h2>Compiled rules</h2>
+ *
+ * <p>Rules are compiled on first use. The validators of the <em>packaged</em> rules are shared by all
+ * instances of the same class loader, so several separately built instances with the same
+ * configuration compile each rule set once and hold it once. Instances share a validator only if
+ * it is equal in every respect that affects compilation and results: document type, rule set,
+ * XRechnung version and scenario, severity mode and {@link Builder#ruleStatistics(boolean)}.
+ * Invoices, documents and reports are never shared. The shared validators are held strongly up to
+ * a capacity ({@link #validatorCacheCapacity()}, system property {@value #VALIDATOR_CACHE_CAPACITY});
+ * beyond it the validator used least recently is dropped and compiled again when it is next needed.
+ * The default capacity is one validator per 64 MiB of maximum heap, at least 4 and at most 32: a
+ * compiled validator of the packaged rules retains about 20 MiB, so the cache stays below about a
+ * third of the heap. At most {@value #DEFAULT_VALIDATOR_COMPILATION_LIMIT} different validators are
+ * compiled at the same time ({@link #validatorCompilationLimit()}, system property
+ * {@value #VALIDATOR_COMPILATION_LIMIT}), so the temporary memory of compilations does not add up;
+ * concurrent requests of the same validator wait for one compilation. Validation with compiled
+ * validators is not limited. Both properties are read once, when the class is loaded.
+ *
+ * <p>Rules configured with the {@link Builder} ({@link Builder#rules(Path)},
+ * {@link Builder#facturXRules(Path)}, {@link Builder#extendedCtcFrRules(Path)},
+ * {@link Builder#orderXRules(Path)}, {@link Builder#despatchAdviceRules(Path)}) are not shared:
+ * each instance compiles them for itself and holds them softly, so the JVM may reclaim them under
+ * heap pressure. To share them, share the instance.
+ *
  * <h2>Errors</h2>
  *
  * <p>All methods follow the same conventions, so they are not repeated in every method:
@@ -233,7 +259,21 @@ import java.util.function.Supplier;
  */
 public final class Paniolo
     extends PanioloBase {
-  private static final String                               UBL                   = "urn:oasis:names:specification:ubl:schema:xsd:";
+  /**
+   * System property with the number of compiled validators of the packaged rules that all instances
+   * hold together; by default one per 64 MiB of maximum heap, at least 4 and at most 32.
+   */
+  public static final  String                               VALIDATOR_CACHE_CAPACITY            = "paniolo.validatorCache.capacity";
+  /**
+   * System property with the number of different validators of the packaged rules that are
+   * compiled at the same time; default {@value #DEFAULT_VALIDATOR_COMPILATION_LIMIT}.
+   */
+  public static final  String                               VALIDATOR_COMPILATION_LIMIT         = "paniolo.validatorCache.compilationLimit";
+  /**
+   * Default of {@link #VALIDATOR_COMPILATION_LIMIT}.
+   */
+  public static final  int                                  DEFAULT_VALIDATOR_COMPILATION_LIMIT = 1;
+  private static final String                               UBL                   ="urn:oasis:names:specification:ubl:schema:xsd:";
   private static final String                               CII                   = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
   private static final String                               RAM                   = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
   private static final ZugferdV1InvoiceReader               ZUGFERD_1             = new ZugferdV1InvoiceReader();
@@ -271,6 +311,17 @@ public final class Paniolo
                                                                                                          InvoiceSyntax.CII,
                                                                                                          new CiiInvoiceReader()));
   private final        Map<Object, SoftLazy<InvoiceValidator>> validators            = new ConcurrentHashMap<>();
+  private final        Set<RuleSource>                      packagedSources;
+  /**
+   * Validators of the packaged rules, shared by all instances of this class loader; see
+   * {@link #VALIDATOR_CACHE_CAPACITY} and {@link #VALIDATOR_COMPILATION_LIMIT}.
+   */
+  private static final SharedCache<SharedValidatorKey, InvoiceValidator> SHARED_VALIDATORS =
+      new SharedCache<>(positiveProperty(Paniolo.VALIDATOR_CACHE_CAPACITY,
+                                         defaultValidatorCacheCapacity(Runtime.getRuntime()
+                                                                              .maxMemory())),
+                        positiveProperty(Paniolo.VALIDATOR_COMPILATION_LIMIT,
+                                         Paniolo.DEFAULT_VALIDATOR_COMPILATION_LIMIT));
 
   private Paniolo(Supplier<Path> rules,
                   Supplier<List<XrechnungSpecification>> xrechnungSpecifications,
@@ -284,7 +335,9 @@ public final class Paniolo
                   PdfaScriptCache pdfaScriptCache,
                   String xrechnungRelease,
                   String facturXRelease,
-                  String orderXRelease) {
+                  String orderXRelease,
+                  Set<RuleSource> packagedSources) {
+    this.packagedSources     = Set.copyOf(packagedSources);
     this.rules               = rules;
     this.xrechnungSpecificationsSource = xrechnungSpecifications;
     this.facturXRules        = facturXRules;
@@ -3826,15 +3879,100 @@ public final class Paniolo
   /**
    * Returns the validator of the key, compiling it on first use. Compilation takes noticeable time
    * and is locked per key, so threads using other, already compiled validators are not blocked.
-   * A failed compilation is not cached and is retried on the next call. Compiled validators are
-   * held softly: under heap pressure the JVM may reclaim them, and they are compiled again on the
-   * next use, instead of the heap running out when many different profiles were used.
+   * A failed compilation is not cached and is retried on the next call.
+   *
+   * <p>Validators of packaged rules are taken from the cache all instances share, bounded in size
+   * and in concurrent compilations. Validators of rules configured for this instance are held by
+   * this instance, softly: under heap pressure the JVM may reclaim them, and they are compiled
+   * again on the next use, instead of the heap running out when many different profiles were used.
    */
   private InvoiceValidator compiled(Object key,
                                     Supplier<InvoiceValidator> compiler) {
+    if (packagedSources.contains(source(key))) {
+      return SHARED_VALIDATORS.get(new SharedValidatorKey(key,
+                                                          ruleStatistics),
+                                   compiler);
+    }
     return validators.computeIfAbsent(key,
                                       k -> new SoftLazy<>())
                      .get(compiler);
+  }
+
+  /**
+   * The rules a validator key is compiled from; an unknown key counts as configured rules, which
+   * are never shared.
+   */
+  private static RuleSource source(Object key) {
+    return switch (key) {
+      case ValidatorKey ignored -> RuleSource.XRECHNUNG;
+      case ScenarioKey ignored -> RuleSource.XRECHNUNG;
+      case DespatchKey despatch -> despatch.peppol() ?
+                                   RuleSource.CONFIGURED :
+                                   RuleSource.XRECHNUNG;
+      case OlderXrechnungKey ignored -> RuleSource.PACKAGED;
+      case Zugferd1Key ignored -> RuleSource.PACKAGED;
+      case FacturXKey ignored -> RuleSource.FACTURX;
+      case FacturXSchemaKey ignored -> RuleSource.FACTURX;
+      case ExtendedCtcFrKey ignored -> RuleSource.FRANCE;
+      case OrderXKey ignored -> RuleSource.ORDERX;
+      default -> RuleSource.CONFIGURED;
+    };
+  }
+
+  /**
+   * The cache of the validators of the packaged rules that all instances share; for tests.
+   */
+  static SharedCache<SharedValidatorKey, InvoiceValidator> sharedValidators() {
+    return SHARED_VALIDATORS;
+  }
+
+  /**
+   * The number of compiled validators of the packaged rules that all instances of this class loader
+   * hold together; see the class documentation and {@link #VALIDATOR_CACHE_CAPACITY}.
+   *
+   * @return the capacity of the shared validator cache
+   */
+  public static int validatorCacheCapacity() {
+    return SHARED_VALIDATORS.capacity();
+  }
+
+  /**
+   * The number of different validators of the packaged rules that are compiled at the same time;
+   * see the class documentation and {@link #VALIDATOR_COMPILATION_LIMIT}.
+   *
+   * @return the compilation limit of the shared validator cache
+   */
+  public static int validatorCompilationLimit() {
+    return SHARED_VALIDATORS.compilationLimit();
+  }
+
+  /**
+   * One validator per 64 MiB of maximum heap, at least 4 and at most 32.
+   */
+  static int defaultValidatorCacheCapacity(long maxMemory) {
+    if (maxMemory == Long.MAX_VALUE) {
+      return 32;
+    }
+    return (int) Math.clamp(maxMemory / (64L * 1024 * 1024),
+                            4,
+                            32);
+  }
+
+  private static int positiveProperty(String name,
+                                      int defaultValue) {
+    var value = System.getProperty(name);
+    if (value == null || value.isBlank()) {
+      return defaultValue;
+    }
+    try {
+      int parsed = Integer.parseInt(value.trim());
+      if (parsed > 0) {
+        return parsed;
+      }
+    } catch (NumberFormatException ignored) {
+      // reported below
+    }
+    throw new IllegalArgumentException("System property " + name + " must be a positive integer: " + value);
   }
 
   /**
@@ -3913,6 +4051,52 @@ public final class Paniolo
 
 
   private record DespatchKey(boolean peppol) {
+  }
+
+
+
+  /**
+   * Where the rules of a validator come from. Only the packaged rules are shared between instances:
+   * within a class loader they cannot change, while rules configured for an instance may differ
+   * between instances under the same path.
+   */
+  enum RuleSource {
+    /**
+     * Rules that are always packaged: ZUGFeRD 1.0 and the older XRechnung versions.
+     */
+    PACKAGED,
+    /**
+     * The XRechnung bundle, packaged unless {@link Builder#rules(Path)} is configured.
+     */
+    XRECHNUNG,
+    /**
+     * The Factur-X rules, packaged unless {@link Builder#facturXRules(Path)} is configured.
+     */
+    FACTURX,
+    /**
+     * The EXTENDED-CTC-FR rules, packaged unless {@link Builder#extendedCtcFrRules(Path)} is
+     * configured.
+     */
+    FRANCE,
+    /**
+     * The Order-X rules, packaged unless {@link Builder#orderXRules(Path)} is configured.
+     */
+    ORDERX,
+    /**
+     * Rules that are only configured, never packaged: Peppol BIS Despatch Advice.
+     */
+    CONFIGURED
+  }
+
+
+
+  /**
+   * The key of a shared validator: the key within an instance, which names document type, rule set,
+   * version, scenario and severity mode, together with the rule statistics setting, the only other
+   * setting that changes a compiled validator. The packaged rules themselves are fixed per class
+   * loader, which the cache belongs to.
+   */
+  record SharedValidatorKey(Object key, boolean ruleStatistics) {
   }
 
 
@@ -4299,7 +4483,31 @@ public final class Paniolo
                          "Factur-X rules from " + configuredFacturX,
                          configuredOrderX == null ?
                          "Order-X 1.0 (packaged)" :
-                         "Order-X rules from " + configuredOrderX);
+                         "Order-X rules from " + configuredOrderX,
+                         packagedSources(configured,
+                                         configuredFacturX,
+                                         configuredFrance,
+                                         configuredOrderX));
+    }
+
+    private static Set<RuleSource> packagedSources(Path xrechnung,
+                                                   Path facturX,
+                                                   Path france,
+                                                   Path orderX) {
+      var sources = EnumSet.of(RuleSource.PACKAGED);
+      if (xrechnung == null) {
+        sources.add(RuleSource.XRECHNUNG);
+      }
+      if (facturX == null) {
+        sources.add(RuleSource.FACTURX);
+      }
+      if (france == null) {
+        sources.add(RuleSource.FRANCE);
+      }
+      if (orderX == null) {
+        sources.add(RuleSource.ORDERX);
+      }
+      return sources;
     }
   }
 }
