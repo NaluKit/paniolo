@@ -6,6 +6,12 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-29
+
+Keeps the original severities of the EN 16931 rules for documents that do not state XRechnung,
+adds `ValidationProfile.withoutSeverityOverrides()` and attests the SBOMs of a release. See the
+[API reference for 1.2.0](docs/api/1.2.0.md).
+
 ### Fixed
 
 - A document that states only EN 16931 (BT-24 `urn:cen.eu:en16931:2017`) was checked with the
@@ -748,7 +754,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.1.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/NaluKit/paniolo/releases/tag/1.2.0
 [1.1.0]: https://github.com/NaluKit/paniolo/releases/tag/1.1.0
 [1.0.1]: https://github.com/NaluKit/paniolo/releases/tag/1.0.1
 [1.0.0]: https://github.com/NaluKit/paniolo/releases/tag/1.0.0
