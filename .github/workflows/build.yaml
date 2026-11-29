@@ -190,6 +190,24 @@ jobs:
           cache: maven
       - name: Package with release profile
         run: mvn verify -ntp -DskipTests -Dgpg.skip -P release
+      # Every published module and the parent must have produced a CycloneDX SBOM, so a missing or
+      # broken SBOM shows up here and not only after the deploy to Maven Central.
+      - name: Check the SBOMs
+        run: |
+          modules=$(sed -n 's:.*<module>\(.*\)</module>.*:\1:p' pom.xml | grep -v -e '^paniolo-benchmark$' -e '^test-paniolo-invoice-corpus$')
+          failed=0
+          for bom in target/bom.json $(for m in $modules; do echo "$m/target/bom.json"; done); do
+            if [[ ! -f $bom ]]; then
+              echo "::error::Missing SBOM $bom"
+              failed=1
+            elif ! jq -e '.bomFormat == "CycloneDX" and (.metadata.component.name | length > 0)' "$bom" > /dev/null; then
+              echo "::error::$bom is not a valid CycloneDX SBOM"
+              failed=1
+            else
+              echo "$bom: $(jq -r '.specVersion' "$bom"), $(jq '.components // [] | length' "$bom") components"
+            fi
+          done
+          exit $failed
 
   # Informational only, so it runs with the weekly build and not on every push.
   check-versions:
@@ -405,6 +423,7 @@ jobs:
         with:
           subject-path: |
             release-files/*.jar
+            release-files/*-cyclonedx.json
             release-files/*-test-evidence.tar.gz
       - name: Create GitHub release
         if: steps.mode.outputs.release == 'true'

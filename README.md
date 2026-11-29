@@ -30,7 +30,7 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
 - [What Paniolo can do](#what-paniolo-can-do)
 - [Scope](#scope)
 - [Installation](#installation)
-- [Versioned API reference and reproducible quickstart](docs/api/1.1.0.md)
+- [Versioned API reference and reproducible quickstart](docs/api/1.2.0.md)
 - [Using Paniolo](#using-paniolo): [send an invoice](#send-an-xrechnung),
   [receive an invoice](#receive-and-process-an-invoice), [Factur-X](#create-a-factur-x--zugferd-pdf),
   [ZUGFeRD 1.0](#migrate-zugferd-10), [Order-X](#orders-order-x),
@@ -89,7 +89,8 @@ Beyond the formats, Paniolo:
 - **migrates from Mustang**: the optional module [`paniolo-mustang`](paniolo-mustang/README.md) maps
   Mustang invoice objects to the model and names every value it cannot carry over, and the
   [migration guide](docs/migration-mustang.md) describes the explicit mapping; the
-  [feature comparison](Comparsion.md) and the measured [performance comparison](docs/performance-comparison.md)
+  [feature comparison](Comparsion.md), the [library comparison matrix](https://www.nalukit.org/content/paniolo/library-comparison.html)
+  (with the capabilities Paniolo deliberately leaves out) and the measured [performance comparison](docs/performance-comparison.md)
   with Mustangproject 2.26.0 help to decide;
 - **handles PDF attachments** (time sheets, delivery notes) and tells which software produced a PDF;
 - **renders** the visual pages of invoices, orders, quotations, and delivery notes as PDF/A-3b by default with
@@ -182,6 +183,9 @@ Not included:
 - XRechnung 1.0 and 1.1, for which no release is packaged. Their identifiers produce
   `XR-SPECIFICATION-UNSUPPORTED`; the configured rules still run and report their findings.
   A custom KoSIT bundle can supply additional identifiers through its `scenarios.xml`.
+- VAT category B (Italian split payment). The model accepts S, Z, E, AE, K, G, O, L, and M and
+  rejects B instead of mapping it to another category, because that would change the VAT
+  calculation.
 - EN 16931:2026 and XRechnung 4.0, whose official validation artefacts are not published yet
   (KoSIT expects them in spring 2027). A document stating `urn:cen.eu:en16931:2026` in its
   specification identifier (BT-24) is not checked against the rules of EN 16931:2017; validation
@@ -213,11 +217,11 @@ Technical references: [XRechnung](https://xeinkauf.de/xrechnung/),
 ## Installation
 
 For a complete, runnable example with a pinned source commit, exact Maven coordinates, and the
-expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.1.0.md)
-(release `1.1.0` at `c4f93eb9e70d`). It also documents the facade, model, optional
+expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.2.0.md)
+(release `1.2.0` at `ef20116c3394`). It also documents the facade, model, optional
 modules, validation results, and how to generate the full JavaDoc for that baseline.
 
-The reference above describes release `1.1.0` and uses its Maven Central artifacts. Each release
+The reference above describes release `1.2.0` and uses its Maven Central artifacts. Each release
 gets its own reference `docs/api/<version>.md` whose quickstart
 uses the published Maven Central artifacts of exactly that version (see
 [releases and security](#releases-and-security)).
@@ -228,12 +232,12 @@ Paniolo needs **Java 21** or newer, at build and at run time; there is no build 
 versions. If an application cannot leave Java 11 or 17, run Paniolo in its own Java 21 process (the
 [CLI](#command-line) or a small service around the facade) and exchange XML, PDF, or JSON with it.
 
-The Maven group ID is `io.github.nalukit`. The current release is `1.1.0` on Maven Central. The
+The Maven group ID is `io.github.nalukit`. The current release is `1.2.0` on Maven Central. The
 development version `HEAD-SNAPSHOT` is built with `mvn install` from the repository root (see
 [building](#building-and-testing)).
 This README and the module READMEs describe the current source tree, including unreleased
-features. Dependency snippets use the published release `1.1.0`; its exact API is documented
-in the [versioned reference](docs/api/1.1.0.md). To use the current source after `mvn install`,
+features. Dependency snippets use the published release `1.2.0`; its exact API is documented
+in the [versioned reference](docs/api/1.2.0.md). To use the current source after `mvn install`,
 use `HEAD-SNAPSHOT` consistently for all Paniolo dependencies, or set `-Drevision=<version>` when
 building and use that version throughout the application.
 
@@ -243,7 +247,7 @@ Most applications need only `paniolo`:
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>1.1.0</version>
+  <version>1.2.0</version>
 </dependency>
 ```
 
@@ -1168,7 +1172,10 @@ does not apply to such a document, so the findings of its rules (`BR-DE`, `BR-DE
 information `XR-NOT-STATED`. A plain EN 16931 invoice without buyer reference is therefore valid
 and shows `BR-DE-15` as information, as in Mustang. A recipient that requires XRechnung rejects on
 these rules with an `AcceptancePolicy`, e.g. `AcceptancePolicy.officialRules().rejectOn("BR-DE-15")`.
-`validate(xml, ValidationProfile.Syntax)` and `InvoiceValidator` apply the rules unchanged.
+The rules of EN 16931 keep their original severities for such a document; the severity overrides of
+the XRechnung scenario apply only to a document that states XRechnung.
+`validate(xml, ValidationProfile.Syntax)` selects the rules the same way, but reports the findings of
+the XRechnung rules with their own severities; `InvoiceValidator` applies the profile unchanged.
 A Factur-X PDF or an explicit Factur-X profile uses the profile selection described below.
 
 `validate` accepts a `String`, `byte[]`, or `InputStream`. The caller manages the stream.
@@ -1178,7 +1185,8 @@ once during construction.
 Each finding includes a rule ID, severity, message, XML path (if supplied by the rules),
 and validation stage. `isValid()` returns false for `ERROR` or `FATAL` findings;
 `hasWarnings()` reports warnings separately. Severity overrides from the selected
-KoSIT scenario are applied. The result reflects these technical checks; it does not
+KoSIT scenario are applied; `profile.withoutSeverityOverrides()` drops them, as the facade does for
+a document that does not state XRechnung. The result reflects these technical checks; it does not
 guarantee acceptance by a recipient and is not a complete KoSIT VARL report.
 
 Malformed XML produces a finding. Schematron is not run after XSD errors.
@@ -1285,7 +1293,7 @@ Hybrid invoices (a PDF/A-3 document with embedded CII XML) need the optional mod
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>1.1.0</version>
+  <version>1.2.0</version>
 </dependency>
 ```
 
@@ -1529,8 +1537,8 @@ The document that triggers the error is **not special**: the same document valid
 problem in a fresh JVM, and any document that uses an already compiled rule set keeps working.
 The error appears at the moment the heap is full and a new rule set is needed.
 
-This was observed in the [performance comparison](docs/performance-comparison.md) with a 512 MiB
-heap: the corpus of 2,074 XML files uses nearly every rule set Paniolo knows (about 585 MiB when
+This was observed with Paniolo 1.0.1 in the first run of the [performance comparison](docs/performance-comparison.md)
+(repeated with 1.1.0, see there) with a 512 MiB heap: the corpus of 2,074 XML files uses nearly every rule set Paniolo knows (about 585 MiB when
 all are held), and six unremarkable documents ran out of memory when they needed a rule set that
 did not fit any more. Eight separate `Paniolo` instances at 512 MiB failed during warm-up, because
 every instance compiled and held its own copy of the rules at the same time.
@@ -1722,7 +1730,7 @@ The tests of `paniolo-mustang` run against Mustang 2.26.0, which Maven downloads
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
-`benchmark`). The measured comparison of Paniolo 1.0.1 with
+`benchmark`). The measured comparison of Paniolo 1.1.0 with
 Mustangproject 2.26.0 (import, validation, PDF tasks, parallel load, corpus, very large invoices)
 is on the [performance comparison](docs/performance-comparison.md) page.
 

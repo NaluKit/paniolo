@@ -6,6 +6,38 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-29
+
+Keeps the original severities of the EN 16931 rules for documents that do not state XRechnung,
+adds `ValidationProfile.withoutSeverityOverrides()` and attests the SBOMs of a release. See the
+[API reference for 1.2.0](docs/api/1.2.0.md).
+
+### Fixed
+
+- A document that states only EN 16931 (BT-24 `urn:cen.eu:en16931:2017`) was checked with the
+  severity overrides of the XRechnung scenario, so EN 16931 rules changed their severity: `CII-SR-465`
+  was an error instead of a warning and rejected valid invoices, and `BR-CL-21` was weakened and let
+  invalid invoices pass. `validate(byte[])`, `validate(String)`, `validate(InputStream)` and
+  `validate(byte[], ValidationProfile.Syntax)` now keep the original severities of the EN 16931 rules for
+  a document that does not state XRechnung. The XRechnung rules still report their findings as
+  information; documents that state XRechnung keep the official scenarios and overrides. The CLI
+  command `validate` is affected the same way.
+
+### Added
+
+- `ValidationProfile.withoutSeverityOverrides()` returns a profile with the original severities of
+  its rules, without the severity overrides of a scenario (for example the `customLevel` entries of
+  XRechnung). The facade uses it for documents that do not state XRechnung; use it with
+  `InvoiceValidator` to run the rules of a CIUS on a document that does not state it.
+- Regression tests (`PlainEn16931SeverityTest`) with four control invoices for `CII-SR-465` and
+  `BR-CL-21` in CII and UBL.
+
+### Changed
+
+- The SBOMs (`*-cyclonedx.json`) of a release now carry a build provenance attestation like the
+  JARs, and the release dry-run checks that every module and the parent produce a valid CycloneDX
+  SBOM before anything is deployed.
+
 ## [1.1.0] - 2026-11-27
 
 Reads the structured due date of UBL documents, holds compiled validators softly to avoid
@@ -14,8 +46,8 @@ Reads the structured due date of UBL documents, holds compiled validators softly
 
 ### Added
 
-- Measured [performance comparison](docs/performance-comparison.md) of Paniolo 1.0.1 and Mustangproject
-  2.26.0 with raw data, linked from the README and the feature comparison; it is also part of the
+- Measured [performance comparison](docs/performance-comparison.md) of Paniolo 1.1.0 (with the figures of
+  1.0.1 for reference) and Mustangproject 2.26.0 with raw data, linked from the README and the feature comparison; it is also part of the
   web-site.
 - README section [memory and heap sizing](README.md#memory-and-heap-sizing): what the compiled rules
   cost, the `OutOfMemoryError` of 1.0.1 and earlier at small heaps, and a recommended configuration.
@@ -722,7 +754,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.1.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/NaluKit/paniolo/releases/tag/1.2.0
 [1.1.0]: https://github.com/NaluKit/paniolo/releases/tag/1.1.0
 [1.0.1]: https://github.com/NaluKit/paniolo/releases/tag/1.0.1
 [1.0.0]: https://github.com/NaluKit/paniolo/releases/tag/1.0.0
