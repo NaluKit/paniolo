@@ -6,6 +6,12 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-29
+
+Shares the compiled validators of the packaged rules between all `Paniolo` instances of a class
+loader, adds `Paniolo.validatorCacheCapacity()` and `Paniolo.validatorCompilationLimit()` and
+compiles rule sets faster. See the [API reference for 1.3.0](docs/api/1.3.0.md).
+
 ### Fixed
 
 - Several separately built `Paniolo` instances with the same configuration each compiled and held
@@ -793,7 +799,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.2.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/NaluKit/paniolo/releases/tag/1.3.0
 [1.2.0]: https://github.com/NaluKit/paniolo/releases/tag/1.2.0
 [1.1.0]: https://github.com/NaluKit/paniolo/releases/tag/1.1.0
 [1.0.1]: https://github.com/NaluKit/paniolo/releases/tag/1.0.1
