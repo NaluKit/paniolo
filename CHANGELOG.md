@@ -6,6 +6,12 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The SBOMs (`*-cyclonedx.json`) of a release now carry a build provenance attestation like the
+  JARs, and the release dry-run checks that every module and the parent produce a valid CycloneDX
+  SBOM before anything is deployed.
+
 ## [1.1.0] - 2026-11-27
 
 Reads the structured due date of UBL documents, holds compiled validators softly to avoid
