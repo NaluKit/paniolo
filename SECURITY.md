@@ -22,7 +22,10 @@ dependencies are checked with OWASP Dependency-Check in every CI build.
 Code pushes to `dev` and `main`, and pull requests targeting those branches, are built by GitHub
 Actions on Java 21 and 25 with the tests and the public invoice corpus. Documentation-only pushes
 matching the workflow's ignored paths are skipped; pull requests still run. OWASP Dependency-Check fails the build for
-vulnerabilities with a CVSS score of 7 or higher. A weekly run repeats the checks on unchanged
+vulnerabilities with a CVSS score of 7 or higher. The vulnerability data of OWASP
+Dependency-Check comes from a container image that is pinned by digest. A daily workflow proposes
+the digest of the newest image as a pull request to `dev`; the build fails if the data in the
+pinned image is older than 14 days. A weekly run repeats the checks on unchanged
 code. Releases are built by the same workflow from the `main` branch only:
 
 - **Signatures:** every artifact on Maven Central is signed with GPG and carries MD5, SHA-1,
