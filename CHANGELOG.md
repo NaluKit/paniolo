@@ -14,7 +14,17 @@ reference in `docs/api/<version>.md`.
   invalid invoices pass. `validate(byte[])`, `validate(String)`, `validate(InputStream)` and
   `validate(byte[], ValidationProfile.Syntax)` now keep the original severities of the EN 16931 rules for
   a document that does not state XRechnung. The XRechnung rules still report their findings as
-  information; documents that state XRechnung keep the official scenarios and overrides.
+  information; documents that state XRechnung keep the official scenarios and overrides. The CLI
+  command `validate` is affected the same way.
+
+### Added
+
+- `ValidationProfile.withoutSeverityOverrides()` returns a profile with the original severities of
+  its rules, without the severity overrides of a scenario (for example the `customLevel` entries of
+  XRechnung). The facade uses it for documents that do not state XRechnung; use it with
+  `InvoiceValidator` to run the rules of a CIUS on a document that does not state it.
+- Regression tests (`PlainEn16931SeverityTest`) with four control invoices for `CII-SR-465` and
+  `BR-CL-21` in CII and UBL.
 
 ### Changed
 

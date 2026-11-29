@@ -45,6 +45,9 @@ if (!result.isValid()) {
 
 Profile selection is explicit. `ValidationProfile.xrechnung` reads the corresponding
 standard CIUS scenario and its severity overrides from the bundle's `scenarios.xml`.
+`profile.withoutSeverityOverrides()` drops those overrides, so the rules of EN 16931 keep their
+original severities while the rules of the CIUS still report their findings. The facade does this
+for a document that does not state XRechnung.
 The validation package never downloads rules at runtime. The `paniolo` module brings
 `paniolo-rules` transitively; a bundle directory you provide can replace the packaged rules.
 

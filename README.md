@@ -1185,7 +1185,8 @@ once during construction.
 Each finding includes a rule ID, severity, message, XML path (if supplied by the rules),
 and validation stage. `isValid()` returns false for `ERROR` or `FATAL` findings;
 `hasWarnings()` reports warnings separately. Severity overrides from the selected
-KoSIT scenario are applied. The result reflects these technical checks; it does not
+KoSIT scenario are applied; `profile.withoutSeverityOverrides()` drops them, as the facade does for
+a document that does not state XRechnung. The result reflects these technical checks; it does not
 guarantee acceptance by a recipient and is not a complete KoSIT VARL report.
 
 Malformed XML produces a finding. Schematron is not run after XSD errors.

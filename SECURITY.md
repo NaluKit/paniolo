@@ -31,7 +31,8 @@ code. Releases are built by the same workflow from the `main` branch only:
   `<module>-<version>-cyclonedx.json`, listing all runtime dependencies with version, license and
   hashes.
 - **Provenance:** the JARs and the SBOMs of a release carry a build provenance attestation of
-  GitHub, which binds them to the commit and the workflow run that built them.
+  GitHub, which binds them to the commit and the workflow run that built them. The SBOMs are
+  attested from the release after `1.1.0` on; up to `1.1.0` only the JARs are.
 - **Evidence:** the GitHub release of a version lists the JARs, the SBOMs, their SHA-256
   checksums (`SHA256SUMS`), the OWASP Dependency-Check report of the release build, the test
   evidence, and the changes from `CHANGELOG.md`.
@@ -58,6 +59,9 @@ Maven version, operating system, and resolved build dependencies when comparing 
    ```bash
    gh attestation verify paniolo-<version>.jar --repo NaluKit/paniolo
    ```
+
+   The SBOM of a module is checked the same way, e.g.
+   `gh attestation verify paniolo-<version>-cyclonedx.json --repo NaluKit/paniolo`.
 
 2. Rebuild the release with the same toolchain as its release workflow, including the exact
    Temurin 21 build, and compare the checksums with those of the release:
