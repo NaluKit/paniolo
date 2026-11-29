@@ -1541,7 +1541,7 @@ problem in a fresh JVM, and any document that uses an already compiled rule set 
 The error appears at the moment the heap is full and a new rule set is needed.
 
 This was observed with Paniolo 1.0.1 in the first run of the [performance comparison](docs/performance-comparison.md)
-(repeated with 1.1.0, see there) with a 512 MiB heap: the corpus of 2,074 XML files uses nearly every rule set Paniolo knows (about 585 MiB when
+(repeated with 1.1.0 and 1.3.0, see there) with a 512 MiB heap: the corpus of 2,074 XML files uses nearly every rule set Paniolo knows (about 585 MiB when
 all are held), and six unremarkable documents ran out of memory when they needed a rule set that
 did not fit any more. Eight separate `Paniolo` instances at 512 MiB failed during warm-up, because
 every instance compiled and held its own copy of the rules at the same time.
@@ -1591,6 +1591,10 @@ Both properties are read once, when `Paniolo` is loaded.
 |----------------------------------------------|-----------|-------------------|
 | eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
 | one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
+
+The [performance comparison](docs/performance-comparison.md) with the published release 1.3.0
+confirms this: eight separate instances at 512 MiB validate 3,729.6 documents per second with a
+P95 of 9.25 ms, and no rule set was compiled again during the measurement.
 
 ### Recommended configuration
 
@@ -1765,7 +1769,7 @@ The tests of `paniolo-mustang` run against Mustang 2.26.0, which Maven downloads
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
-`benchmark`). The measured comparison of Paniolo 1.1.0 with
+`benchmark`). The measured comparison of Paniolo 1.3.0 with
 Mustangproject 2.26.0 (import, validation, PDF tasks, parallel load, corpus, very large invoices)
 is on the [performance comparison](docs/performance-comparison.md) page.
 

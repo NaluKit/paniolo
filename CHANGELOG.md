@@ -6,6 +6,12 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The [performance comparison](docs/performance-comparison.md) with Mustangproject 2.26.0 is repeated
+  with Paniolo 1.3.0 on the same inputs; its raw data and the comparison with the previous release
+  (now 1.2.0) are replaced. Eight separate instances with a 512 MiB heap are no longer a limit.
+
 ## [1.3.0] - 2026-11-29
 
 Shares the compiled validators of the packaged rules between all `Paniolo` instances of a class
