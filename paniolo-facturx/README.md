@@ -32,7 +32,7 @@ creating the final invoice; see [PDF profiles](../README.md#pdf-profiles-of-topd
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>1.2.0</version>
+  <version>1.3.0</version>
 </dependency>
 ```
 

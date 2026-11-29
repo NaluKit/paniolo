@@ -25,6 +25,7 @@ import net.sf.saxon.om.NodeInfo;
 import net.sf.saxon.trans.XPathException;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.w3c.dom.ls.DOMImplementationLS;
 import org.xml.sax.Attributes;
 import org.xml.sax.ErrorHandler;
@@ -211,19 +212,24 @@ public final class InvoiceValidator {
    * written for every matched rule context (thousands per large invoice). Asserts, reports and
    * their texts are unchanged.
    */
-  private static void streamline(Element stylesheet,
-                                 boolean keepFiredRules) {
+  static void streamline(Element stylesheet,
+                         boolean keepFiredRules) {
     stylesheet.setAttributeNS(null,
                               "exclude-result-prefixes",
                               "#all");
     if (keepFiredRules) {
       return;
     }
-    var fired = stylesheet.getElementsByTagNameNS(SVRL,
-                                                  "fired-rule");
-    // The node list is live, so remove from the end.
-    for (int i = fired.getLength() - 1; i >= 0; i--) {
-      var element = fired.item(i);
+    // The node list is live: every removal invalidates it, and the next access walks the tree
+    // again from the start. Taking the elements in one pass first keeps this linear (about 2 ms
+    // instead of 170 ms for the Factur-X EXTENDED stylesheet with about 1,000 elements).
+    var fired    = stylesheet.getElementsByTagNameNS(SVRL,
+                                                     "fired-rule");
+    var elements = new ArrayList<Node>(fired.getLength());
+    for (int i = 0; i < fired.getLength(); i++) {
+      elements.add(fired.item(i));
+    }
+    for (var element : elements) {
       element.getParentNode()
              .removeChild(element);
     }

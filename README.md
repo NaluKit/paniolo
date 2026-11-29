@@ -30,7 +30,7 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
 - [What Paniolo can do](#what-paniolo-can-do)
 - [Scope](#scope)
 - [Installation](#installation)
-- [Versioned API reference and reproducible quickstart](docs/api/1.2.0.md)
+- [Versioned API reference and reproducible quickstart](docs/api/1.3.0.md)
 - [Using Paniolo](#using-paniolo): [send an invoice](#send-an-xrechnung),
   [receive an invoice](#receive-and-process-an-invoice), [Factur-X](#create-a-factur-x--zugferd-pdf),
   [ZUGFeRD 1.0](#migrate-zugferd-10), [Order-X](#orders-order-x),
@@ -217,11 +217,11 @@ Technical references: [XRechnung](https://xeinkauf.de/xrechnung/),
 ## Installation
 
 For a complete, runnable example with a pinned source commit, exact Maven coordinates, and the
-expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.2.0.md)
-(release `1.2.0` at `ef20116c3394`). It also documents the facade, model, optional
+expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.3.0.md)
+(release `1.3.0` at `453bd300b89c`). It also documents the facade, model, optional
 modules, validation results, and how to generate the full JavaDoc for that baseline.
 
-The reference above describes release `1.2.0` and uses its Maven Central artifacts. Each release
+The reference above describes release `1.3.0` and uses its Maven Central artifacts. Each release
 gets its own reference `docs/api/<version>.md` whose quickstart
 uses the published Maven Central artifacts of exactly that version (see
 [releases and security](#releases-and-security)).
@@ -232,12 +232,12 @@ Paniolo needs **Java 21** or newer, at build and at run time; there is no build 
 versions. If an application cannot leave Java 11 or 17, run Paniolo in its own Java 21 process (the
 [CLI](#command-line) or a small service around the facade) and exchange XML, PDF, or JSON with it.
 
-The Maven group ID is `io.github.nalukit`. The current release is `1.2.0` on Maven Central. The
+The Maven group ID is `io.github.nalukit`. The current release is `1.3.0` on Maven Central. The
 development version `HEAD-SNAPSHOT` is built with `mvn install` from the repository root (see
 [building](#building-and-testing)).
 This README and the module READMEs describe the current source tree, including unreleased
-features. Dependency snippets use the published release `1.2.0`; its exact API is documented
-in the [versioned reference](docs/api/1.2.0.md). To use the current source after `mvn install`,
+features. Dependency snippets use the published release `1.3.0`; its exact API is documented
+in the [versioned reference](docs/api/1.3.0.md). To use the current source after `mvn install`,
 use `HEAD-SNAPSHOT` consistently for all Paniolo dependencies, or set `-Drevision=<version>` when
 building and use that version throughout the application.
 
@@ -247,7 +247,7 @@ Most applications need only `paniolo`:
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>1.2.0</version>
+  <version>1.3.0</version>
 </dependency>
 ```
 
@@ -287,7 +287,10 @@ names the missing dependency.
 it is immutable and thread-safe, and it compiles each set of rules once, on the first validation
 that needs it, and reuses it afterwards. `warmUp()` compiles the XRechnung
 rules for UBL and CII at start-up instead, so the first request does not wait for them.
-The compiled rules occupy heap (about 20 to 30 MiB per rule set, 80 MiB after `warmUp()`) and are
+The compiled packaged rules are shared by all instances of a class loader, up to a capacity that
+follows the heap (see [memory and heap sizing](#memory-and-heap-sizing)).
+The compiled rules occupy heap (about 20 to 30 MiB per rule set, 80 MiB after `warmUp()`); rules
+beyond that capacity, and rules configured with the builder, are
 held softly, so under heap pressure the JVM reclaims rules that are not in use and Paniolo compiles
 them again on their next use; see [memory and heap sizing](#memory-and-heap-sizing) before you choose a small container.
 
@@ -1293,7 +1296,7 @@ Hybrid invoices (a PDF/A-3 document with embedded CII XML) need the optional mod
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>1.2.0</version>
+  <version>1.3.0</version>
 </dependency>
 ```
 
@@ -1558,14 +1561,46 @@ This is a safety net, not a way to save memory. With a heap that is too small, P
 spends its time compiling rules instead of validating. Size the heap so that the rule sets you use
 **fit** and the net is never needed.
 
+**Since 1.3.0** the compiled *packaged* rules are shared by all `Paniolo` instances of a
+class loader. With 1.2.0, eight separately built instances at 512 MiB held 40 copies of the five
+rule sets of a mixed load, the JVM kept reclaiming them, and the instances spent nearly all their
+time compiling the same rules again (about 80 validations per second instead of more than 3,500).
+Now each rule set is compiled once and held once, whichever instance needs it:
+
+- **What is shared:** only validators of the packaged rules, and only if they are equal in
+  everything that affects compilation and results: document type, rule set, XRechnung version and
+  scenario, severity mode and `ruleStatistics`. Invoices, documents and reports are never shared.
+  Rules configured with `rules(Path)`, `facturXRules(Path)`, `extendedCtcFrRules(Path)`,
+  `orderXRules(Path)` or `despatchAdviceRules(Path)` stay with their instance and are held softly
+  as before.
+- **Capacity:** the shared validators are held strongly up to a capacity of one validator per
+  64 MiB of maximum heap, at least 4 and at most 32 (8 at 512 MiB); a compiled validator of the
+  packaged rules retains about 20 MiB. Beyond the capacity the validator used least recently is
+  dropped; it stays referenced softly and is taken back while the heap has room, otherwise
+  compiled again. Set the system property `paniolo.validatorCache.capacity` to change the
+  capacity; `Paniolo.validatorCacheCapacity()` returns the value in effect.
+- **Compilations:** at most one different validator is compiled at a time, because a compilation
+  temporarily needs far more heap than the result (see below). Requests for the same validator
+  wait for that one compilation. Validation with compiled validators is not limited. Set the system
+  property `paniolo.validatorCache.compilationLimit` to allow more parallel compilations;
+  `Paniolo.validatorCompilationLimit()` returns the value in effect.
+
+Both properties are read once, when `Paniolo` is loaded.
+
+| 8 workers, 512 MiB, 24 mixed documents, 20 s | 1.2.0     | with shared rules |
+|----------------------------------------------|-----------|-------------------|
+| eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
+| one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
+
 ### Recommended configuration
 
-**1. One `Paniolo` instance per application.** The instance owns the cache, so every additional
-instance holds its own copy of the rules and compiles them again. Do not create `Paniolo` per
-request, per tenant, or per thread; do not call `Paniolo.builder()` in a request. It is immutable
-and thread-safe (see [thread safety](#thread-safety-and-multi-user-use)); share it as a singleton
-or a container bean. If different customers need different rule bundles, keep one instance per
-bundle, never one per customer, and add the heap of each bundle.
+**1. One `Paniolo` instance per application.** Separate instances with the packaged rules no
+longer compile or hold the rules twice, but rules configured with the builder belong to their
+instance, so every additional instance with such rules holds its own copy and compiles them again.
+Do not create `Paniolo` per request, per tenant, or per thread; do not call `Paniolo.builder()` in a
+request. It is immutable and thread-safe (see [thread safety](#thread-safety-and-multi-user-use));
+share it as a singleton or a container bean. If different customers need different rule bundles,
+keep one instance per bundle, never one per customer, and add the heap of each bundle.
 
 **2. Compile at start-up, not in the first request.** `warmUp()` compiles the XRechnung rules for
 UBL and CII before the first request, while nobody is waiting, and shows a wrong rule bundle at
