@@ -6,6 +6,14 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The CII writer rejected the buyer description (BT-X-334, `ram:BuyerTradeParty/ram:Description`,
+  `Party.additionalLegalInformation()` of the buyer) in every profile, so a valid Factur-X EXTENDED
+  invoice that the reader had accepted could not be written again (Mustang issue #1331). It is now
+  written in the profiles EXTENDED and EXTENDED-CTC-FR. Outside them it is still rejected, as is the
+  national tax number of the buyer (BR-FXEXT-03) in every profile.
+
 ### Changed
 
 - The [performance comparison](docs/performance-comparison.md) with Mustangproject 2.26.0 is repeated
