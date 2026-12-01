@@ -1790,6 +1790,21 @@ for production use. Changes per release, and those not yet released, are listed 
 Supported release lines and how to report a vulnerability privately are described in
 [SECURITY.md](SECURITY.md). Please do not report vulnerabilities in public issues.
 
+### Versioning and release cadence
+
+Paniolo follows [Semantic Versioning](https://semver.org/). There is no fixed release calendar;
+a version is released when its changes are ready.
+
+| Release | Version | When                                                                                                              |
+|---------|---------|-------------------------------------------------------------------------------------------------------------------|
+| Patch   | `x.y.Z` | Bug fixes and corrections. Released as needed, usually soon after the fix.                                        |
+| Minor   | `x.Y.0` | New features and improvements that stay backward compatible. Released when a meaningful set of changes is ready.  |
+| Major   | `X.0.0` | Changes that break the public API. Listed in the changelog with migration notes.                                  |
+
+Only the latest release is supported (see [SECURITY.md](SECURITY.md)), so please update to it
+before reporting a bug. Planned work is tracked in the issue tracker; it is an intention, not a
+promise of a release date.
+
 ## License
 
 Apache License 2.0; see [LICENSE](LICENSE). The validation artifacts packaged in

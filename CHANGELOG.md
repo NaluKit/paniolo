@@ -14,8 +14,17 @@ reference in `docs/api/<version>.md`.
   written in the profiles EXTENDED and EXTENDED-CTC-FR. Outside them it is still rejected, as is the
   national tax number of the buyer (BR-FXEXT-03) in every profile.
 
+- The PDF titled the credit note type codes 262, 396, 502 and 503 as an invoice ("Invoice",
+  "Rechnung", "Facture") with an invoice number label. They now get a credit note title and number
+  label in German, English and French (French: "Avoir"). Only the display changes.
+- The viewer showed a CII document with the type code 502 or 503 as an invoice, although the UBL
+  counterpart and the core model treat them as credit notes. It now recognises both as credit notes
+  in every language.
+
 ### Changed
 
+- The README now states the versioning policy (Semantic Versioning, patch, minor and major
+  releases, no fixed release calendar) in the section "Releases and security".
 - The [performance comparison](docs/performance-comparison.md) with Mustangproject 2.26.0 is repeated
   with Paniolo 1.3.0 on the same inputs; its raw data and the comparison with the previous release
   (now 1.2.0) are replaced. Eight separate instances with a 512 MiB heap are no longer a limit.
