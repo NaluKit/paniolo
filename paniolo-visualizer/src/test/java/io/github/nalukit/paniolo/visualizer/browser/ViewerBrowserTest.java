@@ -148,6 +148,15 @@ class ViewerBrowserTest {
                            } else if (path.startsWith("/enc/")) {
                              body = encoded(path.substring(5));
                              type = "application/octet-stream";
+                           } else if (path.startsWith("/typecode/")) {
+                             body = new String(resource("/samples/invoice-cii.xml"),
+                                               StandardCharsets.UTF_8).replaceFirst("<ram:TypeCode>380</ram:TypeCode>",
+                                                                                    "<ram:TypeCode>" + path.substring(10) + "</ram:TypeCode>")
+                                                                      .getBytes(StandardCharsets.UTF_8);
+                             type = "application/xml";
+                           } else if (path.startsWith("/typecode-ubl/")) {
+                             body = ublWithTypeCode(path.substring(14));
+                             type = "application/xml";
                            } else if (path.startsWith("/formats/")) {
                              body = formats(path.substring(9));
                              type = "application/xml";
@@ -528,6 +537,31 @@ class ViewerBrowserTest {
            xml.getBytes(StandardCharsets.UTF_8);
   }
 
+  /**
+   * The UBL sample with the given type code; the credit note codes get the UBL CreditNote document.
+   */
+  private static byte[] ublWithTypeCode(String code) throws IOException {
+    String xml = new String(resource("/samples/invoice-ubl.xml"),
+                            StandardCharsets.UTF_8);
+    if (!code.equals("380")) {
+      xml = xml.replace("Invoice-2",
+                        "CreditNote-2")
+               .replace("<Invoice ",
+                        "<CreditNote ")
+               .replace("</Invoice>",
+                        "</CreditNote>")
+               .replace("cac:InvoiceLine",
+                        "cac:CreditNoteLine")
+               .replace("cbc:InvoicedQuantity",
+                        "cbc:CreditedQuantity")
+               .replace("cbc:InvoiceTypeCode",
+                        "cbc:CreditNoteTypeCode");
+    }
+    return xml.replaceFirst("(TypeCode>)380(</)",
+                            "$1" + code + "$2")
+              .getBytes(StandardCharsets.UTF_8);
+  }
+
   private static String subLines() throws IOException {
     return new String(resource("/samples/invoice-extended-sub-lines.xml"),
                       StandardCharsets.UTF_8);
@@ -662,6 +696,60 @@ class ViewerBrowserTest {
     }
     assertTrue(viewerText().length() > 100);
     assertTrue(((Boolean) page.evaluate("() => window.events.filter(e => e.startsWith('load:')).length === 3")));
+    assertNoProblems();
+  }
+
+  @Test
+  void ciiCreditNoteTypeCodesAreCreditNotesLikeTheCoreModel() {
+    for (var code : List.of("261", "262", "381", "396", "502", "503", "380")) {
+      boolean credit = !code.equals("380");
+      assertEquals("ok",
+                   page.evaluate("url => window.loadUrl(url)",
+                                 "/typecode/" + code),
+                   code);
+      assertEquals(credit ? "creditNote" : "invoice",
+                   page.evaluate("() => document.getElementById('v').model.kind"),
+                   code);
+    }
+    assertNoProblems();
+  }
+
+  /**
+   * Seven type codes x CII and UBL x German, English and French: the kind of document and the
+   * title shown in the header agree between the syntaxes.
+   */
+  @Test
+  void typeCodeMatrixShowsTheSameDocumentKindInBothSyntaxesAndAllLanguages() {
+    var codes = List.of("261", "262", "381", "396", "502", "503", "380");
+    var titles = Map.of("de", List.of("Gutschrift", "Rechnung"),
+                        "en", List.of("Credit note", "Invoice"),
+                        "fr", List.of("Avoir", "Facture"));
+    int cases = 0;
+    for (var syntax : List.of("typecode", "typecode-ubl")) {
+      for (var lang : List.of("de", "en", "fr")) {
+        page.evaluate("l => document.getElementById('v').setAttribute('lang', l)",
+                      lang);
+        for (var code : codes) {
+          boolean credit = !code.equals("380");
+          String label = syntax + "/" + code + "/" + lang;
+          assertEquals("ok",
+                       page.evaluate("url => window.loadUrl(url)",
+                                     "/" + syntax + "/" + code),
+                       label);
+          assertEquals(credit ? "creditNote" : "invoice",
+                       page.evaluate("() => document.getElementById('v').model.kind"),
+                       label);
+          String eyebrow = (String) page.evaluate("() => document.getElementById('v').shadowRoot.querySelector('.eyebrow').textContent");
+          assertTrue(eyebrow.strip()
+                            .startsWith(titles.get(lang)
+                                              .get(credit ? 0 : 1)),
+                     label + ": " + eyebrow);
+          cases++;
+        }
+      }
+    }
+    assertEquals(42,
+                 cases);
     assertNoProblems();
   }
 

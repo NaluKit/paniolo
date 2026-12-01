@@ -275,7 +275,7 @@ function note(text) {
 // Code lists that decide the kind of a document
 // ------------------------------------------------------------------------------------------------
 
-const CREDIT_NOTE_TYPES = ['81', '83', '261', '262', '296', '308', '381', '396', '420', '458', '532'];
+const CREDIT_NOTE_TYPES = ['81', '83', '261', '262', '296', '308', '381', '396', '420', '458', '502', '503', '532'];
 const ORDER_KINDS = {'220': 'order', '230': 'orderChange', '231': 'orderResponse'};
 
 function profileLabel(id) {
