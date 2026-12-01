@@ -165,6 +165,17 @@ class InvoiceRenderer
     fact(rows,
          "taxPointDate",
          t.date(invoice.taxPointDate()));
+    if (invoice.taxPointDateCode() != null) {
+      // BT-8: the event that makes the VAT due, shown by its meaning and never by the raw code.
+      String meaning = t.optional("taxPointCode." + invoice.taxPointDateCode()
+                                                           .getCode());
+      fact(rows,
+           "taxPointCode",
+           meaning != null ?
+           meaning :
+           invoice.taxPointDateCode()
+                  .getCode());
+    }
     fact(rows,
          "buyerReference",
          invoice.buyerReference());

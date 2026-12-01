@@ -6,6 +6,13 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Added
+
+- The PDF and the viewer show the VAT point basis (BT-8) by its meaning: invoice date, delivery date
+  or payment date, labelled "Steuerzeitpunkt", "Tax point basis" and "Exigibilité de la TVA". The
+  CII codes of UNTDID 2475 (5, 29, 72) and the UBL codes of UNTDID 2005 (3, 35, 432) give the same
+  text. The viewer now also reads the tax point date (BT-7) of a CII document.
+
 ### Fixed
 
 - The CII writer rejected the buyer description (BT-X-334, `ram:BuyerTradeParty/ram:Description`,
