@@ -235,7 +235,7 @@ jobs:
       # of the vulnerability database" fails once the data is older than OWASP_DB_MAX_AGE_DAYS.
       # Refresh with scripts/ci/update-owasp-image.sh and review the diff.
       owasp-db:
-        image: nalusolutionsgmbh/owasp-maven-action@sha256:bd6600ccbc26b48c79c7d901396ad0ec9c5e9427f2a7e2ea1de406c668e6b567 # :latest on 2026-12-03
+        image: nalusolutionsgmbh/owasp-maven-action@sha256:f95e6b7cdab1ed715377c8598305c3734bf277234b9eb9c4a2683bf732b3804f # :latest on 2026-12-03
         options: --entrypoint /bin/sh --name owasp-db --hostname owasp-db
     steps:
       - uses: actions/checkout@v7
