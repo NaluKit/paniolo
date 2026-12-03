@@ -304,7 +304,12 @@ jobs:
       - name: Extract Maven project version
         id: project
         run: |
-          version=$(mvn -q -Dexec.executable=echo -Dexec.args='${project.version}' --non-recursive exec:exec)
+          # Maven writes its errors to stdout, which the command substitution captures: print them on failure.
+          if ! version=$(mvn -q -ntp -Daether.connector.http.retryHandler.count=5 -Dmaven.wagon.http.retryHandler.count=5 \
+              -Dexec.executable=echo -Dexec.args='${project.version}' --non-recursive exec:exec); then
+            echo "$version"
+            exit 1
+          fi
           echo "Maven project version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Check version and determine deploy mode

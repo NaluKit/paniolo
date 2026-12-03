@@ -24,6 +24,9 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- CI: the step "Extract Maven project version" of the deploy job prints the Maven error when it fails
+  (before, the error was swallowed by the command substitution and only "exit code 1" showed up) and
+  retries downloads from Maven Central.
 - The CII writer rejected the buyer description (BT-X-334, `ram:BuyerTradeParty/ram:Description`,
   `Party.additionalLegalInformation()` of the buyer) in every profile, so a valid Factur-X EXTENDED
   invoice that the reader had accepted could not be written again (Mustang issue #1331). It is now
