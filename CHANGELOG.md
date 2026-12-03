@@ -13,6 +13,15 @@ reference in `docs/api/<version>.md`.
   CII codes of UNTDID 2475 (5, 29, 72) and the UBL codes of UNTDID 2005 (3, 35, 432) give the same
   text. The viewer now also reads the tax point date (BT-7) of a CII document.
 
+### Changed
+
+- The workflow that updates the OWASP database image now runs once a week (Sunday) instead of every
+  night and enables auto-merge on its pull request, so the new digest reaches dev once the build,
+  including the owasp scan, is green. Auto-merge is only enabled when dev has a required status
+  check; otherwise the pull request stays open for a manual merge. A red build also leaves it
+  open, and a new workflow then opens an issue (or comments on the open one) so the failure does
+  not go unnoticed.
+
 ### Fixed
 
 - The CII writer rejected the buyer description (BT-X-334, `ram:BuyerTradeParty/ram:Description`,
