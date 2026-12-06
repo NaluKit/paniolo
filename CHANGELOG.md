@@ -6,6 +6,12 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-06
+
+Shows the VAT point basis (BT-8) in the PDF and the viewer, writes the buyer description
+(BT-X-334) of the Factur-X EXTENDED profiles and titles credit notes correctly in the PDF and the
+viewer. The API is unchanged. See the [API reference for 1.4.0](docs/api/1.4.0.md).
+
 ### Added
 
 - The PDF and the viewer show the VAT point basis (BT-8) by its meaning: invoice date, delivery date
@@ -24,6 +30,11 @@ reference in `docs/api/<version>.md`.
   check; otherwise the pull request stays open for a manual merge. A red build also leaves it
   open, and a new workflow then opens an issue (or comments on the open one) so the failure does
   not go unnoticed.
+- The README now states the versioning policy (Semantic Versioning, patch, minor and major
+  releases, no fixed release calendar) in the section "Releases and security".
+- The [performance comparison](docs/performance-comparison.md) with Mustangproject 2.26.0 is repeated
+  with Paniolo 1.3.0 on the same inputs; its raw data and the comparison with the previous release
+  (now 1.2.0) are replaced. Eight separate instances with a 512 MiB heap are no longer a limit.
 
 ### Fixed
 
@@ -35,21 +46,12 @@ reference in `docs/api/<version>.md`.
   invoice that the reader had accepted could not be written again (Mustang issue #1331). It is now
   written in the profiles EXTENDED and EXTENDED-CTC-FR. Outside them it is still rejected, as is the
   national tax number of the buyer (BR-FXEXT-03) in every profile.
-
 - The PDF titled the credit note type codes 262, 396, 502 and 503 as an invoice ("Invoice",
   "Rechnung", "Facture") with an invoice number label. They now get a credit note title and number
   label in German, English and French (French: "Avoir"). Only the display changes.
 - The viewer showed a CII document with the type code 502 or 503 as an invoice, although the UBL
   counterpart and the core model treat them as credit notes. It now recognises both as credit notes
   in every language.
-
-### Changed
-
-- The README now states the versioning policy (Semantic Versioning, patch, minor and major
-  releases, no fixed release calendar) in the section "Releases and security".
-- The [performance comparison](docs/performance-comparison.md) with Mustangproject 2.26.0 is repeated
-  with Paniolo 1.3.0 on the same inputs; its raw data and the comparison with the previous release
-  (now 1.2.0) are replaced. Eight separate instances with a 512 MiB heap are no longer a limit.
 
 ## [1.3.0] - 2026-11-29
 
@@ -844,7 +846,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.3.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.4.0...HEAD
+[1.4.0]: https://github.com/NaluKit/paniolo/releases/tag/1.4.0
 [1.3.0]: https://github.com/NaluKit/paniolo/releases/tag/1.3.0
 [1.2.0]: https://github.com/NaluKit/paniolo/releases/tag/1.2.0
 [1.1.0]: https://github.com/NaluKit/paniolo/releases/tag/1.1.0
