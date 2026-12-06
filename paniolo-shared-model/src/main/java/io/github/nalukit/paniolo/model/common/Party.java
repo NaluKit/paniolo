@@ -37,7 +37,7 @@ import java.util.List;
  * @param tradingName                trading name (BT-28 / BT-45)
  * @param legalRegistrationId        legal registration identifier, e.g. the commercial register number (BT-30 / BT-47)
  * @param legalRegistrationSchemeId  scheme of the legal registration identifier (BT-30-1 / BT-47-1)
- * @param additionalLegalInformation seller additional legal information, e.g. share capital (BT-33); buyers have none
+ * @param additionalLegalInformation seller additional legal information, e.g. share capital (BT-33); for a buyer only the Factur-X profiles EXTENDED and EXTENDED-CTC-FR carry it (BT-X-334)
  * @param extended                   party information of the Factur-X profile EXTENDED, or null
  * @param additionalIdentifiers      further identifiers next to {@code identifier}, e.g. a second
  *                                   seller identifier (BT-29 is repeatable); EN 16931 has one buyer
@@ -483,7 +483,7 @@ public record Party(String name, Address address, String vatId, String taxId, El
     /**
      * Seller additional legal information (BT-33), e.g. "Managing director: Erika Muster".
      *
-     * @param additionalLegalInformation seller additional legal information, e.g. share capital (BT-33); buyers have none
+     * @param additionalLegalInformation seller additional legal information, e.g. share capital (BT-33); for a buyer only the Factur-X profiles EXTENDED and EXTENDED-CTC-FR carry it (BT-X-334)
      * @return this builder
      */
     public Builder additionalLegalInformation(String additionalLegalInformation) {

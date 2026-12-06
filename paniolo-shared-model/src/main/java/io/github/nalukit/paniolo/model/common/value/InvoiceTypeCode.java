@@ -402,7 +402,9 @@ public enum InvoiceTypeCode {
    * @return true if this is a credit note
    */
   public boolean isCreditNote() {
-    // The codes EN 16931 maps to the UBL CreditNote document.
+    // The codes that only the UBL CreditNote document allows (EN 16931, BR-CL-01). Code 81 is left
+    // out on purpose: it is valid in both the Invoice and the CreditNote document, and it is written
+    // as an Invoice.
     return switch (code) {
       case "83", "261", "262", "296", "308", "381", "396", "420", "458", "502", "503", "532" -> true;
       default -> false;

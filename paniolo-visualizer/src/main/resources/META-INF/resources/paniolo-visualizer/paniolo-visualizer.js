@@ -275,8 +275,10 @@ function note(text) {
 // Code lists that decide the kind of a document
 // ------------------------------------------------------------------------------------------------
 
-const CREDIT_NOTE_TYPES = ['81', '83', '261', '262', '296', '308', '381', '396', '420', '458', '532'];
-const ORDER_KINDS = {'220': 'order', '230': 'orderChange', '231': 'orderResponse'};
+const CREDIT_NOTE_TYPES = ['81', '83', '261', '262', '296', '308', '381', '396', '420', '458', '502', '503', '532'];
+// BT-8 of CII (UNTDID 2475) as the value of UBL and the core model (UNTDID 2005).
+const CII_TAX_POINT_CODES = {'5': '3', '29': '35', '72': '432'};
+const ORDER_KINDS ={'220': 'order', '230': 'orderChange', '231': 'orderResponse'};
 
 function profileLabel(id) {
     if (!id) {
@@ -491,6 +493,8 @@ function mapUbl(root) {
         issueDate: txt(root, 'IssueDate'),
         dueDate: txt(root, 'DueDate') || txt(root, 'PaymentMeans/PaymentDueDate'),
         taxPointDate: txt(root, 'TaxPointDate'),
+        // BT-8 is UNTDID 2005 in UBL (3, 35, 432).
+        taxPointCode: txt(root, 'InvoicePeriod/DescriptionCode'),
         currency,
         taxCurrency,
         notes: texts(root, 'Note').map(note),
@@ -913,6 +917,7 @@ function mapCii(root, family) {
     const kind = family === 'orderx' ? (ORDER_KINDS[typeCode] || 'order') :
         family === 'cida' ? 'despatchAdvice' :
             CREDIT_NOTE_TYPES.includes(typeCode) ? 'creditNote' : 'invoice';
+    const headerTax = all(settlement, 'ApplicableTradeTax').find(t => txt(t, 'DueDateTypeCode') || one(t, 'TaxPointDate'));
     const syntax = {cii: 'CII', zf1: 'ZUGFeRD 1.0', orderx: 'Order-X', cida: 'CIDA'}[family];
     const businessProcess = txt(context, 'BusinessProcessSpecifiedDocumentContextParameter/ID');
     const lines = all(tx, 'IncludedSupplyChainTradeLineItem').map((l, i) => ciiLine(l, i + 1));
@@ -932,6 +937,9 @@ function mapCii(root, family) {
         purposeCode: txt(doc, 'PurposeCode'),
         issueDate: ciiDate(one(doc, 'IssueDateTime')),
         dueDate: paymentTerms.main ? ciiDate(one(paymentTerms.main, 'DueDateDateTime')) : undefined,
+        taxPointDate: headerTax ? ciiDate(one(headerTax, 'TaxPointDate/DateString')) : undefined,
+        // BT-8 is UNTDID 2475 in CII (5, 29, 72) and is shown as the UNTDID 2005 value of UBL (3, 35, 432).
+        taxPointCode: headerTax ? CII_TAX_POINT_CODES[txt(headerTax, 'DueDateTypeCode')] || txt(headerTax, 'DueDateTypeCode') : undefined,
         currency,
         taxCurrency: txt(settlement, 'TaxCurrencyCode'),
         language: txt(doc, 'LanguageID'),
@@ -1705,6 +1713,8 @@ const TEXTS = {
         shipment: 'Sendung',
         deliveryTerms: 'Lieferbedingungen',
         taxPointDate: 'Steuerdatum',
+        taxPointCode: 'Steuerzeitpunkt',
+        taxPointBasis: {'3': 'Rechnungsdatum', '35': 'Lieferdatum', '432': 'Zahlungsdatum'},
         purpose: 'Zweck',
         buyerReference: 'Käuferreferenz (Leitweg-ID)',
         order: 'Bestellnummer',
@@ -1907,6 +1917,7 @@ const TEXTS = {
         period: 'Invoicing period', deliveryDate: 'Delivery date', requestedDelivery: 'Requested delivery',
         despatchDate: 'Despatch date', estimatedDelivery: 'Estimated delivery', shipment: 'Shipment',
         deliveryTerms: 'Delivery terms', taxPointDate: 'Tax point date', purpose: 'Purpose',
+        taxPointCode: 'Tax point basis', taxPointBasis: {'3': 'Invoice date', '35': 'Delivery date', '432': 'Payment date'},
         buyerReference: 'Buyer reference', order: 'Purchase order', salesOrder: 'Sales order',
         contract: 'Contract', quotation: 'Quotation', project: 'Project', despatchAdvice: 'Despatch advice',
         receivingAdvice: 'Receiving advice', tender: 'Tender or lot', object: 'Invoiced object',
@@ -1999,6 +2010,7 @@ const TEXTS = {
         period: 'Période de facturation', deliveryDate: 'Date de livraison', requestedDelivery: 'Livraison souhaitée',
         despatchDate: "Date d'expédition", estimatedDelivery: 'Livraison prévue', shipment: 'Envoi',
         deliveryTerms: 'Conditions de livraison', taxPointDate: "Date d'exigibilité de la TVA", purpose: 'Objet',
+        taxPointCode: 'Exigibilité de la TVA', taxPointBasis: {'3': 'Date de facture', '35': 'Date de livraison', '432': 'Date de paiement'},
         buyerReference: "Référence de l'acheteur", order: 'Bon de commande', salesOrder: 'Commande client',
         contract: 'Contrat', quotation: 'Devis', project: 'Projet', despatchAdvice: "Avis d'expédition",
         receivingAdvice: 'Avis de réception', tender: "Appel d'offres ou lot", object: 'Objet facturé',
@@ -3311,7 +3323,8 @@ class Renderer {
                         [t.purpose, m.purposeCode],
                         [t.currency, m.currency],
                         [t.taxCurrency, m.taxCurrency],
-                        [t.taxPointDate, this.f.date(m.taxPointDate)]
+                        [t.taxPointDate, this.f.date(m.taxPointDate)],
+                        [t.taxPointCode, m.taxPointCode ? (t.taxPointBasis[m.taxPointCode] || m.taxPointCode) : '']
                     ])}
                 </section>
             </div>

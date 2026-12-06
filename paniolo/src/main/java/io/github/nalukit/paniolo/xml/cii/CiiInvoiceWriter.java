@@ -84,11 +84,16 @@ public final class CiiInvoiceWriter
     party(xml,
           "ram:SellerTradeParty",
           invoice.seller(),
+          true,
           true);
+    // BT-X-334 (buyer description) exists in the Factur-X profiles EXTENDED and EXTENDED-CTC-FR only;
+    // a national tax number of the buyer (FC) is not allowed in any profile (BR-FXEXT-03).
     party(xml,
           "ram:BuyerTradeParty",
           invoice.buyer(),
-          false);
+          false,
+          invoice.processControl()
+                 .isExtended());
     var extended = invoice.extended();
     if (extended != null) {
       extendedParty(xml,
@@ -743,6 +748,7 @@ public final class CiiInvoiceWriter
       party(xml,
             role,
             party,
+            true,
             true);
     }
   }
@@ -1447,12 +1453,13 @@ public final class CiiInvoiceWriter
   private static void party(XmlBuilder xml,
                             String role,
                             Party party,
-                            boolean seller) {
-    if (!seller && party.taxId() != null) {
+                            boolean taxIdAllowed,
+                            boolean descriptionAllowed) {
+    if (!taxIdAllowed && party.taxId() != null) {
       throw new IllegalArgumentException("Buyer national tax identifier has no EN 16931 mapping");
     }
-    if (!seller && party.additionalLegalInformation() != null) {
-      throw new IllegalArgumentException("Buyer additional legal information has no EN 16931 mapping");
+    if (!descriptionAllowed && party.additionalLegalInformation() != null) {
+      throw new IllegalArgumentException("Buyer additional legal information has no EN 16931 mapping; only the Factur-X profiles EXTENDED and EXTENDED-CTC-FR carry it (BT-X-334)");
     }
     xml.start(role);
     // An identifier with scheme (BT-29-1 / BT-46-1) is a global identifier in CII; the schema
@@ -1573,7 +1580,7 @@ public final class CiiInvoiceWriter
     partyTax(xml,
              party.vatId(),
              "VA");
-    if (seller) {
+    if (taxIdAllowed) {
       partyTax(xml,
                party.taxId(),
                "FC");

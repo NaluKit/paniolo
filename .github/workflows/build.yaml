@@ -235,7 +235,7 @@ jobs:
       # of the vulnerability database" fails once the data is older than OWASP_DB_MAX_AGE_DAYS.
       # Refresh with scripts/ci/update-owasp-image.sh and review the diff.
       owasp-db:
-        image: nalusolutionsgmbh/owasp-maven-action@sha256:2ff7684a918a0618e449be9153bc0f24dc20f5f1960bd6455e374ca237847bc2 # :latest on 2026-11-15
+        image: nalusolutionsgmbh/owasp-maven-action@sha256:f95e6b7cdab1ed715377c8598305c3734bf277234b9eb9c4a2683bf732b3804f # :latest on 2026-12-03
         options: --entrypoint /bin/sh --name owasp-db --hostname owasp-db
     steps:
       - uses: actions/checkout@v7
@@ -304,7 +304,12 @@ jobs:
       - name: Extract Maven project version
         id: project
         run: |
-          version=$(mvn -q -Dexec.executable=echo -Dexec.args='${project.version}' --non-recursive exec:exec)
+          # Maven writes its errors to stdout, which the command substitution captures: print them on failure.
+          if ! version=$(mvn -q -ntp -Daether.connector.http.retryHandler.count=5 -Dmaven.wagon.http.retryHandler.count=5 \
+              -Dexec.executable=echo -Dexec.args='${project.version}' --non-recursive exec:exec); then
+            echo "$version"
+            exit 1
+          fi
           echo "Maven project version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Check version and determine deploy mode

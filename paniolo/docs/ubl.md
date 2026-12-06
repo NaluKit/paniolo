@@ -52,7 +52,7 @@ The writer selects the document structure from the invoice type:
 | Type code                                                                                       | UBL document | Line element     |
 |-------------------------------------------------------------------------------------------------|--------------|------------------|
 | Credit note codes (`isCreditNote()`: 83, 261, 262, 296, 308, 381, 396, 420, 458, 502, 503, 532) | `CreditNote` | `CreditNoteLine` |
-| All other EN 16931 codes, e.g. `380`, `384`, `389`, `875`-`877`                                 | `Invoice`    | `InvoiceLine`    |
+| All other EN 16931 codes, e.g. `380`, `384`, `389`, `875`-`877`; code `81` is valid in both documents and is written as `Invoice` | `Invoice`    | `InvoiceLine`    |
 
 The adapter writes party details, electronic addresses, payment instructions, delivery
 dates, notes, document allowances and charges, VAT breakdowns, totals, and invoice lines

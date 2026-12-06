@@ -148,6 +148,18 @@ class ViewerBrowserTest {
                            } else if (path.startsWith("/enc/")) {
                              body = encoded(path.substring(5));
                              type = "application/octet-stream";
+                           } else if (path.startsWith("/typecode/")) {
+                             body = new String(resource("/samples/invoice-cii.xml"),
+                                               StandardCharsets.UTF_8).replaceFirst("<ram:TypeCode>380</ram:TypeCode>",
+                                                                                    "<ram:TypeCode>" + path.substring(10) + "</ram:TypeCode>")
+                                                                      .getBytes(StandardCharsets.UTF_8);
+                             type = "application/xml";
+                           } else if (path.startsWith("/bt8/")) {
+                             body = withTaxPointCode(path.substring(5));
+                             type = "application/xml";
+                           } else if (path.startsWith("/typecode-ubl/")) {
+                             body = ublWithTypeCode(path.substring(14));
+                             type = "application/xml";
                            } else if (path.startsWith("/formats/")) {
                              body = formats(path.substring(9));
                              type = "application/xml";
@@ -528,6 +540,54 @@ class ViewerBrowserTest {
            xml.getBytes(StandardCharsets.UTF_8);
   }
 
+  /**
+   * The UBL sample with the given type code; the credit note codes get the UBL CreditNote document.
+   */
+  private static byte[] ublWithTypeCode(String code) throws IOException {
+    String xml = new String(resource("/samples/invoice-ubl.xml"),
+                            StandardCharsets.UTF_8);
+    if (!code.equals("380")) {
+      xml = xml.replace("Invoice-2",
+                        "CreditNote-2")
+               .replace("<Invoice ",
+                        "<CreditNote ")
+               .replace("</Invoice>",
+                        "</CreditNote>")
+               .replace("cac:InvoiceLine",
+                        "cac:CreditNoteLine")
+               .replace("cbc:InvoicedQuantity",
+                        "cbc:CreditedQuantity")
+               .replace("cbc:InvoiceTypeCode",
+                        "cbc:CreditNoteTypeCode");
+    }
+    return xml.replaceFirst("(TypeCode>)380(</)",
+                            "$1" + code + "$2")
+              .getBytes(StandardCharsets.UTF_8);
+  }
+
+  /**
+   * The CII or UBL sample with BT-8; the path is "cii/5" (UNTDID 2475) or "ubl/3" (UNTDID 2005).
+   */
+  private static byte[] withTaxPointCode(String path) throws IOException {
+    String[] parts = path.split("/");
+    String xml;
+    if (parts[0].equals("cii")) {
+      xml = new String(resource("/samples/invoice-cii.xml"),
+                       StandardCharsets.UTF_8);
+      int settlement = xml.indexOf("<ram:ApplicableHeaderTradeSettlement>");
+      String tax = "<ram:ApplicableTradeTax>";
+      int at = xml.indexOf(tax, settlement) + tax.length();
+      xml = xml.substring(0, at) + "<ram:DueDateTypeCode>" + parts[1] + "</ram:DueDateTypeCode>" + xml.substring(at);
+    } else {
+      xml = new String(resource("/samples/invoice-ubl.xml"),
+                       StandardCharsets.UTF_8);
+      String period = "<cac:InvoicePeriod>";
+      int at = xml.indexOf(period) + period.length();
+      xml = xml.substring(0, at) + "<cbc:DescriptionCode>" + parts[1] + "</cbc:DescriptionCode>" + xml.substring(at);
+    }
+    return xml.getBytes(StandardCharsets.UTF_8);
+  }
+
   private static String subLines() throws IOException {
     return new String(resource("/samples/invoice-extended-sub-lines.xml"),
                       StandardCharsets.UTF_8);
@@ -662,6 +722,105 @@ class ViewerBrowserTest {
     }
     assertTrue(viewerText().length() > 100);
     assertTrue(((Boolean) page.evaluate("() => window.events.filter(e => e.startsWith('load:')).length === 3")));
+    assertNoProblems();
+  }
+
+  @Test
+  void ciiCreditNoteTypeCodesAreCreditNotesLikeTheCoreModel() {
+    for (var code : List.of("261", "262", "381", "396", "502", "503", "380")) {
+      boolean credit = !code.equals("380");
+      assertEquals("ok",
+                   page.evaluate("url => window.loadUrl(url)",
+                                 "/typecode/" + code),
+                   code);
+      assertEquals(credit ? "creditNote" : "invoice",
+                   page.evaluate("() => document.getElementById('v').model.kind"),
+                   code);
+    }
+    assertNoProblems();
+  }
+
+  /**
+   * Seven type codes x CII and UBL x German, English and French: the kind of document and the
+   * title shown in the header agree between the syntaxes.
+   */
+  @Test
+  void typeCodeMatrixShowsTheSameDocumentKindInBothSyntaxesAndAllLanguages() {
+    var codes = List.of("261", "262", "381", "396", "502", "503", "380");
+    var titles = Map.of("de", List.of("Gutschrift", "Rechnung"),
+                        "en", List.of("Credit note", "Invoice"),
+                        "fr", List.of("Avoir", "Facture"));
+    int cases = 0;
+    for (var syntax : List.of("typecode", "typecode-ubl")) {
+      for (var lang : List.of("de", "en", "fr")) {
+        page.evaluate("l => document.getElementById('v').setAttribute('lang', l)",
+                      lang);
+        for (var code : codes) {
+          boolean credit = !code.equals("380");
+          String label = syntax + "/" + code + "/" + lang;
+          assertEquals("ok",
+                       page.evaluate("url => window.loadUrl(url)",
+                                     "/" + syntax + "/" + code),
+                       label);
+          assertEquals(credit ? "creditNote" : "invoice",
+                       page.evaluate("() => document.getElementById('v').model.kind"),
+                       label);
+          String eyebrow = (String) page.evaluate("() => document.getElementById('v').shadowRoot.querySelector('.eyebrow').textContent");
+          assertTrue(eyebrow.strip()
+                            .startsWith(titles.get(lang)
+                                              .get(credit ? 0 : 1)),
+                     label + ": " + eyebrow);
+          cases++;
+        }
+      }
+    }
+    assertEquals(42,
+                 cases);
+    assertNoProblems();
+  }
+
+  /**
+   * BT-8 is UNTDID 2475 in CII (5, 29, 72) and UNTDID 2005 in UBL (3, 35, 432): both syntaxes show
+   * the same meaning in every language, and the raw CII code is never labelled with the 2005 list.
+   */
+  @Test
+  void showsTheTaxPointBasisOfBt8InBothSyntaxesAndAllLanguages() {
+    var labels = Map.of("de", List.of("Steuerzeitpunkt", "Rechnungsdatum", "Lieferdatum", "Zahlungsdatum"),
+                        "en", List.of("Tax point basis", "Invoice date", "Delivery date", "Payment date"),
+                        "fr", List.of("Exigibilité de la TVA", "Date de facture", "Date de livraison", "Date de paiement"));
+    var cases = List.of(List.of("cii/5", "3", "1"), List.of("cii/29", "35", "2"), List.of("cii/72", "432", "3"),
+                        List.of("ubl/3", "3", "1"), List.of("ubl/35", "35", "2"), List.of("ubl/432", "432", "3"));
+    int checked = 0;
+    for (var language : List.of("de", "en", "fr")) {
+      page.evaluate("l => document.getElementById('v').setAttribute('lang', l)",
+                    language);
+      for (var c : cases) {
+        assertEquals("ok",
+                     page.evaluate("url => window.loadUrl(url)",
+                                   "/bt8/" + c.get(0)),
+                     c.get(0));
+        assertEquals(c.get(1),
+                     page.evaluate("() => document.getElementById('v').model.taxPointCode"),
+                     c.get(0));
+        String text = viewerText();
+        var words = labels.get(language);
+        assertTrue(text.contains(words.get(0)),
+                   language + " " + c.get(0) + " label");
+        assertTrue(text.contains(words.get(Integer.parseInt(c.get(2)))),
+                   language + " " + c.get(0) + " meaning");
+        checked++;
+      }
+    }
+    assertEquals(18,
+                 checked);
+    assertNoProblems();
+  }
+
+  @Test
+  void showsNoTaxPointBasisWithoutBt8() {
+    assertEquals("ok",
+                 load("invoice-cii.xml"));
+    assertFalse(viewerText().contains("Steuerzeitpunkt"));
     assertNoProblems();
   }
 

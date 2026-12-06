@@ -91,7 +91,9 @@ them apart:
 The adapter writes document context, party details, electronic addresses, payment
 instructions, delivery dates, notes, document allowances and charges, VAT breakdowns,
 totals, and trade line items from the supported model fields. Totals are calculated from
-the invoice model. Dates use CII date format `102` (`yyyyMMdd`).
+the invoice model. The buyer description (BT-X-334) is written only in the Factur-X profiles
+EXTENDED and EXTENDED-CTC-FR; the national tax number of the buyer is rejected in every profile.
+Dates use CII date format `102` (`yyyyMMdd`).
 
 ## Validation and scope
 

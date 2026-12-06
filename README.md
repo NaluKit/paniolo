@@ -30,7 +30,7 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
 - [What Paniolo can do](#what-paniolo-can-do)
 - [Scope](#scope)
 - [Installation](#installation)
-- [Versioned API reference and reproducible quickstart](docs/api/1.3.0.md)
+- [Versioned API reference and reproducible quickstart](docs/api/1.4.0.md)
 - [Using Paniolo](#using-paniolo): [send an invoice](#send-an-xrechnung),
   [receive an invoice](#receive-and-process-an-invoice), [Factur-X](#create-a-factur-x--zugferd-pdf),
   [ZUGFeRD 1.0](#migrate-zugferd-10), [Order-X](#orders-order-x),
@@ -198,7 +198,9 @@ Not included:
 Notes on the formats:
 
 - A buyer's national tax identifier is rejected during export because it has no EN 16931
-  mapping; sellers can use `taxId`.
+  mapping; sellers can use `taxId`. The buyer description (`additionalLegalInformation`, BT-X-334)
+  is written by the CII writer in the Factur-X profiles EXTENDED and EXTENDED-CTC-FR only; in every
+  other profile and in UBL it is rejected.
 - UBL CreditNote has no document-level `DueDate` element. A due date specified in the model is
   therefore included as text in the payment terms; CII and UBL Invoice represent it as a date.
   When reading UBL, the header `DueDate`, the structured `PaymentTerms/PaymentDueDate` and this
@@ -217,11 +219,11 @@ Technical references: [XRechnung](https://xeinkauf.de/xrechnung/),
 ## Installation
 
 For a complete, runnable example with a pinned source commit, exact Maven coordinates, and the
-expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.3.0.md)
-(release `1.3.0` at `453bd300b89c`). It also documents the facade, model, optional
+expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.4.0.md)
+(release `1.4.0` at `beb454b48663`). It also documents the facade, model, optional
 modules, validation results, and how to generate the full JavaDoc for that baseline.
 
-The reference above describes release `1.3.0` and uses its Maven Central artifacts. Each release
+The reference above describes release `1.4.0` and uses its Maven Central artifacts. Each release
 gets its own reference `docs/api/<version>.md` whose quickstart
 uses the published Maven Central artifacts of exactly that version (see
 [releases and security](#releases-and-security)).
@@ -232,12 +234,12 @@ Paniolo needs **Java 21** or newer, at build and at run time; there is no build 
 versions. If an application cannot leave Java 11 or 17, run Paniolo in its own Java 21 process (the
 [CLI](#command-line) or a small service around the facade) and exchange XML, PDF, or JSON with it.
 
-The Maven group ID is `io.github.nalukit`. The current release is `1.3.0` on Maven Central. The
+The Maven group ID is `io.github.nalukit`. The current release is `1.4.0` on Maven Central. The
 development version `HEAD-SNAPSHOT` is built with `mvn install` from the repository root (see
 [building](#building-and-testing)).
 This README and the module READMEs describe the current source tree, including unreleased
-features. Dependency snippets use the published release `1.3.0`; its exact API is documented
-in the [versioned reference](docs/api/1.3.0.md). To use the current source after `mvn install`,
+features. Dependency snippets use the published release `1.4.0`; its exact API is documented
+in the [versioned reference](docs/api/1.4.0.md). To use the current source after `mvn install`,
 use `HEAD-SNAPSHOT` consistently for all Paniolo dependencies, or set `-Drevision=<version>` when
 building and use that version throughout the application.
 
@@ -247,7 +249,7 @@ Most applications need only `paniolo`:
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>1.3.0</version>
+  <version>1.4.0</version>
 </dependency>
 ```
 
@@ -745,7 +747,8 @@ All details in the example are fictitious.
 - CII: `new CiiInvoiceWriter().toXml(invoice)` from the `io.github.nalukit.paniolo.xml.cii` package.
 - Document type: `.typeCode(...)` accepts every code permitted by EN 16931 (`InvoiceTypeCode` contains
   exactly these 62 codes), e.g. `CODE_381` credit note or `CODE_384` corrective invoice. UBL writes the
-  credit note codes (`isCreditNote()`: 381, 261, 396, ...) as `CreditNote`. XRechnung permits only
+  credit note codes (`isCreditNote()`: 381, 261, 396, ...) as `CreditNote`; code 81 is valid in both
+  documents and is written as `Invoice`. The PDF titles the codes 262, 396, 502 and 503 as a credit note. XRechnung permits only
   326, 380, 381, 384, 389, 875, 876, and 877 (`isXrechnungAllowed()`); validation reports others.
 - Allowances and charges:
   `.addAdjustment(DocumentAdjustment.createAllowance().amount(new BigDecimal("10")).reason("Rabatt").tax(tax).build())`.
@@ -820,7 +823,8 @@ All details in the example are fictitious.
   attachments (`application/xml`); see [XRechnung extension](paniolo/docs/ubl.md#xrechnung-extension).
 - Invoicing period (BG-14): `.invoicePeriod(InvoicePeriod.create().startDate(...).endDate(...).build())`.
 - Delivery (BG-13, BG-15): `DeliveryInformation` with party name, location ID, actual delivery date, and address.
-- Tax point date: `.taxPointDate(...)` (BT-7) or `.taxPointDateCode(DateTimeQualifier.CODE_35)` (BT-8), not both.
+- Tax point date: `.taxPointDate(...)` (BT-7) or `.taxPointDateCode(DateTimeQualifier.CODE_35)` (BT-8), not both. The PDF and the viewer show the BT-8 code by its meaning (invoice date, delivery
+  date or payment date), not as a raw code.
 - VAT accounting currency: `.taxCurrencyCode(CurrencyCode.USD).taxAmountInTaxCurrency(...)` (BT-6, BT-111).
 - Payee (BG-10) and seller tax representative (BG-11): `.payee(Payee.create()...)`,
   `.taxRepresentative(SellerTaxRepresentativeParty.create()...)`. Payee identifier and legal
@@ -1296,7 +1300,7 @@ Hybrid invoices (a PDF/A-3 document with embedded CII XML) need the optional mod
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>1.3.0</version>
+  <version>1.4.0</version>
 </dependency>
 ```
 
@@ -1541,7 +1545,7 @@ problem in a fresh JVM, and any document that uses an already compiled rule set 
 The error appears at the moment the heap is full and a new rule set is needed.
 
 This was observed with Paniolo 1.0.1 in the first run of the [performance comparison](docs/performance-comparison.md)
-(repeated with 1.1.0, see there) with a 512 MiB heap: the corpus of 2,074 XML files uses nearly every rule set Paniolo knows (about 585 MiB when
+(repeated with 1.1.0 and 1.3.0, see there) with a 512 MiB heap: the corpus of 2,074 XML files uses nearly every rule set Paniolo knows (about 585 MiB when
 all are held), and six unremarkable documents ran out of memory when they needed a rule set that
 did not fit any more. Eight separate `Paniolo` instances at 512 MiB failed during warm-up, because
 every instance compiled and held its own copy of the rules at the same time.
@@ -1591,6 +1595,10 @@ Both properties are read once, when `Paniolo` is loaded.
 |----------------------------------------------|-----------|-------------------|
 | eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
 | one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
+
+The [performance comparison](docs/performance-comparison.md) with the published release 1.3.0
+confirms this: eight separate instances at 512 MiB validate 3,729.6 documents per second with a
+P95 of 9.25 ms, and no rule set was compiled again during the measurement.
 
 ### Recommended configuration
 
@@ -1765,7 +1773,7 @@ The tests of `paniolo-mustang` run against Mustang 2.26.0, which Maven downloads
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
-`benchmark`). The measured comparison of Paniolo 1.1.0 with
+`benchmark`). The measured comparison of Paniolo 1.3.0 with
 Mustangproject 2.26.0 (import, validation, PDF tasks, parallel load, corpus, very large invoices)
 is on the [performance comparison](docs/performance-comparison.md) page.
 
@@ -1785,6 +1793,21 @@ for production use. Changes per release, and those not yet released, are listed 
 
 Supported release lines and how to report a vulnerability privately are described in
 [SECURITY.md](SECURITY.md). Please do not report vulnerabilities in public issues.
+
+### Versioning and release cadence
+
+Paniolo follows [Semantic Versioning](https://semver.org/). There is no fixed release calendar;
+a version is released when its changes are ready.
+
+| Release | Version | When                                                                                                              |
+|---------|---------|-------------------------------------------------------------------------------------------------------------------|
+| Patch   | `x.y.Z` | Bug fixes and corrections. Released as needed, usually soon after the fix.                                        |
+| Minor   | `x.Y.0` | New features and improvements that stay backward compatible. Released when a meaningful set of changes is ready.  |
+| Major   | `X.0.0` | Changes that break the public API. Listed in the changelog with migration notes.                                  |
+
+Only the latest release is supported (see [SECURITY.md](SECURITY.md)), so please update to it
+before reporting a bug. Planned work is tracked in the issue tracker; it is an intention, not a
+promise of a release date.
 
 ## License
 

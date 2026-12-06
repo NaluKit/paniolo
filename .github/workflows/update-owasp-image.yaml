@@ -18,16 +18,23 @@
 name: Update OWASP image
 
 # Keeps the digest of the OWASP database image in build.yaml current. The image stays pinned by
-# digest; this workflow only proposes the new digest as a pull request to dev, so the diff is
-# reviewed and the owasp job (age check and scan) runs on it before anything is merged.
+# digest; this workflow proposes the new digest as a pull request to dev and enables auto-merge on
+# it. GitHub merges the pull request once the required checks of dev are green, so the owasp job
+# (age check and scan) runs on the new digest before anything is merged. A red build leaves the
+# pull request open and dev unchanged.
 #
-# Pull requests that are created with the default GITHUB_TOKEN do not start other workflows. For
-# the build to run on the pull request, store a token (fine-grained PAT or GitHub App token with
-# contents and pull requests write access) as the secret OWASP_IMAGE_UPDATE_TOKEN. Without it the
-# pull request is created anyway, but its checks have to be started by hand (close and reopen it).
+# Auto-merge needs "Allow auto-merge" in the repository settings and a rule for dev that requires
+# the build job; without a required check GitHub merges immediately.
+#
+# The digest lives in .github/workflows/build.yaml, and the default GITHUB_TOKEN is not allowed to
+# push changes to workflow files. Store a token (fine-grained PAT or GitHub App token with contents,
+# pull requests and workflows write access) as the secret OWASP_IMAGE_UPDATE_TOKEN; without it the
+# push is rejected. A pull request created with this token also starts the build, which one created
+# with the default GITHUB_TOKEN would not.
 on:
   schedule:
-    - cron: '17 4 * * *'
+    # Sunday, so the digest is merged before the weekly scan of build.yaml on Monday 05:00
+    - cron: '17 4 * * 0'
   workflow_dispatch:
 
 permissions:
@@ -69,5 +76,21 @@ jobs:
           if [[ -z $(gh pr list --head "$BRANCH" --base dev --state open --json number --jq '.[].number') ]]; then
             gh pr create --base dev --head "$BRANCH" \
               --title "Update the OWASP database image" \
-              --body "New digest of \`nalusolutionsgmbh/owasp-maven-action:latest\` (${digest#*@}), written by scripts/ci/update-owasp-image.sh. The owasp job checks the age of the vulnerability data on this pull request; merge it when the build is green."
+              --body "New digest of \`nalusolutionsgmbh/owasp-maven-action:latest\` (${digest#*@}), written by scripts/ci/update-owasp-image.sh. The owasp job checks the age of the vulnerability data and scans the project with it; the pull request is merged automatically once the build is green. A red build keeps it open: look at the owasp job."
           fi
+          # Auto-merge merges at once when dev has no required status check, so a red build would
+          # reach dev. Look for a ruleset first, then for classic branch protection (which needs
+          # admin rights and may answer with an error); without a required check the pull request
+          # is left open for a manual merge.
+          required=$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/dev" \
+            --jq '[.[] | select(.type == "required_status_checks")] | length' 2>/dev/null || echo 0)
+          if [[ $required == 0 ]]; then
+            required=$(gh api "repos/$GITHUB_REPOSITORY/branches/dev/protection/required_status_checks" \
+              --jq '(.checks | length) + (.contexts | length)' 2>/dev/null || echo 0)
+          fi
+          if [[ $required == 0 ]]; then
+            echo "::warning::dev has no required status check, so auto-merge is not enabled; merge the pull request by hand once the build is green"
+            exit 0
+          fi
+          # merges as soon as the required checks pass; the branch is recreated on the next run
+          gh pr merge "$BRANCH" --auto --squash --delete-branch
