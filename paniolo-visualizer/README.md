@@ -63,7 +63,7 @@ The view has these tabs:
 EXTENDED codes that qualify another value are shown with their label and code: the document
 language (LanguageID), the subject and content code of document and line notes (a note may state
 its content code instead of its text), the account type of accounting references (code list 52),
-the line status code next to the kind of line, and the code of the date the VAT of a line becomes due. The PDF of `paniolo-facturx` leaves these codes
+the line status code next to the kind of line, and the code of the date the VAT of a line becomes due. The VAT point basis of the document (BT-8) is shown by its meaning, in the viewer and in the PDF. The PDF of `paniolo-facturx` leaves these codes
 out, as it is laid out for the recipient in the chosen language; only a note stated by its content
 code alone shows that code there.
 

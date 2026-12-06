@@ -198,7 +198,9 @@ Not included:
 Notes on the formats:
 
 - A buyer's national tax identifier is rejected during export because it has no EN 16931
-  mapping; sellers can use `taxId`.
+  mapping; sellers can use `taxId`. The buyer description (`additionalLegalInformation`, BT-X-334)
+  is written by the CII writer in the Factur-X profiles EXTENDED and EXTENDED-CTC-FR only; in every
+  other profile and in UBL it is rejected.
 - UBL CreditNote has no document-level `DueDate` element. A due date specified in the model is
   therefore included as text in the payment terms; CII and UBL Invoice represent it as a date.
   When reading UBL, the header `DueDate`, the structured `PaymentTerms/PaymentDueDate` and this
@@ -745,7 +747,8 @@ All details in the example are fictitious.
 - CII: `new CiiInvoiceWriter().toXml(invoice)` from the `io.github.nalukit.paniolo.xml.cii` package.
 - Document type: `.typeCode(...)` accepts every code permitted by EN 16931 (`InvoiceTypeCode` contains
   exactly these 62 codes), e.g. `CODE_381` credit note or `CODE_384` corrective invoice. UBL writes the
-  credit note codes (`isCreditNote()`: 381, 261, 396, ...) as `CreditNote`. XRechnung permits only
+  credit note codes (`isCreditNote()`: 381, 261, 396, ...) as `CreditNote`; code 81 is valid in both
+  documents and is written as `Invoice`. The PDF titles the codes 262, 396, 502 and 503 as a credit note. XRechnung permits only
   326, 380, 381, 384, 389, 875, 876, and 877 (`isXrechnungAllowed()`); validation reports others.
 - Allowances and charges:
   `.addAdjustment(DocumentAdjustment.createAllowance().amount(new BigDecimal("10")).reason("Rabatt").tax(tax).build())`.
@@ -820,7 +823,8 @@ All details in the example are fictitious.
   attachments (`application/xml`); see [XRechnung extension](paniolo/docs/ubl.md#xrechnung-extension).
 - Invoicing period (BG-14): `.invoicePeriod(InvoicePeriod.create().startDate(...).endDate(...).build())`.
 - Delivery (BG-13, BG-15): `DeliveryInformation` with party name, location ID, actual delivery date, and address.
-- Tax point date: `.taxPointDate(...)` (BT-7) or `.taxPointDateCode(DateTimeQualifier.CODE_35)` (BT-8), not both.
+- Tax point date: `.taxPointDate(...)` (BT-7) or `.taxPointDateCode(DateTimeQualifier.CODE_35)` (BT-8), not both. The PDF and the viewer show the BT-8 code by its meaning (invoice date, delivery
+  date or payment date), not as a raw code.
 - VAT accounting currency: `.taxCurrencyCode(CurrencyCode.USD).taxAmountInTaxCurrency(...)` (BT-6, BT-111).
 - Payee (BG-10) and seller tax representative (BG-11): `.payee(Payee.create()...)`,
   `.taxRepresentative(SellerTaxRepresentativeParty.create()...)`. Payee identifier and legal

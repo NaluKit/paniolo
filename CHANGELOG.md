@@ -15,6 +15,9 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
+- Documentation: the README, the CII and UBL guides, the viewer README and the Javadoc of `Party`
+  describe the buyer description (BT-X-334, EXTENDED profiles only), code 81 (written as Invoice),
+  and the display of the VAT point basis (BT-8) and of the credit note titles in the PDF.
 - The workflow that updates the OWASP database image now runs once a week (Sunday) instead of every
   night and enables auto-merge on its pull request, so the new digest reaches dev once the build,
   including the owasp scan, is green. Auto-merge is only enabled when dev has a required status
