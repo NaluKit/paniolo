@@ -1596,9 +1596,9 @@ Both properties are read once, when `Paniolo` is loaded.
 | eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
 | one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
 
-The [performance comparison](docs/performance-comparison.md) with the published release 1.3.0
-confirms this: eight separate instances at 512 MiB validate 3,729.6 documents per second with a
-P95 of 9.25 ms, and no rule set was compiled again during the measurement.
+The [performance comparison](docs/performance-comparison.md) with the published release 1.4.0
+confirms this: eight separate instances in one 512 MiB JVM validate 3,815.6 documents per second
+with a P95 of 8.89 ms, and no rule set was compiled again during the diagnostic measurements.
 
 ### Recommended configuration
 

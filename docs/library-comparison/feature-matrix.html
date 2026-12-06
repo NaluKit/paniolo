@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paniolo library comparison</title>
-<meta name="description" content="Comparison matrix of Paniolo with Java libraries for e-invoicing (as of 29 November 2026).">
+<meta name="description" content="Comparison matrix of Paniolo 1.4.0 with Java libraries for e-invoicing (Paniolo updated on 6 December 2026).">
 <link rel="alternate" hreflang="de" href="index.html">
 <style>
 :root{
@@ -63,15 +63,27 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <body>
 <header>
   <h1>Paniolo compared with Java libraries for e-invoicing</h1>
-  <p class="sub">As of 29 November 2026 · Paniolo 1.3.0 · Mustangproject 2.26.0 · Comparison of documentation and sources; no new joint runtime or conformance test</p>
+  <p class="sub">Paniolo updated on 6 December 2026 · Paniolo 1.4.0 · Mustangproject 2.26.0 · Comparison of documentation and sources; no new joint runtime or conformance test</p>
   <p>Paniolo covers a large part of invoice processing. The clearest gaps are additional national formats, a broader validation catalogue and general PDF functions. Its strengths are the invoice model, direct UBL and CII writers, traceable import handling and the browser viewer.</p>
   <nav class="nav" aria-label="Sections">
-    <a href="#matrix">Feature matrix</a><a href="#others">Other libraries</a><a href="#gaps">Missing capabilities</a>
+    <a href="#release">New in 1.4.0</a><a href="#matrix">Feature matrix</a><a href="#others">Other libraries</a><a href="#gaps">Missing capabilities</a>
     <a href="#differences">Technical differences</a><a href="#strengths">Strengths</a><a href="#limits">Limits</a>
     <a href="index.html" hreflang="de" lang="de">Deutsch</a>
   </nav>
 </header>
 <main>
+
+<section id="release">
+  <h2>New in Paniolo 1.4.0</h2>
+  <p>The general capabilities in the 22 matrix rows remain the same as in 1.3.0. Version 1.4.0 improves field handling and display:</p>
+  <ul class="l">
+    <li><b>Buyer description (BT-X-334):</b> The CII writer now writes the buyer's <code>Party.additionalLegalInformation()</code> in EXTENDED and EXTENDED-CTC-FR. A valid imported invoice with this field can now be written again. It remains rejected outside those profiles; the buyer's national tax number remains excluded in every profile.</li>
+    <li><b>Tax point basis (BT-8):</b> PDF and viewer show the meaning invoice date, delivery date or payment date in German, English and French. CII codes 5/29/72 and UBL codes 3/35/432 show the same meaning. The viewer also reads the CII tax point date BT-7.</li>
+    <li><b>Credit notes:</b> The PDF uses credit note titles and number labels for 262, 396, 502 and 503; the viewer also recognizes CII 502/503 as credit notes. French titles use “Avoir”. Code 81 continues to be written as Invoice; amount signs and XML document types do not change.</li>
+  </ul>
+  <p>The public API and rule packages are unchanged from 1.3.0: XRechnung 3.0.2 (KoSIT 2026-08-31), Factur-X 1.09.2 / ZUGFeRD 2.5.2 and France_RFE 1.4.0.04. This does not establish a new feature advantage over the other libraries.</p>
+  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/CHANGELOG.md#140---2026-12-06">1.4.0 changelog</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/docs/api/1.4.0.md">1.4.0 API</a>. Statements on the other libraries retain the review baseline of 28 November 2026; they were not reviewed again here.</p>
+</section>
 
 <section id="matrix">
   <h2>1. Feature matrix: libraries with an invoice model or invoice generation</h2>
@@ -87,7 +99,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <label><input type="checkbox" id="diff"> only rows where Paniolo has no ✓</label></div>
   <div class="wrap"><table class="matrix" id="t1"></table></div>
   <p class="src">Count = number of ✓ out of 22 rows; it says nothing about quality or field coverage. Profile names do not prove complete field parity.
-  Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>.</p>
+  Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>.</p>
   <ul class="l">
     <li>Order-X, delivery notes, calculation, validation and PDF rendering are <b>not exclusive</b> to Paniolo; Mustang offers them as well.</li>
     <li>invoice4j lists Peppol and digital signatures as planned in its <a href="https://github.com/jcodeforge/invoice4j#roadmap">roadmap</a>; they do not count as an existing advantage.</li>
@@ -136,12 +148,12 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <li><b>EN 16931:2026 / XRechnung 4.0</b> are not supported. Technical support for new schemas in other libraries is not the same as complete business rule validation.</li>
     <li><b>The browser viewer</b> displays validation results but does not run invoice validation in the browser itself.</li>
   </ul>
-  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/README.md#scope">Paniolo scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo-rules/README.md">rules documentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo-visualizer/README.md">viewer</a>.</p>
+  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/README.md#scope">Paniolo scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/paniolo-rules/README.md">rules documentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/paniolo-visualizer/README.md">viewer</a>.</p>
 </section>
 </main>
 <footer>
   A <b>?</b> is not proof that a capability is impossible. The libraries have different purposes (XML building block, validation engine, complete invoice processing); the comparison does not rate their quality.
-  Basis: library comparison of 28 November 2026; the statements on Paniolo checked against the documentation of 1.3.0 on 29 November 2026.
+  Basis: library comparison of 28 November 2026; statements on Paniolo checked on 6 December 2026 against the documentation and changes of published tag 1.4.0 (0a10c3e). External libraries retain their earlier review baseline; Mustang 2.26.0 remains the latest release on 6 December. No new review of their features or runtime behavior.
 </footer>
 
 <script>

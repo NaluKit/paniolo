@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paniolo Bibliotheksvergleich</title>
 <link rel="alternate" hreflang="en" href="feature-matrix.html">
-<meta name="description" content="Vergleichsmatrix von Paniolo mit Java-Bibliotheken für E-Rechnungen (Stand 29. November 2026).">
+<meta name="description" content="Vergleichsmatrix von Paniolo 1.4.0 mit Java-Bibliotheken für E-Rechnungen (Paniolo aktualisiert am 6. Dezember 2026).">
 <style>
 :root{
   --bg:#f6f7f9;--surface:#fff;--text:#1c2430;--muted:#5d6878;--line:#dde2ea;--accent:#1f5fbf;
@@ -63,15 +63,27 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <body>
 <header>
   <h1>Paniolo im Vergleich mit Java-Bibliotheken für E-Rechnungen</h1>
-  <p class="sub">Stand 29. November 2026 · Paniolo 1.3.0 · Mustangproject 2.26.0 · Dokumentations- und Quellvergleich, keine neue gemeinsame Laufzeit- oder Konformitätsprüfung</p>
+  <p class="sub">Paniolo aktualisiert am 6. Dezember 2026 · Paniolo 1.4.0 · Mustangproject 2.26.0 · Dokumentations- und Quellvergleich, keine neue gemeinsame Laufzeit- oder Konformitätsprüfung</p>
   <p>Paniolo deckt einen großen Teil der Rechnungsverarbeitung ab. Die deutlichsten Lücken liegen bei zusätzlichen Länderformaten, einem breiteren Validierungskatalog und allgemeinen PDF-Funktionen. Stärken sind das Rechnungsmodell, direkte UBL-/CII-Schreibwege, nachvollziehbare Importverarbeitung und der Browser-Viewer.</p>
   <nav class="nav" aria-label="Abschnitte">
-    <a href="#matrix">Funktionsmatrix</a><a href="#weitere">Weitere Bibliotheken</a><a href="#luecken">Fehlende Fähigkeiten</a>
+    <a href="#release">Neu in 1.4.0</a><a href="#matrix">Funktionsmatrix</a><a href="#weitere">Weitere Bibliotheken</a><a href="#luecken">Fehlende Fähigkeiten</a>
     <a href="#unterschiede">Technische Unterschiede</a><a href="#staerken">Stärken</a><a href="#grenzen">Grenzen</a>
     <a href="feature-matrix.html" hreflang="en" lang="en">English</a>
   </nav>
 </header>
 <main>
+
+<section id="release">
+  <h2>Neu in Paniolo 1.4.0</h2>
+  <p>Die allgemeinen Fähigkeiten der 22 Matrixzeilen bleiben gegenüber 1.3.0 gleich. Version 1.4.0 verbessert die Feldverarbeitung und Darstellung:</p>
+  <ul class="l">
+    <li><b>Käuferbeschreibung (BT-X-334):</b> Der CII-Writer schreibt <code>Party.additionalLegalInformation()</code> des Käufers jetzt in EXTENDED und EXTENDED-CTC-FR. Ein gültiger importierter Beleg mit diesem Feld lässt sich damit wieder ausgeben. Außerhalb dieser Profile bleibt es abgelehnt; die nationale Steuernummer des Käufers bleibt in allen Profilen ausgeschlossen.</li>
+    <li><b>Steuerzeitpunkt (BT-8):</b> PDF und Viewer zeigen die Bedeutung Rechnungsdatum, Lieferdatum oder Zahlungsdatum auf Deutsch, Englisch und Französisch. CII-Codes 5/29/72 und UBL-Codes 3/35/432 werden gleichbedeutend dargestellt. Der Viewer liest zusätzlich das CII-Steuerdatum BT-7.</li>
+    <li><b>Gutschriften:</b> Das PDF verwendet für 262, 396, 502 und 503 Gutschrifttitel und passende Nummernbezeichnungen; der Viewer erkennt auch CII 502/503 als Gutschriften. Französische Titel verwenden „Avoir“. Code 81 wird weiterhin als Invoice geschrieben; Betragsvorzeichen und XML-Dokumentarten ändern sich nicht.</li>
+  </ul>
+  <p>Öffentliche API und Regelpakete sind gegenüber 1.3.0 unverändert: XRechnung 3.0.2 (KoSIT 2026-08-31), Factur-X 1.09.2 / ZUGFeRD 2.5.2 und France_RFE 1.4.0.04. Daraus folgt kein neuer Funktionsvorsprung gegenüber den anderen Bibliotheken.</p>
+  <p class="src">Quellen: <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/CHANGELOG.md#140---2026-12-06">Changelog 1.4.0</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/docs/api/1.4.0.md">API 1.4.0</a>. Die Angaben zu den anderen Bibliotheken behalten den Prüfstand vom 28. November 2026; sie wurden hier nicht erneut geprüft.</p>
+</section>
 
 <section id="matrix">
   <h2>1. Funktionsmatrix: Bibliotheken mit Rechnungsmodell oder Rechnungserzeugung</h2>
@@ -87,7 +99,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <label><input type="checkbox" id="diff"> nur Zeilen, in denen Paniolo nicht ✓ hat</label></div>
   <div class="wrap"><table class="matrix" id="t1"></table></div>
   <p class="src">Zählung = Anzahl der ✓ von 22 Zeilen; sie sagt nichts über Qualität oder Feldumfang. Profilnamen belegen keine vollständige Feldgleichheit.
-  Quellen: <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>.</p>
+  Quellen: <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>.</p>
   <ul class="l">
     <li>Order-X, Lieferscheine, Berechnung, Validierung und PDF-Darstellung sind <b>keine exklusiven</b> Paniolo-Funktionen; Mustang bietet sie ebenfalls.</li>
     <li>invoice4j nennt Peppol und digitale Signaturen in der <a href="https://github.com/jcodeforge/invoice4j#roadmap">Roadmap</a> als geplant – das zählt nicht als vorhandener Vorsprung.</li>
@@ -136,12 +148,12 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <li><b>EN 16931:2026 / XRechnung 4.0</b> werden nicht unterstützt. Technische Unterstützung neuer Schemata bei anderen Bibliotheken ist von vollständiger Geschäftsregelprüfung zu unterscheiden.</li>
     <li><b>Browser-Viewer</b> zeigt Prüfergebnisse an, führt die Rechnungsvalidierung aber nicht selbst im Browser aus.</li>
   </ul>
-  <p class="src">Quellen: <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/README.md#scope">Paniolo Scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo-rules/README.md">Regeldokumentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.3.0/paniolo-visualizer/README.md">Viewer</a>.</p>
+  <p class="src">Quellen: <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/README.md#scope">Paniolo Scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/paniolo-rules/README.md">Regeldokumentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.4.0/paniolo-visualizer/README.md">Viewer</a>.</p>
 </section>
 </main>
 <footer>
   Ein <b>?</b> ist kein Nachweis, dass eine Funktion unmöglich ist. Die Bibliotheken haben unterschiedliche Aufgaben (XML-Baustein, Prüfengine, vollständige Rechnungsverarbeitung); der Vergleich bewertet nicht deren Qualität.
-  Grundlage: Bibliotheksvergleich vom 28. November 2026; die Angaben zu Paniolo am 29. November 2026 gegen die Dokumentation von 1.3.0 geprüft.
+  Grundlage: Bibliotheksvergleich vom 28. November 2026; die Angaben zu Paniolo am 6. Dezember 2026 gegen Dokumentation und Änderungen des veröffentlichten Tags 1.4.0 (0a10c3e) geprüft. Fremdbibliotheken behalten ihren bisherigen Prüfstand; Mustang 2.26.0 ist am 6. Dezember weiterhin das neueste Release. Keine neue Prüfung ihrer Funktionen oder Laufzeit.
 </footer>
 
 <script>
@@ -214,7 +226,7 @@ function renderOther(){
     h+=`<tr><th><a href="${r[1]}">${esc(r[0])}</a></th><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`});
   document.getElementById("t2").innerHTML=h+"</tbody>";
 }
-const R="https://github.com/NaluKit/paniolo/blob/1.3.0/README.md#scope";
+const R="https://github.com/NaluKit/paniolo/blob/1.4.0/README.md#scope";
 const G=[
 ["KSeF FA(3) lesen und schreiben","Imixs","o","Nicht als Ziel oder Ausschluss genannt. Paniolo deckt EN 16931 in UBL 2.1/CII D16B ab. Die Übermittlung an KSeF wäre zusätzlich eine eigene Funktion; Übermittlung ist generell ausgeschlossen."],
 ["ebInterface lesen und schreiben","ph-ebinterface","o","Nicht dokumentiert; außerhalb des genannten Formatumfangs."],

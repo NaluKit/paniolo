@@ -6,6 +6,11 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation: repeat the performance comparison with Mustangproject 2.26.0 using Paniolo 1.4.0
+  on the same inputs. Update the measurements, corpus results and comparison with Paniolo 1.3.0.
+
 ## [1.4.0] - 2026-12-06
 
 Shows the VAT point basis (BT-8) in the PDF and the viewer, writes the buyer description
