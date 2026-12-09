@@ -1,0 +1,15 @@
+version,document,scope_id,phase,stylesheet,wall_s,cpu_s,allocated_bytes
+1.5.0,original_UBL,2,xml_parse,,0.250657625,0.232177,261705856
+1.5.0,original_UBL,2,xsd,,0.449356958,0.423761,555091984
+1.5.0,original_UBL,2,saxon_tree,,0.369123,0.353104,929493704
+1.5.0,original_UBL,2,xslt_setup,EN16931-UBL-validation.xsl,0.002750125,0.002681,639440
+1.5.0,original_UBL,2,xslt,EN16931-UBL-validation.xsl,4.626838458,4.599202,6633933768
+1.5.0,original_UBL,2,xslt_setup,XRechnung-UBL-validation.xsl,4.5667e-05,4.8e-05,19712
+1.5.0,original_UBL,2,xslt,XRechnung-UBL-validation.xsl,58.77381975,58.696838,2590767408
+1.5.0,written_CII,4,xml_parse,,0.379373583,0.379109,381750048
+1.5.0,written_CII,4,xsd,,0.532538167,0.532123,747730688
+1.5.0,written_CII,4,saxon_tree,,0.493575833,0.427023,1472254936
+1.5.0,written_CII,4,xslt_setup,EN16931-CII-validation.xsl,4.725e-05,4.9e-05,19712
+1.5.0,written_CII,4,xslt,EN16931-CII-validation.xsl,117.193418167,117.001973,8671662704
+1.5.0,written_CII,4,xslt_setup,XRechnung-CII-validation.xsl,5.25e-05,5.5e-05,19712
+1.5.0,written_CII,4,xslt,XRechnung-CII-validation.xsl,109.390361625,109.233663,4195317576

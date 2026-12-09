@@ -6,6 +6,19 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation: an invoice without `delivery(...)` still gets one empty
+  `ram:ApplicableHeaderTradeDelivery` in CII, because the schema requires the element. For services
+  billed for a period, the invoicing period replaces the delivery date, and no date is derived from
+  it. A validator that forbids empty elements (PEPPOL-EN16931-R008) reports this element; the
+  behavior is now fixed by a test (#58).
+
+- Documentation: repeat the performance comparison with Mustangproject 2.26.0 using Paniolo 1.5.0
+  on the same inputs. Update measurements, corpus results and the comparison with Paniolo 1.4.0.
+  Document the 58.29 MiB recheck and phase diagnosis, including the measured XSLT/XPath bottleneck,
+  period-rule optimization candidates and the limited JFR coverage, with linked scope and sample data.
+
 ## [1.5.0] - 2026-12-09
 
 Adds the representatives of the seller, e.g. the managing directors, to `Party` and shows them in

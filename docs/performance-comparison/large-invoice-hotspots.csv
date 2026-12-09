@@ -1,0 +1,5 @@
+version,stylesheet,main_thread_samples,child_iteration_leaf_samples,child_iteration_leaf_pct,sampling_coverage,snapshot_seconds_approx
+1.5.0,EN16931-UBL-validation.xsl,122,24,19.672131147540984,whole_phase,240
+1.5.0,XRechnung-UBL-validation.xsl,2095,2067,98.66348448687351,whole_phase,240
+1.5.0,EN16931-CII-validation.xsl,4192,4031,96.15935114503817,whole_phase,240
+1.5.0,XRechnung-CII-validation.xsl,1953,1927,98.66871479774706,partial_phase,240
