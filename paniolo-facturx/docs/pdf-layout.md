@@ -21,7 +21,7 @@ PdfLayout layout = PdfLayout.of(Locale.ENGLISH)
                             .withShowLogo(true)                              // default: no logo
                             .withLogoPosition(PdfLayout.LogoPosition.RIGHT)  // default: LEFT
                             .withAccentColor("#01244F")                      // or 0x01244F
-                            .withFooter("Managing director: Erika Muster · Berlin HRB 12345 B");
+                            .withFooter("Amtsgericht Berlin-Charlottenburg HRB 12345 B");
 byte[] branded = paniolo.toFacturX(invoice,
                                    FacturXProfile.EN16931,
                                    layout,
@@ -349,7 +349,7 @@ The same layout with logo, footer, and a profile; the settings do not depend on 
 PdfLayout layout = PdfLayout.of(Locale.ENGLISH)
                             .withLogo(Files.readAllBytes(Path.of("logo.png")))
                             .withShowLogo(true)
-                            .withFooter("Managing director: Erika Muster · Berlin HRB 12345 B")
+                            .withFooter("Amtsgericht Berlin-Charlottenburg HRB 12345 B")
                             .withProfile(PdfProfile.PDF_A_1B);
 ```
 

@@ -33,7 +33,7 @@ import java.util.Objects;
  *                             .withShowLogo(true)
  *                             .withLogoPosition(PdfLayout.LogoPosition.RIGHT)
  *                             .withAccentColor(0x01244F)
- *                             .withFooter("Managing director: Erika Muster · Berlin commercial register HRB 12345");
+ *                             .withFooter("Amtsgericht Berlin-Charlottenburg HRB 12345");
  * }</pre>
  *
  * <p>The profile selects the kind of PDF: PDF/A-3b (PDF 1.7, the default), PDF/A-1b (PDF 1.4, the

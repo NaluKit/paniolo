@@ -770,7 +770,9 @@ All details in the example are fictitious.
   its ISO 6523 scheme (`.identifier("4000001000005", "0088")`, BT-29 / BT-46), the legal registration identifier
   such as the commercial register number (`.legalRegistrationId("HRB 12345 B")`, BT-30 / BT-47), and for the
   seller additional legal information (`.additionalLegalInformation(...)`, BT-33). UBL writes the legal name as
-  `RegistrationName` and only the trading name as `PartyName`.
+  `RegistrationName` and only the trading name as `PartyName`. The seller also takes its representatives, e.g. the
+  managing directors of a GmbH (`.addRepresentative("Erika Muster")`, optional label with
+  `.representativesLabel("Vorstand")`); the PDF footer shows them, the XML does not carry them.
 - Cash discount (Skonto): `.addCashDiscount(CashDiscount.of(14, new BigDecimal("2")))` or with a base amount
   `new CashDiscount(7, new BigDecimal("3"), new BigDecimal("100.00"))`. The discounts are written into the payment
   terms (BT-20) in the XRechnung form `#SKONTO#TAGE=14#PROZENT=2.00#` (BR-DE-18) after the free text from

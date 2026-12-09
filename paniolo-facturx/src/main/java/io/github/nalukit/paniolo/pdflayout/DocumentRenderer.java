@@ -988,7 +988,7 @@ abstract class DocumentRenderer {
   }
 
   /**
-   * The footer line of the representatives, e.g. "Managing director Erika Muster"; the label of the
+   * The footer line of the representatives, e.g. "Managing director: Erika Muster"; the label of the
    * party wins over the language default, and without representatives there is no line.
    */
   private String representatives(Party sender) {

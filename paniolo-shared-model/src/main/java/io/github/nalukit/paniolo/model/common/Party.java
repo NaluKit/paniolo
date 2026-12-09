@@ -546,7 +546,8 @@ public record Party(String name, Address address, String vatId, String taxId, El
     }
 
     /**
-     * Seller additional legal information (BT-33), e.g. "Managing director: Erika Muster".
+     * Seller additional legal information (BT-33), e.g. "Share capital: 25,000 EUR". The managing directors
+     * are not a legal information of the XML; see {@link #addRepresentative(String)} for the PDF.
      *
      * @param additionalLegalInformation seller additional legal information, e.g. share capital (BT-33); for a buyer only the Factur-X profiles EXTENDED and EXTENDED-CTC-FR carry it (BT-X-334)
      * @return this builder
