@@ -1598,9 +1598,9 @@ Both properties are read once, when `Paniolo` is loaded.
 | eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
 | one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
 
-The [performance comparison](docs/performance-comparison.md) with the published release 1.4.0
-confirms this: eight separate instances in one 512 MiB JVM validate 3,815.6 documents per second
-with a P95 of 8.89 ms, and no rule set was compiled again during the diagnostic measurements.
+The [performance comparison](docs/performance-comparison.md) with the published release 1.5.0
+confirms this: eight separate instances in one 512 MiB JVM validate 3,633.6 documents per second
+with a P95 of 9.43 ms, and no rule set was compiled again during the diagnostic measurements.
 
 ### Recommended configuration
 
@@ -1775,9 +1775,17 @@ The tests of `paniolo-mustang` run against Mustang 2.26.0, which Maven downloads
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
-`benchmark`). The measured comparison of Paniolo 1.3.0 with
+`benchmark`). The measured comparison of Paniolo 1.5.0 with
 Mustangproject 2.26.0 (import, validation, PDF tasks, parallel load, corpus, very large invoices)
 is on the [performance comparison](docs/performance-comparison.md) page.
+
+A separate [phase diagnosis of the 58.29 MiB invoice](docs/performance-comparison.md#phase-diagnosis-on-9-december-2026)
+completed a valid round trip with Paniolo 1.5.0 in 296.407 s with instrumentation. Its CII check
+spent 226.584 s (99.383%) in the EN16931 and XRechnung XSLTs; parsing, XSD and Saxon tree
+construction together took 1.405 s. The measured hot path is repeated XPath child traversal.
+The documentation records the R110/R111 period-predicate candidates, complete phase data and
+the limited JFR sampling window. These diagnostic values are separate from the main series;
+no optimization has been applied or speedup measured.
 
 ## Releases and security
 

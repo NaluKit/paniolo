@@ -74,7 +74,11 @@ import java.util.Set;
  * @param taxPointDate               VAT point date (BT-7), or null; mutually exclusive with taxPointDateCode
  * @param taxPointDateCode           VAT point date code (BT-8), or null; only 3, 35 and 432 are accepted
  * @param invoicePeriod              invoicing period (BG-14), or null
- * @param delivery                   delivery information (BG-13), or null
+ * @param delivery                   delivery information (BG-13), or null; without it CII still
+ *                                   carries one empty, schema-mandatory delivery element (a
+ *                                   validator that forbids empty elements reports it), because the
+ *                                   invoicing period (BT-73/BT-74) replaces the delivery date
+ *                                   (BT-72) and no date is derived from it
  * @param paymentTerms               payment terms text (BT-20), or null
  * @param seller                     seller (BG-4); required, with name
  * @param buyer                      buyer (BG-7); required, with name
@@ -686,7 +690,8 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
     }
 
     /**
-     * Sets {@link Invoice#delivery() delivery}.
+     * Sets {@link Invoice#delivery() delivery}. Without delivery information CII still carries one
+     * empty {@code ram:ApplicableHeaderTradeDelivery}, as the schema requires it.
      *
      * @param delivery delivery information (BG-13), or null
      * @return this builder
