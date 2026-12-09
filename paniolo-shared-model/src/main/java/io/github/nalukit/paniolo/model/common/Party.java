@@ -43,9 +43,62 @@ import java.util.List;
  *                                   seller identifier (BT-29 is repeatable); EN 16931 has one buyer
  *                                   identifier (BT-46), so writers accept further buyer identifiers in
  *                                   the Factur-X profile EXTENDED only
+ * @param representatives            names of the persons who represent the seller, e.g. the managing directors of a GmbH; shown in the footer of the PDF only, not written to the XML; empty if none
+ * @param representativesLabel       label of the representatives in the PDF, e.g. {@code Vorstand}; null for the language default (managing director)
  */
 public record Party(String name, Address address, String vatId, String taxId, ElectronicAddress electronicAddress, Contact contact, String identifier, String identifierSchemeId, String tradingName, String legalRegistrationId,
-                    String legalRegistrationSchemeId, String additionalLegalInformation, PartyExtension extended, List<PartyIdentifier> additionalIdentifiers) {
+                    String legalRegistrationSchemeId, String additionalLegalInformation, PartyExtension extended, List<PartyIdentifier> additionalIdentifiers,
+                    List<String> representatives, String representativesLabel) {
+
+  /**
+   * A party without representatives.
+   *
+   * @param name                       seller / buyer name (BT-27 / BT-44)
+   * @param address                    postal address (BG-5 / BG-8)
+   * @param vatId                      VAT identifier (BT-31 / BT-48), or null
+   * @param taxId                      seller tax registration identifier (BT-32), or null
+   * @param electronicAddress          electronic address (BT-34 / BT-49), or null
+   * @param contact                    contact (BG-6 / BG-9), or null
+   * @param identifier                 seller / buyer identifier (BT-29 / BT-46), or null
+   * @param identifierSchemeId         scheme of the identifier (BT-29-1 / BT-46-1), or null
+   * @param tradingName                trading name (BT-28 / BT-45), or null
+   * @param legalRegistrationId        legal registration identifier (BT-30 / BT-47), or null
+   * @param legalRegistrationSchemeId  scheme of the legal registration identifier, or null
+   * @param additionalLegalInformation seller additional legal information (BT-33), or null
+   * @param extended                   party information of the Factur-X profile EXTENDED, or null
+   * @param additionalIdentifiers      further identifiers, or null
+   */
+  public Party(String name,
+               Address address,
+               String vatId,
+               String taxId,
+               ElectronicAddress electronicAddress,
+               Contact contact,
+               String identifier,
+               String identifierSchemeId,
+               String tradingName,
+               String legalRegistrationId,
+               String legalRegistrationSchemeId,
+               String additionalLegalInformation,
+               PartyExtension extended,
+               List<PartyIdentifier> additionalIdentifiers) {
+    this(name,
+         address,
+         vatId,
+         taxId,
+         electronicAddress,
+         contact,
+         identifier,
+         identifierSchemeId,
+         tradingName,
+         legalRegistrationId,
+         legalRegistrationSchemeId,
+         additionalLegalInformation,
+         extended,
+         additionalIdentifiers,
+         List.of(),
+         null);
+  }
 
   /**
    * A party with identifier, without scheme, trading name, legal registration, and EXTENDED
@@ -140,6 +193,16 @@ public record Party(String name, Address address, String vatId, String taxId, El
                             List.copyOf(additionalIdentifiers);
     if (!additionalIdentifiers.isEmpty() && identifier == null) {
       throw new IllegalArgumentException("additionalIdentifiers require identifier");
+    }
+    // Blank representatives are ignored; the label falls back to the language default.
+    representatives = representatives == null ?
+                      List.of() :
+                      representatives.stream()
+                                     .filter(r -> r != null && !r.isBlank())
+                                     .map(String::strip)
+                                     .toList();
+    if (representativesLabel != null && representativesLabel.isBlank()) {
+      representativesLabel = null;
     }
   }
 
@@ -345,6 +408,8 @@ public record Party(String name, Address address, String vatId, String taxId, El
     private String            additionalLegalInformation;
     private PartyExtension    extended;
     private List<PartyIdentifier> additionalIdentifiers = new ArrayList<>();
+    private List<String>          representatives       = new ArrayList<>();
+    private String                representativesLabel;
 
     /**
      * Creates a builder with the defaults of the model; usually obtained with {@link Party#create()}.
@@ -515,6 +580,31 @@ public record Party(String name, Address address, String vatId, String taxId, El
     }
 
     /**
+     * Adds a person who represents the seller, e.g. a managing director of a GmbH. The PDF footer
+     * shows the representatives; they are not written to the XML.
+     *
+     * @param name the name of the representative; a blank name is ignored
+     * @return this builder
+     */
+    public Builder addRepresentative(String name) {
+      this.representatives.add(name);
+      return this;
+    }
+
+    /**
+     * Sets the label of the representatives in the PDF footer, e.g. {@code Vorstand} for a stock
+     * corporation. Without it the footer says "Geschäftsführer", "Managing director" or
+     * "Gérant" by the language of the document.
+     *
+     * @param label the label, or null for the language default
+     * @return this builder
+     */
+    public Builder representativesLabel(String label) {
+      this.representativesLabel = label;
+      return this;
+    }
+
+    /**
      * Constructs a new {@link Party} from the current values.
      *
      * @return the constructed value after the model checks succeed
@@ -533,7 +623,9 @@ public record Party(String name, Address address, String vatId, String taxId, El
                        legalRegistrationSchemeId,
                        additionalLegalInformation,
                        extended,
-                       additionalIdentifiers);
+                       additionalIdentifiers,
+                       representatives,
+                       representativesLabel);
     }
   }
 }

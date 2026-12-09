@@ -6,6 +6,14 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `Party` takes the representatives of the seller, e.g. the managing directors of a GmbH, as a list
+  (`representatives`, builder `addRepresentative(...)`) with an optional label
+  (`representativesLabel`, e.g. "Vorstand"). The PDF footer shows them as "Geschäftsführer: …",
+  "Managing director(s): …" or "Gérant(s): …" by language, and only if the list has names. The
+  XML does not carry them. The constructors without the new components stay as they are.
+
 ### Changed
 
 - Documentation: repeat the performance comparison with Mustangproject 2.26.0 using Paniolo 1.4.0

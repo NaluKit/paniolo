@@ -226,8 +226,27 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   line status codes) are not shown. Third party payments of the XRechnung extension appear as a
   row of their own in the totals, so the rows add up to the amount due.
 - **Footer** on every page: seller name and address; phone, e-mail, and e-invoice address; VAT ID,
-  tax number, registration, and legal information; the footer text of the layout; "page n of m".
-  Pages after the first start with a short header.
+  tax number, registration, and legal information; the representatives of the seller (below); the
+  footer text of the layout; "page n of m". Pages after the first start with a short header.
+
+**Representatives.** A GmbH has to state its managing directors on business letters, so the seller
+takes them as a list. The footer shows them in a line of their own, "Geschäftsführer: Erika Muster,
+Max Beispiel", or "Managing director" / "Managing directors" and "Gérant" / "Gérants" by the
+language of the layout. The line appears only if the list has names; blank names are ignored.
+`representativesLabel` replaces the language default, e.g. for a stock corporation:
+
+```java
+Party seller = Party.create()
+                    .name("Muster GmbH")
+                    // ...
+                    .addRepresentative("Erika Muster")
+                    .addRepresentative("Max Beispiel")
+                    // .representativesLabel("Vorstand")
+                    .build();
+```
+
+The representatives are shown in the PDF only. EN 16931 has no field for them, so they are not
+written to the XML; use `additionalLegalInformation` (BT-33) to carry the text in the XML as well.
 
 **Orders** (Order-X order, order change, order response): the buyer's letterhead and the seller in
 the window for orders and changes, the other way round for responses (order confirmations);
