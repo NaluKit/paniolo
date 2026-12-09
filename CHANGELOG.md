@@ -10,6 +10,8 @@ reference in `docs/api/<version>.md`.
 
 - Documentation: repeat the performance comparison with Mustangproject 2.26.0 using Paniolo 1.4.0
   on the same inputs. Update the measurements, corpus results and comparison with Paniolo 1.3.0.
+- Documentation: the PDF layout guide states that the delivery date (BT-72) is shown only if it is
+  set, so an invoice without it, e.g. for intangible products or usage fees, shows no delivery date.
 
 ## [1.4.0] - 2026-12-06
 
