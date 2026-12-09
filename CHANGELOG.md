@@ -6,6 +6,11 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-09
+
+Adds the representatives of the seller, e.g. the managing directors, to `Party` and shows them in
+the PDF footer. See the [API reference for 1.5.0](docs/api/1.5.0.md).
+
 ### Added
 
 - `Party` takes the representatives of the seller, e.g. the managing directors of a GmbH, as a list
@@ -861,7 +866,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.4.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.5.0...HEAD
+[1.5.0]: https://github.com/NaluKit/paniolo/releases/tag/1.5.0
 [1.4.0]: https://github.com/NaluKit/paniolo/releases/tag/1.4.0
 [1.3.0]: https://github.com/NaluKit/paniolo/releases/tag/1.3.0
 [1.2.0]: https://github.com/NaluKit/paniolo/releases/tag/1.2.0
