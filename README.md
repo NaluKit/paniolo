@@ -30,7 +30,7 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
 - [What Paniolo can do](#what-paniolo-can-do)
 - [Scope](#scope)
 - [Installation](#installation)
-- [Versioned API reference and reproducible quickstart](docs/api/1.4.0.md)
+- [Versioned API reference and reproducible quickstart](docs/api/1.5.0.md)
 - [Using Paniolo](#using-paniolo): [send an invoice](#send-an-xrechnung),
   [receive an invoice](#receive-and-process-an-invoice), [Factur-X](#create-a-factur-x--zugferd-pdf),
   [ZUGFeRD 1.0](#migrate-zugferd-10), [Order-X](#orders-order-x),
@@ -219,11 +219,11 @@ Technical references: [XRechnung](https://xeinkauf.de/xrechnung/),
 ## Installation
 
 For a complete, runnable example with a pinned source commit, exact Maven coordinates, and the
-expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.4.0.md)
-(release `1.4.0` at `beb454b48663`). It also documents the facade, model, optional
+expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.5.0.md)
+(release `1.5.0` at `60862bf91beb`). It also documents the facade, model, optional
 modules, validation results, and how to generate the full JavaDoc for that baseline.
 
-The reference above describes release `1.4.0` and uses its Maven Central artifacts. Each release
+The reference above describes release `1.5.0` and uses its Maven Central artifacts. Each release
 gets its own reference `docs/api/<version>.md` whose quickstart
 uses the published Maven Central artifacts of exactly that version (see
 [releases and security](#releases-and-security)).
@@ -234,12 +234,12 @@ Paniolo needs **Java 21** or newer, at build and at run time; there is no build 
 versions. If an application cannot leave Java 11 or 17, run Paniolo in its own Java 21 process (the
 [CLI](#command-line) or a small service around the facade) and exchange XML, PDF, or JSON with it.
 
-The Maven group ID is `io.github.nalukit`. The current release is `1.4.0` on Maven Central. The
+The Maven group ID is `io.github.nalukit`. The current release is `1.5.0` on Maven Central. The
 development version `HEAD-SNAPSHOT` is built with `mvn install` from the repository root (see
 [building](#building-and-testing)).
 This README and the module READMEs describe the current source tree, including unreleased
-features. Dependency snippets use the published release `1.4.0`; its exact API is documented
-in the [versioned reference](docs/api/1.4.0.md). To use the current source after `mvn install`,
+features. Dependency snippets use the published release `1.5.0`; its exact API is documented
+in the [versioned reference](docs/api/1.5.0.md). To use the current source after `mvn install`,
 use `HEAD-SNAPSHOT` consistently for all Paniolo dependencies, or set `-Drevision=<version>` when
 building and use that version throughout the application.
 
@@ -249,7 +249,7 @@ Most applications need only `paniolo`:
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>1.4.0</version>
+  <version>1.5.0</version>
 </dependency>
 ```
 
@@ -770,7 +770,9 @@ All details in the example are fictitious.
   its ISO 6523 scheme (`.identifier("4000001000005", "0088")`, BT-29 / BT-46), the legal registration identifier
   such as the commercial register number (`.legalRegistrationId("HRB 12345 B")`, BT-30 / BT-47), and for the
   seller additional legal information (`.additionalLegalInformation(...)`, BT-33). UBL writes the legal name as
-  `RegistrationName` and only the trading name as `PartyName`.
+  `RegistrationName` and only the trading name as `PartyName`. The seller also takes its representatives, e.g. the
+  managing directors of a GmbH (`.addRepresentative("Erika Muster")`, optional label with
+  `.representativesLabel("Vorstand")`); the PDF footer shows them, the XML does not carry them.
 - Cash discount (Skonto): `.addCashDiscount(CashDiscount.of(14, new BigDecimal("2")))` or with a base amount
   `new CashDiscount(7, new BigDecimal("3"), new BigDecimal("100.00"))`. The discounts are written into the payment
   terms (BT-20) in the XRechnung form `#SKONTO#TAGE=14#PROZENT=2.00#` (BR-DE-18) after the free text from
@@ -1300,7 +1302,7 @@ Hybrid invoices (a PDF/A-3 document with embedded CII XML) need the optional mod
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>1.4.0</version>
+  <version>1.5.0</version>
 </dependency>
 ```
 
@@ -1596,9 +1598,9 @@ Both properties are read once, when `Paniolo` is loaded.
 | eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
 | one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
 
-The [performance comparison](docs/performance-comparison.md) with the published release 1.3.0
-confirms this: eight separate instances at 512 MiB validate 3,729.6 documents per second with a
-P95 of 9.25 ms, and no rule set was compiled again during the measurement.
+The [performance comparison](docs/performance-comparison.md) with the published release 1.4.0
+confirms this: eight separate instances in one 512 MiB JVM validate 3,815.6 documents per second
+with a P95 of 8.89 ms, and no rule set was compiled again during the diagnostic measurements.
 
 ### Recommended configuration
 

@@ -435,6 +435,37 @@ class PanioloJsonTest {
   }
 
   @Test
+  void storesRepresentativesOnlyWhenThereAreSome() {
+    var party = Party.create()
+                     .name("Muster GmbH")
+                     .address(Address.create()
+                                     .street("Musterstraße 1")
+                                     .city("Berlin")
+                                     .postalCode("10115")
+                                     .country(Country.DE)
+                                     .build());
+    String without = JSON.toJson(party.build());
+    assertFalse(without.contains("representatives"),
+                without);
+    assertFalse(without.contains("representativesLabel"),
+                without);
+    var with = party.addRepresentative("Erika Muster")
+                    .addRepresentative("Max Beispiel")
+                    .representativesLabel("Vorstand")
+                    .build();
+    String json = JSON.toJson(with);
+    assertTrue(json.contains("\"representatives\":[\"Erika Muster\",\"Max Beispiel\"]"),
+               json);
+    assertEquals(with,
+                 JSON.read(json,
+                           Party.class));
+    assertEquals(List.of(),
+                 JSON.read(without,
+                           Party.class)
+                     .representatives());
+  }
+
+  @Test
   void loadsAndWritesStoredJsonUnchanged() {
     // Written by Paniolo 1.0.0-rc01 (Jackson 2): codes, decimals with scale, dates, Base64.
     String stored  = fixture("invoice.json");

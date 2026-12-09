@@ -1,0 +1,1025 @@
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate
+# Parameters: (attachmentKb = 0, lines = 1)
+
+# Run progress: 0,00% complete, ETA 00:04:00
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 4,915 ms/op
+# Warmup Iteration   2: 2,402 ms/op
+# Warmup Iteration   3: 2,234 ms/op
+# Warmup Iteration   4: 2,204 ms/op
+# Warmup Iteration   5: 2,125 ms/op
+Iteration   1: 2,040 ms/op
+                 gc.alloc.rate:      2041,868 MB/sec
+                 gc.alloc.rate.norm: 4366916,216 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            22,000 ms
+
+Iteration   2: 2,132 ms/op
+                 gc.alloc.rate:      1953,290 MB/sec
+                 gc.alloc.rate.norm: 4366133,930 B/op
+                 gc.count:           10,000 counts
+                 gc.time:            57,000 ms
+
+Iteration   3: 2,102 ms/op
+                 gc.alloc.rate:      1980,125 MB/sec
+                 gc.alloc.rate.norm: 4365442,642 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            25,000 ms
+
+Iteration   4: 2,046 ms/op
+                 gc.alloc.rate:      2034,100 MB/sec
+                 gc.alloc.rate.norm: 4364810,988 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            17,000 ms
+
+Iteration   5: 1,979 ms/op
+                 gc.alloc.rate:      2102,450 MB/sec
+                 gc.alloc.rate.norm: 4364339,372 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            22,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate":
+  2,060 ±(99.9%) 0,228 ms/op [Average]
+  (min, avg, max) = (1,979, 2,060, 2,132), stdev = 0,059
+  CI (99.9%): [1,832, 2,288] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate":
+  2022,367 ±(99.9%) 223,597 MB/sec [Average]
+  (min, avg, max) = (1953,290, 2022,367, 2102,450), stdev = 58,067
+  CI (99.9%): [1798,770, 2245,964] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate.norm":
+  4365528,629 ±(99.9%) 3959,111 B/op [Average]
+  (min, avg, max) = (4364339,372, 4365528,629, 4366916,216), stdev = 1028,168
+  CI (99.9%): [4361569,519, 4369487,740] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.count":
+  32,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (5,000, 6,400, 10,000), stdev = 2,191
+  CI (99.9%): [32,000, 32,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.time":
+  143,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (17,000, 28,600, 57,000), stdev = 16,134
+  CI (99.9%): [143,000, 143,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate
+# Parameters: (attachmentKb = 0, lines = 100)
+
+# Run progress: 8,33% complete, ETA 00:03:55
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 40,664 ms/op
+# Warmup Iteration   2: 33,428 ms/op
+# Warmup Iteration   3: 32,892 ms/op
+# Warmup Iteration   4: 31,745 ms/op
+# Warmup Iteration   5: 31,895 ms/op
+Iteration   1: 31,316 ms/op
+                 gc.alloc.rate:      776,912 MB/sec
+                 gc.alloc.rate.norm: 25512222,523 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   2: 31,013 ms/op
+                 gc.alloc.rate:      784,313 MB/sec
+                 gc.alloc.rate.norm: 25506992,123 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   3: 30,649 ms/op
+                 gc.alloc.rate:      793,536 MB/sec
+                 gc.alloc.rate.norm: 25503687,394 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   4: 31,330 ms/op
+                 gc.alloc.rate:      776,219 MB/sec
+                 gc.alloc.rate.norm: 25501416,875 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   5: 30,394 ms/op
+                 gc.alloc.rate:      800,190 MB/sec
+                 gc.alloc.rate.norm: 25504187,515 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            3,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate":
+  30,940 ±(99.9%) 1,590 ms/op [Average]
+  (min, avg, max) = (30,394, 30,940, 31,330), stdev = 0,413
+  CI (99.9%): [29,351, 32,530] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate":
+  786,234 ±(99.9%) 40,339 MB/sec [Average]
+  (min, avg, max) = (776,219, 786,234, 800,190), stdev = 10,476
+  CI (99.9%): [745,895, 826,573] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate.norm":
+  25505701,286 ±(99.9%) 15980,895 B/op [Average]
+  (min, avg, max) = (25501416,875, 25505701,286, 25512222,523), stdev = 4150,188
+  CI (99.9%): [25489720,391, 25521682,181] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.count":
+  13,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (2,000, 2,600, 3,000), stdev = 0,548
+  CI (99.9%): [13,000, 13,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.time":
+  14,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (2,000, 2,800, 4,000), stdev = 0,837
+  CI (99.9%): [14,000, 14,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate
+# Parameters: (attachmentKb = 0, lines = 1000)
+
+# Run progress: 16,67% complete, ETA 00:03:35
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 182,453 ms/op
+# Warmup Iteration   2: 171,334 ms/op
+# Warmup Iteration   3: 169,138 ms/op
+# Warmup Iteration   4: 165,606 ms/op
+# Warmup Iteration   5: 170,344 ms/op
+Iteration   1: 169,296 ms/op
+                 gc.alloc.rate:      1192,725 MB/sec
+                 gc.alloc.rate.norm: 211742692,000 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   2: 165,732 ms/op
+                 gc.alloc.rate:      1218,338 MB/sec
+                 gc.alloc.rate.norm: 211734041,231 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   3: 171,710 ms/op
+                 gc.alloc.rate:      1175,810 MB/sec
+                 gc.alloc.rate.norm: 211724694,667 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   4: 169,079 ms/op
+                 gc.alloc.rate:      1194,122 MB/sec
+                 gc.alloc.rate.norm: 211717751,333 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   5: 167,618 ms/op
+                 gc.alloc.rate:      1204,516 MB/sec
+                 gc.alloc.rate.norm: 211716259,333 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            5,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate":
+  168,687 ±(99.9%) 8,510 ms/op [Average]
+  (min, avg, max) = (165,732, 168,687, 171,710), stdev = 2,210
+  CI (99.9%): [160,177, 177,197] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate":
+  1197,102 ±(99.9%) 60,497 MB/sec [Average]
+  (min, avg, max) = (1175,810, 1197,102, 1218,338), stdev = 15,711
+  CI (99.9%): [1136,605, 1257,599] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate.norm":
+  211727087,713 ±(99.9%) 43137,252 B/op [Average]
+  (min, avg, max) = (211716259,333, 211727087,713, 211742692,000), stdev = 11202,607
+  CI (99.9%): [211683950,461, 211770224,965] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.count":
+  19,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (3,000, 3,800, 4,000), stdev = 0,447
+  CI (99.9%): [19,000, 19,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.time":
+  25,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (4,000, 5,000, 6,000), stdev = 0,707
+  CI (99.9%): [25,000, 25,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate
+# Parameters: (attachmentKb = 2048, lines = 1)
+
+# Run progress: 25,00% complete, ETA 00:03:16
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 20,854 ms/op
+# Warmup Iteration   2: 17,333 ms/op
+# Warmup Iteration   3: 16,025 ms/op
+# Warmup Iteration   4: 16,232 ms/op
+# Warmup Iteration   5: 16,075 ms/op
+Iteration   1: 15,282 ms/op
+                 gc.alloc.rate:      281,640 MB/sec
+                 gc.alloc.rate.norm: 4513383,152 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   2: 15,023 ms/op
+                 gc.alloc.rate:      286,405 MB/sec
+                 gc.alloc.rate.norm: 4511871,224 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   3: 15,103 ms/op
+                 gc.alloc.rate:      284,772 MB/sec
+                 gc.alloc.rate.norm: 4509958,737 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   4: 17,719 ms/op
+                 gc.alloc.rate:      242,448 MB/sec
+                 gc.alloc.rate.norm: 4509226,737 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   5: 16,556 ms/op
+                 gc.alloc.rate:      259,419 MB/sec
+                 gc.alloc.rate.norm: 4507716,893 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate":
+  15,937 ±(99.9%) 4,523 ms/op [Average]
+  (min, avg, max) = (15,023, 15,937, 17,719), stdev = 1,175
+  CI (99.9%): [11,413, 20,460] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate":
+  270,937 ±(99.9%) 74,305 MB/sec [Average]
+  (min, avg, max) = (242,448, 270,937, 286,405), stdev = 19,297
+  CI (99.9%): [196,631, 345,242] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate.norm":
+  4510431,348 ±(99.9%) 8573,436 B/op [Average]
+  (min, avg, max) = (4507716,893, 4510431,348, 4513383,152), stdev = 2226,494
+  CI (99.9%): [4501857,912, 4519004,784] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.count":
+  34,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (6,000, 6,800, 8,000), stdev = 0,837
+  CI (99.9%): [34,000, 34,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.time":
+  18,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (3,000, 3,600, 4,000), stdev = 0,548
+  CI (99.9%): [18,000, 18,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate
+# Parameters: (attachmentKb = 2048, lines = 100)
+
+# Run progress: 33,33% complete, ETA 00:02:53
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 35,275 ms/op
+# Warmup Iteration   2: 31,405 ms/op
+# Warmup Iteration   3: 29,733 ms/op
+# Warmup Iteration   4: 28,112 ms/op
+# Warmup Iteration   5: 27,650 ms/op
+Iteration   1: 29,782 ms/op
+                 gc.alloc.rate:      819,839 MB/sec
+                 gc.alloc.rate.norm: 25603855,882 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   2: 27,219 ms/op
+                 gc.alloc.rate:      896,890 MB/sec
+                 gc.alloc.rate.norm: 25599208,973 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   3: 27,905 ms/op
+                 gc.alloc.rate:      874,863 MB/sec
+                 gc.alloc.rate.norm: 25600136,000 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   4: 29,193 ms/op
+                 gc.alloc.rate:      836,230 MB/sec
+                 gc.alloc.rate.norm: 25599561,507 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   5: 32,811 ms/op
+                 gc.alloc.rate:      744,027 MB/sec
+                 gc.alloc.rate.norm: 25599651,355 B/op
+                 gc.count:           13,000 counts
+                 gc.time:            21,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate":
+  29,382 ±(99.9%) 8,351 ms/op [Average]
+  (min, avg, max) = (27,219, 29,382, 32,811), stdev = 2,169
+  CI (99.9%): [21,031, 37,733] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate":
+  834,370 ±(99.9%) 227,195 MB/sec [Average]
+  (min, avg, max) = (744,027, 834,370, 896,890), stdev = 59,002
+  CI (99.9%): [607,175, 1061,565] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate.norm":
+  25600482,743 ±(99.9%) 7371,915 B/op [Average]
+  (min, avg, max) = (25599208,973, 25600482,743, 25603855,882), stdev = 1914,463
+  CI (99.9%): [25593110,829, 25607854,658] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.count":
+  24,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (2,000, 4,800, 13,000), stdev = 4,604
+  CI (99.9%): [24,000, 24,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.time":
+  32,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (2,000, 6,400, 21,000), stdev = 8,204
+  CI (99.9%): [32,000, 32,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate
+# Parameters: (attachmentKb = 2048, lines = 1000)
+
+# Run progress: 41,67% complete, ETA 00:02:32
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 155,064 ms/op
+# Warmup Iteration   2: 147,752 ms/op
+# Warmup Iteration   3: 146,877 ms/op
+# Warmup Iteration   4: 143,319 ms/op
+# Warmup Iteration   5: 147,919 ms/op
+Iteration   1: 142,607 ms/op
+                 gc.alloc.rate:      1416,865 MB/sec
+                 gc.alloc.rate.norm: 211877273,067 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   2: 146,234 ms/op
+                 gc.alloc.rate:      1381,652 MB/sec
+                 gc.alloc.rate.norm: 211868041,714 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   3: 143,089 ms/op
+                 gc.alloc.rate:      1411,969 MB/sec
+                 gc.alloc.rate.norm: 211861611,429 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   4: 144,163 ms/op
+                 gc.alloc.rate:      1401,783 MB/sec
+                 gc.alloc.rate.norm: 211910997,143 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   5: 141,438 ms/op
+                 gc.alloc.rate:      1428,426 MB/sec
+                 gc.alloc.rate.norm: 211859070,400 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            6,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate":
+  143,506 ±(99.9%) 6,977 ms/op [Average]
+  (min, avg, max) = (141,438, 143,506, 146,234), stdev = 1,812
+  CI (99.9%): [136,529, 150,483] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate":
+  1408,139 ±(99.9%) 67,917 MB/sec [Average]
+  (min, avg, max) = (1381,652, 1408,139, 1428,426), stdev = 17,638
+  CI (99.9%): [1340,222, 1476,056] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.alloc.rate.norm":
+  211875398,750 ±(99.9%) 81265,691 B/op [Average]
+  (min, avg, max) = (211859070,400, 211875398,750, 211910997,143), stdev = 21104,442
+  CI (99.9%): [211794133,060, 211956664,441] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.count":
+  23,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,600, 5,000), stdev = 0,548
+  CI (99.9%): [23,000, 23,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validate:gc.time":
+  30,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (5,000, 6,000, 7,000), stdev = 1,000
+  CI (99.9%): [30,000, 30,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck
+# Parameters: (attachmentKb = 0, lines = 1)
+
+# Run progress: 50,00% complete, ETA 00:02:11
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 4,838 ms/op
+# Warmup Iteration   2: 2,858 ms/op
+# Warmup Iteration   3: 2,560 ms/op
+# Warmup Iteration   4: 2,473 ms/op
+# Warmup Iteration   5: 2,513 ms/op
+Iteration   1: 2,521 ms/op
+                 gc.alloc.rate:      1890,736 MB/sec
+                 gc.alloc.rate.norm: 4997811,164 B/op
+                 gc.count:           12,000 counts
+                 gc.time:            42,000 ms
+
+Iteration   2: 2,378 ms/op
+                 gc.alloc.rate:      2003,591 MB/sec
+                 gc.alloc.rate.norm: 4997324,428 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            15,000 ms
+
+Iteration   3: 2,373 ms/op
+                 gc.alloc.rate:      2008,035 MB/sec
+                 gc.alloc.rate.norm: 4996368,389 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            17,000 ms
+
+Iteration   4: 2,332 ms/op
+                 gc.alloc.rate:      2042,935 MB/sec
+                 gc.alloc.rate.norm: 4995494,177 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            19,000 ms
+
+Iteration   5: 2,333 ms/op
+                 gc.alloc.rate:      2041,286 MB/sec
+                 gc.alloc.rate.norm: 4994454,424 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            18,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck":
+  2,387 ±(99.9%) 0,299 ms/op [Average]
+  (min, avg, max) = (2,332, 2,387, 2,521), stdev = 0,078
+  CI (99.9%): [2,089, 2,686] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate":
+  1997,317 ±(99.9%) 239,918 MB/sec [Average]
+  (min, avg, max) = (1890,736, 1997,317, 2042,935), stdev = 62,306
+  CI (99.9%): [1757,398, 2237,235] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm":
+  4996290,516 ±(99.9%) 5234,892 B/op [Average]
+  (min, avg, max) = (4994454,424, 4996290,516, 4997811,164), stdev = 1359,485
+  CI (99.9%): [4991055,624, 5001525,408] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count":
+  35,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (5,000, 7,000, 12,000), stdev = 2,828
+  CI (99.9%): [35,000, 35,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time":
+  111,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (15,000, 22,200, 42,000), stdev = 11,167
+  CI (99.9%): [111,000, 111,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck
+# Parameters: (attachmentKb = 0, lines = 100)
+
+# Run progress: 58,33% complete, ETA 00:01:48
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 44,101 ms/op
+# Warmup Iteration   2: 35,738 ms/op
+# Warmup Iteration   3: 35,323 ms/op
+# Warmup Iteration   4: 35,505 ms/op
+# Warmup Iteration   5: 33,944 ms/op
+Iteration   1: 33,911 ms/op
+                 gc.alloc.rate:      847,270 MB/sec
+                 gc.alloc.rate.norm: 30128655,333 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   2: 34,754 ms/op
+                 gc.alloc.rate:      826,532 MB/sec
+                 gc.alloc.rate.norm: 30122198,897 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            12,000 ms
+
+Iteration   3: 33,574 ms/op
+                 gc.alloc.rate:      855,484 MB/sec
+                 gc.alloc.rate.norm: 30118792,800 B/op
+                 gc.count:           16,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   4: 33,542 ms/op
+                 gc.alloc.rate:      856,271 MB/sec
+                 gc.alloc.rate.norm: 30117436,267 B/op
+                 gc.count:           15,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   5: 33,427 ms/op
+                 gc.alloc.rate:      859,165 MB/sec
+                 gc.alloc.rate.norm: 30115967,733 B/op
+                 gc.count:           15,000 counts
+                 gc.time:            5,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck":
+  33,841 ±(99.9%) 2,083 ms/op [Average]
+  (min, avg, max) = (33,427, 33,841, 34,754), stdev = 0,541
+  CI (99.9%): [31,758, 35,925] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate":
+  848,944 ±(99.9%) 51,158 MB/sec [Average]
+  (min, avg, max) = (826,532, 848,944, 859,165), stdev = 13,285
+  CI (99.9%): [797,787, 900,102] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm":
+  30120610,206 ±(99.9%) 19461,703 B/op [Average]
+  (min, avg, max) = (30115967,733, 30120610,206, 30128655,333), stdev = 5054,142
+  CI (99.9%): [30101148,503, 30140071,909] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count":
+  56,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (2,000, 11,200, 16,000), stdev = 6,058
+  CI (99.9%): [56,000, 56,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time":
+  34,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (2,000, 6,800, 12,000), stdev = 3,701
+  CI (99.9%): [34,000, 34,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck
+# Parameters: (attachmentKb = 0, lines = 1000)
+
+# Run progress: 66,67% complete, ETA 00:01:27
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 204,612 ms/op
+# Warmup Iteration   2: 184,972 ms/op
+# Warmup Iteration   3: 182,109 ms/op
+# Warmup Iteration   4: 178,627 ms/op
+# Warmup Iteration   5: 181,033 ms/op
+Iteration   1: 180,753 ms/op
+                 gc.alloc.rate:      1325,647 MB/sec
+                 gc.alloc.rate.norm: 251264910,000 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   2: 177,163 ms/op
+                 gc.alloc.rate:      1352,447 MB/sec
+                 gc.alloc.rate.norm: 251255632,000 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   3: 179,137 ms/op
+                 gc.alloc.rate:      1337,511 MB/sec
+                 gc.alloc.rate.norm: 251252252,667 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   4: 177,715 ms/op
+                 gc.alloc.rate:      1348,176 MB/sec
+                 gc.alloc.rate.norm: 251241327,333 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   5: 181,629 ms/op
+                 gc.alloc.rate:      1318,994 MB/sec
+                 gc.alloc.rate.norm: 251218888,667 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            7,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck":
+  179,280 ±(99.9%) 7,366 ms/op [Average]
+  (min, avg, max) = (177,163, 179,280, 181,629), stdev = 1,913
+  CI (99.9%): [171,914, 186,645] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate":
+  1336,555 ±(99.9%) 54,995 MB/sec [Average]
+  (min, avg, max) = (1318,994, 1336,555, 1352,447), stdev = 14,282
+  CI (99.9%): [1281,560, 1391,550] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm":
+  251246602,133 ±(99.9%) 67920,620 B/op [Average]
+  (min, avg, max) = (251218888,667, 251246602,133, 251264910,000), stdev = 17638,769
+  CI (99.9%): [251178681,513, 251314522,754] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count":
+  23,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,600, 5,000), stdev = 0,548
+  CI (99.9%): [23,000, 23,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time":
+  29,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (5,000, 5,800, 7,000), stdev = 0,837
+  CI (99.9%): [29,000, 29,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck
+# Parameters: (attachmentKb = 2048, lines = 1)
+
+# Run progress: 75,00% complete, ETA 00:01:05
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 21,934 ms/op
+# Warmup Iteration   2: 17,959 ms/op
+# Warmup Iteration   3: 18,108 ms/op
+# Warmup Iteration   4: 17,955 ms/op
+# Warmup Iteration   5: 15,848 ms/op
+Iteration   1: 15,895 ms/op
+                 gc.alloc.rate:      309,256 MB/sec
+                 gc.alloc.rate.norm: 5154725,016 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   2: 16,531 ms/op
+                 gc.alloc.rate:      297,130 MB/sec
+                 gc.alloc.rate.norm: 5150748,656 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   3: 18,045 ms/op
+                 gc.alloc.rate:      271,884 MB/sec
+                 gc.alloc.rate.norm: 5144685,261 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   4: 19,690 ms/op
+                 gc.alloc.rate:      249,126 MB/sec
+                 gc.alloc.rate.norm: 5143868,000 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   5: 17,782 ms/op
+                 gc.alloc.rate:      275,837 MB/sec
+                 gc.alloc.rate.norm: 5143382,230 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            3,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck":
+  17,589 ±(99.9%) 5,661 ms/op [Average]
+  (min, avg, max) = (15,895, 17,589, 19,690), stdev = 1,470
+  CI (99.9%): [11,927, 23,250] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate":
+  280,647 ±(99.9%) 89,970 MB/sec [Average]
+  (min, avg, max) = (249,126, 280,647, 309,256), stdev = 23,365
+  CI (99.9%): [190,677, 370,617] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm":
+  5147481,833 ±(99.9%) 19332,301 B/op [Average]
+  (min, avg, max) = (5143382,230, 5147481,833, 5154725,016), stdev = 5020,537
+  CI (99.9%): [5128149,531, 5166814,134] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count":
+  25,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 5,000, 6,000), stdev = 0,707
+  CI (99.9%): [25,000, 25,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time":
+  21,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (2,000, 4,200, 6,000), stdev = 1,789
+  CI (99.9%): [21,000, 21,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck
+# Parameters: (attachmentKb = 2048, lines = 100)
+
+# Run progress: 83,33% complete, ETA 00:00:43
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 38,599 ms/op
+# Warmup Iteration   2: 32,325 ms/op
+# Warmup Iteration   3: 31,786 ms/op
+# Warmup Iteration   4: 31,397 ms/op
+# Warmup Iteration   5: 31,807 ms/op
+Iteration   1: 32,069 ms/op
+                 gc.alloc.rate:      898,922 MB/sec
+                 gc.alloc.rate.norm: 30228912,762 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            9,000 ms
+
+Iteration   2: 30,648 ms/op
+                 gc.alloc.rate:      940,394 MB/sec
+                 gc.alloc.rate.norm: 30222481,333 B/op
+                 gc.count:           17,000 counts
+                 gc.time:            13,000 ms
+
+Iteration   3: 30,763 ms/op
+                 gc.alloc.rate:      936,793 MB/sec
+                 gc.alloc.rate.norm: 30219761,818 B/op
+                 gc.count:           17,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   4: 30,199 ms/op
+                 gc.alloc.rate:      954,278 MB/sec
+                 gc.alloc.rate.norm: 30219311,881 B/op
+                 gc.count:           17,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   5: 29,714 ms/op
+                 gc.alloc.rate:      969,801 MB/sec
+                 gc.alloc.rate.norm: 30218610,353 B/op
+                 gc.count:           18,000 counts
+                 gc.time:            7,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck":
+  30,679 ±(99.9%) 3,390 ms/op [Average]
+  (min, avg, max) = (29,714, 30,679, 32,069), stdev = 0,880
+  CI (99.9%): [27,289, 34,068] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate":
+  940,038 ±(99.9%) 101,692 MB/sec [Average]
+  (min, avg, max) = (898,922, 940,038, 969,801), stdev = 26,409
+  CI (99.9%): [838,346, 1041,730] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm":
+  30221815,629 ±(99.9%) 16288,400 B/op [Average]
+  (min, avg, max) = (30218610,353, 30221815,629, 30228912,762), stdev = 4230,046
+  CI (99.9%): [30205527,230, 30238104,029] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count":
+  75,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (6,000, 15,000, 18,000), stdev = 5,050
+  CI (99.9%): [75,000, 75,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time":
+  43,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (7,000, 8,600, 13,000), stdev = 2,608
+  CI (99.9%): [43,000, 43,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 5 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck
+# Parameters: (attachmentKb = 2048, lines = 1000)
+
+# Run progress: 91,67% complete, ETA 00:00:21
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 169,807 ms/op
+# Warmup Iteration   2: 154,012 ms/op
+# Warmup Iteration   3: 150,990 ms/op
+# Warmup Iteration   4: 149,401 ms/op
+# Warmup Iteration   5: 149,396 ms/op
+Iteration   1: 149,438 ms/op
+                 gc.alloc.rate:      1605,680 MB/sec
+                 gc.alloc.rate.norm: 251616773,714 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   2: 149,430 ms/op
+                 gc.alloc.rate:      1605,717 MB/sec
+                 gc.alloc.rate.norm: 251611892,000 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   3: 147,943 ms/op
+                 gc.alloc.rate:      1621,770 MB/sec
+                 gc.alloc.rate.norm: 251601041,143 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   4: 150,176 ms/op
+                 gc.alloc.rate:      1597,505 MB/sec
+                 gc.alloc.rate.norm: 251569110,286 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   5: 150,140 ms/op
+                 gc.alloc.rate:      1598,114 MB/sec
+                 gc.alloc.rate.norm: 251613580,000 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            9,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck":
+  149,425 ±(99.9%) 3,482 ms/op [Average]
+  (min, avg, max) = (147,943, 149,425, 150,176), stdev = 0,904
+  CI (99.9%): [145,943, 152,908] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate":
+  1605,757 ±(99.9%) 37,676 MB/sec [Average]
+  (min, avg, max) = (1597,505, 1605,757, 1621,770), stdev = 9,784
+  CI (99.9%): [1568,081, 1643,433] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm":
+  251602479,429 ±(99.9%) 75351,557 B/op [Average]
+  (min, avg, max) = (251569110,286, 251602479,429, 251616773,714), stdev = 19568,560
+  CI (99.9%): [251527127,872, 251677830,985] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count":
+  27,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (5,000, 5,400, 6,000), stdev = 0,548
+  CI (99.9%): [27,000, 27,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time":
+  36,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 7,200, 9,000), stdev = 1,304
+  CI (99.9%): [36,000, 36,000] (assumes normal distribution)
+
+
+# Run complete. Total time: 00:04:23
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                                                             (attachmentKb)  (lines)  Mode  Cnt          Score       Error   Units
+FacturXPdfaBenchmark.validate                                                      0        1  avgt    5          2,060 ±     0,228   ms/op
+FacturXPdfaBenchmark.validate:gc.alloc.rate                                        0        1  avgt    5       2022,367 ±   223,597  MB/sec
+FacturXPdfaBenchmark.validate:gc.alloc.rate.norm                                   0        1  avgt    5    4365528,629 ±  3959,111    B/op
+FacturXPdfaBenchmark.validate:gc.count                                             0        1  avgt    5         32,000              counts
+FacturXPdfaBenchmark.validate:gc.time                                              0        1  avgt    5        143,000                  ms
+FacturXPdfaBenchmark.validate                                                      0      100  avgt    5         30,940 ±     1,590   ms/op
+FacturXPdfaBenchmark.validate:gc.alloc.rate                                        0      100  avgt    5        786,234 ±    40,339  MB/sec
+FacturXPdfaBenchmark.validate:gc.alloc.rate.norm                                   0      100  avgt    5   25505701,286 ± 15980,895    B/op
+FacturXPdfaBenchmark.validate:gc.count                                             0      100  avgt    5         13,000              counts
+FacturXPdfaBenchmark.validate:gc.time                                              0      100  avgt    5         14,000                  ms
+FacturXPdfaBenchmark.validate                                                      0     1000  avgt    5        168,687 ±     8,510   ms/op
+FacturXPdfaBenchmark.validate:gc.alloc.rate                                        0     1000  avgt    5       1197,102 ±    60,497  MB/sec
+FacturXPdfaBenchmark.validate:gc.alloc.rate.norm                                   0     1000  avgt    5  211727087,713 ± 43137,252    B/op
+FacturXPdfaBenchmark.validate:gc.count                                             0     1000  avgt    5         19,000              counts
+FacturXPdfaBenchmark.validate:gc.time                                              0     1000  avgt    5         25,000                  ms
+FacturXPdfaBenchmark.validate                                                   2048        1  avgt    5         15,937 ±     4,523   ms/op
+FacturXPdfaBenchmark.validate:gc.alloc.rate                                     2048        1  avgt    5        270,937 ±    74,305  MB/sec
+FacturXPdfaBenchmark.validate:gc.alloc.rate.norm                                2048        1  avgt    5    4510431,348 ±  8573,436    B/op
+FacturXPdfaBenchmark.validate:gc.count                                          2048        1  avgt    5         34,000              counts
+FacturXPdfaBenchmark.validate:gc.time                                           2048        1  avgt    5         18,000                  ms
+FacturXPdfaBenchmark.validate                                                   2048      100  avgt    5         29,382 ±     8,351   ms/op
+FacturXPdfaBenchmark.validate:gc.alloc.rate                                     2048      100  avgt    5        834,370 ±   227,195  MB/sec
+FacturXPdfaBenchmark.validate:gc.alloc.rate.norm                                2048      100  avgt    5   25600482,743 ±  7371,915    B/op
+FacturXPdfaBenchmark.validate:gc.count                                          2048      100  avgt    5         24,000              counts
+FacturXPdfaBenchmark.validate:gc.time                                           2048      100  avgt    5         32,000                  ms
+FacturXPdfaBenchmark.validate                                                   2048     1000  avgt    5        143,506 ±     6,977   ms/op
+FacturXPdfaBenchmark.validate:gc.alloc.rate                                     2048     1000  avgt    5       1408,139 ±    67,917  MB/sec
+FacturXPdfaBenchmark.validate:gc.alloc.rate.norm                                2048     1000  avgt    5  211875398,750 ± 81265,691    B/op
+FacturXPdfaBenchmark.validate:gc.count                                          2048     1000  avgt    5         23,000              counts
+FacturXPdfaBenchmark.validate:gc.time                                           2048     1000  avgt    5         30,000                  ms
+FacturXPdfaBenchmark.validateWithCalculationCheck                                  0        1  avgt    5          2,387 ±     0,299   ms/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate                    0        1  avgt    5       1997,317 ±   239,918  MB/sec
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm               0        1  avgt    5    4996290,516 ±  5234,892    B/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count                         0        1  avgt    5         35,000              counts
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time                          0        1  avgt    5        111,000                  ms
+FacturXPdfaBenchmark.validateWithCalculationCheck                                  0      100  avgt    5         33,841 ±     2,083   ms/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate                    0      100  avgt    5        848,944 ±    51,158  MB/sec
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm               0      100  avgt    5   30120610,206 ± 19461,703    B/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count                         0      100  avgt    5         56,000              counts
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time                          0      100  avgt    5         34,000                  ms
+FacturXPdfaBenchmark.validateWithCalculationCheck                                  0     1000  avgt    5        179,280 ±     7,366   ms/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate                    0     1000  avgt    5       1336,555 ±    54,995  MB/sec
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm               0     1000  avgt    5  251246602,133 ± 67920,620    B/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count                         0     1000  avgt    5         23,000              counts
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time                          0     1000  avgt    5         29,000                  ms
+FacturXPdfaBenchmark.validateWithCalculationCheck                               2048        1  avgt    5         17,589 ±     5,661   ms/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate                 2048        1  avgt    5        280,647 ±    89,970  MB/sec
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm            2048        1  avgt    5    5147481,833 ± 19332,301    B/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count                      2048        1  avgt    5         25,000              counts
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time                       2048        1  avgt    5         21,000                  ms
+FacturXPdfaBenchmark.validateWithCalculationCheck                               2048      100  avgt    5         30,679 ±     3,390   ms/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate                 2048      100  avgt    5        940,038 ±   101,692  MB/sec
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm            2048      100  avgt    5   30221815,629 ± 16288,400    B/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count                      2048      100  avgt    5         75,000              counts
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time                       2048      100  avgt    5         43,000                  ms
+FacturXPdfaBenchmark.validateWithCalculationCheck                               2048     1000  avgt    5        149,425 ±     3,482   ms/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate                 2048     1000  avgt    5       1605,757 ±    37,676  MB/sec
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.alloc.rate.norm            2048     1000  avgt    5  251602479,429 ± 75351,557    B/op
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.count                      2048     1000  avgt    5         27,000              counts
+FacturXPdfaBenchmark.validateWithCalculationCheck:gc.time                       2048     1000  avgt    5         36,000                  ms
+
+Benchmark result is saved to /Users/hoss/Development/open-source/nalukit/paniolo/paniolo-parent/paniolo-benchmark/results/2026-12-06-c29049c-pdfa/results.json

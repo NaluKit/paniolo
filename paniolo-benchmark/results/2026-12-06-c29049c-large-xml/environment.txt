@@ -1,0 +1,18 @@
+label: large-xml
+date: 2026-12-06T12:11:37Z
+commit: c29049cd2797fc08dde4cd2f2e490b2b831081c5
+commit subject: Merge pull request #51 from NaluKit/snapshot
+working tree: clean
+class path: /Users/hoss/Development/open-source/nalukit/paniolo/paniolo-parent/paniolo-benchmark/target/benchmarks.jar
+arguments: LargeXmlBenchmark
+
+java:
+  Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+  openjdk version "21.0.12.1" 2026-08-18 LTS
+  OpenJDK Runtime Environment Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS)
+  OpenJDK 64-Bit Server VM Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS, mixed mode, sharing)
+
+os: Darwin 27.2.0 arm64
+cpu: Apple M4 Max
+cores: 16
+memory: 128 GB

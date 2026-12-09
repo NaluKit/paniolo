@@ -979,10 +979,30 @@ abstract class DocumentRenderer {
                    sender.legalRegistrationId()));
       add(third,
           sender.additionalLegalInformation());
+      add(third,
+          representatives(sender));
     }
     return List.of(first,
                    second,
                    third);
+  }
+
+  /**
+   * The footer line of the representatives, e.g. "Managing director: Erika Muster"; the label of the
+   * party wins over the language default, and without representatives there is no line.
+   */
+  private String representatives(Party sender) {
+    List<String> names = sender.representatives();
+    if (names.isEmpty()) {
+      return null;
+    }
+    String label = sender.representativesLabel() != null ?
+                   sender.representativesLabel() :
+                   t.label(names.size() == 1 ?
+                           "seller.representative" :
+                           "seller.representatives");
+    return label + ": " + String.join(", ",
+                                      names);
   }
 
   // -- helpers ------------------------------------------------------------------------------------

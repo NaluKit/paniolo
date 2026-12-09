@@ -1,0 +1,2969 @@
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes
+# Parameters: (lines = 100, syntax = UBL)
+
+# Run progress: 0,00% complete, ETA 00:09:36
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 1,007 ms/op
+# Warmup Iteration   2: 0,937 ms/op
+# Warmup Iteration   3: 0,957 ms/op
+Iteration   1: 0,892 ms/op
+                 gc.alloc.rate:      2680,159 MB/sec
+                 gc.alloc.rate.norm: 2508324,657 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   2: 0,924 ms/op
+                 gc.alloc.rate:      2588,566 MB/sec
+                 gc.alloc.rate.norm: 2508283,199 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   3: 0,894 ms/op
+                 gc.alloc.rate:      2676,370 MB/sec
+                 gc.alloc.rate.norm: 2508283,097 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   4: 0,904 ms/op
+                 gc.alloc.rate:      2646,601 MB/sec
+                 gc.alloc.rate.norm: 2508283,134 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   5: 0,885 ms/op
+                 gc.alloc.rate:      2701,935 MB/sec
+                 gc.alloc.rate.norm: 2508283,070 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes":
+  0,900 ±(99.9%) 0,058 ms/op [Average]
+  (min, avg, max) = (0,885, 0,900, 0,924), stdev = 0,015
+  CI (99.9%): [0,842, 0,958] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate":
+  2658,726 ±(99.9%) 169,024 MB/sec [Average]
+  (min, avg, max) = (2588,566, 2658,726, 2701,935), stdev = 43,895
+  CI (99.9%): [2489,702, 2827,751] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate.norm":
+  2508291,431 ±(99.9%) 71,521 B/op [Average]
+  (min, avg, max) = (2508283,070, 2508291,431, 2508324,657), stdev = 18,574
+  CI (99.9%): [2508219,910, 2508362,952] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.count":
+  41,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (8,000, 8,200, 9,000), stdev = 0,447
+  CI (99.9%): [41,000, 41,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.time":
+  20,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (4,000, 4,000, 4,000), stdev = 0,001
+  CI (99.9%): [20,000, 20,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes
+# Parameters: (lines = 100, syntax = CII)
+
+# Run progress: 2,78% complete, ETA 00:10:03
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 1,657 ms/op
+# Warmup Iteration   2: 1,447 ms/op
+# Warmup Iteration   3: 1,434 ms/op
+Iteration   1: 1,425 ms/op
+                 gc.alloc.rate:      2661,656 MB/sec
+                 gc.alloc.rate.norm: 3977639,659 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   2: 1,425 ms/op
+                 gc.alloc.rate:      2662,683 MB/sec
+                 gc.alloc.rate.norm: 3977481,751 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   3: 1,418 ms/op
+                 gc.alloc.rate:      2675,515 MB/sec
+                 gc.alloc.rate.norm: 3977381,009 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   4: 1,403 ms/op
+                 gc.alloc.rate:      2703,876 MB/sec
+                 gc.alloc.rate.norm: 3977347,497 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   5: 1,396 ms/op
+                 gc.alloc.rate:      2717,360 MB/sec
+                 gc.alloc.rate.norm: 3977340,836 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            5,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes":
+  1,413 ±(99.9%) 0,051 ms/op [Average]
+  (min, avg, max) = (1,396, 1,413, 1,425), stdev = 0,013
+  CI (99.9%): [1,362, 1,464] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate":
+  2684,218 ±(99.9%) 96,906 MB/sec [Average]
+  (min, avg, max) = (2661,656, 2684,218, 2717,360), stdev = 25,166
+  CI (99.9%): [2587,312, 2781,124] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate.norm":
+  3977438,150 ±(99.9%) 485,013 B/op [Average]
+  (min, avg, max) = (3977340,836, 3977438,150, 3977639,659), stdev = 125,956
+  CI (99.9%): [3976953,137, 3977923,164] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.count":
+  42,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (8,000, 8,400, 9,000), stdev = 0,548
+  CI (99.9%): [42,000, 42,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.time":
+  22,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (4,000, 4,400, 5,000), stdev = 0,548
+  CI (99.9%): [22,000, 22,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes
+# Parameters: (lines = 1000, syntax = UBL)
+
+# Run progress: 5,56% complete, ETA 00:09:45
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 8,818 ms/op
+# Warmup Iteration   2: 8,042 ms/op
+# Warmup Iteration   3: 7,994 ms/op
+Iteration   1: 8,034 ms/op
+                 gc.alloc.rate:      2680,621 MB/sec
+                 gc.alloc.rate.norm: 22583147,456 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   2: 8,009 ms/op
+                 gc.alloc.rate:      2689,067 MB/sec
+                 gc.alloc.rate.norm: 22583017,344 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   3: 7,983 ms/op
+                 gc.alloc.rate:      2697,566 MB/sec
+                 gc.alloc.rate.norm: 22582845,004 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   4: 7,982 ms/op
+                 gc.alloc.rate:      2697,796 MB/sec
+                 gc.alloc.rate.norm: 22582606,889 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   5: 8,005 ms/op
+                 gc.alloc.rate:      2690,116 MB/sec
+                 gc.alloc.rate.norm: 22582039,490 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            6,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes":
+  8,002 ±(99.9%) 0,083 ms/op [Average]
+  (min, avg, max) = (7,982, 8,002, 8,034), stdev = 0,022
+  CI (99.9%): [7,919, 8,085] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate":
+  2691,033 ±(99.9%) 27,333 MB/sec [Average]
+  (min, avg, max) = (2680,621, 2691,033, 2697,796), stdev = 7,098
+  CI (99.9%): [2663,700, 2718,366] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate.norm":
+  22582731,237 ±(99.9%) 1680,680 B/op [Average]
+  (min, avg, max) = (22582039,490, 22582731,237, 22583147,456), stdev = 436,467
+  CI (99.9%): [22581050,557, 22584411,917] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.count":
+  41,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (8,000, 8,200, 9,000), stdev = 0,447
+  CI (99.9%): [41,000, 41,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.time":
+  32,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 6,400, 8,000), stdev = 0,894
+  CI (99.9%): [32,000, 32,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes
+# Parameters: (lines = 1000, syntax = CII)
+
+# Run progress: 8,33% complete, ETA 00:09:34
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 13,323 ms/op
+# Warmup Iteration   2: 12,561 ms/op
+# Warmup Iteration   3: 12,235 ms/op
+Iteration   1: 12,142 ms/op
+                 gc.alloc.rate:      2928,693 MB/sec
+                 gc.alloc.rate.norm: 37292001,831 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   2: 12,220 ms/op
+                 gc.alloc.rate:      2910,115 MB/sec
+                 gc.alloc.rate.norm: 37291891,707 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   3: 12,146 ms/op
+                 gc.alloc.rate:      2927,960 MB/sec
+                 gc.alloc.rate.norm: 37291583,711 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   4: 12,333 ms/op
+                 gc.alloc.rate:      2883,505 MB/sec
+                 gc.alloc.rate.norm: 37291538,110 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            11,000 ms
+
+Iteration   5: 12,217 ms/op
+                 gc.alloc.rate:      2910,765 MB/sec
+                 gc.alloc.rate.norm: 37291442,341 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            6,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes":
+  12,212 ±(99.9%) 0,298 ms/op [Average]
+  (min, avg, max) = (12,142, 12,212, 12,333), stdev = 0,077
+  CI (99.9%): [11,914, 12,509] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate":
+  2912,208 ±(99.9%) 70,747 MB/sec [Average]
+  (min, avg, max) = (2883,505, 2912,208, 2928,693), stdev = 18,373
+  CI (99.9%): [2841,461, 2982,954] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate.norm":
+  37291691,540 ±(99.9%) 930,581 B/op [Average]
+  (min, avg, max) = (37291442,341, 37291691,540, 37292001,831), stdev = 241,669
+  CI (99.9%): [37290760,960, 37292622,121] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.count":
+  37,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (7,000, 7,400, 8,000), stdev = 0,548
+  CI (99.9%): [37,000, 37,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.time":
+  38,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 7,600, 11,000), stdev = 2,074
+  CI (99.9%): [38,000, 38,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes
+# Parameters: (lines = 5000, syntax = UBL)
+
+# Run progress: 11,11% complete, ETA 00:09:20
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 41,503 ms/op
+# Warmup Iteration   2: 40,494 ms/op
+# Warmup Iteration   3: 40,689 ms/op
+Iteration   1: 40,092 ms/op
+                 gc.alloc.rate:      2660,670 MB/sec
+                 gc.alloc.rate.norm: 111858597,804 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            12,000 ms
+
+Iteration   2: 40,218 ms/op
+                 gc.alloc.rate:      2652,283 MB/sec
+                 gc.alloc.rate.norm: 111858197,120 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            12,000 ms
+
+Iteration   3: 39,914 ms/op
+                 gc.alloc.rate:      2672,515 MB/sec
+                 gc.alloc.rate.norm: 111858150,745 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   4: 39,785 ms/op
+                 gc.alloc.rate:      2681,209 MB/sec
+                 gc.alloc.rate.norm: 111858073,569 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   5: 39,560 ms/op
+                 gc.alloc.rate:      2696,382 MB/sec
+                 gc.alloc.rate.norm: 111857750,902 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            8,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes":
+  39,914 ±(99.9%) 0,993 ms/op [Average]
+  (min, avg, max) = (39,560, 39,914, 40,218), stdev = 0,258
+  CI (99.9%): [38,920, 40,907] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate":
+  2672,612 ±(99.9%) 66,550 MB/sec [Average]
+  (min, avg, max) = (2652,283, 2672,612, 2696,382), stdev = 17,283
+  CI (99.9%): [2606,061, 2739,162] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate.norm":
+  111858154,028 ±(99.9%) 1167,623 B/op [Average]
+  (min, avg, max) = (111857750,902, 111858154,028, 111858597,804), stdev = 303,228
+  CI (99.9%): [111856986,405, 111859321,651] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.count":
+  42,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (8,000, 8,400, 9,000), stdev = 0,548
+  CI (99.9%): [42,000, 42,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.time":
+  48,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (8,000, 9,600, 12,000), stdev = 2,191
+  CI (99.9%): [48,000, 48,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes
+# Parameters: (lines = 5000, syntax = CII)
+
+# Run progress: 13,89% complete, ETA 00:09:20
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 66,821 ms/op
+# Warmup Iteration   2: 64,135 ms/op
+# Warmup Iteration   3: 64,722 ms/op
+Iteration   1: 64,414 ms/op
+                 gc.alloc.rate:      2727,766 MB/sec
+                 gc.alloc.rate.norm: 184306594,000 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   2: 64,170 ms/op
+                 gc.alloc.rate:      2738,875 MB/sec
+                 gc.alloc.rate.norm: 184305905,000 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   3: 65,714 ms/op
+                 gc.alloc.rate:      2674,559 MB/sec
+                 gc.alloc.rate.norm: 184303292,387 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   4: 62,653 ms/op
+                 gc.alloc.rate:      2805,237 MB/sec
+                 gc.alloc.rate.norm: 184303087,250 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            10,000 ms
+
+Iteration   5: 62,919 ms/op
+                 gc.alloc.rate:      2793,347 MB/sec
+                 gc.alloc.rate.norm: 184303102,000 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            7,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes":
+  63,974 ±(99.9%) 4,763 ms/op [Average]
+  (min, avg, max) = (62,653, 63,974, 65,714), stdev = 1,237
+  CI (99.9%): [59,211, 68,737] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate":
+  2747,957 ±(99.9%) 203,928 MB/sec [Average]
+  (min, avg, max) = (2674,559, 2747,957, 2805,237), stdev = 52,959
+  CI (99.9%): [2544,029, 2951,885] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.alloc.rate.norm":
+  184304396,127 ±(99.9%) 6589,415 B/op [Average]
+  (min, avg, max) = (184303087,250, 184304396,127, 184306594,000), stdev = 1711,250
+  CI (99.9%): [184297806,712, 184310985,543] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.count":
+  23,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,600, 5,000), stdev = 0,548
+  CI (99.9%): [23,000, 23,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.importBytes:gc.time":
+  41,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (7,000, 8,200, 10,000), stdev = 1,095
+  CI (99.9%): [41,000, 41,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes
+# Parameters: (lines = 100, syntax = UBL)
+
+# Run progress: 16,67% complete, ETA 00:09:21
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 1,018 ms/op
+# Warmup Iteration   2: 0,918 ms/op
+# Warmup Iteration   3: 0,911 ms/op
+Iteration   1: 0,932 ms/op
+                 gc.alloc.rate:      2467,693 MB/sec
+                 gc.alloc.rate.norm: 2412142,538 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   2: 0,909 ms/op
+                 gc.alloc.rate:      2530,716 MB/sec
+                 gc.alloc.rate.norm: 2412091,151 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   3: 0,907 ms/op
+                 gc.alloc.rate:      2537,358 MB/sec
+                 gc.alloc.rate.norm: 2412091,139 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   4: 0,909 ms/op
+                 gc.alloc.rate:      2530,750 MB/sec
+                 gc.alloc.rate.norm: 2412091,148 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   5: 0,908 ms/op
+                 gc.alloc.rate:      2532,594 MB/sec
+                 gc.alloc.rate.norm: 2412091,145 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes":
+  0,913 ±(99.9%) 0,041 ms/op [Average]
+  (min, avg, max) = (0,907, 0,913, 0,932), stdev = 0,011
+  CI (99.9%): [0,871, 0,954] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate":
+  2519,822 ±(99.9%) 112,695 MB/sec [Average]
+  (min, avg, max) = (2467,693, 2519,822, 2537,358), stdev = 29,267
+  CI (99.9%): [2407,127, 2632,518] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate.norm":
+  2412101,424 ±(99.9%) 88,500 B/op [Average]
+  (min, avg, max) = (2412091,139, 2412101,424, 2412142,538), stdev = 22,983
+  CI (99.9%): [2412012,924, 2412189,924] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.count":
+  38,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (7,000, 7,600, 8,000), stdev = 0,548
+  CI (99.9%): [38,000, 38,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.time":
+  19,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (3,000, 3,800, 4,000), stdev = 0,447
+  CI (99.9%): [19,000, 19,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes
+# Parameters: (lines = 100, syntax = CII)
+
+# Run progress: 19,44% complete, ETA 00:08:56
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 1,608 ms/op
+# Warmup Iteration   2: 1,430 ms/op
+# Warmup Iteration   3: 1,425 ms/op
+Iteration   1: 1,445 ms/op
+                 gc.alloc.rate:      2499,118 MB/sec
+                 gc.alloc.rate.norm: 3785803,372 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   2: 1,594 ms/op
+                 gc.alloc.rate:      2264,453 MB/sec
+                 gc.alloc.rate.norm: 3785660,242 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   3: 1,453 ms/op
+                 gc.alloc.rate:      2484,153 MB/sec
+                 gc.alloc.rate.norm: 3785534,435 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   4: 1,470 ms/op
+                 gc.alloc.rate:      2455,789 MB/sec
+                 gc.alloc.rate.norm: 3785509,091 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   5: 1,470 ms/op
+                 gc.alloc.rate:      2455,442 MB/sec
+                 gc.alloc.rate.norm: 3785509,091 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes":
+  1,486 ±(99.9%) 0,236 ms/op [Average]
+  (min, avg, max) = (1,445, 1,486, 1,594), stdev = 0,061
+  CI (99.9%): [1,251, 1,722] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate":
+  2431,791 ±(99.9%) 367,388 MB/sec [Average]
+  (min, avg, max) = (2264,453, 2431,791, 2499,118), stdev = 95,409
+  CI (99.9%): [2064,403, 2799,179] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate.norm":
+  3785603,246 ±(99.9%) 493,740 B/op [Average]
+  (min, avg, max) = (3785509,091, 3785603,246, 3785803,372), stdev = 128,223
+  CI (99.9%): [3785109,506, 3786096,986] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.count":
+  38,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (7,000, 7,600, 8,000), stdev = 0,548
+  CI (99.9%): [38,000, 38,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.time":
+  21,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (4,000, 4,200, 5,000), stdev = 0,447
+  CI (99.9%): [21,000, 21,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes
+# Parameters: (lines = 1000, syntax = UBL)
+
+# Run progress: 22,22% complete, ETA 00:08:34
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 8,896 ms/op
+# Warmup Iteration   2: 8,563 ms/op
+# Warmup Iteration   3: 8,144 ms/op
+Iteration   1: 8,321 ms/op
+                 gc.alloc.rate:      2482,340 MB/sec
+                 gc.alloc.rate.norm: 21660347,817 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   2: 8,139 ms/op
+                 gc.alloc.rate:      2537,761 MB/sec
+                 gc.alloc.rate.norm: 21660194,276 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   3: 8,445 ms/op
+                 gc.alloc.rate:      2446,006 MB/sec
+                 gc.alloc.rate.norm: 21660037,950 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   4: 8,489 ms/op
+                 gc.alloc.rate:      2433,269 MB/sec
+                 gc.alloc.rate.norm: 21659808,439 B/op
+                 gc.count:           7,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   5: 8,611 ms/op
+                 gc.alloc.rate:      2398,507 MB/sec
+                 gc.alloc.rate.norm: 21659390,627 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            6,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes":
+  8,401 ±(99.9%) 0,691 ms/op [Average]
+  (min, avg, max) = (8,139, 8,401, 8,611), stdev = 0,179
+  CI (99.9%): [7,710, 9,092] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate":
+  2459,577 ±(99.9%) 204,090 MB/sec [Average]
+  (min, avg, max) = (2398,507, 2459,577, 2537,761), stdev = 53,002
+  CI (99.9%): [2255,486, 2663,667] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate.norm":
+  21659955,822 ±(99.9%) 1438,762 B/op [Average]
+  (min, avg, max) = (21659390,627, 21659955,822, 21660347,817), stdev = 373,642
+  CI (99.9%): [21658517,059, 21661394,584] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.count":
+  38,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (7,000, 7,600, 8,000), stdev = 0,548
+  CI (99.9%): [38,000, 38,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.time":
+  31,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 6,200, 7,000), stdev = 0,447
+  CI (99.9%): [31,000, 31,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes
+# Parameters: (lines = 1000, syntax = CII)
+
+# Run progress: 25,00% complete, ETA 00:08:14
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 14,014 ms/op
+# Warmup Iteration   2: 12,667 ms/op
+# Warmup Iteration   3: 12,581 ms/op
+Iteration   1: 12,668 ms/op
+                 gc.alloc.rate:      2666,546 MB/sec
+                 gc.alloc.rate.norm: 35423627,673 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   2: 12,745 ms/op
+                 gc.alloc.rate:      2650,580 MB/sec
+                 gc.alloc.rate.norm: 35423566,278 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   3: 12,961 ms/op
+                 gc.alloc.rate:      2606,224 MB/sec
+                 gc.alloc.rate.norm: 35423230,865 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            9,000 ms
+
+Iteration   4: 13,059 ms/op
+                 gc.alloc.rate:      2586,725 MB/sec
+                 gc.alloc.rate.norm: 35423198,442 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   5: 12,702 ms/op
+                 gc.alloc.rate:      2659,492 MB/sec
+                 gc.alloc.rate.norm: 35423069,570 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            8,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes":
+  12,827 ±(99.9%) 0,666 ms/op [Average]
+  (min, avg, max) = (12,668, 12,827, 13,059), stdev = 0,173
+  CI (99.9%): [12,161, 13,493] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate":
+  2633,913 ±(99.9%) 136,010 MB/sec [Average]
+  (min, avg, max) = (2586,725, 2633,913, 2666,546), stdev = 35,321
+  CI (99.9%): [2497,904, 2769,923] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate.norm":
+  35423338,565 ±(99.9%) 941,302 B/op [Average]
+  (min, avg, max) = (35423069,570, 35423338,565, 35423627,673), stdev = 244,453
+  CI (99.9%): [35422397,263, 35424279,867] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.count":
+  40,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (8,000, 8,000, 8,000), stdev = 0,001
+  CI (99.9%): [40,000, 40,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.time":
+  41,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (8,000, 8,200, 9,000), stdev = 0,447
+  CI (99.9%): [41,000, 41,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes
+# Parameters: (lines = 5000, syntax = UBL)
+
+# Run progress: 27,78% complete, ETA 00:07:55
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 42,622 ms/op
+# Warmup Iteration   2: 42,854 ms/op
+# Warmup Iteration   3: 42,018 ms/op
+Iteration   1: 41,397 ms/op
+                 gc.alloc.rate:      2470,636 MB/sec
+                 gc.alloc.rate.norm: 107253227,918 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            14,000 ms
+
+Iteration   2: 41,090 ms/op
+                 gc.alloc.rate:      2489,124 MB/sec
+                 gc.alloc.rate.norm: 107252772,898 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            18,000 ms
+
+Iteration   3: 40,135 ms/op
+                 gc.alloc.rate:      2548,357 MB/sec
+                 gc.alloc.rate.norm: 107252587,040 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            13,000 ms
+
+Iteration   4: 40,211 ms/op
+                 gc.alloc.rate:      2543,551 MB/sec
+                 gc.alloc.rate.norm: 107252460,480 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            12,000 ms
+
+Iteration   5: 40,923 ms/op
+                 gc.alloc.rate:      2499,265 MB/sec
+                 gc.alloc.rate.norm: 107252132,571 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            18,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes":
+  40,751 ±(99.9%) 2,139 ms/op [Average]
+  (min, avg, max) = (40,135, 40,751, 41,397), stdev = 0,556
+  CI (99.9%): [38,612, 42,890] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate":
+  2510,187 ±(99.9%) 131,956 MB/sec [Average]
+  (min, avg, max) = (2470,636, 2510,187, 2548,357), stdev = 34,269
+  CI (99.9%): [2378,230, 2642,143] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate.norm":
+  107252636,182 ±(99.9%) 1559,098 B/op [Average]
+  (min, avg, max) = (107252132,571, 107252636,182, 107253227,918), stdev = 404,893
+  CI (99.9%): [107251077,083, 107254195,280] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.count":
+  26,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (5,000, 5,200, 6,000), stdev = 0,447
+  CI (99.9%): [26,000, 26,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.time":
+  75,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (12,000, 15,000, 18,000), stdev = 2,828
+  CI (99.9%): [75,000, 75,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes
+# Parameters: (lines = 5000, syntax = CII)
+
+# Run progress: 30,56% complete, ETA 00:07:41
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 68,011 ms/op
+# Warmup Iteration   2: 64,723 ms/op
+# Warmup Iteration   3: 63,094 ms/op
+Iteration   1: 63,609 ms/op
+                 gc.alloc.rate:      2637,675 MB/sec
+                 gc.alloc.rate.norm: 175939588,250 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   2: 63,765 ms/op
+                 gc.alloc.rate:      2631,240 MB/sec
+                 gc.alloc.rate.norm: 175938860,250 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   3: 63,940 ms/op
+                 gc.alloc.rate:      2623,982 MB/sec
+                 gc.alloc.rate.norm: 175936285,000 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   4: 64,115 ms/op
+                 gc.alloc.rate:      2616,835 MB/sec
+                 gc.alloc.rate.norm: 175936042,000 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            18,000 ms
+
+Iteration   5: 63,542 ms/op
+                 gc.alloc.rate:      2640,376 MB/sec
+                 gc.alloc.rate.norm: 175936054,250 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            3,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes":
+  63,794 ±(99.9%) 0,909 ms/op [Average]
+  (min, avg, max) = (63,542, 63,794, 64,115), stdev = 0,236
+  CI (99.9%): [62,886, 64,703] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate":
+  2630,021 ±(99.9%) 37,415 MB/sec [Average]
+  (min, avg, max) = (2616,835, 2630,021, 2640,376), stdev = 9,716
+  CI (99.9%): [2592,607, 2667,436] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.alloc.rate.norm":
+  175937365,950 ±(99.9%) 6617,453 B/op [Average]
+  (min, avg, max) = (175936042,000, 175937365,950, 175939588,250), stdev = 1718,532
+  CI (99.9%): [175930748,497, 175943983,403] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.count":
+  27,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (5,000, 5,400, 6,000), stdev = 0,548
+  CI (99.9%): [27,000, 27,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readBytes:gc.time":
+  37,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (3,000, 7,400, 18,000), stdev = 6,025
+  CI (99.9%): [37,000, 37,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString
+# Parameters: (lines = 100, syntax = UBL)
+
+# Run progress: 33,33% complete, ETA 00:07:30
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 1,061 ms/op
+# Warmup Iteration   2: 0,930 ms/op
+# Warmup Iteration   3: 0,925 ms/op
+Iteration   1: 0,921 ms/op
+                 gc.alloc.rate:      2795,715 MB/sec
+                 gc.alloc.rate.norm: 2701369,014 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   2: 0,915 ms/op
+                 gc.alloc.rate:      2816,130 MB/sec
+                 gc.alloc.rate.norm: 2701315,234 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   3: 0,913 ms/op
+                 gc.alloc.rate:      2822,738 MB/sec
+                 gc.alloc.rate.norm: 2701315,166 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   4: 0,913 ms/op
+                 gc.alloc.rate:      2821,509 MB/sec
+                 gc.alloc.rate.norm: 2701315,161 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   5: 0,918 ms/op
+                 gc.alloc.rate:      2805,990 MB/sec
+                 gc.alloc.rate.norm: 2701315,171 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            5,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString":
+  0,916 ±(99.9%) 0,014 ms/op [Average]
+  (min, avg, max) = (0,913, 0,916, 0,921), stdev = 0,004
+  CI (99.9%): [0,902, 0,930] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate":
+  2812,417 ±(99.9%) 44,040 MB/sec [Average]
+  (min, avg, max) = (2795,715, 2812,417, 2822,738), stdev = 11,437
+  CI (99.9%): [2768,377, 2856,457] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate.norm":
+  2701325,949 ±(99.9%) 92,701 B/op [Average]
+  (min, avg, max) = (2701315,161, 2701325,949, 2701369,014), stdev = 24,074
+  CI (99.9%): [2701233,248, 2701418,650] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.count":
+  43,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (8,000, 8,600, 9,000), stdev = 0,548
+  CI (99.9%): [43,000, 43,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.time":
+  22,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (4,000, 4,400, 5,000), stdev = 0,548
+  CI (99.9%): [22,000, 22,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString
+# Parameters: (lines = 100, syntax = CII)
+
+# Run progress: 36,11% complete, ETA 00:07:08
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 1,667 ms/op
+# Warmup Iteration   2: 1,538 ms/op
+# Warmup Iteration   3: 1,528 ms/op
+Iteration   1: 1,483 ms/op
+                 gc.alloc.rate:      2803,586 MB/sec
+                 gc.alloc.rate.norm: 4359253,168 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   2: 1,510 ms/op
+                 gc.alloc.rate:      2753,261 MB/sec
+                 gc.alloc.rate.norm: 4359127,445 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   3: 1,484 ms/op
+                 gc.alloc.rate:      2800,584 MB/sec
+                 gc.alloc.rate.norm: 4358997,140 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   4: 1,477 ms/op
+                 gc.alloc.rate:      2814,424 MB/sec
+                 gc.alloc.rate.norm: 4358948,194 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            5,000 ms
+
+Iteration   5: 1,470 ms/op
+                 gc.alloc.rate:      2828,175 MB/sec
+                 gc.alloc.rate.norm: 4358909,087 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            4,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString":
+  1,485 ±(99.9%) 0,058 ms/op [Average]
+  (min, avg, max) = (1,470, 1,485, 1,510), stdev = 0,015
+  CI (99.9%): [1,426, 1,543] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate":
+  2800,006 ±(99.9%) 108,907 MB/sec [Average]
+  (min, avg, max) = (2753,261, 2800,006, 2828,175), stdev = 28,283
+  CI (99.9%): [2691,099, 2908,913] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate.norm":
+  4359047,007 ±(99.9%) 545,397 B/op [Average]
+  (min, avg, max) = (4358909,087, 4359047,007, 4359253,168), stdev = 141,638
+  CI (99.9%): [4358501,610, 4359592,404] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.count":
+  44,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (8,000, 8,800, 9,000), stdev = 0,447
+  CI (99.9%): [44,000, 44,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.time":
+  22,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (4,000, 4,400, 5,000), stdev = 0,548
+  CI (99.9%): [22,000, 22,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString
+# Parameters: (lines = 1000, syntax = UBL)
+
+# Run progress: 38,89% complete, ETA 00:06:47
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 8,967 ms/op
+# Warmup Iteration   2: 8,556 ms/op
+# Warmup Iteration   3: 8,283 ms/op
+Iteration   1: 8,340 ms/op
+                 gc.alloc.rate:      2793,371 MB/sec
+                 gc.alloc.rate.norm: 24430110,440 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   2: 8,347 ms/op
+                 gc.alloc.rate:      2791,011 MB/sec
+                 gc.alloc.rate.norm: 24429951,502 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   3: 8,362 ms/op
+                 gc.alloc.rate:      2785,980 MB/sec
+                 gc.alloc.rate.norm: 24429797,633 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   4: 8,279 ms/op
+                 gc.alloc.rate:      2813,779 MB/sec
+                 gc.alloc.rate.norm: 24429565,587 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   5: 8,274 ms/op
+                 gc.alloc.rate:      2815,472 MB/sec
+                 gc.alloc.rate.norm: 24429139,259 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            7,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString":
+  8,321 ±(99.9%) 0,157 ms/op [Average]
+  (min, avg, max) = (8,274, 8,321, 8,362), stdev = 0,041
+  CI (99.9%): [8,164, 8,478] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate":
+  2799,923 ±(99.9%) 52,746 MB/sec [Average]
+  (min, avg, max) = (2785,980, 2799,923, 2815,472), stdev = 13,698
+  CI (99.9%): [2747,177, 2852,668] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate.norm":
+  24429712,884 ±(99.9%) 1457,296 B/op [Average]
+  (min, avg, max) = (24429139,259, 24429712,884, 24430110,440), stdev = 378,455
+  CI (99.9%): [24428255,588, 24431170,181] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.count":
+  43,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (8,000, 8,600, 9,000), stdev = 0,548
+  CI (99.9%): [43,000, 43,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.time":
+  35,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 7,000, 8,000), stdev = 0,707
+  CI (99.9%): [35,000, 35,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString
+# Parameters: (lines = 1000, syntax = CII)
+
+# Run progress: 41,67% complete, ETA 00:06:28
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 13,803 ms/op
+# Warmup Iteration   2: 13,013 ms/op
+# Warmup Iteration   3: 12,960 ms/op
+Iteration   1: 12,812 ms/op
+                 gc.alloc.rate:      3053,889 MB/sec
+                 gc.alloc.rate.norm: 41029740,229 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   2: 12,873 ms/op
+                 gc.alloc.rate:      3039,375 MB/sec
+                 gc.alloc.rate.norm: 41029703,897 B/op
+                 gc.count:           10,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   3: 12,791 ms/op
+                 gc.alloc.rate:      3058,833 MB/sec
+                 gc.alloc.rate.norm: 41029344,917 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   4: 12,670 ms/op
+                 gc.alloc.rate:      3088,104 MB/sec
+                 gc.alloc.rate.norm: 41029309,266 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   5: 13,183 ms/op
+                 gc.alloc.rate:      2967,958 MB/sec
+                 gc.alloc.rate.norm: 41029188,078 B/op
+                 gc.count:           9,000 counts
+                 gc.time:            6,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString":
+  12,866 ±(99.9%) 0,739 ms/op [Average]
+  (min, avg, max) = (12,670, 12,866, 13,183), stdev = 0,192
+  CI (99.9%): [12,127, 13,604] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate":
+  3041,632 ±(99.9%) 172,623 MB/sec [Average]
+  (min, avg, max) = (2967,958, 3041,632, 3088,104), stdev = 44,830
+  CI (99.9%): [2869,009, 3214,255] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate.norm":
+  41029457,278 ±(99.9%) 958,577 B/op [Average]
+  (min, avg, max) = (41029188,078, 41029457,278, 41029740,229), stdev = 248,940
+  CI (99.9%): [41028498,700, 41030415,855] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.count":
+  46,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (9,000, 9,200, 10,000), stdev = 0,447
+  CI (99.9%): [46,000, 46,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.time":
+  37,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 7,400, 8,000), stdev = 0,894
+  CI (99.9%): [37,000, 37,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString
+# Parameters: (lines = 5000, syntax = UBL)
+
+# Run progress: 44,44% complete, ETA 00:06:08
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 42,614 ms/op
+# Warmup Iteration   2: 42,824 ms/op
+# Warmup Iteration   3: 42,087 ms/op
+Iteration   1: 41,078 ms/op
+                 gc.alloc.rate:      2810,567 MB/sec
+                 gc.alloc.rate.norm: 121070952,490 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            15,000 ms
+
+Iteration   2: 41,126 ms/op
+                 gc.alloc.rate:      2807,382 MB/sec
+                 gc.alloc.rate.norm: 121070540,898 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            16,000 ms
+
+Iteration   3: 40,898 ms/op
+                 gc.alloc.rate:      2822,978 MB/sec
+                 gc.alloc.rate.norm: 121070359,200 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            17,000 ms
+
+Iteration   4: 41,269 ms/op
+                 gc.alloc.rate:      2797,621 MB/sec
+                 gc.alloc.rate.norm: 121070231,020 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            20,000 ms
+
+Iteration   5: 41,232 ms/op
+                 gc.alloc.rate:      2800,064 MB/sec
+                 gc.alloc.rate.norm: 121069905,143 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            17,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString":
+  41,121 ±(99.9%) 0,564 ms/op [Average]
+  (min, avg, max) = (40,898, 41,121, 41,269), stdev = 0,146
+  CI (99.9%): [40,557, 41,685] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate":
+  2807,722 ±(99.9%) 38,585 MB/sec [Average]
+  (min, avg, max) = (2797,621, 2807,722, 2822,978), stdev = 10,020
+  CI (99.9%): [2769,138, 2846,307] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate.norm":
+  121070397,750 ±(99.9%) 1491,565 B/op [Average]
+  (min, avg, max) = (121069905,143, 121070397,750, 121070952,490), stdev = 387,355
+  CI (99.9%): [121068906,186, 121071889,315] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.count":
+  26,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (5,000, 5,200, 6,000), stdev = 0,447
+  CI (99.9%): [26,000, 26,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.time":
+  85,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (15,000, 17,000, 20,000), stdev = 1,871
+  CI (99.9%): [85,000, 85,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString
+# Parameters: (lines = 5000, syntax = CII)
+
+# Run progress: 47,22% complete, ETA 00:05:52
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 66,253 ms/op
+# Warmup Iteration   2: 64,152 ms/op
+# Warmup Iteration   3: 64,221 ms/op
+Iteration   1: 64,003 ms/op
+                 gc.alloc.rate:      3024,042 MB/sec
+                 gc.alloc.rate.norm: 202961573,500 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            15,000 ms
+
+Iteration   2: 63,759 ms/op
+                 gc.alloc.rate:      3035,401 MB/sec
+                 gc.alloc.rate.norm: 202960249,500 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            14,000 ms
+
+Iteration   3: 63,911 ms/op
+                 gc.alloc.rate:      3028,373 MB/sec
+                 gc.alloc.rate.norm: 202958057,750 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            15,000 ms
+
+Iteration   4: 65,721 ms/op
+                 gc.alloc.rate:      2944,934 MB/sec
+                 gc.alloc.rate.norm: 202957942,452 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            16,000 ms
+
+Iteration   5: 65,962 ms/op
+                 gc.alloc.rate:      2934,164 MB/sec
+                 gc.alloc.rate.norm: 202957952,000 B/op
+                 gc.count:           8,000 counts
+                 gc.time:            15,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString":
+  64,671 ±(99.9%) 4,141 ms/op [Average]
+  (min, avg, max) = (63,759, 64,671, 65,962), stdev = 1,075
+  CI (99.9%): [60,530, 68,812] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate":
+  2993,383 ±(99.9%) 190,441 MB/sec [Average]
+  (min, avg, max) = (2934,164, 2993,383, 3035,401), stdev = 49,457
+  CI (99.9%): [2802,942, 3183,823] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.alloc.rate.norm":
+  202959155,040 ±(99.9%) 6434,296 B/op [Average]
+  (min, avg, max) = (202957942,452, 202959155,040, 202961573,500), stdev = 1670,966
+  CI (99.9%): [202952720,744, 202965589,336] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.count":
+  40,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (8,000, 8,000, 8,000), stdev = 0,001
+  CI (99.9%): [40,000, 40,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.readString:gc.time":
+  75,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (14,000, 15,000, 16,000), stdev = 0,707
+  CI (99.9%): [75,000, 75,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes
+# Parameters: (lines = 100, syntax = UBL)
+
+# Run progress: 50,00% complete, ETA 00:05:37
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 15,775 ms/op
+# Warmup Iteration   2: 14,575 ms/op
+# Warmup Iteration   3: 14,374 ms/op
+Iteration   1: 14,169 ms/op
+                 gc.alloc.rate:      1296,747 MB/sec
+                 gc.alloc.rate.norm: 19266515,775 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   2: 14,187 ms/op
+                 gc.alloc.rate:      1295,066 MB/sec
+                 gc.alloc.rate.norm: 19266014,873 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   3: 14,393 ms/op
+                 gc.alloc.rate:      1276,514 MB/sec
+                 gc.alloc.rate.norm: 19265668,743 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   4: 14,004 ms/op
+                 gc.alloc.rate:      1311,890 MB/sec
+                 gc.alloc.rate.norm: 19264569,500 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   5: 14,163 ms/op
+                 gc.alloc.rate:      1297,061 MB/sec
+                 gc.alloc.rate.norm: 19264037,296 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            3,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes":
+  14,183 ±(99.9%) 0,533 ms/op [Average]
+  (min, avg, max) = (14,004, 14,183, 14,393), stdev = 0,138
+  CI (99.9%): [13,650, 14,716] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate":
+  1295,456 ±(99.9%) 48,450 MB/sec [Average]
+  (min, avg, max) = (1276,514, 1295,456, 1311,890), stdev = 12,582
+  CI (99.9%): [1247,005, 1343,906] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm":
+  19265361,237 ±(99.9%) 3961,873 B/op [Average]
+  (min, avg, max) = (19264037,296, 19265361,237, 19266515,775), stdev = 1028,886
+  CI (99.9%): [19261399,364, 19269323,111] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.count":
+  20,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,000, 4,000), stdev = 0,001
+  CI (99.9%): [20,000, 20,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.time":
+  13,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (2,000, 2,600, 3,000), stdev = 0,548
+  CI (99.9%): [13,000, 13,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes
+# Parameters: (lines = 100, syntax = CII)
+
+# Run progress: 52,78% complete, ETA 00:05:17
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 15,601 ms/op
+# Warmup Iteration   2: 14,168 ms/op
+# Warmup Iteration   3: 12,872 ms/op
+Iteration   1: 12,739 ms/op
+                 gc.alloc.rate:      1787,000 MB/sec
+                 gc.alloc.rate.norm: 23871057,620 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   2: 12,812 ms/op
+                 gc.alloc.rate:      1776,764 MB/sec
+                 gc.alloc.rate.norm: 23870644,535 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   3: 12,890 ms/op
+                 gc.alloc.rate:      1765,888 MB/sec
+                 gc.alloc.rate.norm: 23870034,308 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   4: 12,863 ms/op
+                 gc.alloc.rate:      1769,518 MB/sec
+                 gc.alloc.rate.norm: 23868646,308 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   5: 12,877 ms/op
+                 gc.alloc.rate:      1767,612 MB/sec
+                 gc.alloc.rate.norm: 23868491,641 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            3,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes":
+  12,836 ±(99.9%) 0,239 ms/op [Average]
+  (min, avg, max) = (12,739, 12,836, 12,890), stdev = 0,062
+  CI (99.9%): [12,597, 13,075] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate":
+  1773,356 ±(99.9%) 33,419 MB/sec [Average]
+  (min, avg, max) = (1765,888, 1773,356, 1787,000), stdev = 8,679
+  CI (99.9%): [1739,937, 1806,775] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm":
+  23869774,882 ±(99.9%) 4469,652 B/op [Average]
+  (min, avg, max) = (23868491,641, 23869774,882, 23871057,620), stdev = 1160,754
+  CI (99.9%): [23865305,231, 23874244,534] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.count":
+  28,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (5,000, 5,600, 6,000), stdev = 0,548
+  CI (99.9%): [28,000, 28,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.time":
+  15,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (3,000, 3,000, 3,000), stdev = 0,001
+  CI (99.9%): [15,000, 15,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes
+# Parameters: (lines = 1000, syntax = UBL)
+
+# Run progress: 55,56% complete, ETA 00:04:57
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 144,589 ms/op
+# Warmup Iteration   2: 141,493 ms/op
+# Warmup Iteration   3: 140,373 ms/op
+Iteration   1: 140,354 ms/op
+                 gc.alloc.rate:      1229,665 MB/sec
+                 gc.alloc.rate.norm: 180980178,667 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            9,000 ms
+
+Iteration   2: 140,105 ms/op
+                 gc.alloc.rate:      1231,796 MB/sec
+                 gc.alloc.rate.norm: 180974462,400 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   3: 140,387 ms/op
+                 gc.alloc.rate:      1229,326 MB/sec
+                 gc.alloc.rate.norm: 180974009,067 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   4: 140,344 ms/op
+                 gc.alloc.rate:      1229,686 MB/sec
+                 gc.alloc.rate.norm: 180972811,200 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   5: 139,918 ms/op
+                 gc.alloc.rate:      1233,378 MB/sec
+                 gc.alloc.rate.norm: 180967979,733 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes":
+  140,222 ±(99.9%) 0,783 ms/op [Average]
+  (min, avg, max) = (139,918, 140,222, 140,387), stdev = 0,203
+  CI (99.9%): [139,438, 141,005] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate":
+  1230,770 ±(99.9%) 6,762 MB/sec [Average]
+  (min, avg, max) = (1229,326, 1230,770, 1233,378), stdev = 1,756
+  CI (99.9%): [1224,008, 1237,532] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm":
+  180973888,213 ±(99.9%) 16782,822 B/op [Average]
+  (min, avg, max) = (180967979,733, 180973888,213, 180980178,667), stdev = 4358,446
+  CI (99.9%): [180957105,391, 180990671,035] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.count":
+  20,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,000, 4,000), stdev = 0,001
+  CI (99.9%): [20,000, 20,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.time":
+  36,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 7,200, 9,000), stdev = 1,095
+  CI (99.9%): [36,000, 36,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes
+# Parameters: (lines = 1000, syntax = CII)
+
+# Run progress: 58,33% complete, ETA 00:04:38
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 155,444 ms/op
+# Warmup Iteration   2: 150,187 ms/op
+# Warmup Iteration   3: 147,933 ms/op
+Iteration   1: 151,901 ms/op
+                 gc.alloc.rate:      1402,327 MB/sec
+                 gc.alloc.rate.norm: 223373534,857 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            10,000 ms
+
+Iteration   2: 149,387 ms/op
+                 gc.alloc.rate:      1425,935 MB/sec
+                 gc.alloc.rate.norm: 223373245,714 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            9,000 ms
+
+Iteration   3: 147,329 ms/op
+                 gc.alloc.rate:      1445,855 MB/sec
+                 gc.alloc.rate.norm: 223373012,571 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   4: 149,765 ms/op
+                 gc.alloc.rate:      1422,335 MB/sec
+                 gc.alloc.rate.norm: 223372922,857 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   5: 147,531 ms/op
+                 gc.alloc.rate:      1443,840 MB/sec
+                 gc.alloc.rate.norm: 223370746,286 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            8,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes":
+  149,182 ±(99.9%) 7,187 ms/op [Average]
+  (min, avg, max) = (147,329, 149,182, 151,901), stdev = 1,867
+  CI (99.9%): [141,995, 156,370] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate":
+  1428,058 ±(99.9%) 68,483 MB/sec [Average]
+  (min, avg, max) = (1402,327, 1428,058, 1445,855), stdev = 17,785
+  CI (99.9%): [1359,576, 1496,541] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm":
+  223372692,457 ±(99.9%) 4287,408 B/op [Average]
+  (min, avg, max) = (223370746,286, 223372692,457, 223373534,857), stdev = 1113,426
+  CI (99.9%): [223368405,049, 223376979,865] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.count":
+  23,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,600, 5,000), stdev = 0,548
+  CI (99.9%): [23,000, 23,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.time":
+  41,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 8,200, 10,000), stdev = 1,483
+  CI (99.9%): [41,000, 41,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes
+# Parameters: (lines = 5000, syntax = UBL)
+
+# Run progress: 61,11% complete, ETA 00:04:20
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 861,339 ms/op
+# Warmup Iteration   2: 853,105 ms/op
+# Warmup Iteration   3: 854,320 ms/op
+Iteration   1: 852,724 ms/op
+                 gc.alloc.rate:      1007,986 MB/sec
+                 gc.alloc.rate.norm: 901334749,333 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            21,000 ms
+
+Iteration   2: 855,879 ms/op
+                 gc.alloc.rate:      1004,280 MB/sec
+                 gc.alloc.rate.norm: 901333405,333 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            24,000 ms
+
+Iteration   3: 851,290 ms/op
+                 gc.alloc.rate:      1009,690 MB/sec
+                 gc.alloc.rate.norm: 901331938,667 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            19,000 ms
+
+Iteration   4: 858,408 ms/op
+                 gc.alloc.rate:      1001,320 MB/sec
+                 gc.alloc.rate.norm: 901332205,333 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            26,000 ms
+
+Iteration   5: 850,589 ms/op
+                 gc.alloc.rate:      1010,511 MB/sec
+                 gc.alloc.rate.norm: 901322914,667 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            23,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes":
+  853,778 ±(99.9%) 12,672 ms/op [Average]
+  (min, avg, max) = (850,589, 853,778, 858,408), stdev = 3,291
+  CI (99.9%): [841,106, 866,451] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate":
+  1006,757 ±(99.9%) 14,902 MB/sec [Average]
+  (min, avg, max) = (1001,320, 1006,757, 1010,511), stdev = 3,870
+  CI (99.9%): [991,856, 1021,659] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm":
+  901331042,667 ±(99.9%) 18013,912 B/op [Average]
+  (min, avg, max) = (901322914,667, 901331042,667, 901334749,333), stdev = 4678,156
+  CI (99.9%): [901313028,755, 901349056,579] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.count":
+  17,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (3,000, 3,400, 4,000), stdev = 0,548
+  CI (99.9%): [17,000, 17,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.time":
+  113,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (19,000, 22,600, 26,000), stdev = 2,702
+  CI (99.9%): [113,000, 113,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes
+# Parameters: (lines = 5000, syntax = CII)
+
+# Run progress: 63,89% complete, ETA 00:04:04
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 1341,407 ms/op
+# Warmup Iteration   2: 1330,917 ms/op
+# Warmup Iteration   3: 1336,101 ms/op
+Iteration   1: 1317,217 ms/op
+                 gc.alloc.rate:      816,033 MB/sec
+                 gc.alloc.rate.norm: 1127152012,000 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            17,000 ms
+
+Iteration   2: 1325,060 ms/op
+                 gc.alloc.rate:      811,189 MB/sec
+                 gc.alloc.rate.norm: 1127147668,000 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            15,000 ms
+
+Iteration   3: 1319,702 ms/op
+                 gc.alloc.rate:      814,494 MB/sec
+                 gc.alloc.rate.norm: 1127150524,000 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            15,000 ms
+
+Iteration   4: 1337,800 ms/op
+                 gc.alloc.rate:      803,476 MB/sec
+                 gc.alloc.rate.norm: 1127151928,000 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            20,000 ms
+
+Iteration   5: 1322,246 ms/op
+                 gc.alloc.rate:      812,926 MB/sec
+                 gc.alloc.rate.norm: 1127151976,000 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            14,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes":
+  1324,405 ±(99.9%) 30,942 ms/op [Average]
+  (min, avg, max) = (1317,217, 1324,405, 1337,800), stdev = 8,036
+  CI (99.9%): [1293,463, 1355,347] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate":
+  811,624 ±(99.9%) 18,860 MB/sec [Average]
+  (min, avg, max) = (803,476, 811,624, 816,033), stdev = 4,898
+  CI (99.9%): [792,764, 830,483] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm":
+  1127150821,600 ±(99.9%) 7205,843 B/op [Average]
+  (min, avg, max) = (1127147668,000, 1127150821,600, 1127152012,000), stdev = 1871,334
+  CI (99.9%): [1127143615,757, 1127158027,443] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.count":
+  11,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (2,000, 2,200, 3,000), stdev = 0,447
+  CI (99.9%): [11,000, 11,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytes:gc.time":
+  81,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (14,000, 16,200, 20,000), stdev = 2,387
+  CI (99.9%): [81,000, 81,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck
+# Parameters: (lines = 100, syntax = UBL)
+
+# Run progress: 66,67% complete, ETA 00:03:50
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 17,774 ms/op
+# Warmup Iteration   2: 16,608 ms/op
+# Warmup Iteration   3: 15,719 ms/op
+Iteration   1: 15,641 ms/op
+                 gc.alloc.rate:      1324,229 MB/sec
+                 gc.alloc.rate.norm: 21719948,899 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   2: 15,890 ms/op
+                 gc.alloc.rate:      1303,442 MB/sec
+                 gc.alloc.rate.norm: 21718854,047 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   3: 15,271 ms/op
+                 gc.alloc.rate:      1356,001 MB/sec
+                 gc.alloc.rate.norm: 21714629,212 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   4: 15,415 ms/op
+                 gc.alloc.rate:      1343,223 MB/sec
+                 gc.alloc.rate.norm: 21712464,862 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   5: 15,319 ms/op
+                 gc.alloc.rate:      1351,629 MB/sec
+                 gc.alloc.rate.norm: 21712586,992 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            3,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck":
+  15,507 ±(99.9%) 0,990 ms/op [Average]
+  (min, avg, max) = (15,271, 15,507, 15,890), stdev = 0,257
+  CI (99.9%): [14,518, 16,497] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate":
+  1335,705 ±(99.9%) 83,804 MB/sec [Average]
+  (min, avg, max) = (1303,442, 1335,705, 1356,001), stdev = 21,764
+  CI (99.9%): [1251,901, 1419,508] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm":
+  21715696,802 ±(99.9%) 13519,083 B/op [Average]
+  (min, avg, max) = (21712464,862, 21715696,802, 21719948,899), stdev = 3510,863
+  CI (99.9%): [21702177,720, 21729215,885] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count":
+  20,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,000, 4,000), stdev = 0,001
+  CI (99.9%): [20,000, 20,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time":
+  13,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (2,000, 2,600, 4,000), stdev = 0,894
+  CI (99.9%): [13,000, 13,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck
+# Parameters: (lines = 100, syntax = CII)
+
+# Run progress: 69,44% complete, ETA 00:03:30
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 17,041 ms/op
+# Warmup Iteration   2: 14,873 ms/op
+# Warmup Iteration   3: 14,936 ms/op
+Iteration   1: 14,630 ms/op
+                 gc.alloc.rate:      1780,430 MB/sec
+                 gc.alloc.rate.norm: 27313692,730 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   2: 15,048 ms/op
+                 gc.alloc.rate:      1730,904 MB/sec
+                 gc.alloc.rate.norm: 27313306,030 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   3: 14,830 ms/op
+                 gc.alloc.rate:      1756,055 MB/sec
+                 gc.alloc.rate.norm: 27308192,471 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   4: 14,299 ms/op
+                 gc.alloc.rate:      1821,094 MB/sec
+                 gc.alloc.rate.norm: 27306534,922 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   5: 14,699 ms/op
+                 gc.alloc.rate:      1771,524 MB/sec
+                 gc.alloc.rate.norm: 27306413,255 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck":
+  14,701 ±(99.9%) 1,061 ms/op [Average]
+  (min, avg, max) = (14,299, 14,701, 15,048), stdev = 0,275
+  CI (99.9%): [13,641, 15,762] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate":
+  1772,001 ±(99.9%) 128,068 MB/sec [Average]
+  (min, avg, max) = (1730,904, 1772,001, 1821,094), stdev = 33,259
+  CI (99.9%): [1643,933, 1900,070] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm":
+  27309627,882 ±(99.9%) 13885,348 B/op [Average]
+  (min, avg, max) = (27306413,255, 27309627,882, 27313692,730), stdev = 3605,981
+  CI (99.9%): [27295742,533, 27323513,230] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count":
+  28,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (5,000, 5,600, 6,000), stdev = 0,548
+  CI (99.9%): [28,000, 28,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time":
+  16,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (3,000, 3,200, 4,000), stdev = 0,447
+  CI (99.9%): [16,000, 16,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck
+# Parameters: (lines = 1000, syntax = UBL)
+
+# Run progress: 72,22% complete, ETA 00:03:10
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 160,782 ms/op
+# Warmup Iteration   2: 149,783 ms/op
+# Warmup Iteration   3: 149,145 ms/op
+Iteration   1: 148,628 ms/op
+                 gc.alloc.rate:      1302,583 MB/sec
+                 gc.alloc.rate.norm: 203014266,857 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            10,000 ms
+
+Iteration   2: 148,555 ms/op
+                 gc.alloc.rate:      1303,138 MB/sec
+                 gc.alloc.rate.norm: 203000844,571 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   3: 147,708 ms/op
+                 gc.alloc.rate:      1310,584 MB/sec
+                 gc.alloc.rate.norm: 202998222,857 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   4: 146,856 ms/op
+                 gc.alloc.rate:      1318,185 MB/sec
+                 gc.alloc.rate.norm: 202997593,143 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   5: 147,866 ms/op
+                 gc.alloc.rate:      1309,188 MB/sec
+                 gc.alloc.rate.norm: 202999189,714 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck":
+  147,923 ±(99.9%) 2,780 ms/op [Average]
+  (min, avg, max) = (146,856, 147,923, 148,628), stdev = 0,722
+  CI (99.9%): [145,143, 150,703] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate":
+  1308,736 ±(99.9%) 24,514 MB/sec [Average]
+  (min, avg, max) = (1302,583, 1308,736, 1318,185), stdev = 6,366
+  CI (99.9%): [1284,222, 1333,249] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm":
+  203002023,429 ±(99.9%) 26774,643 B/op [Average]
+  (min, avg, max) = (202997593,143, 203002023,429, 203014266,857), stdev = 6953,290
+  CI (99.9%): [202975248,785, 203028798,072] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count":
+  21,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,200, 5,000), stdev = 0,447
+  CI (99.9%): [21,000, 21,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time":
+  36,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 7,200, 10,000), stdev = 1,789
+  CI (99.9%): [36,000, 36,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck
+# Parameters: (lines = 1000, syntax = CII)
+
+# Run progress: 75,00% complete, ETA 00:02:51
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 172,554 ms/op
+# Warmup Iteration   2: 162,840 ms/op
+# Warmup Iteration   3: 163,394 ms/op
+Iteration   1: 161,696 ms/op
+                 gc.alloc.rate:      1528,538 MB/sec
+                 gc.alloc.rate.norm: 259176176,615 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   2: 161,682 ms/op
+                 gc.alloc.rate:      1528,619 MB/sec
+                 gc.alloc.rate.norm: 259166284,923 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   3: 161,464 ms/op
+                 gc.alloc.rate:      1530,642 MB/sec
+                 gc.alloc.rate.norm: 259159716,308 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   4: 161,999 ms/op
+                 gc.alloc.rate:      1525,586 MB/sec
+                 gc.alloc.rate.norm: 259159891,692 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            9,000 ms
+
+Iteration   5: 161,005 ms/op
+                 gc.alloc.rate:      1534,975 MB/sec
+                 gc.alloc.rate.norm: 259159558,154 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            8,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck":
+  161,569 ±(99.9%) 1,418 ms/op [Average]
+  (min, avg, max) = (161,005, 161,569, 161,999), stdev = 0,368
+  CI (99.9%): [160,152, 162,987] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate":
+  1529,672 ±(99.9%) 13,360 MB/sec [Average]
+  (min, avg, max) = (1525,586, 1529,672, 1534,975), stdev = 3,470
+  CI (99.9%): [1516,312, 1543,032] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm":
+  259164325,538 ±(99.9%) 27761,992 B/op [Average]
+  (min, avg, max) = (259159558,154, 259164325,538, 259176176,615), stdev = 7209,701
+  CI (99.9%): [259136563,546, 259192087,531] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count":
+  24,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,800, 5,000), stdev = 0,447
+  CI (99.9%): [24,000, 24,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time":
+  39,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (7,000, 7,800, 9,000), stdev = 0,837
+  CI (99.9%): [39,000, 39,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck
+# Parameters: (lines = 5000, syntax = UBL)
+
+# Run progress: 77,78% complete, ETA 00:02:31
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 912,428 ms/op
+# Warmup Iteration   2: 903,558 ms/op
+# Warmup Iteration   3: 927,922 ms/op
+Iteration   1: 907,609 ms/op
+                 gc.alloc.rate:      1061,668 MB/sec
+                 gc.alloc.rate.norm: 1010428920,000 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            22,000 ms
+
+Iteration   2: 925,453 ms/op
+                 gc.alloc.rate:      1041,170 MB/sec
+                 gc.alloc.rate.norm: 1010421426,667 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            21,000 ms
+
+Iteration   3: 906,251 ms/op
+                 gc.alloc.rate:      1063,262 MB/sec
+                 gc.alloc.rate.norm: 1010422610,667 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            21,000 ms
+
+Iteration   4: 884,360 ms/op
+                 gc.alloc.rate:      1089,583 MB/sec
+                 gc.alloc.rate.norm: 1010422154,667 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            19,000 ms
+
+Iteration   5: 885,424 ms/op
+                 gc.alloc.rate:      1088,094 MB/sec
+                 gc.alloc.rate.norm: 1010273544,000 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            20,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck":
+  901,819 ±(99.9%) 66,287 ms/op [Average]
+  (min, avg, max) = (884,360, 901,819, 925,453), stdev = 17,215
+  CI (99.9%): [835,532, 968,106] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate":
+  1068,755 ±(99.9%) 78,187 MB/sec [Average]
+  (min, avg, max) = (1041,170, 1068,755, 1089,583), stdev = 20,305
+  CI (99.9%): [990,568, 1146,942] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm":
+  1010393731,200 ±(99.9%) 258969,550 B/op [Average]
+  (min, avg, max) = (1010273544,000, 1010393731,200, 1010428920,000), stdev = 67253,570
+  CI (99.9%): [1010134761,650, 1010652700,750] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count":
+  16,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (3,000, 3,200, 4,000), stdev = 0,447
+  CI (99.9%): [16,000, 16,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time":
+  103,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (19,000, 20,600, 22,000), stdev = 1,140
+  CI (99.9%): [103,000, 103,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck
+# Parameters: (lines = 5000, syntax = CII)
+
+# Run progress: 80,56% complete, ETA 00:02:14
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 1456,458 ms/op
+# Warmup Iteration   2: 1434,786 ms/op
+# Warmup Iteration   3: 1483,026 ms/op
+Iteration   1: 1466,362 ms/op
+                 gc.alloc.rate:      848,663 MB/sec
+                 gc.alloc.rate.norm: 1304946136,000 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            17,000 ms
+
+Iteration   2: 1554,380 ms/op
+                 gc.alloc.rate:      800,625 MB/sec
+                 gc.alloc.rate.norm: 1304971944,000 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            29,000 ms
+
+Iteration   3: 1523,079 ms/op
+                 gc.alloc.rate:      817,058 MB/sec
+                 gc.alloc.rate.norm: 1304941184,000 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            23,000 ms
+
+Iteration   4: 1503,360 ms/op
+                 gc.alloc.rate:      827,761 MB/sec
+                 gc.alloc.rate.norm: 1304939824,000 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            23,000 ms
+
+Iteration   5: 1512,688 ms/op
+                 gc.alloc.rate:      822,656 MB/sec
+                 gc.alloc.rate.norm: 1304932180,000 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            28,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck":
+  1511,974 ±(99.9%) 122,931 ms/op [Average]
+  (min, avg, max) = (1466,362, 1511,974, 1554,380), stdev = 31,925
+  CI (99.9%): [1389,043, 1634,905] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate":
+  823,353 ±(99.9%) 67,158 MB/sec [Average]
+  (min, avg, max) = (800,625, 823,353, 848,663), stdev = 17,441
+  CI (99.9%): [756,194, 890,511] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm":
+  1304946253,600 ±(99.9%) 58560,094 B/op [Average]
+  (min, avg, max) = (1304932180,000, 1304946253,600, 1304971944,000), stdev = 15207,870
+  CI (99.9%): [1304887693,506, 1305004813,694] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count":
+  17,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (3,000, 3,400, 4,000), stdev = 0,548
+  CI (99.9%): [17,000, 17,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time":
+  120,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (17,000, 24,000, 29,000), stdev = 4,796
+  CI (99.9%): [120,000, 120,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString
+# Parameters: (lines = 100, syntax = UBL)
+
+# Run progress: 83,33% complete, ETA 00:01:57
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 17,112 ms/op
+# Warmup Iteration   2: 15,905 ms/op
+# Warmup Iteration   3: 15,224 ms/op
+Iteration   1: 14,390 ms/op
+                 gc.alloc.rate:      1280,268 MB/sec
+                 gc.alloc.rate.norm: 19319402,686 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   2: 14,342 ms/op
+                 gc.alloc.rate:      1284,593 MB/sec
+                 gc.alloc.rate.norm: 19319141,600 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   3: 14,564 ms/op
+                 gc.alloc.rate:      1264,954 MB/sec
+                 gc.alloc.rate.norm: 19318701,391 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   4: 14,602 ms/op
+                 gc.alloc.rate:      1261,658 MB/sec
+                 gc.alloc.rate.norm: 19318496,638 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            2,000 ms
+
+Iteration   5: 14,370 ms/op
+                 gc.alloc.rate:      1281,999 MB/sec
+                 gc.alloc.rate.norm: 19318132,229 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            2,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString":
+  14,454 ±(99.9%) 0,463 ms/op [Average]
+  (min, avg, max) = (14,342, 14,454, 14,602), stdev = 0,120
+  CI (99.9%): [13,991, 14,916] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate":
+  1274,694 ±(99.9%) 40,716 MB/sec [Average]
+  (min, avg, max) = (1261,658, 1274,694, 1284,593), stdev = 10,574
+  CI (99.9%): [1233,978, 1315,411] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate.norm":
+  19318774,909 ±(99.9%) 1948,711 B/op [Average]
+  (min, avg, max) = (19318132,229, 19318774,909, 19319402,686), stdev = 506,074
+  CI (99.9%): [19316826,198, 19320723,620] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.count":
+  19,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (3,000, 3,800, 4,000), stdev = 0,447
+  CI (99.9%): [19,000, 19,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.time":
+  12,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (2,000, 2,400, 4,000), stdev = 0,894
+  CI (99.9%): [12,000, 12,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString
+# Parameters: (lines = 100, syntax = CII)
+
+# Run progress: 86,11% complete, ETA 00:01:37
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 14,727 ms/op
+# Warmup Iteration   2: 13,226 ms/op
+# Warmup Iteration   3: 12,779 ms/op
+Iteration   1: 12,685 ms/op
+                 gc.alloc.rate:      1805,900 MB/sec
+                 gc.alloc.rate.norm: 24023070,289 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   2: 12,841 ms/op
+                 gc.alloc.rate:      1783,934 MB/sec
+                 gc.alloc.rate.norm: 24022469,846 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   3: 12,909 ms/op
+                 gc.alloc.rate:      1774,612 MB/sec
+                 gc.alloc.rate.norm: 24021850,667 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   4: 12,890 ms/op
+                 gc.alloc.rate:      1777,129 MB/sec
+                 gc.alloc.rate.norm: 24021735,077 B/op
+                 gc.count:           6,000 counts
+                 gc.time:            3,000 ms
+
+Iteration   5: 12,829 ms/op
+                 gc.alloc.rate:      1785,573 MB/sec
+                 gc.alloc.rate.norm: 24020650,242 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            3,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString":
+  12,831 ±(99.9%) 0,339 ms/op [Average]
+  (min, avg, max) = (12,685, 12,831, 12,909), stdev = 0,088
+  CI (99.9%): [12,492, 13,169] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate":
+  1785,430 ±(99.9%) 47,443 MB/sec [Average]
+  (min, avg, max) = (1774,612, 1785,430, 1805,900), stdev = 12,321
+  CI (99.9%): [1737,987, 1832,872] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate.norm":
+  24021955,224 ±(99.9%) 3481,896 B/op [Average]
+  (min, avg, max) = (24020650,242, 24021955,224, 24023070,289), stdev = 904,237
+  CI (99.9%): [24018473,328, 24025437,121] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.count":
+  28,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (5,000, 5,600, 6,000), stdev = 0,548
+  CI (99.9%): [28,000, 28,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.time":
+  15,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (3,000, 3,000, 3,000), stdev = 0,001
+  CI (99.9%): [15,000, 15,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString
+# Parameters: (lines = 1000, syntax = UBL)
+
+# Run progress: 88,89% complete, ETA 00:01:17
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 143,780 ms/op
+# Warmup Iteration   2: 138,903 ms/op
+# Warmup Iteration   3: 139,085 ms/op
+Iteration   1: 138,546 ms/op
+                 gc.alloc.rate:      1245,372 MB/sec
+                 gc.alloc.rate.norm: 180932973,333 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   2: 138,461 ms/op
+                 gc.alloc.rate:      1246,176 MB/sec
+                 gc.alloc.rate.norm: 180936999,467 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   3: 139,212 ms/op
+                 gc.alloc.rate:      1239,447 MB/sec
+                 gc.alloc.rate.norm: 180937596,800 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            4,000 ms
+
+Iteration   4: 138,499 ms/op
+                 gc.alloc.rate:      1245,823 MB/sec
+                 gc.alloc.rate.norm: 180936067,733 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   5: 138,321 ms/op
+                 gc.alloc.rate:      1247,407 MB/sec
+                 gc.alloc.rate.norm: 180933875,733 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString":
+  138,608 ±(99.9%) 1,341 ms/op [Average]
+  (min, avg, max) = (138,321, 138,608, 139,212), stdev = 0,348
+  CI (99.9%): [137,267, 139,948] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate":
+  1244,845 ±(99.9%) 11,978 MB/sec [Average]
+  (min, avg, max) = (1239,447, 1244,845, 1247,407), stdev = 3,111
+  CI (99.9%): [1232,867, 1256,823] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate.norm":
+  180935502,613 ±(99.9%) 7698,771 B/op [Average]
+  (min, avg, max) = (180932973,333, 180935502,613, 180937596,800), stdev = 1999,346
+  CI (99.9%): [180927803,842, 180943201,384] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.count":
+  19,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (3,000, 3,800, 4,000), stdev = 0,447
+  CI (99.9%): [19,000, 19,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.time":
+  30,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (4,000, 6,000, 8,000), stdev = 1,414
+  CI (99.9%): [30,000, 30,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString
+# Parameters: (lines = 1000, syntax = CII)
+
+# Run progress: 91,67% complete, ETA 00:00:58
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 157,562 ms/op
+# Warmup Iteration   2: 149,462 ms/op
+# Warmup Iteration   3: 149,923 ms/op
+Iteration   1: 148,302 ms/op
+                 gc.alloc.rate:      1455,218 MB/sec
+                 gc.alloc.rate.norm: 226310017,714 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            7,000 ms
+
+Iteration   2: 152,638 ms/op
+                 gc.alloc.rate:      1413,916 MB/sec
+                 gc.alloc.rate.norm: 226309032,000 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   3: 148,667 ms/op
+                 gc.alloc.rate:      1451,655 MB/sec
+                 gc.alloc.rate.norm: 226307827,429 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            8,000 ms
+
+Iteration   4: 147,801 ms/op
+                 gc.alloc.rate:      1460,151 MB/sec
+                 gc.alloc.rate.norm: 226307953,143 B/op
+                 gc.count:           4,000 counts
+                 gc.time:            6,000 ms
+
+Iteration   5: 147,382 ms/op
+                 gc.alloc.rate:      1464,281 MB/sec
+                 gc.alloc.rate.norm: 226306013,714 B/op
+                 gc.count:           5,000 counts
+                 gc.time:            9,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString":
+  148,958 ±(99.9%) 8,140 ms/op [Average]
+  (min, avg, max) = (147,382, 148,958, 152,638), stdev = 2,114
+  CI (99.9%): [140,818, 157,098] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate":
+  1449,044 ±(99.9%) 77,838 MB/sec [Average]
+  (min, avg, max) = (1413,916, 1449,044, 1464,281), stdev = 20,214
+  CI (99.9%): [1371,206, 1526,882] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate.norm":
+  226308168,800 ±(99.9%) 5766,664 B/op [Average]
+  (min, avg, max) = (226306013,714, 226308168,800, 226310017,714), stdev = 1497,584
+  CI (99.9%): [226302402,136, 226313935,464] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.count":
+  23,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (4,000, 4,600, 5,000), stdev = 0,548
+  CI (99.9%): [23,000, 23,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.time":
+  38,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (6,000, 7,600, 9,000), stdev = 1,140
+  CI (99.9%): [38,000, 38,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString
+# Parameters: (lines = 5000, syntax = UBL)
+
+# Run progress: 94,44% complete, ETA 00:00:38
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 869,316 ms/op
+# Warmup Iteration   2: 865,134 ms/op
+# Warmup Iteration   3: 848,069 ms/op
+Iteration   1: 845,115 ms/op
+                 gc.alloc.rate:      1017,023 MB/sec
+                 gc.alloc.rate.norm: 901294520,000 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            19,000 ms
+
+Iteration   2: 840,492 ms/op
+                 gc.alloc.rate:      1022,613 MB/sec
+                 gc.alloc.rate.norm: 901294762,667 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            16,000 ms
+
+Iteration   3: 849,074 ms/op
+                 gc.alloc.rate:      1012,287 MB/sec
+                 gc.alloc.rate.norm: 901293938,667 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            21,000 ms
+
+Iteration   4: 845,664 ms/op
+                 gc.alloc.rate:      1016,372 MB/sec
+                 gc.alloc.rate.norm: 901293712,000 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            14,000 ms
+
+Iteration   5: 850,448 ms/op
+                 gc.alloc.rate:      1010,638 MB/sec
+                 gc.alloc.rate.norm: 901282850,667 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            5,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString":
+  846,159 ±(99.9%) 14,955 ms/op [Average]
+  (min, avg, max) = (840,492, 846,159, 850,448), stdev = 3,884
+  CI (99.9%): [831,203, 861,114] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate":
+  1015,787 ±(99.9%) 17,982 MB/sec [Average]
+  (min, avg, max) = (1010,638, 1015,787, 1022,613), stdev = 4,670
+  CI (99.9%): [997,805, 1033,769] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate.norm":
+  901291956,800 ±(99.9%) 19669,693 B/op [Average]
+  (min, avg, max) = (901282850,667, 901291956,800, 901294762,667), stdev = 5108,157
+  CI (99.9%): [901272287,107, 901311626,493] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.count":
+  15,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (3,000, 3,000, 3,000), stdev = 0,001
+  CI (99.9%): [15,000, 15,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.time":
+  75,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (5,000, 15,000, 21,000), stdev = 6,205
+  CI (99.9%): [75,000, 75,000] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.12.1, OpenJDK 64-Bit Server VM, 21.0.12.1+1-LTS
+# VM invoker: /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/bin/java
+# VM options: -Duser.language=en
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Average time, time/op
+# Benchmark: io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString
+# Parameters: (lines = 5000, syntax = CII)
+
+# Run progress: 97,22% complete, ETA 00:00:19
+# Fork: 1 of 1
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+# Warmup Iteration   1: 1362,644 ms/op
+# Warmup Iteration   2: 1307,932 ms/op
+# Warmup Iteration   3: 1317,576 ms/op
+Iteration   1: 1312,591 ms/op
+                 gc.alloc.rate:      827,663 MB/sec
+                 gc.alloc.rate.norm: 1139204364,000 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            16,000 ms
+
+Iteration   2: 1302,370 ms/op
+                 gc.alloc.rate:      834,162 MB/sec
+                 gc.alloc.rate.norm: 1139200032,000 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            13,000 ms
+
+Iteration   3: 1337,721 ms/op
+                 gc.alloc.rate:      812,119 MB/sec
+                 gc.alloc.rate.norm: 1139198748,000 B/op
+                 gc.count:           3,000 counts
+                 gc.time:            18,000 ms
+
+Iteration   4: 1312,224 ms/op
+                 gc.alloc.rate:      827,893 MB/sec
+                 gc.alloc.rate.norm: 1139198868,000 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            14,000 ms
+
+Iteration   5: 1309,917 ms/op
+                 gc.alloc.rate:      829,352 MB/sec
+                 gc.alloc.rate.norm: 1139200032,000 B/op
+                 gc.count:           2,000 counts
+                 gc.time:            15,000 ms
+
+
+
+Result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString":
+  1314,964 ±(99.9%) 51,486 ms/op [Average]
+  (min, avg, max) = (1302,370, 1314,964, 1337,721), stdev = 13,371
+  CI (99.9%): [1263,478, 1366,451] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate":
+  826,238 ±(99.9%) 32,020 MB/sec [Average]
+  (min, avg, max) = (812,119, 826,238, 834,162), stdev = 8,315
+  CI (99.9%): [794,218, 858,257] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.alloc.rate.norm":
+  1139200408,800 ±(99.9%) 8835,505 B/op [Average]
+  (min, avg, max) = (1139198748,000, 1139200408,800, 1139204364,000), stdev = 2294,553
+  CI (99.9%): [1139191573,295, 1139209244,305] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.count":
+  11,000 ±(99.9%) 0,001 counts [Sum]
+  (min, avg, max) = (2,000, 2,200, 3,000), stdev = 0,447
+  CI (99.9%): [11,000, 11,000] (assumes normal distribution)
+
+Secondary result "io.github.nalukit.paniolo.benchmark.LargeXmlBenchmark.validateString:gc.time":
+  76,000 ±(99.9%) 0,001 ms [Sum]
+  (min, avg, max) = (13,000, 15,200, 18,000), stdev = 1,924
+  CI (99.9%): [76,000, 76,000] (assumes normal distribution)
+
+
+# Run complete. Total time: 00:11:49
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                                                               (lines)  (syntax)  Mode  Cnt           Score        Error   Units
+LargeXmlBenchmark.importBytes                                               100       UBL  avgt    5           0,900 ±      0,058   ms/op
+LargeXmlBenchmark.importBytes:gc.alloc.rate                                 100       UBL  avgt    5        2658,726 ±    169,024  MB/sec
+LargeXmlBenchmark.importBytes:gc.alloc.rate.norm                            100       UBL  avgt    5     2508291,431 ±     71,521    B/op
+LargeXmlBenchmark.importBytes:gc.count                                      100       UBL  avgt    5          41,000               counts
+LargeXmlBenchmark.importBytes:gc.time                                       100       UBL  avgt    5          20,000                   ms
+LargeXmlBenchmark.importBytes                                               100       CII  avgt    5           1,413 ±      0,051   ms/op
+LargeXmlBenchmark.importBytes:gc.alloc.rate                                 100       CII  avgt    5        2684,218 ±     96,906  MB/sec
+LargeXmlBenchmark.importBytes:gc.alloc.rate.norm                            100       CII  avgt    5     3977438,150 ±    485,013    B/op
+LargeXmlBenchmark.importBytes:gc.count                                      100       CII  avgt    5          42,000               counts
+LargeXmlBenchmark.importBytes:gc.time                                       100       CII  avgt    5          22,000                   ms
+LargeXmlBenchmark.importBytes                                              1000       UBL  avgt    5           8,002 ±      0,083   ms/op
+LargeXmlBenchmark.importBytes:gc.alloc.rate                                1000       UBL  avgt    5        2691,033 ±     27,333  MB/sec
+LargeXmlBenchmark.importBytes:gc.alloc.rate.norm                           1000       UBL  avgt    5    22582731,237 ±   1680,680    B/op
+LargeXmlBenchmark.importBytes:gc.count                                     1000       UBL  avgt    5          41,000               counts
+LargeXmlBenchmark.importBytes:gc.time                                      1000       UBL  avgt    5          32,000                   ms
+LargeXmlBenchmark.importBytes                                              1000       CII  avgt    5          12,212 ±      0,298   ms/op
+LargeXmlBenchmark.importBytes:gc.alloc.rate                                1000       CII  avgt    5        2912,208 ±     70,747  MB/sec
+LargeXmlBenchmark.importBytes:gc.alloc.rate.norm                           1000       CII  avgt    5    37291691,540 ±    930,581    B/op
+LargeXmlBenchmark.importBytes:gc.count                                     1000       CII  avgt    5          37,000               counts
+LargeXmlBenchmark.importBytes:gc.time                                      1000       CII  avgt    5          38,000                   ms
+LargeXmlBenchmark.importBytes                                              5000       UBL  avgt    5          39,914 ±      0,993   ms/op
+LargeXmlBenchmark.importBytes:gc.alloc.rate                                5000       UBL  avgt    5        2672,612 ±     66,550  MB/sec
+LargeXmlBenchmark.importBytes:gc.alloc.rate.norm                           5000       UBL  avgt    5   111858154,028 ±   1167,623    B/op
+LargeXmlBenchmark.importBytes:gc.count                                     5000       UBL  avgt    5          42,000               counts
+LargeXmlBenchmark.importBytes:gc.time                                      5000       UBL  avgt    5          48,000                   ms
+LargeXmlBenchmark.importBytes                                              5000       CII  avgt    5          63,974 ±      4,763   ms/op
+LargeXmlBenchmark.importBytes:gc.alloc.rate                                5000       CII  avgt    5        2747,957 ±    203,928  MB/sec
+LargeXmlBenchmark.importBytes:gc.alloc.rate.norm                           5000       CII  avgt    5   184304396,127 ±   6589,415    B/op
+LargeXmlBenchmark.importBytes:gc.count                                     5000       CII  avgt    5          23,000               counts
+LargeXmlBenchmark.importBytes:gc.time                                      5000       CII  avgt    5          41,000                   ms
+LargeXmlBenchmark.readBytes                                                 100       UBL  avgt    5           0,913 ±      0,041   ms/op
+LargeXmlBenchmark.readBytes:gc.alloc.rate                                   100       UBL  avgt    5        2519,822 ±    112,695  MB/sec
+LargeXmlBenchmark.readBytes:gc.alloc.rate.norm                              100       UBL  avgt    5     2412101,424 ±     88,500    B/op
+LargeXmlBenchmark.readBytes:gc.count                                        100       UBL  avgt    5          38,000               counts
+LargeXmlBenchmark.readBytes:gc.time                                         100       UBL  avgt    5          19,000                   ms
+LargeXmlBenchmark.readBytes                                                 100       CII  avgt    5           1,486 ±      0,236   ms/op
+LargeXmlBenchmark.readBytes:gc.alloc.rate                                   100       CII  avgt    5        2431,791 ±    367,388  MB/sec
+LargeXmlBenchmark.readBytes:gc.alloc.rate.norm                              100       CII  avgt    5     3785603,246 ±    493,740    B/op
+LargeXmlBenchmark.readBytes:gc.count                                        100       CII  avgt    5          38,000               counts
+LargeXmlBenchmark.readBytes:gc.time                                         100       CII  avgt    5          21,000                   ms
+LargeXmlBenchmark.readBytes                                                1000       UBL  avgt    5           8,401 ±      0,691   ms/op
+LargeXmlBenchmark.readBytes:gc.alloc.rate                                  1000       UBL  avgt    5        2459,577 ±    204,090  MB/sec
+LargeXmlBenchmark.readBytes:gc.alloc.rate.norm                             1000       UBL  avgt    5    21659955,822 ±   1438,762    B/op
+LargeXmlBenchmark.readBytes:gc.count                                       1000       UBL  avgt    5          38,000               counts
+LargeXmlBenchmark.readBytes:gc.time                                        1000       UBL  avgt    5          31,000                   ms
+LargeXmlBenchmark.readBytes                                                1000       CII  avgt    5          12,827 ±      0,666   ms/op
+LargeXmlBenchmark.readBytes:gc.alloc.rate                                  1000       CII  avgt    5        2633,913 ±    136,010  MB/sec
+LargeXmlBenchmark.readBytes:gc.alloc.rate.norm                             1000       CII  avgt    5    35423338,565 ±    941,302    B/op
+LargeXmlBenchmark.readBytes:gc.count                                       1000       CII  avgt    5          40,000               counts
+LargeXmlBenchmark.readBytes:gc.time                                        1000       CII  avgt    5          41,000                   ms
+LargeXmlBenchmark.readBytes                                                5000       UBL  avgt    5          40,751 ±      2,139   ms/op
+LargeXmlBenchmark.readBytes:gc.alloc.rate                                  5000       UBL  avgt    5        2510,187 ±    131,956  MB/sec
+LargeXmlBenchmark.readBytes:gc.alloc.rate.norm                             5000       UBL  avgt    5   107252636,182 ±   1559,098    B/op
+LargeXmlBenchmark.readBytes:gc.count                                       5000       UBL  avgt    5          26,000               counts
+LargeXmlBenchmark.readBytes:gc.time                                        5000       UBL  avgt    5          75,000                   ms
+LargeXmlBenchmark.readBytes                                                5000       CII  avgt    5          63,794 ±      0,909   ms/op
+LargeXmlBenchmark.readBytes:gc.alloc.rate                                  5000       CII  avgt    5        2630,021 ±     37,415  MB/sec
+LargeXmlBenchmark.readBytes:gc.alloc.rate.norm                             5000       CII  avgt    5   175937365,950 ±   6617,453    B/op
+LargeXmlBenchmark.readBytes:gc.count                                       5000       CII  avgt    5          27,000               counts
+LargeXmlBenchmark.readBytes:gc.time                                        5000       CII  avgt    5          37,000                   ms
+LargeXmlBenchmark.readString                                                100       UBL  avgt    5           0,916 ±      0,014   ms/op
+LargeXmlBenchmark.readString:gc.alloc.rate                                  100       UBL  avgt    5        2812,417 ±     44,040  MB/sec
+LargeXmlBenchmark.readString:gc.alloc.rate.norm                             100       UBL  avgt    5     2701325,949 ±     92,701    B/op
+LargeXmlBenchmark.readString:gc.count                                       100       UBL  avgt    5          43,000               counts
+LargeXmlBenchmark.readString:gc.time                                        100       UBL  avgt    5          22,000                   ms
+LargeXmlBenchmark.readString                                                100       CII  avgt    5           1,485 ±      0,058   ms/op
+LargeXmlBenchmark.readString:gc.alloc.rate                                  100       CII  avgt    5        2800,006 ±    108,907  MB/sec
+LargeXmlBenchmark.readString:gc.alloc.rate.norm                             100       CII  avgt    5     4359047,007 ±    545,397    B/op
+LargeXmlBenchmark.readString:gc.count                                       100       CII  avgt    5          44,000               counts
+LargeXmlBenchmark.readString:gc.time                                        100       CII  avgt    5          22,000                   ms
+LargeXmlBenchmark.readString                                               1000       UBL  avgt    5           8,321 ±      0,157   ms/op
+LargeXmlBenchmark.readString:gc.alloc.rate                                 1000       UBL  avgt    5        2799,923 ±     52,746  MB/sec
+LargeXmlBenchmark.readString:gc.alloc.rate.norm                            1000       UBL  avgt    5    24429712,884 ±   1457,296    B/op
+LargeXmlBenchmark.readString:gc.count                                      1000       UBL  avgt    5          43,000               counts
+LargeXmlBenchmark.readString:gc.time                                       1000       UBL  avgt    5          35,000                   ms
+LargeXmlBenchmark.readString                                               1000       CII  avgt    5          12,866 ±      0,739   ms/op
+LargeXmlBenchmark.readString:gc.alloc.rate                                 1000       CII  avgt    5        3041,632 ±    172,623  MB/sec
+LargeXmlBenchmark.readString:gc.alloc.rate.norm                            1000       CII  avgt    5    41029457,278 ±    958,577    B/op
+LargeXmlBenchmark.readString:gc.count                                      1000       CII  avgt    5          46,000               counts
+LargeXmlBenchmark.readString:gc.time                                       1000       CII  avgt    5          37,000                   ms
+LargeXmlBenchmark.readString                                               5000       UBL  avgt    5          41,121 ±      0,564   ms/op
+LargeXmlBenchmark.readString:gc.alloc.rate                                 5000       UBL  avgt    5        2807,722 ±     38,585  MB/sec
+LargeXmlBenchmark.readString:gc.alloc.rate.norm                            5000       UBL  avgt    5   121070397,750 ±   1491,565    B/op
+LargeXmlBenchmark.readString:gc.count                                      5000       UBL  avgt    5          26,000               counts
+LargeXmlBenchmark.readString:gc.time                                       5000       UBL  avgt    5          85,000                   ms
+LargeXmlBenchmark.readString                                               5000       CII  avgt    5          64,671 ±      4,141   ms/op
+LargeXmlBenchmark.readString:gc.alloc.rate                                 5000       CII  avgt    5        2993,383 ±    190,441  MB/sec
+LargeXmlBenchmark.readString:gc.alloc.rate.norm                            5000       CII  avgt    5   202959155,040 ±   6434,296    B/op
+LargeXmlBenchmark.readString:gc.count                                      5000       CII  avgt    5          40,000               counts
+LargeXmlBenchmark.readString:gc.time                                       5000       CII  avgt    5          75,000                   ms
+LargeXmlBenchmark.validateBytes                                             100       UBL  avgt    5          14,183 ±      0,533   ms/op
+LargeXmlBenchmark.validateBytes:gc.alloc.rate                               100       UBL  avgt    5        1295,456 ±     48,450  MB/sec
+LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm                          100       UBL  avgt    5    19265361,237 ±   3961,873    B/op
+LargeXmlBenchmark.validateBytes:gc.count                                    100       UBL  avgt    5          20,000               counts
+LargeXmlBenchmark.validateBytes:gc.time                                     100       UBL  avgt    5          13,000                   ms
+LargeXmlBenchmark.validateBytes                                             100       CII  avgt    5          12,836 ±      0,239   ms/op
+LargeXmlBenchmark.validateBytes:gc.alloc.rate                               100       CII  avgt    5        1773,356 ±     33,419  MB/sec
+LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm                          100       CII  avgt    5    23869774,882 ±   4469,652    B/op
+LargeXmlBenchmark.validateBytes:gc.count                                    100       CII  avgt    5          28,000               counts
+LargeXmlBenchmark.validateBytes:gc.time                                     100       CII  avgt    5          15,000                   ms
+LargeXmlBenchmark.validateBytes                                            1000       UBL  avgt    5         140,222 ±      0,783   ms/op
+LargeXmlBenchmark.validateBytes:gc.alloc.rate                              1000       UBL  avgt    5        1230,770 ±      6,762  MB/sec
+LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm                         1000       UBL  avgt    5   180973888,213 ±  16782,822    B/op
+LargeXmlBenchmark.validateBytes:gc.count                                   1000       UBL  avgt    5          20,000               counts
+LargeXmlBenchmark.validateBytes:gc.time                                    1000       UBL  avgt    5          36,000                   ms
+LargeXmlBenchmark.validateBytes                                            1000       CII  avgt    5         149,182 ±      7,187   ms/op
+LargeXmlBenchmark.validateBytes:gc.alloc.rate                              1000       CII  avgt    5        1428,058 ±     68,483  MB/sec
+LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm                         1000       CII  avgt    5   223372692,457 ±   4287,408    B/op
+LargeXmlBenchmark.validateBytes:gc.count                                   1000       CII  avgt    5          23,000               counts
+LargeXmlBenchmark.validateBytes:gc.time                                    1000       CII  avgt    5          41,000                   ms
+LargeXmlBenchmark.validateBytes                                            5000       UBL  avgt    5         853,778 ±     12,672   ms/op
+LargeXmlBenchmark.validateBytes:gc.alloc.rate                              5000       UBL  avgt    5        1006,757 ±     14,902  MB/sec
+LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm                         5000       UBL  avgt    5   901331042,667 ±  18013,912    B/op
+LargeXmlBenchmark.validateBytes:gc.count                                   5000       UBL  avgt    5          17,000               counts
+LargeXmlBenchmark.validateBytes:gc.time                                    5000       UBL  avgt    5         113,000                   ms
+LargeXmlBenchmark.validateBytes                                            5000       CII  avgt    5        1324,405 ±     30,942   ms/op
+LargeXmlBenchmark.validateBytes:gc.alloc.rate                              5000       CII  avgt    5         811,624 ±     18,860  MB/sec
+LargeXmlBenchmark.validateBytes:gc.alloc.rate.norm                         5000       CII  avgt    5  1127150821,600 ±   7205,843    B/op
+LargeXmlBenchmark.validateBytes:gc.count                                   5000       CII  avgt    5          11,000               counts
+LargeXmlBenchmark.validateBytes:gc.time                                    5000       CII  avgt    5          81,000                   ms
+LargeXmlBenchmark.validateBytesWithCalculationCheck                         100       UBL  avgt    5          15,507 ±      0,990   ms/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate           100       UBL  avgt    5        1335,705 ±     83,804  MB/sec
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm      100       UBL  avgt    5    21715696,802 ±  13519,083    B/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count                100       UBL  avgt    5          20,000               counts
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time                 100       UBL  avgt    5          13,000                   ms
+LargeXmlBenchmark.validateBytesWithCalculationCheck                         100       CII  avgt    5          14,701 ±      1,061   ms/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate           100       CII  avgt    5        1772,001 ±    128,068  MB/sec
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm      100       CII  avgt    5    27309627,882 ±  13885,348    B/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count                100       CII  avgt    5          28,000               counts
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time                 100       CII  avgt    5          16,000                   ms
+LargeXmlBenchmark.validateBytesWithCalculationCheck                        1000       UBL  avgt    5         147,923 ±      2,780   ms/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate          1000       UBL  avgt    5        1308,736 ±     24,514  MB/sec
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm     1000       UBL  avgt    5   203002023,429 ±  26774,643    B/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count               1000       UBL  avgt    5          21,000               counts
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time                1000       UBL  avgt    5          36,000                   ms
+LargeXmlBenchmark.validateBytesWithCalculationCheck                        1000       CII  avgt    5         161,569 ±      1,418   ms/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate          1000       CII  avgt    5        1529,672 ±     13,360  MB/sec
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm     1000       CII  avgt    5   259164325,538 ±  27761,992    B/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count               1000       CII  avgt    5          24,000               counts
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time                1000       CII  avgt    5          39,000                   ms
+LargeXmlBenchmark.validateBytesWithCalculationCheck                        5000       UBL  avgt    5         901,819 ±     66,287   ms/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate          5000       UBL  avgt    5        1068,755 ±     78,187  MB/sec
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm     5000       UBL  avgt    5  1010393731,200 ± 258969,550    B/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count               5000       UBL  avgt    5          16,000               counts
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time                5000       UBL  avgt    5         103,000                   ms
+LargeXmlBenchmark.validateBytesWithCalculationCheck                        5000       CII  avgt    5        1511,974 ±    122,931   ms/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate          5000       CII  avgt    5         823,353 ±     67,158  MB/sec
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.alloc.rate.norm     5000       CII  avgt    5  1304946253,600 ±  58560,094    B/op
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.count               5000       CII  avgt    5          17,000               counts
+LargeXmlBenchmark.validateBytesWithCalculationCheck:gc.time                5000       CII  avgt    5         120,000                   ms
+LargeXmlBenchmark.validateString                                            100       UBL  avgt    5          14,454 ±      0,463   ms/op
+LargeXmlBenchmark.validateString:gc.alloc.rate                              100       UBL  avgt    5        1274,694 ±     40,716  MB/sec
+LargeXmlBenchmark.validateString:gc.alloc.rate.norm                         100       UBL  avgt    5    19318774,909 ±   1948,711    B/op
+LargeXmlBenchmark.validateString:gc.count                                   100       UBL  avgt    5          19,000               counts
+LargeXmlBenchmark.validateString:gc.time                                    100       UBL  avgt    5          12,000                   ms
+LargeXmlBenchmark.validateString                                            100       CII  avgt    5          12,831 ±      0,339   ms/op
+LargeXmlBenchmark.validateString:gc.alloc.rate                              100       CII  avgt    5        1785,430 ±     47,443  MB/sec
+LargeXmlBenchmark.validateString:gc.alloc.rate.norm                         100       CII  avgt    5    24021955,224 ±   3481,896    B/op
+LargeXmlBenchmark.validateString:gc.count                                   100       CII  avgt    5          28,000               counts
+LargeXmlBenchmark.validateString:gc.time                                    100       CII  avgt    5          15,000                   ms
+LargeXmlBenchmark.validateString                                           1000       UBL  avgt    5         138,608 ±      1,341   ms/op
+LargeXmlBenchmark.validateString:gc.alloc.rate                             1000       UBL  avgt    5        1244,845 ±     11,978  MB/sec
+LargeXmlBenchmark.validateString:gc.alloc.rate.norm                        1000       UBL  avgt    5   180935502,613 ±   7698,771    B/op
+LargeXmlBenchmark.validateString:gc.count                                  1000       UBL  avgt    5          19,000               counts
+LargeXmlBenchmark.validateString:gc.time                                   1000       UBL  avgt    5          30,000                   ms
+LargeXmlBenchmark.validateString                                           1000       CII  avgt    5         148,958 ±      8,140   ms/op
+LargeXmlBenchmark.validateString:gc.alloc.rate                             1000       CII  avgt    5        1449,044 ±     77,838  MB/sec
+LargeXmlBenchmark.validateString:gc.alloc.rate.norm                        1000       CII  avgt    5   226308168,800 ±   5766,664    B/op
+LargeXmlBenchmark.validateString:gc.count                                  1000       CII  avgt    5          23,000               counts
+LargeXmlBenchmark.validateString:gc.time                                   1000       CII  avgt    5          38,000                   ms
+LargeXmlBenchmark.validateString                                           5000       UBL  avgt    5         846,159 ±     14,955   ms/op
+LargeXmlBenchmark.validateString:gc.alloc.rate                             5000       UBL  avgt    5        1015,787 ±     17,982  MB/sec
+LargeXmlBenchmark.validateString:gc.alloc.rate.norm                        5000       UBL  avgt    5   901291956,800 ±  19669,693    B/op
+LargeXmlBenchmark.validateString:gc.count                                  5000       UBL  avgt    5          15,000               counts
+LargeXmlBenchmark.validateString:gc.time                                   5000       UBL  avgt    5          75,000                   ms
+LargeXmlBenchmark.validateString                                           5000       CII  avgt    5        1314,964 ±     51,486   ms/op
+LargeXmlBenchmark.validateString:gc.alloc.rate                             5000       CII  avgt    5         826,238 ±     32,020  MB/sec
+LargeXmlBenchmark.validateString:gc.alloc.rate.norm                        5000       CII  avgt    5  1139200408,800 ±   8835,505    B/op
+LargeXmlBenchmark.validateString:gc.count                                  5000       CII  avgt    5          11,000               counts
+LargeXmlBenchmark.validateString:gc.time                                   5000       CII  avgt    5          76,000                   ms
+
+Benchmark result is saved to /Users/hoss/Development/open-source/nalukit/paniolo/paniolo-parent/paniolo-benchmark/results/2026-12-06-c29049c-large-xml/results.json

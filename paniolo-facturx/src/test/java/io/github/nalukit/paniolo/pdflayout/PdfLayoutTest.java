@@ -22,6 +22,7 @@ import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.config.PdfAttachment;
 import io.github.nalukit.paniolo.config.PdfLayout;
 import io.github.nalukit.paniolo.model.Invoice;
+import io.github.nalukit.paniolo.model.common.Party;
 import io.github.nalukit.paniolo.model.common.InvoiceLine;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -1015,6 +1016,100 @@ class PdfLayoutTest {
                             .withFooter("Footer")
                             .withAccentColor(0x01244F)
                             .watermark());
+    }
+  }
+  @Nested
+  @DisplayName("representatives in the footer")
+  class Representatives {
+    private Party seller(Party.Builder builder) {
+      return builder.build();
+    }
+
+    private Party.Builder sellerBuilder() {
+      var base = TestInvoices.seller();
+      return Party.create()
+                  .name(base.name())
+                  .address(base.address())
+                  .vatId(base.vatId())
+                  .taxId(base.taxId())
+                  .legalRegistrationId(base.legalRegistrationId())
+                  .electronicAddress(base.electronicAddress())
+                  .contact(base.contact());
+    }
+
+    private String footerText(Party seller,
+                              PdfLayout layout)
+        throws IOException {
+      return text(render("representatives",
+                         TestInvoices.simple("R-REP-1")
+                                     .seller(seller)
+                                     .build(),
+                         layout));
+    }
+
+    @Test
+    @DisplayName("shows one managing director with the singular label")
+    void one()
+        throws IOException {
+      String text = footerText(seller(sellerBuilder().addRepresentative("Erika Muster")),
+                               PdfLayout.defaults());
+      assertTrue(text.contains("Geschäftsführer: Erika Muster"),
+                 text);
+    }
+
+    @Test
+    @DisplayName("lists several managing directors in one line")
+    void several()
+        throws IOException {
+      String text = footerText(seller(sellerBuilder().addRepresentative("Erika Muster")
+                                                     .addRepresentative("Max Beispiel")),
+                               PdfLayout.of(Locale.ENGLISH));
+      assertTrue(text.replace('\n',
+                              ' ')
+                     .contains("Managing directors: Erika Muster, Max Beispiel"),
+                 text);
+    }
+
+    @Test
+    @DisplayName("uses the label of the party instead of the language default")
+    void ownLabel()
+        throws IOException {
+      String text = footerText(seller(sellerBuilder().addRepresentative("Erika Muster")
+                                                     .representativesLabel("Vorstand")),
+                               PdfLayout.defaults());
+      assertTrue(text.contains("Vorstand: Erika Muster"),
+                 text);
+      assertFalse(text.contains("Geschäftsführer"),
+                  text);
+    }
+
+    @Test
+    @DisplayName("shows nothing without representatives")
+    void none()
+        throws IOException {
+      String text = footerText(seller(sellerBuilder().addRepresentative(" ")
+                                                     .addRepresentative(null)),
+                               PdfLayout.defaults());
+      assertFalse(text.contains("Geschäftsführer"),
+                  text);
+    }
+
+    @Test
+    @DisplayName("keeps the model immutable and ignores blank names")
+    void model() {
+      var seller = sellerBuilder().addRepresentative(" Erika Muster ")
+                                  .addRepresentative("")
+                                  .representativesLabel(" ")
+                                  .build();
+      assertEquals(List.of("Erika Muster"),
+                   seller.representatives());
+      assertNull(seller.representativesLabel());
+      assertThrows(UnsupportedOperationException.class,
+                   () -> seller.representatives()
+                               .add("Max"));
+      assertEquals(List.of(),
+                   TestInvoices.seller()
+                               .representatives());
     }
   }
 }

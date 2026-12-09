@@ -20,6 +20,7 @@ package io.github.nalukit.paniolo.json;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.nalukit.paniolo.model.common.AccountIdType;
 import io.github.nalukit.paniolo.model.common.CreditTransfer;
+import io.github.nalukit.paniolo.model.common.Party;
 import io.github.nalukit.paniolo.model.common.value.AllowanceChargeIdentification;
 import io.github.nalukit.paniolo.model.common.value.CurrencyCode;
 import io.github.nalukit.paniolo.model.common.value.DateTimeQualifier;
@@ -41,6 +42,7 @@ import tools.jackson.databind.module.SimpleModule;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.function.Function;
 
 /**
@@ -62,6 +64,10 @@ public final class PanioloJsonModule
     // the kind existed stays unchanged, and a missing kind is read as IBAN.
     setMixInAnnotation(CreditTransfer.class,
                        CreditTransferMixin.class);
+    // The representatives of a party are stored only when there are some, so JSON written before
+    // they existed stays unchanged.
+    setMixInAnnotation(Party.class,
+                       PartyMixin.class);
     code(UnitCode.class,
          UnitCode::getCode,
          UnitCode::of,
@@ -122,6 +128,14 @@ public final class PanioloJsonModule
     } catch (DateTimeParseException e) {
       return null;
     }
+  }
+
+  /**
+   * Leaves out the representatives of a party while there are none.
+   */
+  abstract static class PartyMixin {
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    List<String> representatives;
   }
 
   /**

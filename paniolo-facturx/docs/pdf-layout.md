@@ -21,7 +21,7 @@ PdfLayout layout = PdfLayout.of(Locale.ENGLISH)
                             .withShowLogo(true)                              // default: no logo
                             .withLogoPosition(PdfLayout.LogoPosition.RIGHT)  // default: LEFT
                             .withAccentColor("#01244F")                      // or 0x01244F
-                            .withFooter("Managing director: Erika Muster · Berlin HRB 12345 B");
+                            .withFooter("Amtsgericht Berlin-Charlottenburg HRB 12345 B");
 byte[] branded = paniolo.toFacturX(invoice,
                                    FacturXProfile.EN16931,
                                    layout,
@@ -180,6 +180,9 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   scaled proportionally to fit 60 mm × 20 mm, so an aspect ratio of 3:1 fills the box; for sharp
   print at 300 dpi it should have about 710 × 240 pixels. Trim empty borders.
 - **Window**: sender line and the buyer's address; the country only if it differs from the seller's.
+- **Delivery date**: an invoice shows its delivery date (BT-72) only if it is set. The date is optional in
+  EN 16931 and XRechnung; for intangible products or usage fees, leave `delivery` or `actualDeliveryDate`
+  empty and the PDF shows no delivery date line. The billing period (BG-14) is shown independently.
 - **Fold and hole marks**: small gray lines at the left edge of page 1, as in DIN 5008 form B: fold
   marks 105 mm and 210 mm from the top (5 mm long) and the hole mark at 148.5 mm (8 mm long).
   Folded at the marks, the address lies in the window of a DL envelope. They are shown by default;
@@ -223,8 +226,27 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   line status codes) are not shown. Third party payments of the XRechnung extension appear as a
   row of their own in the totals, so the rows add up to the amount due.
 - **Footer** on every page: seller name and address; phone, e-mail, and e-invoice address; VAT ID,
-  tax number, registration, and legal information; the footer text of the layout; "page n of m".
-  Pages after the first start with a short header.
+  tax number, registration, and legal information; the representatives of the seller (below); the
+  footer text of the layout; "page n of m". Pages after the first start with a short header.
+
+**Representatives.** A GmbH has to state its managing directors on business letters, so the seller
+takes them as a list. The footer shows them in a line of their own, "Geschäftsführer: Erika Muster,
+Max Beispiel", or "Managing director" / "Managing directors" and "Gérant" / "Gérants" by the
+language of the layout. The line appears only if the list has names; blank names are ignored.
+`representativesLabel` replaces the language default, e.g. for a stock corporation:
+
+```java
+Party seller = Party.create()
+                    .name("Muster GmbH")
+                    // ...
+                    .addRepresentative("Erika Muster")
+                    .addRepresentative("Max Beispiel")
+                    // .representativesLabel("Vorstand")
+                    .build();
+```
+
+The representatives are shown in the PDF only. EN 16931 has no field for them, so they are not
+written to the XML; use `additionalLegalInformation` (BT-33) to carry the text in the XML as well.
 
 **Orders** (Order-X order, order change, order response): the buyer's letterhead and the seller in
 the window for orders and changes, the other way round for responses (order confirmations);
@@ -327,7 +349,7 @@ The same layout with logo, footer, and a profile; the settings do not depend on 
 PdfLayout layout = PdfLayout.of(Locale.ENGLISH)
                             .withLogo(Files.readAllBytes(Path.of("logo.png")))
                             .withShowLogo(true)
-                            .withFooter("Managing director: Erika Muster · Berlin HRB 12345 B")
+                            .withFooter("Amtsgericht Berlin-Charlottenburg HRB 12345 B")
                             .withProfile(PdfProfile.PDF_A_1B);
 ```
 

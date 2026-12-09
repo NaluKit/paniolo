@@ -1,14 +1,16 @@
 # Library Comparison
 
-Reviewed **26 November 2026**. Paniolo: local revision
-`f6015e257cbb01ddfe2fbf38fb058071aed6632e` (`HEAD-SNAPSHOT`), based on the
-**1.0.1** tag; only the iteration version in the parent POM differs from that tag.
-Mustangproject: **2.26.0**, still the latest release shown by its release page at review.
-Mustang tagged sources and all other projects' public documentation were fetched again for this
-review. Their development branches are documentation baselines, not tested binary releases.
-This review also runs Paniolo's current reactor and invoice-corpus regression tests, including
-the adapter against Mustang 2.26.0. It is not a new comparative performance or full interoperability
-benchmark (measured figures are in the [performance comparison](docs/performance-comparison.md)), and it does not establish current behavior for every external tool.
+Paniolo updated to the published release **1.4.0** on **6 December 2026**, tag commit
+`0a10c3e1d07cb549d1ace57e21e8ebb7225ccf02`. Its documentation, implementation changes and
+release test evidence were checked against 1.3.0.
+Mustangproject remains **2.26.0**, still the latest release shown by its release page on
+6 December. The other libraries retain the documentation baseline of **26 November 2026**;
+their sources and binaries were not reviewed again for this update. Development branches in
+those sources are documentation baselines, not tested binary releases.
+This is a feature update, not a new comparative performance or full interoperability benchmark
+(measured figures and their own version/date are in the
+[performance comparison](docs/performance-comparison.md)). It does not establish current behavior
+for every external tool.
 “Not documented” means that the reviewed sources do not establish the feature; it does not
 prove that an integration could not implement it.
 
@@ -42,15 +44,28 @@ Sources: [scope and API](README.md#scope), [module POMs](pom.xml),
 [import API](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java),
 [viewer](paniolo-visualizer/README.md), [adapter](paniolo-mustang/README.md).
 
+## Changes in Paniolo 1.4.0
+
+| Area | Behavior in 1.4.0 | Boundary |
+| --- | --- | --- |
+| EXTENDED buyer description | The CII writer preserves BT-X-334 (`Party.additionalLegalInformation()` of the buyer) in EXTENDED and EXTENDED-CTC-FR. A valid imported invoice with this field can now be written again. | Still rejected outside those profiles; the buyer's national tax number remains rejected in every profile. |
+| VAT point basis | PDF and viewer show BT-8 as invoice date, delivery date or payment date in German, English and French. CII codes 5/29/72 and UBL codes 3/35/432 have the same meaning. The viewer also reads the CII tax point date (BT-7). | Display and viewer parsing improvements; no new validation rule set. |
+| Credit note display | PDF titles and number labels now cover codes 262, 396, 502 and 503; the viewer also recognizes CII codes 502/503 as credit notes. French credit note titles use “Avoir”. | No change to amount signs or XML document types. Code 81 continues to be written as Invoice. |
+| API and packaged rules | Public API and rule packages are unchanged from 1.3.0: XRechnung 3.0.2 (KoSIT 2026-08-31), Factur-X 1.09.2 / ZUGFeRD 2.5.2, France_RFE 1.4.0.04. | No additional document format or general feature-matrix category. |
+
+Sources: [1.4.0 changelog](https://github.com/NaluKit/paniolo/blob/1.4.0/CHANGELOG.md#140---2026-12-06),
+[1.4.0 API](https://github.com/NaluKit/paniolo/blob/1.4.0/docs/api/1.4.0.md),
+[buyer-description regression](https://github.com/NaluKit/paniolo/blob/1.4.0/paniolo-facturx/src/test/java/io/github/nalukit/paniolo/facturx/ExtendedBuyerDescriptionTest.java).
+
 ## Paniolo and Mustangproject in detail
 
-| Area | Paniolo, reviewed 1.0.1-based revision | Mustangproject 2.26.0 | Practical difference |
+| Area | Paniolo 1.4.0 | Mustangproject 2.26.0 | Practical difference |
 | --- | --- | --- | --- |
 | Integration model | Immutable records, builders, one facade | Mutable invoice classes and `IExportableTransaction` interfaces | Paniolo centralizes model checks; Mustang can expose existing application objects through interfaces. [P1, M1] |
 | Java baseline | Java 21 required | Library POM targets Java 11; dependency/runtime compatibility must also be checked | Paniolo requires an upgrade or a separate Java 21 service for older applications. Mustang's recommended build JDK is not its declared bytecode target. [P2, M2] |
 | Invoice XML | Read/write UBL 2.1 Invoice/CreditNote and CII D16B | CII import/export, UBL import, CII-to-UBL conversion | Direct writers in Paniolo versus a conversion stage for Mustang UBL output. Neither approach proves lossless conversion of all source extensions. [P1, M1, M3] |
 | Factur-X / ZUGFeRD 2 | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED, XRECHNUNG | Corresponding profile support | Select and test the actual profile and fields; a profile name alone does not establish field parity. [P1, M4] |
-| French EXTENDED-CTC-FR | Writing, reading, EXTENDED schema, CTC-FR and BR-FR rules, including documented multi-vendor content | CTC-FR profile exposed in CLI | Shared profile name; full French field/rule parity has not been established here. [P1, M4] |
+| French EXTENDED-CTC-FR | Writing, reading, EXTENDED schema, CTC-FR and BR-FR rules, including documented multi-vendor content; buyer description writable since 1.4.0 | CTC-FR profile exposed in CLI | Shared profile name; full French field/rule parity has not been established here. [P1, P8, M4] |
 | ZUGFeRD 1.0 | Read, validate, migrate to version 2; no new version-1 export | Version-1 provider, validation and upgrade paths | A concrete Mustang capability outside Paniolo's export scope. [P1, M4, M5] |
 | Order-X | Separate order model; orders, changes, responses; BASIC and COMFORT; EXTENDED limited to COMFORT content | `OXPullProvider`, PDF embedding, Order-X validation paths | Both support Order-X. Paniolo does not claim complete EXTENDED content. [P1, M4, M5, M6] |
 | Delivery notes | UBL 2.1 DespatchAdvice, Peppol mode, 1Lieferschein identifiers, CIDA XML/PDF | CIDA and UBL DespatchAdvice providers | Both have delivery-note support. Mustang's UBL provider declares UBL 2.2 and 1Lieferschein; this is not proof of Peppol BIS conformance. [P1, M7] |
@@ -60,7 +75,7 @@ Sources: [scope and API](README.md#scope), [module POMs](pom.xml),
 | PDF/A conformance | Optional `paniolo-pdfa` with veraPDF | PDF validation via validator module | Neither embedding XML nor rendering a PDF by itself demonstrates complete PDF/A and invoice conformance. [P1, M8] |
 | Visual PDF | Model-based PDFBox layout for invoices, orders, quotations, delivery notes; PDF/A-3b by default, PDF/A-1b or PDF 1.7/2.0 preview | XML visualization and PDF via XSLT/FOP | Different layout pipelines; Paniolo supports logo/fonts/colors/footer, not arbitrary layout templates. The additional PDF profiles and quotations were added in 1.0.0. [P1, M9] |
 | PDF resource limits | 1.0.1: at most 1,000 attachments, 100 MiB per attachment and 256 MiB combined; bounded filter decoding and predictor rows; viewer inflation budgets | No equivalent limit configuration established by the reviewed sources | Paniolo documents explicit rejection limits, not a general guarantee against all PDF memory exhaustion; PDFBox object-stream expansion remains outside these attachment limits. [P7] |
-| Browser view | Client-side web component, XML/PDF input, attachments, validation view, de/en/fr | HTML visualization; validation-log visualization | Paniolo provides an embeddable interactive component; both provide human-readable views. [P3, M9] |
+| Browser view | Client-side web component, XML/PDF input, attachments, validation view, de/en/fr; BT-8 meanings and corrected CII credit note display in 1.4.0 | HTML visualization; validation-log visualization | Paniolo provides an embeddable interactive component; both provide human-readable views. [P3, M9] |
 | Received documents | STRICT, LENIENT and LENIENT_KEEP_LINES; original XML and stated amounts through `importInvoice`; deviation guard | Invoice import with configurable recalculation behavior | Test supplier documents and retain originals. The historical import comparison is not evidence for the current revision. [P4, M1] |
 | Quotations | PDF, optional lines, conversion to invoice, JSON and CLI; **since 1.0.0**, no quotation XML | Equivalent workflow not established in reviewed sources | A documented Paniolo workflow, not a claim that Mustang cannot represent any quotation data. [P5] |
 | JSON and command line | Optional JSON module; CLI for conversion, validation, PDF and visualization | Jackson integration and CLI actions | These capabilities exist in both ecosystems; commands and models differ. [P1, M2, M4] |
@@ -87,6 +102,8 @@ There is no new evidence here for a general speed, memory, compatibility, or con
   evaluated; the adapter is not a drop-in replacement.
 - Quotations and the additional PDF profiles belong to 1.0.0; the new import/deviation guards
   and decoding limits belong to 1.0.1. The old `1.0.0-rc02` baseline does not include them.
+- The 1.4.0 buyer-description fix applies to the two EXTENDED profiles only; it does not remove
+  other profile-specific writer restrictions or establish lossless handling of every valid invoice.
 - The model does not implement every EN 16931 code or extension; for example VAT category B
   is rejected, not mapped to another category. EN 16931:2026 / XRechnung 4.0 are outside the
   currently supported rule baseline. See the [documented limits](README.md#scope).
@@ -112,7 +129,7 @@ not a ranking or an assertion of complete standards coverage.
 | Requirement | Candidates and trade-off |
 | --- | --- |
 | Existing Mustang application with no migration budget | Keep Mustang; use Paniolo's adapter only after checking profile mappings and losses. |
-| Java 21, immutable business objects, direct UBL/CII output, optional PDF | Paniolo; distinguish the released API from the development revision. |
+| Java 21, immutable business objects, direct UBL/CII output, optional PDF | Paniolo 1.4.0; use the versioned API reference for the released behavior. |
 | New ZUGFeRD 1.0 output | Mustang has a version-1 provider; Paniolo deliberately offers migration instead. |
 | Hybrid-PDF intake and carrier validation | Kaltblut, potentially combined with phive for XML business rules. |
 | Dependency-free XML processing or Polish KSeF | Imixs; UBL output needs a different component. |
@@ -123,43 +140,38 @@ not a ranking or an assertion of complete standards coverage.
 
 ## Changes since the previous review
 
-- **Release status corrected:** quotations and the additional PDF profiles are features of 1.0.0,
-  not Unreleased. This review uses the 1.0.1-based revision.
-- **Received invoices:** 1.0.1 adds `LENIENT_KEEP_LINES`, `requireNoDeviations()` and CLI deviation
-  handling, and tightens line-amount tolerance according to the stated price precision. Identifier
-  schemes and case-insensitive UBL VAT tax-scheme reading were corrected.
-- **PDF input:** 1.0.1 adds aggregate attachment budgets, bounded decoding and predictor checks;
-  the browser viewer limits inflation to 64 MiB per stream and 256 MiB per document by default.
-  These are documented scope limits, not evidence of broader security superiority over other tools.
-- **Other tools refreshed:** the principal distinctions for Kaltblut, Imixs, invoice4j, Konik and
-  Swiss QR Bill remain supported by their current documentation. phive and phive-rules have newer
-  changelog entries. No external binary other than the Mustang adapter dependency was run here.
+- **1.4.0:** buyer-description roundtrip in EXTENDED, VAT point basis display and credit note
+  titles, as detailed above. No general capability row changes status in the HTML matrices.
+- **Catch-up from this file's 1.0.1 baseline:** 1.1.0 reads structured UBL payment due dates and
+  allows unused compiled validators to be reclaimed under heap pressure. 1.2.0 keeps original
+  EN 16931 rule severities for documents that do not state XRechnung. 1.3.0 shares compiled
+  packaged validators between instances of a class loader, with configurable cache capacity and
+  compilation concurrency; custom rule directories remain per instance. See the
+  [release history](https://github.com/NaluKit/paniolo/blob/1.4.0/CHANGELOG.md).
+- **External comparison baseline retained:** no new review of other libraries or comparative
+  runtime tests accompanies this documentation update.
 
-## Verification on 26 November 2026
+## Verification basis for 1.4.0
 
-On Java 21.0.12.1 / Maven 3.9.9, a fresh `clean verify -P invoice-corpus` with headless
-AWT completed successfully: **1,266 test cases**, **0 failures**, **0 errors**, **4 skipped**.
-The skips are three newer-Mustang tests not applicable to 2.26.0 and one CLI `/dev/full` check
-not applicable to this macOS host. The total includes 40 adapter cases (three skipped), corpus
-regressions, and packaged-CLI integration tests. Counts come from individual XML `testcase`
-elements, including nested suites, rather than adding potentially overlapping suite counters.
-
-The separate `browser-tests` profile also passed with installed Chrome and the configured
-Playwright 1.65.1: **34 browser test cases**, **0 failures/errors/skips**. Its ten standalone-HTML
-helper tests repeat cases already counted in the reactor; they are not added as new unique cases.
-The initial offline browser attempt could not resolve the uncached Playwright dependency; the
-subsequent Central-backed run succeeded. These are bounded regression results for this revision,
-not a new side-by-side performance, security or complete field-preservation comparison.
+The published [release CI run](https://github.com/NaluKit/paniolo/actions/runs/47639174711)
+for tag commit `0a10c3e1d07cb549d1ace57e21e8ebb7225ccf02` reports **1,321 test cases** on
+each of Java 21 and 25, **0 failures**, **0 errors**, **3 skipped** (the newer-Mustang
+compatibility cases). The separate viewer/browser job reports **48 cases**, with no
+failures, errors or skips. Job counts are stated separately, not added as unique tests.
+The [release assets](https://github.com/NaluKit/paniolo/releases/tag/1.4.0) include the test-evidence
+manifest and archive. These are published release results, not a new local reactor or browser
+test run for this feature update, and do not establish full external-tool interoperability.
 
 ## Sources and review method
 
-Paniolo's documentation, module dependencies and facade/model/adapter sources were checked
-at the revision above; the tag's changelog was fetched independently. Mustang's tagged 2.26.0
-POM, CLI, conversion path, order/delivery providers, visualizer and XML/PDF validators were fetched
-again. POM version strings can lag the release, so the release/tag and published artifacts identify
-the Mustang baseline. The other projects' README files and the Imixs POM were fetched again.
-Paniolo's regression test run is separate from these external documentation findings. Java target
-statements are not runtime certification. [P8] records the release history; [M10] the Mustang baseline.
+Paniolo's 1.4.0 scope, module documentation, versioned API, changelog and implementation changes
+from 1.3.0 were checked; the release metadata was fetched independently. Paniolo links below are
+repository-relative; use the `1.4.0` tag for a fixed source baseline. Mustang's tagged 2.26.0
+sources and the other projects' public documentation retain the 26 November review baseline;
+only Mustang's latest-release status was checked again. Their feature rows are not presented as
+a fresh December review. POM version strings can lag a release, so release/tag and published
+artifacts identify the binary baseline. Java target statements are not runtime certification.
+[P8] records Paniolo's release history; [M10] the Mustang baseline.
 
 | ID | Source |
 | --- | --- |
@@ -167,10 +179,10 @@ statements are not runtime certification. [P8] records the release history; [M10
 | P2 | [Parent modules](pom.xml), [model POM](paniolo-shared-model/pom.xml), [XML POM](paniolo/pom.xml), [PDF POM](paniolo-facturx/pom.xml), [viewer POM](paniolo-visualizer/pom.xml) |
 | P3 | [Paniolo viewer](paniolo-visualizer/README.md) |
 | P4 | [Paniolo facade: importInvoice, read and export](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java) |
-| P5 | [Release history and feature versions](CHANGELOG.md), [1.0.1 API](docs/api/1.0.1.md) |
+| P5 | [Release history and feature versions](CHANGELOG.md), [1.4.0 API](docs/api/1.4.0.md) |
 | P6 | [Mustang adapter](paniolo-mustang/README.md), [migration guide](docs/migration-mustang.md) |
 | P7 | [Attachment and decoding limits](paniolo-facturx/README.md#attachments), [viewer limits](paniolo-visualizer/README.md#limits), [1.0.1 changelog](CHANGELOG.md) |
-| P8 | [Tagged 1.0.1 changelog](https://github.com/NaluKit/paniolo/blob/1.0.1/CHANGELOG.md) |
+| P8 | [Tagged 1.4.0 changelog](https://github.com/NaluKit/paniolo/blob/1.4.0/CHANGELOG.md) |
 | M1 | [Published library sources 2.26.0](https://repo.maven.apache.org/maven2/org/mustangproject/library/2.26.0/library-2.26.0-sources.jar) |
 | M2 | [Tagged parent POM](https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/pom.xml), [library POM](https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/pom.xml) |
 | M3 | [CII-to-UBL path](https://github.com/ZUGFeRD/mustangproject/blob/core-2.26.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java) |
