@@ -636,9 +636,6 @@ class InvoiceRenderer
           "payment.remittance",
           instruction.remittanceInformation());
     }
-    row(rows,
-        "payment.dueDate",
-        t.date(invoice.dueDate()));
     CashDiscount.Terms terms = CashDiscount.parse(invoice.paymentTerms());
     row(rows,
         "payment.terms",

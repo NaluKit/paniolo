@@ -203,7 +203,7 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   export, exempt, not subject to VAT, and zero rated.
 - **Payment**: payment means, IBAN in groups of four or a proprietary account number unchanged
   ("Account no.", German "Kontonummer", French "N° de compte"), BIC, account holder, remittance information,
-  due date, payment terms, cash discounts with the date until which they apply, card, SEPA direct
+  payment terms, cash discounts with the date until which they apply, card, SEPA direct
   debit with mandate and creditor ID, payee.
 - **References**: sales order, contract, project, despatch and receiving advice, tender, invoiced
   object, accounting reference, preceding invoices, delivery address, tax representative.

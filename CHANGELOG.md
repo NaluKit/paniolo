@@ -28,6 +28,8 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
+- The invoice PDF shows the due date once, in the document data next to the invoice number and
+  date, and no longer repeats it in the payment section.
 - Documentation: an invoice without `delivery(...)` still gets one empty
   `ram:ApplicableHeaderTradeDelivery` in CII, because the schema requires the element. For services
   billed for a period, the invoicing period replaces the delivery date, and no date is derived from
