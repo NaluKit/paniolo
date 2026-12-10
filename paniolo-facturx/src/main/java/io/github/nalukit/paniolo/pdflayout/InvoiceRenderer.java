@@ -184,6 +184,11 @@ class InvoiceRenderer
            "order",
            invoice.references()
                   .purchaseOrderReference());
+      // BT-16 is the despatch advice reference; on German invoices it is the delivery note number.
+      fact(rows,
+           "deliveryNote",
+           invoice.references()
+                  .despatchAdviceReference());
     }
     Party buyer = invoice.buyer();
     if (buyer != null) {
@@ -944,9 +949,6 @@ class InvoiceRenderer
       row(rows,
           "project",
           refs.projectReference());
-      row(rows,
-          "despatchAdvice",
-          refs.despatchAdviceReference());
       row(rows,
           "receivingAdvice",
           refs.receivingAdviceReference());

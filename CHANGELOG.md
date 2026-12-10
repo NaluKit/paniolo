@@ -28,6 +28,9 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
+- The invoice PDF shows the despatch advice reference (BT-16) in the document data next to the
+  purchase order, as "Lieferschein", "Delivery note" or "Bon de livraison", and no longer in the
+  references. The customer number and the purchase order number were already shown there.
 - The invoice PDF shows the due date once, in the document data next to the invoice number and
   date, and no longer repeats it in the payment section.
 - Documentation: an invoice without `delivery(...)` still gets one empty

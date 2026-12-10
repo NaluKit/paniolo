@@ -189,7 +189,9 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   `withFoldMarks(false)` hides them, e.g. for letter paper that has them preprinted. Documents
   without address window (validation reports) have none.
 - **Document data**: invoice number, date, due date, service period, delivery date, tax point date,
-  buyer reference (Leitweg-ID), purchase order, customer number, the buyer's VAT ID.
+  buyer reference (Leitweg-ID), purchase order, delivery note number (the despatch advice
+  reference, BT-16; "Lieferschein", "Delivery note", "Bon de livraison"), customer number, the
+  buyer's VAT ID.
 - **Title** based on the invoice type (invoice, credit note, corrected invoice, partial invoice,
   final invoice, ...) and the notes of the invoice.
 - **Lines**: position, name, description, item numbers, attributes, period, order line, list price
@@ -205,7 +207,7 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   ("Account no.", German "Kontonummer", French "N° de compte"), BIC, account holder, remittance information,
   payment terms, cash discounts with the date until which they apply, card, SEPA direct
   debit with mandate and creditor ID, payee.
-- **References**: sales order, contract, project, despatch and receiving advice, tender, invoiced
+- **References**: sales order, contract, project, receiving advice, tender, invoiced
   object, accounting reference, preceding invoices, delivery address, tax representative.
 - **Supporting documents** (BG-24) by reference, description, and file name.
 - **EXTENDED content** (Factur-X EXTENDED and EXTENDED-CTC-FR), where the invoice carries it:
