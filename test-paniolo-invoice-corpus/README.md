@@ -113,8 +113,11 @@ the repository carries only its own Apache-2.0 license and no license per vendor
 upstream folders `correct` and `fail` are the upstream classification, not a Paniolo result. The
 manifest notes say for every rejected file what Paniolo reports and whether the finding was confirmed
 in the file itself (the missing `EndpointID` of the Peppol rules, the seller contact of
-`CII-SR-465`) or is only reported by Paniolo and not independently confirmed against the upstream
-specification.
+`CII-SR-465`), against the official EN 16931 rule `CII-DT-031` (the `currencyID` findings of the
+`SCHEMATRON-REPORT` reports of the Factur-X rules), or is only reported by Paniolo and not
+independently confirmed against the upstream specification. The reports about elements and
+`schemeID` attributes "not used in the given context" are in the last group: the profile XSD allows
+them, only the profile Schematron forbids them.
 
 [manifest.tsv](src/test/resources/corpus/manifest.tsv) records each invoice's commit-pinned
 download URL, SHA-256 hash, expected validity, required error identifiers, read result,
