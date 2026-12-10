@@ -46,9 +46,9 @@ location. `*.automatic.xml` also records the result of `Paniolo.validate(bytes)`
   state XRechnung, so the facade reports the findings of the XRechnung rules as information.
 - Validity against fixed expectations. Rejected files must produce selected, reviewed
   error identifiers. An arbitrary exception does not count as successful rejection.
-- A rejection whose message carries no rule identifier (for example the profile checks "marked as
-  not used in the given context") is declared with the token `(no-rule-id)` among the required
-  errors. The test requires the token exactly when such an error occurs, so it cannot appear unnoticed.
+- Every finding has a rule identifier. A Schematron assert or report that the rule file states
+  without an id (for example the "marked as not used in the given context" reports of the Factur-X
+  rules) is reported as `SCHEMATRON-ASSERT` or `SCHEMATRON-REPORT`; the test fails on an empty one.
 - Valid files: reading through `Paniolo.read(bytes, ReadMode.LENIENT)`.
   Known read failures are compared by exact exception type and message. Fixing a limitation
   therefore initially fails the test and requires a deliberate expectation update.

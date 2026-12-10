@@ -12,10 +12,19 @@ reference in `docs/api/<version>.md`.
   PDFs and XML from several vendors, the XRechnung samples in FX, CII and UBL, and their upstream
   `fail` examples) with reviewed expectations in the manifest, the PDF/A expectations, and the
   fidelity exceptions. The corpus now has 386 files: 280 pass, 106 are rejected, and 4 valid files
-  cannot be read into the model. The corpus test declares a rejection without a rule identifier
-  with the token `(no-rule-id)`, and the fidelity check leaves out ZUGFeRD 1.0, which is no
-  EN 16931 invoice. The fidelity check found that attachments of invoice lines (EXTENDED) are not
-  carried into the model; this is recorded as a known exception.
+  cannot be read into the model. The fidelity check leaves out ZUGFeRD 1.0, which is no
+  EN 16931 invoice. It found that attachments of invoice lines (EXTENDED) are not carried into the
+  model; this is recorded as a known exception.
+- `ValidationMessage.RULE_SCHEMATRON_ASSERT` and `RULE_SCHEMATRON_REPORT`: the rule identifiers
+  of a Schematron finding that the rule file states without an id.
+
+### Fixed
+
+- A Schematron assert or report without an id in the rule file (the "not used in the given context"
+  reports of the Factur-X rules and the asserts of the ZUGFeRD 1.0 rules) produced a
+  `ValidationMessage` with an empty `ruleId`, which could neither be filtered nor given a severity in
+  `severityOverrides`. It now has `SCHEMATRON-REPORT` or `SCHEMATRON-ASSERT`. Severity and validity
+  are unchanged.
 
 ### Changed
 

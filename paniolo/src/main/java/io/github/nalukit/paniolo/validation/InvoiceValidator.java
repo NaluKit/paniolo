@@ -384,10 +384,18 @@ public final class InvoiceValidator {
                                     .getOrDefault(ValidationProfile.UNFLAGGED_REPORTS,
                                                   Severity.fromFlag(finding.flag())) :
                              Severity.fromFlag(finding.flag());
+          // Some official Schematron files state asserts and reports without id (for example the
+          // "not used in the given context" reports of Factur-X); they get a Paniolo identifier.
+          String ruleId = !finding.id()
+                                  .isEmpty() ?
+                          finding.id() :
+                          finding.report() ?
+                          ValidationMessage.RULE_SCHEMATRON_REPORT :
+                          ValidationMessage.RULE_SCHEMATRON_ASSERT;
           Severity severity = profile.severityOverrides()
-                                     .getOrDefault(finding.id(),
+                                     .getOrDefault(ruleId,
                                                    flagged);
-          messages.add(new ValidationMessage(finding.id(),
+          messages.add(new ValidationMessage(ruleId,
                                              severity,
                                              finding.text(),
                                              finding.location(),
