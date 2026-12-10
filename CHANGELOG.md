@@ -54,6 +54,10 @@ reference in `docs/api/<version>.md`.
   on the same inputs. Update measurements, corpus results and the comparison with Paniolo 1.4.0.
   Document the 58.29 MiB recheck and phase diagnosis, including the measured XSLT/XPath bottleneck,
   period-rule optimization candidates and the limited JFR coverage, with linked scope and sample data.
+- Documentation: the performance comparison reports the effect of the XSLT optimization on the 58.29 MiB
+  invoice: round trip in 18.1 s instead of 296.4 s, and 8.5 to 9.2 s instead of 323.0 s for validating the
+  written CII with an invoice period and 63,404 line periods. The figures are workstation
+  measurements of the working tree, with the runs in `large-invoice-optimization.csv`.
 
 ## [1.5.0] - 2026-12-09
 

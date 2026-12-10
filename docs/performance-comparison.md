@@ -18,7 +18,9 @@ The follow-up investigation covers only the 58.29 MiB invoice. Its
 [`phase timings`](performance-comparison/large-invoice-phases.csv),
 [`validator scopes`](performance-comparison/large-invoice-validation-scopes.csv) and
 [`JFR sample summary`](performance-comparison/large-invoice-hotspots.csv) are separate from
-the main-series aggregates. See the [phase diagnosis](#phase-diagnosis-on-9-december-2026).
+the main-series aggregates. See the [phase diagnosis](#phase-diagnosis-on-9-december-2026). The
+[`optimization results`](performance-comparison/large-invoice-optimization.csv) of 10 December 2026
+belong to the [XSLT optimization](#xslt-optimization-on-10-december-2026), not to the 1.5.0 release.
 
 ## Summary
 
@@ -44,7 +46,15 @@ the main-series aggregates. See the [phase diagnosis](#phase-diagnosis-on-9-dece
   **296.407 s** with instrumentation. CII validation spent **226.584 s** in its two XSLTs,
   **99.383%** of the validator `check` scope. The measured hot path is repeated XPath child
   traversal; period-pattern predicates R110/R111 are a concrete optimization target.
-  Phase timings are complete; JFR covers the first roughly 240 s. No optimization is applied.
+  Phase timings are complete; JFR covers the first roughly 240 s. Release 1.5.0 applies no
+  optimization.
+- **XSLT optimization (10 December 2026, not yet released):** with the repeated document-wide paths of
+  the Schematron stylesheets evaluated once, the same invoice completes the round trip in
+  **18.06 s** (median of three runs, original validation 8.18 s, output validation 8.52 s); the
+  results are in the [XSLT optimization](#xslt-optimization-on-10-december-2026). With an invoice
+  period and a line period on each of the 63,404 lines, validating the written CII takes
+  8.5 to 9.2 s instead of 323.0 s with 1.5.0. These are workstation measurements of a working tree,
+  not of a published release.
 - In the main-series comparison with 1.4.0, the only difference in nine selected API observations across **2,076** XML
   inputs is the missing output verdict for the 58.29 MiB invoice after the timeout.
 - Speed advantages of single tasks are not a general speed guarantee. The figures apply to the
@@ -327,8 +337,80 @@ predicates; tree/memory construction is secondary for this case's elapsed time.
 | P1 | EN16931-CII takes 117.193 s, with child searches during boolean filter/exists evaluation | Identify and cache document/header invariants; BR-CO-18 remains one candidate | Identify the expressions responsible, preserve positive and negative validation results, then demonstrate lower CPU and wall times |
 | P2 | Parsing, XSD and Saxon construction together take 1.405 s for CII | Reduce intermediate trees only for a separately measured memory goal | Preserve validation behavior and demonstrate lower allocation or live heap; measure any runtime effect separately |
 
-These are candidates for the next implementation, with no speedup measured yet. Official rule
-resources and the coverage of the native validation task remain the reference for equivalence.
+These were the candidates for the next implementation when the diagnosis was written. The
+[next section](#xslt-optimization-on-10-december-2026) reports the implementation and the
+measured effect. Official rule resources and the coverage of the native validation task remain the
+reference for equivalence.
+
+### XSLT optimization on 10 December 2026
+
+The three rows of the table above are addressed in a change that is not part of release 1.5.0.
+Before compiling a Schematron stylesheet, Paniolo evaluates paths that start at the document root
+once in global variables, instead of once per invoice line, and tests the period predicates of
+PEPPOL-EN16931-R110/R111 once per document. For the line period rules R110/R111 itself, the way up
+from the line period to the invoice period is replaced by the path below the one transaction (CII)
+or document element (UBL), which the document has once. The rules, messages, severities, locations and
+their order are unchanged. In the CII syntax the header follows all lines, so every evaluation of
+such a path walked over all lines and the time grew with the square of the number of lines; this
+is the repeated child search that the phase diagnosis measured.
+
+**Method.** The working tree is the commit of 10 December 2026 with the change applied; the CLI jar
+was built from it. Same workstation, Temurin 21.0.12.1, 512 MiB initial and 12 GiB maximum heap, and
+the same 58.29 MiB UBL invoice with 63,404 lines as above. A short program calls the library directly: validate the
+original, read it, write CII, validate the written CII. The workstation was not isolated: the
+one-minute load was 12.1 to 14.0 at the start of the three runs, higher than in the earlier
+runs of this page (median 3.90 to 8.84). No JFR or timing agent was attached, which differs from the
+phase diagnosis. The written CII has 132,803,749 characters.
+
+| Phase | 1.5.0, 9 December (phase diagnosis, with timing agent) | Working tree, 10 December, median of 3 | Range of the 3 runs |
+| --- | ---: | ---: | --- |
+| Original validation (UBL) s | 64.481 | 8.178 | 8.053 to 8.185 |
+| Strict read s | 0.82 | 0.752 | 0.742 to 0.761 |
+| CII write s | 0.71 | 0.627 | 0.579 to 0.703 |
+| Validation of the written CII s | 227.991 | 8.515 | 8.426 to 8.645 |
+| Whole round trip s | 296.407 | 18.059 | 18.041 to 18.067 |
+
+All three runs reported the original and the written CII as valid. The 1.5.0 column is the
+single instrumented run of the phase diagnosis (validator `check` scopes; read and write from
+the main series). The original validation of 1.5.0 is the validator `check` scope; the new figure
+is the whole `validate` call including parsing, XSD and tree construction, which together took about
+1.1 s in the diagnosis. The comparison therefore combines different measuring methods and loads. The
+speedup is far larger than the plausible spread of these influences, but the ratio is no precise
+factor. The 24.50 MiB invoice was not measured again.
+
+**Invoice with a document period.** The 58.29 MiB invoice has no invoice period, so the period
+rules R110/R111 compare nothing in the run above. To measure them, one `BillingSpecifiedPeriod`
+from the earliest start to the latest end of the 63,404 line periods (20231222 to 20240125) was
+added to the written CII in the position the schema requires; no other byte was changed (SHA-256
+`9f33ee68430c1250ae1e9f1a17d6acae7e539b830c8f184b9ce1c13fbc3b5d5b`, 132,804,009 bytes). Every line then
+has its period compared with the invoice period. Validation of this file alone takes 1.5.0 longer
+than the five-minute limit of the main series, for the validation step only.
+
+| Build | Validation of the CII with a document period s | Result |
+| --- | ---: | --- |
+| Working tree, 10 December, three runs | 8.526, 8.990, 9.185 | valid |
+| Release 1.5.0, one run (one-minute load 13.15 at the start) | 323.023 | valid |
+
+In a separate check of the XRechnung CII stylesheet alone (Saxon without Paniolo, not part of the
+table) on the first 16,000 lines of a variant with an invoice period and an extra period on every
+line, sharing only the root-relative paths took 14 s and the further step for the way up in R110/R111 took
+3 s. This shows the remaining quadratic part that the further step removes.
+
+**Equivalence.** The findings of the SVRL reports (kind, rule identifier and location) of the official
+and of the rewritten stylesheets were compared with Saxon alone: on the written CII (XRechnung: one
+finding, EN16931: none; identical), on its first 16,000 lines (identical), and on the variant with an
+extra period on every line of all 63,404 lines (13,439 findings; identical; this variant is not valid
+against the XSD and was used for the XSLT only). The tests of all modules (544 in the module `paniolo`, including the French EXTENDED-CTC-FR examples) and
+the 387 checks of the public invoice corpus pass, including the 106 expected rejections. This establishes equal results for
+these inputs, not for every possible document.
+
+**Limits of this measurement.** One invoice, one workstation, three runs of the current tree and a
+single run of 1.5.0 on the document-period file. The remaining time of about 8 s per validation was
+not profiled again. The rewrite assumes what the schema guarantees, that the transaction (CII) or the
+document element (UBL) exists once; documents that violate it are rejected by the XSD check before
+the Schematron stylesheets run. Path expressions that are not root-relative or not a plain sequence of
+element names are left as they are, so other quadratic patterns in future rule releases are not covered.
+[`large-invoice-optimization.csv`](performance-comparison/large-invoice-optimization.csv) holds the runs.
 
 ## Known Mustang issues
 
@@ -376,6 +458,8 @@ production defects. Release immutability is off for both releases.
   rule sets in use still leads to repeated compilation.
 - Two load repeats of 20 s and two diagnostic runs of 60 s are no soak test and no isolation or
   leak test.
+- The XSLT optimization figures are measurements of a working tree on one invoice. They do not show
+  the same factor for every document: invoices with few lines never had the quadratic part.
 - For capacity planning, repeat the measurements with the document sizes and profiles of the target
   application. Large documents and unexplained corpus differences deserve their own acceptance
   criteria.

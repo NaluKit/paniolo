@@ -1,0 +1,8 @@
+run,build,variant,original_validation_s,read_s,write_s,output_validation_s,total_s,original_valid,output_valid,input_validation_s,input_valid,load_1min_at_start
+roundtrip-1,working-tree-2026-12-10,UBL 58.29 MiB round trip to CII,8.178,0.752,0.703,8.426,18.059,true,true,,,14.02
+roundtrip-2,working-tree-2026-12-10,UBL 58.29 MiB round trip to CII,8.053,0.742,0.627,8.645,18.067,true,true,,,12.86
+roundtrip-3,working-tree-2026-12-10,UBL 58.29 MiB round trip to CII,8.185,0.761,0.579,8.515,18.041,true,true,,,12.11
+document-period-1,working-tree-2026-12-10,written CII with a document period covering all 63404 line periods,,,,,,,,8.526,true,10.50
+document-period-2,working-tree-2026-12-10,written CII with a document period covering all 63404 line periods,,,,,,,,8.990,true,10.30
+document-period-3,working-tree-2026-12-10,written CII with a document period covering all 63404 line periods,,,,,,,,9.185,true,10.02
+document-period-1.5.0,release-1.5.0,written CII with a document period covering all 63404 line periods,,,,,,,,323.023,true,13.15
