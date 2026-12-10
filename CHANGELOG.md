@@ -8,37 +8,30 @@ reference in `docs/api/<version>.md`.
 
 ### Added
 
+- `ValidationMessage.RULE_SCHEMATRON_ASSERT` and `RULE_SCHEMATRON_REPORT`: the rule identifiers
+  of a Schematron finding that the rule file states without an id.
 - Invoice corpus: 218 further unchanged files from the public ZUGFeRD corpus (ZUGFeRD 1.0 and 2
   PDFs and XML from several vendors, the XRechnung samples in FX, CII and UBL, and their upstream
   `fail` examples) with reviewed expectations in the manifest, the PDF/A expectations, and the
   fidelity exceptions. The corpus now has 386 files: 280 pass, 106 are rejected, and 4 valid files
   cannot be read into the model. The fidelity check leaves out ZUGFeRD 1.0, which is no
   EN 16931 invoice. It found that attachments of invoice lines (EXTENDED) are not carried into the
-  model; this is recorded as a known exception.
-- `ValidationMessage.RULE_SCHEMATRON_ASSERT` and `RULE_SCHEMATRON_REPORT`: the rule identifiers
-  of a Schematron finding that the rule file states without an id.
-
-### Fixed
-
-- A Schematron assert or report without an id in the rule file (the "not used in the given context"
-  reports of the Factur-X rules and the asserts of the ZUGFeRD 1.0 rules) produced a
-  `ValidationMessage` with an empty `ruleId`, which could neither be filtered nor given a severity in
-  `severityOverrides`. It now has `SCHEMATRON-REPORT` or `SCHEMATRON-ASSERT`. Severity and validity
-  are unchanged.
+  model; this is recorded as a known exception. The corpus is test material and no part of the
+  library.
 
 ### Changed
 
-- Validation of very large invoices is much faster. The official Schematron stylesheets repeat
+- **Validation of very large invoices is much faster.** The official Schematron stylesheets repeat
   document-wide paths such as `//rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/…`
   in the rule of every invoice line, and in CII the header follows all lines, so the time grew with
-  the square of the number of lines. Before compiling, Paniolo now evaluates these paths once in
-  global variables, and tests the period predicates of PEPPOL-EN16931-R110/R111 once per document.
-  The same applies to the line period rules R110/R111 themselves, which looked up the invoice period
-  from every line period (`../../../../ram:ApplicableHeaderTradeSettlement/…` in CII, `../../../cac:InvoicePeriod/…`
-  in UBL); with an invoice period and 63,404 line periods, the XRechnung CII rules take 8 s.
-  Rules, messages, severities, locations and their order are unchanged (542 module tests and the
-  387 corpus checks). For the 58.29 MiB invoice with 63,404 lines, validating the UBL original
-  takes 8 s instead of 64 s, and validating the written 127 MiB CII takes 9 s instead of 228 s.
+  the square of the number of lines. Paniolo now evaluates these paths once per document before it
+  compiles the stylesheets, and does the same for the period rules PEPPOL-EN16931-R110 and R111
+  (the invoice period looked up from every line period, and the period predicates of the
+  patterns). Rules, messages, severities, locations and their order are unchanged. For the
+  58.29 MiB invoice with 63,404 lines, the round trip (validate, read, write CII, validate) takes
+  18 s instead of 296 s, and validating a CII with an invoice period and 63,404 line periods takes
+  8.5 to 9.2 s instead of 323 s. The figures are workstation measurements; see the
+  [performance comparison](docs/performance-comparison.md#xslt-optimization-on-10-december-2026).
 - The invoice PDF shows the despatch advice reference (BT-16) in the document data next to the
   purchase order, as "Lieferschein", "Delivery note" or "Bon de livraison", and no longer in the
   references. The customer number and the purchase order number were already shown there.
@@ -49,15 +42,20 @@ reference in `docs/api/<version>.md`.
   billed for a period, the invoicing period replaces the delivery date, and no date is derived from
   it. A validator that forbids empty elements (PEPPOL-EN16931-R008) reports this element; the
   behavior is now fixed by a test (#58).
+- Documentation: the performance comparison with Mustangproject 2.26.0 is repeated with Paniolo
+  1.5.0 on the same inputs, with updated measurements, corpus results and the comparison with
+  Paniolo 1.4.0. It documents the 58.29 MiB recheck and the phase diagnosis, including the
+  measured XSLT/XPath bottleneck and the limited JFR coverage, and the effect of the XSLT
+  optimization, with linked scope and sample data and the runs in
+  `large-invoice-optimization.csv`.
 
-- Documentation: repeat the performance comparison with Mustangproject 2.26.0 using Paniolo 1.5.0
-  on the same inputs. Update measurements, corpus results and the comparison with Paniolo 1.4.0.
-  Document the 58.29 MiB recheck and phase diagnosis, including the measured XSLT/XPath bottleneck,
-  period-rule optimization candidates and the limited JFR coverage, with linked scope and sample data.
-- Documentation: the performance comparison reports the effect of the XSLT optimization on the 58.29 MiB
-  invoice: round trip in 18.1 s instead of 296.4 s, and 8.5 to 9.2 s instead of 323.0 s for validating the
-  written CII with an invoice period and 63,404 line periods. The figures are workstation
-  measurements of the working tree, with the runs in `large-invoice-optimization.csv`.
+### Fixed
+
+- A Schematron assert or report without an id in the rule file (the "not used in the given context"
+  reports of the Factur-X rules and the asserts of the ZUGFeRD 1.0 rules) produced a
+  `ValidationMessage` with an empty `ruleId`, which could neither be filtered nor given a severity in
+  `severityOverrides`. It now has `SCHEMATRON-REPORT` or `SCHEMATRON-ASSERT`. Severity and validity
+  are unchanged.
 
 ## [1.5.0] - 2026-12-09
 
