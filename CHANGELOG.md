@@ -28,6 +28,17 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
+- Validation of very large invoices is much faster. The official Schematron stylesheets repeat
+  document-wide paths such as `//rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/…`
+  in the rule of every invoice line, and in CII the header follows all lines, so the time grew with
+  the square of the number of lines. Before compiling, Paniolo now evaluates these paths once in
+  global variables, and tests the period predicates of PEPPOL-EN16931-R110/R111 once per document.
+  The same applies to the line period rules R110/R111 themselves, which looked up the invoice period
+  from every line period (`../../../../ram:ApplicableHeaderTradeSettlement/…` in CII, `../../../cac:InvoicePeriod/…`
+  in UBL); with an invoice period and 63,404 line periods, the XRechnung CII rules take 8 s.
+  Rules, messages, severities, locations and their order are unchanged (542 module tests and the
+  387 corpus checks). For the 58.29 MiB invoice with 63,404 lines, validating the UBL original
+  takes 8 s instead of 64 s, and validating the written 127 MiB CII takes 9 s instead of 228 s.
 - The invoice PDF shows the despatch advice reference (BT-16) in the document data next to the
   purchase order, as "Lieferschein", "Delivery note" or "Bon de livraison", and no longer in the
   references. The customer number and the purchase order number were already shown there.

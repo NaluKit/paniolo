@@ -176,6 +176,7 @@ public final class InvoiceValidator {
         }
         streamline(root,
                    ruleStatistics);
+        SchematronHoisting.hoist(root);
         compiled.add(factory.newTemplates(source));
         names.add(stylesheet.getFileName()
                             .toString());

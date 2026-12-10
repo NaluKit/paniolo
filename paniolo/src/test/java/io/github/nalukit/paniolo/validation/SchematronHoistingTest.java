@@ -1,0 +1,244 @@
+/*
+ * Copyright © 2026 Frank Hossfeld
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.nalukit.paniolo.validation;
+
+import io.github.nalukit.paniolo.rules.facturx.FacturXRules;
+import io.github.nalukit.paniolo.rules.xrechnung.XrechnungRules;
+import io.github.nalukit.paniolo.xml.util.XmlDocuments;
+import net.sf.saxon.TransformerFactoryImpl;
+import org.junit.jupiter.api.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.StringReader;
+import java.io.StringWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Sharing document-wide paths of the Schematron stylesheets in global variables changes the
+ * evaluation, not the result.
+ */
+class SchematronHoistingTest {
+  private static final String HEAD = """
+      <xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+                      xmlns:rsm="urn:rsm" xmlns:ram="urn:ram">
+        <xsl:output method="text"/>
+      """;
+  private static final String XML  = """
+      <rsm:C xmlns:rsm="urn:rsm" xmlns:ram="urn:ram">
+        <rsm:SupplyChainTradeTransaction>
+          <ram:L><ram:S>1</ram:S></ram:L>
+          <ram:L><ram:S>2</ram:S></ram:L>
+          <ram:H><ram:P><ram:Start>1</ram:Start></ram:P><ram:Y>a</ram:Y><ram:Y>b</ram:Y></ram:H>
+        </rsm:SupplyChainTradeTransaction>
+      </rsm:C>
+      """;
+
+  @Test
+  void movesTheRootPrefixOfAPathIntoAVariable() throws Exception {
+    var stylesheet = stylesheet("""
+                                  <xsl:template match="/"><xsl:value-of select="count(//rsm:SupplyChainTradeTransaction/ram:H/ram:Y)"/></xsl:template>
+                                  """);
+    assertEquals(1,
+                 SchematronHoisting.hoist(stylesheet.getDocumentElement()));
+    assertEquals("count($paniolo_shared_1)",
+                 select(stylesheet,
+                        "value-of"));
+    assertEquals("//rsm:SupplyChainTradeTransaction/ram:H/ram:Y",
+                 select(stylesheet,
+                        "variable"));
+  }
+
+  @Test
+  void stopsBeforeAStepWithAPredicateAndKeepsPositions() throws Exception {
+    var stylesheet = stylesheet("""
+                                  <xsl:template match="/"><xsl:value-of select="/rsm:C/rsm:SupplyChainTradeTransaction/ram:H/ram:Y[2]"/></xsl:template>
+                                  """);
+    SchematronHoisting.hoist(stylesheet.getDocumentElement());
+    assertEquals("$paniolo_shared_1/ram:Y[2]",
+                 select(stylesheet,
+                        "value-of"));
+    assertEquals("/rsm:C/rsm:SupplyChainTradeTransaction/ram:H",
+                 select(stylesheet,
+                        "variable"));
+  }
+
+  @Test
+  void leavesCheapAndRelativePathsAndLiteralsAlone() throws Exception {
+    var stylesheet = stylesheet("""
+                                  <xsl:template match="ram:L"><xsl:value-of select="concat('//rsm:A/rsm:B', /rsm:C, ../ram:H/ram:Y, ram:S/@x)"/></xsl:template>
+                                  """);
+    assertEquals(0,
+                 SchematronHoisting.hoist(stylesheet.getDocumentElement()));
+    assertEquals("concat('//rsm:A/rsm:B', /rsm:C, ../ram:H/ram:Y, ram:S/@x)",
+                 select(stylesheet,
+                        "value-of"));
+  }
+
+  @Test
+  void leavesAPathAloneWhosePrefixIsRedeclaredAtTheUse() throws Exception {
+    var stylesheet = stylesheet("""
+                                  <xsl:template match="/"><xsl:value-of xmlns:ram="urn:other" select="//rsm:SupplyChainTradeTransaction/ram:H/ram:Y"/></xsl:template>
+                                  """);
+    assertEquals(0,
+                 SchematronHoisting.hoist(stylesheet.getDocumentElement()));
+  }
+
+  @Test
+  void evaluatesAPatternPredicateOfTheTransactionOnce() throws Exception {
+    var stylesheet = stylesheet("""
+                                  <xsl:template match="rsm:SupplyChainTradeTransaction[ram:H/ram:P/ram:Start]/ram:L/ram:S">S<xsl:value-of select="."/>;</xsl:template>
+                                  <xsl:template match="rsm:SupplyChainTradeTransaction[ram:H/ram:P/ram:End]/ram:L/ram:S">E<xsl:value-of select="."/>;</xsl:template>
+                                  <xsl:template match="text()"/>
+                                  """);
+    SchematronHoisting.hoist(stylesheet.getDocumentElement());
+    var matches = new ArrayList<String>();
+    var templates = stylesheet.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Transform",
+                                                      "template");
+    for (int i = 0; i < templates.getLength(); i++) {
+      matches.add(((Element) templates.item(i)).getAttribute("match"));
+    }
+    assertEquals("rsm:SupplyChainTradeTransaction[. intersect $paniolo_shared_1]/ram:L/ram:S",
+                 matches.get(0));
+    assertEquals("rsm:SupplyChainTradeTransaction[. intersect $paniolo_shared_2]/ram:L/ram:S",
+                 matches.get(1));
+  }
+
+  @Test
+  void givesTheSameOutputForRewrittenStylesheets() throws Exception {
+    String body = """
+        <xsl:template match="/">
+          <xsl:value-of select="count(//rsm:SupplyChainTradeTransaction/ram:H/ram:Y)"/>|<xsl:value-of select="/rsm:C/rsm:SupplyChainTradeTransaction/ram:H/ram:Y[2]"/>|<xsl:apply-templates select="//ram:S"/>
+        </xsl:template>
+        <xsl:template match="rsm:SupplyChainTradeTransaction[ram:H/ram:P/ram:Start]/ram:L/ram:S">S<xsl:value-of select="."/>;</xsl:template>
+        <xsl:template match="rsm:SupplyChainTradeTransaction[ram:H/ram:P/ram:End]/ram:L/ram:S">E<xsl:value-of select="."/>;</xsl:template>
+        """;
+    var original  = stylesheet(body);
+    var rewritten = stylesheet(body);
+    assertTrue(SchematronHoisting.hoist(rewritten.getDocumentElement()) >= 3);
+    assertEquals(transform(original),
+                 transform(rewritten));
+    assertEquals("2|b|S1;S2;",
+                 transform(rewritten).replaceAll("\\s+",
+                                                 ""));
+  }
+
+  @Test
+  void evaluatesThePathBehindTheStepsUpOnce() throws Exception {
+    String body = """
+        <xsl:template match="/"><xsl:apply-templates select="//ram:Start"/></xsl:template>
+        <xsl:template match="rsm:SupplyChainTradeTransaction[ram:H/ram:P/ram:Start]/ram:H/ram:P/ram:Start">
+          <xsl:value-of select="concat('start=', ../../ram:H/ram:Y[2], '|', ../../ram:H/ram:P/ram:Start, '|', ../ram:Start, '|', ../../../ram:H/ram:Y[1])"/>
+        </xsl:template>
+        """;
+    var original  = stylesheet(body);
+    var rewritten = stylesheet(body);
+    SchematronHoisting.hoist(rewritten.getDocumentElement());
+    // Three steps up reach the transaction: the path behind them is shared; the shorter ways up stay.
+    var selects = new ArrayList<String>();
+    var values  = rewritten.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Transform",
+                                                   "value-of");
+    for (int i = 0; i < values.getLength(); i++) {
+      selects.add(((Element) values.item(i)).getAttribute("select"));
+    }
+    assertEquals(1,
+                 selects.size());
+    assertTrue(selects.get(0)
+                      .contains("$paniolo_shared_"),
+               selects.get(0));
+    assertTrue(selects.get(0)
+                      .contains("../ram:Start"),
+               "a single step up stays: " + selects.get(0));
+    assertEquals(transform(original),
+                 transform(rewritten));
+  }
+
+  @Test
+  void packagedStylesheetsStillCompileAndShareTheirPaths() throws Exception {
+    int shared = 0;
+    int checked = 0;
+    for (var path : packagedStylesheets()) {
+      Document document;
+      try (InputStream input = Files.newInputStream(path)) {
+        document = XmlDocuments.parse(input);
+      }
+      shared += SchematronHoisting.hoist(document.getDocumentElement());
+      new TransformerFactoryImpl().newTemplates(new DOMSource(document));
+      checked++;
+    }
+    assertTrue(checked >= 20,
+               "stylesheets checked: " + checked);
+    assertTrue(shared >= 20,
+               "shared paths: " + shared);
+  }
+
+  private static String select(Document stylesheet,
+                               String element) {
+    return ((Element) stylesheet.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Transform",
+                                                        element)
+                                .item(0)).getAttribute("select");
+  }
+
+  private static Document stylesheet(String body) throws IOException, org.xml.sax.SAXException {
+    return XmlDocuments.parse(new StringReader(HEAD + body + "</xsl:stylesheet>"));
+  }
+
+  private static String transform(Document stylesheet) throws Exception {
+    var templates = new TransformerFactoryImpl().newTemplates(new DOMSource(stylesheet));
+    var out       = new StringWriter();
+    templates.newTransformer()
+             .transform(new javax.xml.transform.stream.StreamSource(new StringReader(XML)),
+                        new StreamResult(out));
+    return out.toString();
+  }
+
+  private static List<Path> packagedStylesheets() throws IOException, org.xml.sax.SAXException {
+    var roots = new ArrayList<Path>();
+    roots.add(XrechnungRules.bundle());
+    for (var version : XrechnungRules.LEGACY_VERSIONS) {
+      roots.add(XrechnungRules.legacyBundle(version));
+    }
+    roots.add(FacturXRules.bundle());
+    roots.add(FacturXRules.zugferd1());
+    roots.add(FacturXRules.orderX());
+    roots.add(FacturXRules.france());
+    var stylesheets = new ArrayList<Path>();
+    for (var root : roots) {
+      try (Stream<Path> files = Files.walk(root)) {
+        stylesheets.addAll(files.filter(Files::isRegularFile)
+                                .filter(path -> path.toString()
+                                                    .endsWith("-validation.xsl") || path.toString()
+                                                                                        .endsWith(".xslt"))
+                                .sorted()
+                                .toList());
+      }
+    }
+    return stylesheets;
+  }
+}
