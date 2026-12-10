@@ -113,6 +113,12 @@ without flag. `ValidationProfile.UNFLAGGED_REPORTS` in `severityOverrides` sets 
 such reports; `zugferd1` sets it to `INFO`, otherwise they are errors like every finding without
 flag.
 
+An assert or report that the rule file states without an `id` (the ZUGFeRD 1.0 asserts, the "not
+used in the given context" reports of the Factur-X rules) is reported with the rule identifier
+`ValidationMessage.RULE_SCHEMATRON_ASSERT` (`SCHEMATRON-ASSERT`) or `RULE_SCHEMATRON_REPORT`
+(`SCHEMATRON-REPORT`), so that `ruleId` is never empty. The message and the location tell which
+check it was. Use these identifiers as keys of `severityOverrides` to change their severity.
+
 ## Validate against Order-X rules
 
 `ValidationProfile.orderX(FacturXRules.orderX(), level)` loads the official Order-X 1.0 schema and

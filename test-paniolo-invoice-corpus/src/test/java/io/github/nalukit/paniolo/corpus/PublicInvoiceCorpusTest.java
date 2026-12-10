@@ -140,6 +140,10 @@ class PublicInvoiceCorpusTest {
           for (String rule : sample.requiredErrors().split(",")) {
             if (!rule.isEmpty()) assertTrue(errors.contains(rule), "Missing error " + rule);
           }
+          // Every finding has a rule identifier; a Schematron finding the rule file states without
+          // an id gets SCHEMATRON-ASSERT or SCHEMATRON-REPORT.
+          assertTrue(result.messages().stream().noneMatch(m -> m.ruleId() == null || m.ruleId().isEmpty()),
+              "A finding without rule identifier");
           if (!result.isValid()) assertFalse(sample.requiredErrors().isEmpty(),
               "Every negative sample needs an independently reviewed error expectation");
         },

@@ -124,6 +124,72 @@ class InvoiceValidatorTest {
     assertTrue(result.hasWarnings());
   }
 
+  private ValidationProfile profileWithFindingsWithoutId(Map<String, Severity> overrides)
+      throws Exception {
+    stylesheet("""
+               <svrl:schematron-output>
+                 <svrl:failed-assert location="/Invoice/ID">
+                   <svrl:text>Element 'ID' must occur exactly 2 times.</svrl:text>
+                 </svrl:failed-assert>
+                 <svrl:successful-report location="/Invoice/ID">
+                   <svrl:text>Element 'ID' is marked as not used in the given context.</svrl:text>
+                 </svrl:successful-report>
+               </svrl:schematron-output>
+               """);
+    return new ValidationProfile("Test rules without ids",
+                                 directory,
+                                 directory.resolve("invoice.xsd"),
+                                 List.of(directory.resolve("rules.xsl")),
+                                 overrides);
+  }
+
+  @Test
+  void findingsWithoutIdGetAPaniolosIdentifier()
+      throws Exception {
+    var result = new InvoiceValidator(profileWithFindingsWithoutId(Map.of())).validate("<Invoice><ID>OK</ID></Invoice>");
+    assertEquals(List.of(ValidationMessage.RULE_SCHEMATRON_ASSERT,
+                         ValidationMessage.RULE_SCHEMATRON_REPORT),
+                 result.messages()
+                       .stream()
+                       .map(ValidationMessage::ruleId)
+                       .toList());
+    assertTrue(result.messages()
+                     .stream()
+                     .noneMatch(message -> message.ruleId()
+                                                  .isEmpty()));
+    // Without a flag both stay errors, as before; only the identifier is new.
+    assertFalse(result.isValid());
+    assertEquals(List.of(Severity.ERROR,
+                         Severity.ERROR),
+                 result.messages()
+                       .stream()
+                       .map(ValidationMessage::severity)
+                       .toList());
+  }
+
+  @Test
+  void theIdentifierOfAnUnidentifiedFindingCanBeOverridden()
+      throws Exception {
+    var result = new InvoiceValidator(profileWithFindingsWithoutId(Map.of(ValidationMessage.RULE_SCHEMATRON_REPORT,
+                                                                          Severity.INFO))).validate("<Invoice><ID>OK</ID></Invoice>");
+    assertEquals(Severity.INFO,
+                 result.messages()
+                       .stream()
+                       .filter(message -> message.ruleId()
+                                                 .equals(ValidationMessage.RULE_SCHEMATRON_REPORT))
+                       .findFirst()
+                       .orElseThrow()
+                       .severity());
+    assertEquals(Severity.ERROR,
+                 result.messages()
+                       .stream()
+                       .filter(message -> message.ruleId()
+                                                 .equals(ValidationMessage.RULE_SCHEMATRON_ASSERT))
+                       .findFirst()
+                       .orElseThrow()
+                       .severity());
+  }
+
   @Test
   void stopsBeforeSchematronOnSchemaErrors() {
     var result = new InvoiceValidator(profile).validate("<Invoice/>");
