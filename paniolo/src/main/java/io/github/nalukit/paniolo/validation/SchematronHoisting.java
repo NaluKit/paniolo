@@ -81,6 +81,16 @@ final class SchematronHoisting {
                                                            "div",
                                                            "idiv",
                                                            "mod");
+  /** Instructions whose content is evaluated with another context node than their own. */
+  private static final Set<String> SHIFTING = Set.of("for-each",
+                                                     "for-each-group",
+                                                     "analyze-string",
+                                                     "copy",
+                                                     "merge",
+                                                     "merge-source",
+                                                     "fork",
+                                                     "source-document",
+                                                     "on-completion");
   /** Elements that exist once in a document; a pattern predicate on them is evaluated once. */
   private static final Set<String> SINGLETONS = Set.of("SupplyChainTradeTransaction",
                                                        "CrossIndustryInvoice",
@@ -165,6 +175,10 @@ final class SchematronHoisting {
       }
     }
     var outer = ascent;
+    if (XSL.equals(element.getNamespaceURI()) && SHIFTING.contains(element.getLocalName())) {
+      // The attributes of the instruction itself are done; its content has another context node.
+      ascent = null;
+    }
     if (topLevel &&
         XSL.equals(element.getNamespaceURI()) &&
         "template".equals(element.getLocalName())) {
@@ -192,6 +206,11 @@ final class SchematronHoisting {
     var out = new StringBuilder(expression.length());
     int i   = 0;
     int n   = expression.length();
+    // The context node is the one of the template only outside of predicates and of the steps of a
+    // path ("a/(../b)"); there the steps up lead somewhere else than the pattern says.
+    int                   brackets = 0;
+    java.util.ArrayDeque<Boolean> parentheses = new java.util.ArrayDeque<>();
+    int                   shifted  = 0;
     while (i < n) {
       char c = expression.charAt(i);
       if (c == '\'' || c == '"') {
@@ -222,9 +241,9 @@ final class SchematronHoisting {
                    i,
                    end + 2);
         i = end + 2;
-      } else if (c == '.' && ascent != null && startsPath(expression,
-                                                          i) && ascends(expression,
-                                                                        i)) {
+      } else if (c == '.' && ascent != null && brackets == 0 && shifted == 0 && startsPath(expression,
+                                                                                            i) && ascends(expression,
+                                                                                                          i)) {
         int end = ascentEnd(expression,
                             i);
         String name = end < 0 ? null : ascentVariable(owner,
@@ -255,6 +274,21 @@ final class SchematronHoisting {
           i = end;
         }
       } else {
+        if (c == '[') {
+          brackets++;
+        } else if (c == ']') {
+          brackets--;
+        } else if (c == '(') {
+          int j = i - 1;
+          while (j >= 0 && Character.isWhitespace(expression.charAt(j))) {
+            j--;
+          }
+          boolean step = j >= 0 && expression.charAt(j) == '/';
+          parentheses.push(step);
+          shifted += step ? 1 : 0;
+        } else if (c == ')' && !parentheses.isEmpty()) {
+          shifted -= parentheses.pop() ? 1 : 0;
+        }
         out.append(c);
         i++;
       }

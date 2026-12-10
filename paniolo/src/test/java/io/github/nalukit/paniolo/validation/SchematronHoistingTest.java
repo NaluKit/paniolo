@@ -180,6 +180,38 @@ class SchematronHoistingTest {
   }
 
   @Test
+  void keepsTheStepsUpInPredicatesAndInsideOtherContexts() throws Exception {
+    // The pattern has one step below the singleton element; "../" in a predicate or below a
+    // for-each leads from the line to the transaction, not from the transaction to the invoice.
+    String body = """
+        <xsl:template match="/"><xsl:apply-templates select="//rsm:SupplyChainTradeTransaction"/></xsl:template>
+        <xsl:template match="rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction">
+          <xsl:value-of select="count(ram:L[ram:S = ../ram:H/ram:Y])"/>|<xsl:for-each select="ram:L"><xsl:value-of select="../ram:H/ram:Y[1]"/>,</xsl:for-each>|<xsl:value-of select="count(ram:L/(../ram:H))"/>|<xsl:value-of select="count(../rsm:SupplyChainTradeTransaction/ram:H/ram:Y)"/>
+        </xsl:template>
+        """;
+    String xml = """
+        <rsm:CrossIndustryInvoice xmlns:rsm="urn:rsm" xmlns:ram="urn:ram">
+          <rsm:SupplyChainTradeTransaction>
+            <ram:L><ram:S>1</ram:S></ram:L>
+            <ram:L><ram:S>2</ram:S></ram:L>
+            <ram:H><ram:Y>2</ram:Y></ram:H>
+          </rsm:SupplyChainTradeTransaction>
+        </rsm:CrossIndustryInvoice>
+        """;
+    var original  = stylesheet(body);
+    var rewritten = stylesheet(body);
+    SchematronHoisting.hoist(rewritten.getDocumentElement());
+    assertEquals(transform(original,
+                           xml),
+                 transform(rewritten,
+                           xml));
+    assertEquals("1|2,2,|1|1",
+                 transform(rewritten,
+                           xml).replaceAll("\\s+",
+                                           ""));
+  }
+
+  @Test
   void packagedStylesheetsStillCompileAndShareTheirPaths() throws Exception {
     int shared = 0;
     int checked = 0;
@@ -210,10 +242,16 @@ class SchematronHoistingTest {
   }
 
   private static String transform(Document stylesheet) throws Exception {
+    return transform(stylesheet,
+                     XML);
+  }
+
+  private static String transform(Document stylesheet,
+                                  String xml) throws Exception {
     var templates = new TransformerFactoryImpl().newTemplates(new DOMSource(stylesheet));
     var out       = new StringWriter();
     templates.newTransformer()
-             .transform(new javax.xml.transform.stream.StreamSource(new StringReader(XML)),
+             .transform(new javax.xml.transform.stream.StreamSource(new StringReader(xml)),
                         new StreamResult(out));
     return out.toString();
   }
