@@ -6,6 +6,17 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Added
+
+- Invoice corpus: 218 further unchanged files from the public ZUGFeRD corpus (ZUGFeRD 1.0 and 2
+  PDFs and XML from several vendors, the XRechnung samples in FX, CII and UBL, and their upstream
+  `fail` examples) with reviewed expectations in the manifest, the PDF/A expectations, and the
+  fidelity exceptions. The corpus now has 386 files: 280 pass, 106 are rejected, and 4 valid files
+  cannot be read into the model. The corpus test declares a rejection without a rule identifier
+  with the token `(no-rule-id)`, and the fidelity check leaves out ZUGFeRD 1.0, which is no
+  EN 16931 invoice. The fidelity check found that attachments of invoice lines (EXTENDED) are not
+  carried into the model; this is recorded as a known exception.
+
 ### Changed
 
 - Documentation: an invoice without `delivery(...)` still gets one empty

@@ -58,6 +58,8 @@ class PublicInvoiceCorpusTest {
   private static final EnumMap<ValidationProfile.Syntax, InvoiceValidator> EN16931 =
       new EnumMap<>(ValidationProfile.Syntax.class);
   private static final List<String> RESULTS = new ArrayList<>();
+  /** Manifest token for a rejection whose message carries no rule identifier. */
+  private static final String NO_RULE_ID = "(no-rule-id)";
 
   record Sample(String file, String source, String sha256, String valid,
                 String requiredErrors, String readable, String readError, String automaticValid, String note) {
@@ -138,8 +140,14 @@ class PublicInvoiceCorpusTest {
         () -> assertEquals(sample.valid(), Boolean.toString(result.isValid()), errors.toString()),
         () -> {
           for (String rule : sample.requiredErrors().split(",")) {
-            if (!rule.isEmpty()) assertTrue(errors.contains(rule), "Missing error " + rule);
+            if (rule.isEmpty()) continue;
+            // A finding without a rule identifier (empty in the report) is expected as NO_RULE_ID.
+            String actual = rule.equals(NO_RULE_ID) ? "" : rule;
+            assertTrue(errors.contains(actual), "Missing error " + rule);
           }
+          // An error without a rule identifier must be declared, so that it cannot appear unnoticed.
+          assertEquals(sample.requiredErrors().contains(NO_RULE_ID), errors.contains(""),
+              "Error without rule identifier: declare it as " + NO_RULE_ID + " in the manifest");
           if (!result.isValid()) assertFalse(sample.requiredErrors().isEmpty(),
               "Every negative sample needs an independently reviewed error expectation");
         },

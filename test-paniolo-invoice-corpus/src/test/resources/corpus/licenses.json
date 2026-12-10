@@ -18,5 +18,10 @@
     "file": "licenses/mustang-NOTICE.txt",
     "source": "https://raw.githubusercontent.com/ZUGFeRD/mustangproject/32e59732f2846b7f2a22c08b515605c40938e95e/NOTICE",
     "sha256": "9225d07c21aa4a404ac53372f04c9945b8e1e0d47f466036d27a09527373c6cf"
+  },
+  {
+    "file": "licenses/zugferd-corpus.txt",
+    "source": "https://raw.githubusercontent.com/ZUGFeRD/corpus/02d4b5684738cb2d9faac2cec6599dc0e86c16d5/LICENSE",
+    "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
   }
 ]
