@@ -73,7 +73,7 @@ public final class PanioloJson {
   }
 
   /**
-   * Creates an instance with the settings of {@link #configure(JsonMapper.Builder)}.
+   * Creates an instance with the settings of {@link PanioloJson#configure(JsonMapper.Builder)}.
    *
    * @return the instance
    */
