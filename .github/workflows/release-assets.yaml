@@ -127,6 +127,10 @@ jobs:
         working-directory: source
         run: scripts/release/collect-release-files.sh "$VERSION" ../release-files
       # paniolo-cli is not published to Maven Central (only to GitHub Packages), nor is the shaded -all JAR.
+      # Class and source JARs must be identical to the files on Maven Central. A Javadoc JAR that differs
+      # is replaced by the file of Maven Central: the Javadoc tool does not always render links of the
+      # form {@link #method} the same way (see index-all.html), so the Javadoc JARs are not byte-for-byte
+      # reproducible. The release then carries the published file and its checksum.
       - name: Compare the JARs with Maven Central
         working-directory: release-files
         run: |
@@ -145,19 +149,42 @@ jobs:
             fi
             if [[ "$(sha256sum "$jar" | cut -d' ' -f1)" == "$(sha256sum "central-$jar" | cut -d' ' -f1)" ]]; then
               echo "$jar is identical to the file on Maven Central"
+              rm -f "central-$jar"
+              continue
+            fi
+            # show where the files differ
+            mkdir -p diff/built diff/central
+            unzip -q -o "$jar" -d diff/built
+            unzip -q -o "central-$jar" -d diff/central
+            diff -r diff/central diff/built | head -n 60 || true
+            rm -rf diff
+            if [[ "$jar" == *-javadoc.jar ]]; then
+              echo "::warning::$jar differs from Maven Central; the file of Maven Central is used for the release"
+              mv "central-$jar" "$jar"
+              echo "$jar" >> ../javadoc-from-central.txt
             else
               echo "::error::$jar differs from the file on Maven Central"
               failed=1
-              # show where the files differ
-              mkdir -p "diff/built" "diff/central"
-              unzip -q -o "$jar" -d "diff/built"
-              unzip -q -o "central-$jar" -d "diff/central"
-              diff -r "diff/central" "diff/built" | head -n 60 || true
-              rm -rf diff
+              rm -f "central-$jar"
             fi
-            rm -f "central-$jar"
           done
           exit $failed
+      # SHA256SUMS and the release notes name the JARs taken over from Maven Central
+      - name: Update the checksums
+        run: |
+          if [[ -f javadoc-from-central.txt ]]; then
+            (cd release-files && find . -maxdepth 1 -type f \( -name '*.jar' -o -name '*-cyclonedx.json' \) | sed 's:^\./::' | LC_ALL=C sort |
+              xargs sha256sum > SHA256SUMS)
+            {
+              echo
+              echo "## Javadoc JARs"
+              echo
+              echo "The Javadoc tool does not render every link the same way on each run. The following Javadoc JARs"
+              echo "are therefore the files published on Maven Central, not a rebuild:"
+              echo
+              sed 's/^/- `/; s/$/`/' javadoc-from-central.txt
+            } >> release-files/RELEASE-NOTES.md
+          fi
       - uses: actions/download-artifact@v8
         with:
           name: OWASP report
