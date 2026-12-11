@@ -125,6 +125,11 @@ only then.
 | Order-X 1.0 (2021-04-13)                     | BASIC, COMFORT, EXTENDED: XSD and Schematron, and the Schematron compiled to SVRL by Paniolo       |
 | FNFE-MPE France_RFE 1.4.0.04 (2026-09-04)    | CII EXTENDED-CTC-FR and BR-FR (flux 2): Schematron and compiled XSLT, also the `_WARNING` variants |
 
+ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04) is not packaged. It can
+be selected with `Paniolo.builder().facturXRules(path)`; the rule ids, the differences to 1.09.2
+and the check of the official package are described in the
+[validation guide](../paniolo/docs/validation.md#factur-x-1100-zugferd-26).
+
 ### Usage
 
 ```java

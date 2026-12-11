@@ -34,6 +34,13 @@ reference in `docs/api/<version>.md`.
   by its id, and that the packaged 1.09.2 rules keep the group id `SCHEMATRON-REPORT` and their
   severities, which can be overridden as a fallback. The packaged rules and their severities are
   unchanged. See the [validation guide](paniolo/docs/validation.md).
+- **Check of the official ZUGFeRD 2.6.0 package.** All five profiles load from the package
+  (`facturXRules(<package>/Schema)`), have the same rule ids and flags as the Mustang 2.27 copy, and
+  accept the 130 example invoices of the package like the packaged 1.09.2 rules. Several rule ids
+  change in 1.10.0 (for example `BR-AF-*`/`BR-AG-*` to `BR-IG-*`/`BR-IP-*`, `BR-FXEXT-S08b` to
+  `BR-FXEXT-S-08b`); a policy or severity override with old ids has to be reviewed before the
+  release is changed. The validation guide lists the changes. `FacturX110PackageTest` checks the
+  five profiles when `PANIOLO_FACTURX_RULES` names the package, and is skipped otherwise.
 - **Fixed names as automatic modules.** The library JARs (`paniolo`, `paniolo-shared-model`,
   `paniolo-rules`, `paniolo-facturx`, `paniolo-pdfa`, `paniolo-json`, `paniolo-visualizer`,
   `paniolo-mustang`) now state `Automatic-Module-Name` in the manifest. The names are those that

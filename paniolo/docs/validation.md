@@ -104,9 +104,48 @@ var overridden = new ValidationProfile(profile.name(), profile.resourceRoot(), p
                                        profile.documents());
 ```
 
-The files of Factur-X 1.10.0 are also in the Mustang 2.27 JAR (`schema/ZF_260`, `xslt/ZF_260`), which
-`facturX` reads from a directory with these two folders. A check of the other profiles of the
-release and with KoSIT is not part of the tests: they cover MINIMUM with the official files.
+### Factur-X 1.10.0 (ZUGFeRD 2.6)
+
+FeRD released ZUGFeRD 2.6.0 / Factur-X 1.10.0 on 8 December 2026; it takes effect on 4 January 2027.
+Paniolo does not package it yet. To check against it, extract the official package
+(`ZUGFeRD_2.6.0_DE.zip`) and pass its folder `Schema`:
+
+```java
+Paniolo paniolo = Paniolo.builder().facturXRules(Path.of("/path/to/ZUGFeRD_2.6.0_DE/Schema")).build();
+```
+
+What a check of the package (SHA-256 of the ZIP `9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e`)
+showed:
+
+- All five profiles load; the files are found by name although the code list is in the package
+  twice.
+- The compiled Schematron files have the same rule ids and flags as those in the Mustang 2.27 JAR
+  (`schema/ZF_260`, `xslt/ZF_260`): 932 reports and 2,128 asserts, each with an id and the flag
+  `fatal` or `warning`. A directory with these two folders of the JAR works as well.
+- The 130 example invoices of the package (XML and hybrid PDFs, all profiles and XRECHNUNG) are
+  valid without any finding, with 1.10.0 and with the packaged 1.09.2. Paniolo reads them all.
+- The profile schemas are unchanged except for one new EXTENDED element at the line,
+  `EffectiveNetProductTradePrice`, which the model does not carry. The code lists add values (for
+  example the ICD schemes 0241 to 0251 and the EAS code 9960); those of EXTENDED are renumbered.
+- Faulty documents are rejected by both releases. 1.10.0 labels the flag `fatal` as `FATAL` where the
+  rules of 1.09.2 without flag give `ERROR`; validity is the same.
+
+**Rule ids change.** A policy (`AcceptancePolicy.rejectOn`) or `severityOverrides` written with ids
+of 1.09.2 may no longer match. Known changes (of the assert ids of the five profiles):
+
+| 1.09.2                                             | 1.10.0                                                  |
+|----------------------------------------------------|---------------------------------------------------------|
+| `BR-AF-*`, `BR-AG-*` (BASIC WL to EXTENDED)        | `BR-IG-*`, `BR-IP-*`                                    |
+| `BR-FXEXT-AF-*`, `BR-FXEXT-AG-*` (EXTENDED)        | `BR-FXEXT-IG-*`, `BR-FXEXT-IP-*`                        |
+| `BR-FXEXT-S08b`                                    | `BR-FXEXT-S-08b`                                        |
+| `CII-SR-464`, `CII-SR-471`, `PEPPOL-EN16931-R008`  | no longer in the rules                                  |
+| none                                               | `BR-CO-25`, `FX-SCH-A-002401`, `BR-FXEXT-13`, `-14`, `-27`, `BR-FXEXT-CO-32` and others |
+| reports without id (`SCHEMATRON-REPORT`)           | official ids `FX-SCH-R-…` with the flag `warning`       |
+
+Check such a list against the new rules before changing the release. The tests
+`FacturXRuleVersionTest` (MINIMUM, in the repository) and `FacturX110PackageTest` (all five
+profiles, with `PANIOLO_FACTURX_RULES` set to the folder `Schema`) cover this. A check with KoSIT is
+not part of the tests.
 
 The French profile EXTENDED-CTC-FR is checked in two steps, because its rules come from another
 package: the Factur-X EXTENDED schema alone, then the EXTENDED-CTC-FR Schematron of FNFE-MPE and,
