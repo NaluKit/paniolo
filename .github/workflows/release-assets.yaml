@@ -126,31 +126,37 @@ jobs:
       - name: Collect release files
         working-directory: source
         run: scripts/release/collect-release-files.sh "$VERSION" ../release-files
+      # paniolo-cli is not published to Maven Central (only to GitHub Packages), nor is the shaded -all JAR.
       - name: Compare the JARs with Maven Central
         working-directory: release-files
         run: |
           failed=0
           for jar in *.jar; do
             module=${jar%%-"$VERSION"*}
+            if [[ "$module" == paniolo-cli ]]; then
+              echo "$jar is not published to Maven Central, skipped"
+              continue
+            fi
             url="https://repo1.maven.org/maven2/io/github/nalukit/$module/$VERSION/$jar"
             if ! curl -fsSL --retry 3 -o "central-$jar" "$url"; then
-              if [[ "$jar" == *-all.jar ]]; then
-                echo "::notice::$jar is not on Maven Central, skipped"
-                continue
-              fi
               echo "::error::$jar is not on Maven Central ($url); is the release published in the Central Portal?"
               failed=1
               continue
             fi
-            if [[ "$(sha256sum "$jar" | cut -d' ' -f1)" != "$(sha256sum "central-$jar" | cut -d' ' -f1)" ]]; then
+            if [[ "$(sha256sum "$jar" | cut -d' ' -f1)" == "$(sha256sum "central-$jar" | cut -d' ' -f1)" ]]; then
+              echo "$jar is identical to the file on Maven Central"
+            else
               echo "::error::$jar differs from the file on Maven Central"
               failed=1
-            else
-              echo "$jar is identical to the file on Maven Central"
+              # show where the files differ
+              mkdir -p "diff/built" "diff/central"
+              unzip -q -o "$jar" -d "diff/built"
+              unzip -q -o "central-$jar" -d "diff/central"
+              diff -r "diff/central" "diff/built" | head -n 60 || true
+              rm -rf diff
             fi
             rm -f "central-$jar"
           done
-          rm -f central-*.jar
           exit $failed
       - uses: actions/download-artifact@v8
         with:
