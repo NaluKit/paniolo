@@ -611,7 +611,7 @@ Paniolo paniolo = Paniolo.builder()
 | Builder method                   | Effect                                                                                                   | Without it                                                                          |
 |----------------------------------|----------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | `rules(bundle)`                  | An extracted KoSIT validator configuration instead of the packaged release, e.g. during a version change; the accepted BT-24 identifiers come from its `scenarios.xml` | The packaged release from `paniolo-rules`                                 |
-| `facturXRules(packageDirectory)` | An extracted Factur-X / ZUGFeRD release instead of the packaged one, e.g. during a version change        | The packaged release from `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2) |
+| `facturXRules(packageDirectory)` | Another Factur-X / ZUGFeRD release, e.g. `FacturXRules.zugferd26()` for Factur-X 1.10.0 or an extracted one | The packaged release from `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2) |
 | `extendedCtcFrRules(directory)`  | Another release of the French EXTENDED-CTC-FR and BR-FR rules (FNFE-MPE France_RFE)                      | The packaged release from `paniolo-rules` (France_RFE 1.4.0.04)             |
 | `orderXRules(packageDirectory)`  | Another Order-X release in `validateOrder`; the Schematron must be compiled to SVRL                      | The packaged Order-X 1.0 rules from `paniolo-rules`                         |
 | `despatchAdviceRules(xsltFile)`  | `validateDespatchAdvice` also runs the compiled Peppol BIS Despatch Advice Schematron                    | UBL schema only, information `PEPPOL-RULES-NOT-CHECKED`                             |
@@ -1469,7 +1469,8 @@ to migrated ZUGFeRD 1.0 PDFs.
 
 The XML of all five Factur-X profiles is validated against the official schema and Schematron of
 its profile, packaged in [`paniolo-rules`](paniolo-rules/README.md): the FeRD
-release ZUGFeRD 2.5.2 / Factur-X 1.09.2, whose technical artifacts FeRD publishes under the Apache
+release ZUGFeRD 2.5.2 / Factur-X 1.09.2 by default and ZUGFeRD 2.6.0 / Factur-X 1.10.0 on request
+(`FacturXRules.zugferd26()`); FeRD publishes their technical artifacts under the Apache
 License 2.0
 ([Terms of use](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)).
 The profile is taken from the XMP metadata or BT-24, also in the ZUGFeRD 2.0 form; profile

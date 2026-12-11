@@ -808,7 +808,7 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
     /**
      * Sets {@link LineExtension#effectiveNetUnitPrice() effectiveNetUnitPrice}.
      *
-     * @param effectiveNetUnitPrice effective net price of the item (BT-X-623), or null
+     * @param effectiveNetUnitPrice effective net price of the item (BT-X-623, Factur-X 1.10.0), or null
      * @return this builder
      */
     public Builder effectiveNetUnitPrice(BigDecimal effectiveNetUnitPrice) {
@@ -819,7 +819,8 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
     /**
      * Sets {@link LineExtension#effectiveNetPriceBaseQuantity() effectiveNetPriceBaseQuantity}.
      *
-     * @param effectiveNetPriceBaseQuantity quantity the effective net price applies to (BT-X-624), or null
+     * @param effectiveNetPriceBaseQuantity quantity the effective net price applies to (BT-X-624), or
+     *                                      null; requires the effective net price
      * @return this builder
      */
     public Builder effectiveNetPriceBaseQuantity(BigDecimal effectiveNetPriceBaseQuantity) {

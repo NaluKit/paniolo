@@ -298,8 +298,9 @@ public record Party(String name, Address address, String vatId, String taxId, El
   }
 
   /**
-   * Rejects a party without name or without a postal address beyond the country, which all
-   * documents except the Factur-X profile MINIMUM state; null parties are allowed. Which address
+   * Rejects a party without name or without a postal address beyond the country, as orders and
+   * despatch advices require for their parties; null parties are allowed. Further EXTENDED parties
+   * of an invoice need no postal address. Which address
    * values a profile requires, e.g. city and post code in XRechnung, is checked by validation.
    *
    * @param party the party, or null

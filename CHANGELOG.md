@@ -10,8 +10,9 @@ reference in `docs/api/<version>.md`.
 
 - `LineExtension.effectiveNetUnitPrice` and `effectiveNetPriceBaseQuantity`: the effective net
   price of an EXTENDED line (BT-X-623, BT-X-624) of Factur-X 1.10.0 (ZUGFeRD 2.6). The reader fills
-  them, the writer states `EffectiveNetProductTradePrice`, and the PDF and the visualizer show it; only the rules of 1.10.0
-  (`FacturXRules.zugferd26()`) accept the element, the default rules of 1.09.2 reject it.
+  them, the writer states `EffectiveNetProductTradePrice`, and the PDF and the visualizer show it;
+  only the rules of 1.10.0 (`FacturXRules.zugferd26()`) accept the element, the default rules of
+  1.09.2 reject it.
 - `ValidationMessage.RULE_SCHEMATRON_ASSERT` and `RULE_SCHEMATRON_REPORT`: the rule identifiers
   of a Schematron finding that the rule file states without an id.
 - Invoice corpus: 218 further unchanged files from the public ZUGFeRD corpus (ZUGFeRD 1.0 and 2
@@ -46,8 +47,8 @@ reference in `docs/api/<version>.md`.
   `paniolo-rules`, `paniolo-facturx`, `paniolo-pdfa`, `paniolo-json`, `paniolo-visualizer`,
   `paniolo-mustang`) now state `Automatic-Module-Name` in the manifest. The names are those that
   the released JARs got from their file names (`paniolo`, `paniolo.shared.model`, `paniolo.rules`,
-  `paniolo.facturx`, `paniolo.pdfa`, `paniolo.json`, `paniolo.visualizer`), so no `requires`
-  clause changes; snapshot JARs and renamed JARs get the same names.
+  `paniolo.facturx`, `paniolo.pdfa`, `paniolo.json`, `paniolo.visualizer`, `paniolo.mustang`), so
+  no `requires` clause changes; snapshot JARs and renamed JARs get the same names.
 - **Validation of very large invoices is much faster.** The official Schematron stylesheets repeat
   document-wide paths such as `//rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/…`
   in the rule of every invoice line, and in CII the header follows all lines, so the time grew with

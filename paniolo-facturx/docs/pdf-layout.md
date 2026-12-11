@@ -216,11 +216,13 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   - further references (quotation, delivery note, ultimate customer order, invoice issuer
     reference, further accounting references), delivery terms and transport mode;
   - further parties: sales agent, buyer agent, buyer tax representative, product end user,
-    ultimate ship-to party, invoicer, and payer, each with name, address, and identifiers;
+    ultimate ship-to party, invoicer, and payer, each with name, address (if stated), and
+    identifiers;
   - in the lines: subtotal (GROUP) and information lines, which are marked as not included in the
     total; sub-lines indented below their parent; product ID, model, manufacturer, included
     products, quantities free of charge, delivery terms, item seller, ship-to parties, line
-    references, and the stated line VAT and gross amount;
+    references, the stated line VAT and gross amount, and the effective net price (BT-X-623,
+    BT-X-624, Factur-X 1.10.0);
   - in the totals: logistics service charges with their VAT rate, financial adjustments, and the
     exchange rate; the debited account holder and BIC of a direct debit in the payment details.
 
