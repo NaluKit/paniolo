@@ -24,6 +24,7 @@ import io.github.nalukit.paniolo.model.common.ProcessControl;
 import io.github.nalukit.paniolo.validation.Severity;
 import io.github.nalukit.paniolo.validation.ValidationResult;
 import org.junit.jupiter.api.Test;
+import org.mustangproject.BankDetails;
 import org.mustangproject.Invoice;
 import org.mustangproject.Product;
 import org.mustangproject.ZUGFeRD.IExportableTransaction;
@@ -44,6 +45,7 @@ import java.util.TreeSet;
 import static io.github.nalukit.paniolo.mustang.MustangInvoiceAdapterTest.date;
 import static io.github.nalukit.paniolo.mustang.MustangInvoiceAdapterTest.mustangInvoice;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -241,5 +243,85 @@ class MustangLatestTest {
                                     .stream()
                                     .anyMatch(loss -> loss.getter()
                                                           .equals("IZUGFeRDExportableProduct.getIndustryAssignedID")));
+  }
+
+  private static Invoice invoiceWithAccount(String iban,
+                                            String proprietary) {
+    Method setter = setter(BankDetails.class,
+                           "setProprietaryID",
+                           String.class);
+    assumeTrue(setter != null,
+               "Mustang " + version() + " has no BankDetails.setProprietaryID");
+    Invoice invoice = mustangInvoice();
+    var     bank    = new BankDetails();
+    if (iban != null) {
+      bank.setIBAN(iban);
+    }
+    call(setter,
+         bank,
+         proprietary);
+    invoice.getSender()
+           .getBankDetails()
+           .clear();
+    invoice.getSender()
+           .addBankDetails(bank);
+    return invoice;
+  }
+
+  @Test
+  void mapsAProprietaryAccountWithoutIban() {
+    Invoice invoice = invoiceWithAccount(null,
+                                         "LOCAL-ACCOUNT-4711");
+    var     mapping = MustangInvoiceAdapter.builder()
+                                           .zone(ZONE)
+                                           .build()
+                                           .map(invoice);
+    assertTrue(mapping.losses()
+                      .stream()
+                      .noneMatch(loss -> loss.getter()
+                                             .contains("getProprietaryID")),
+               mapping.losses()::toString);
+    var transfer = mapping.invoice()
+                          .paymentInstruction()
+                          .creditTransfers()
+                          .getFirst();
+    assertTrue(transfer.isProprietary());
+    assertEquals("LOCAL-ACCOUNT-4711",
+                 transfer.iban());
+    byte[] cii = PANIOLO.toBytes(mapping.invoice(),
+                                 InvoiceSyntax.CII);
+    assertTrue(new String(cii,
+                          StandardCharsets.UTF_8).contains("LOCAL-ACCOUNT-4711"));
+    assertEquals("LOCAL-ACCOUNT-4711",
+                 PANIOLO.read(cii)
+                        .paymentInstruction()
+                        .creditTransfers()
+                        .getFirst()
+                        .iban());
+  }
+
+  @Test
+  void reportsTheProprietaryAccountIfAnIbanIsGiven() {
+    Invoice invoice = invoiceWithAccount("DE89370400440532013000",
+                                         "LOCAL-ACCOUNT-4711");
+    var mapping = MustangInvoiceAdapter.builder()
+                                       .zone(ZONE)
+                                       .build()
+                                       .map(invoice);
+    var transfer = mapping.invoice()
+                          .paymentInstruction()
+                          .creditTransfers()
+                          .getFirst();
+    assertFalse(transfer.isProprietary());
+    assertEquals("DE89370400440532013000",
+                 transfer.iban());
+    var loss = mapping.losses()
+                      .stream()
+                      .filter(each -> each.getter()
+                                          .equals("IZUGFeRDTradeSettlementPayment.getProprietaryID"))
+                      .findFirst()
+                      .orElseThrow();
+    assertEquals("LOCAL-ACCOUNT-4711",
+                 loss.value());
   }
 }

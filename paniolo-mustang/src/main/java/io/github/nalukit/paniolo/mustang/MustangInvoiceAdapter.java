@@ -131,7 +131,8 @@ import java.util.Set;
  *
  * <p>Compiled and tested against Mustang 2.26.0; the application brings its own Mustang library.
  * Getters of newer Mustang versions that the adapter maps (BT-19 {@code getAccountingReference},
- * BT-7 {@code getTaxPointDate}, {@code getIndustryAssignedID}) are read by reflection; every other
+ * BT-7 {@code getTaxPointDate}, {@code getIndustryAssignedID}, {@code getProprietaryID} of a
+ * credit transfer) are read by reflection; every other
  * getter of the export interfaces it does not know is reported as loss if it carries a value.
  * Instances are immutable and thread-safe; the Mustang objects are only read.
  */
@@ -1158,10 +1159,26 @@ public final class MustangInvoiceAdapter {
           unsupported(payment,
                       IZUGFeRDTradeSettlementPayment.class,
                       "a credit transfer");
+          String proprietary = newer(payment,
+                                     IZUGFeRDTradeSettlementPayment.class,
+                                     "getProprietaryID",
+                                     String.class);
+          if (proprietary != null && proprietary.isBlank()) {
+            proprietary = null;
+          }
           if (payment.getOwnIBAN() != null) {
             builder.addCreditTransfer(new CreditTransfer(payment.getOwnIBAN(),
                                                          payment.getAccountName(),
                                                          payment.getOwnBIC()));
+            // An account of BG-17 is either an IBAN or a proprietary number: the IBAN wins.
+            lost("IZUGFeRDTradeSettlementPayment.getProprietaryID",
+                 proprietary,
+                 "a credit transfer account",
+                 "an account of a credit transfer has either an IBAN or a proprietary account number; the IBAN is used");
+          } else if (proprietary != null) {
+            builder.addCreditTransfer(CreditTransfer.proprietary(proprietary,
+                                                                 payment.getAccountName(),
+                                                                 payment.getOwnBIC()));
           }
           if (payment != first && !Objects.equals(payment.getPaymentMeansCode(),
                                                   first.getPaymentMeansCode())) {

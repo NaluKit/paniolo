@@ -89,7 +89,12 @@ and handles newer versions explicitly:
 - Getters of newer versions that it maps are read by reflection: `getAccountingReference` (BT-19
   buyer accounting reference), `getTaxPointDate` (BT-7 VAT point date; reported as loss if BT-8 is
   set as well), and `IZUGFeRDExportableProduct.getIndustryAssignedID` (EXTENDED industry item
-  identifier). With 2.26.0 these getters do not exist and nothing changes.
+  identifier), and `IZUGFeRDTradeSettlementPayment.getProprietaryID` (Mustang 2.27 and later,
+  proprietary account number). With 2.26.0 these getters do not exist and nothing changes.
+- A credit transfer account is either an IBAN or a proprietary account number. A source with only
+  a proprietary number becomes `CreditTransfer.proprietary(...)` (CII `ram:ProprietaryID`). If the
+  source has both, the IBAN is used and the proprietary number is reported as `MappingLoss` with
+  its original value.
 - Every other getter of the export interfaces at runtime that the adapter does not know is checked
   as well: if it carries a value, the mapping reports it as `MappingLoss` ("the adapter, built for
   Mustang 2.26.0, does not know this getter ...") and `toInvoice` refuses the invoice. A newer
@@ -127,8 +132,8 @@ before an application upgrades Mustang, run them against it:
 
 ```sh
 mvn install -DskipTests                                    # the Paniolo modules
-scripts/mustang-matrix.sh 2.27.0                           # 2.26.0 and a version from Maven Central
-scripts/mustang-matrix.sh --mustang-checkout ../mustangproject   # 2.26.0 and a local checkout
+scripts/mustang-matrix.sh 2.27.0                           # 2.27.0 and a version from Maven Central
+scripts/mustang-matrix.sh --mustang-checkout ../mustangproject   # 2.27.0 and a local checkout
 mvn test -pl paniolo-mustang -Dmustang.version=2.27.0      # one version only
 ```
 
@@ -139,4 +144,4 @@ if a getter known from 2.26.0 is gone or a new getter is neither mapped
 (`MustangGetters.NEWER_GETTERS`) nor reviewed (`REVIEWED_UNMAPPED`). Such a getter would not lose
 data silently, because the adapter reports set values of unknown getters, but it needs a decision.
 
-Checked so far: 2.26.0 and the Mustang `HEAD-SNAPSHOT` of 30 October 2026 (commit `ec9945ca`).
+Checked so far: 2.26.0, 2.27.0 and the Mustang `HEAD-SNAPSHOT` of 30 October 2026 (commit `ec9945ca`).
