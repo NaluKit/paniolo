@@ -1598,9 +1598,11 @@ Both properties are read once, when `Paniolo` is loaded.
 | eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
 | one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
 
-The [performance comparison](docs/performance-comparison.md) with the published release 1.5.0
-confirms this: eight separate instances in one 512 MiB JVM validate 3,633.6 documents per second
-with a P95 of 9.43 ms, and no rule set was compiled again during the diagnostic measurements.
+The [performance comparison](docs/performance-comparison.md) repeats this with `HEAD-SNAPSHOT`
+(commit `dda4c4a`, 10 December 2026): eight separate instances in one 512 MiB JVM validate
+3,662.7 documents per second with a P95 of 9.43 ms. No rule set was compiled
+again during the two diagnostic measurement phases. Mustang 2.26.0 results are retained from
+9 December; the published 1.5.0 study remains documented separately.
 
 ### Recommended configuration
 
@@ -1775,17 +1777,20 @@ The tests of `paniolo-mustang` run against Mustang 2.26.0, which Maven downloads
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
-`benchmark`). The measured comparison of Paniolo 1.5.0 with
-Mustangproject 2.26.0 (import, validation, PDF tasks, parallel load, corpus, very large invoices)
-is on the [performance comparison](docs/performance-comparison.md) page.
+`benchmark`). The [performance comparison](docs/performance-comparison.md) contains fresh
+`HEAD-SNAPSHOT` measurements (commit `dda4c4a`, 10 December 2026), compared with the retained
+Mustangproject 2.26.0 results of 9 December: import, validation, PDF tasks, parallel load, corpus
+and very large invoices. The 58.29 MiB invoice now completes the same unprofiled round trip in
+19.834 s with the original 300-s limit. The earlier release studies remain dated separately.
 
 A separate [phase diagnosis of the 58.29 MiB invoice](docs/performance-comparison.md#phase-diagnosis-on-9-december-2026)
 completed a valid round trip with Paniolo 1.5.0 in 296.407 s with instrumentation. Its CII check
 spent 226.584 s (99.383%) in the EN16931 and XRechnung XSLTs; parsing, XSD and Saxon tree
 construction together took 1.405 s. The measured hot path is repeated XPath child traversal.
-The documentation records the R110/R111 period-predicate candidates, complete phase data and
-the limited JFR sampling window. These diagnostic values are separate from the main series;
-no optimization has been applied or speedup measured.
+The documentation records the complete phase data and limited JFR sampling window, followed by
+the [XSLT optimization](docs/performance-comparison.md#xslt-optimization-on-10-december-2026)
+and the new SNAPSHOT measurements. The instrumented diagnosis, three optimization runs and
+fresh unprofiled comparison retain their own measuring methods and dates.
 
 ## Releases and security
 

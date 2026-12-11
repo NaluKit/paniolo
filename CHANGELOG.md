@@ -42,12 +42,12 @@ reference in `docs/api/<version>.md`.
   billed for a period, the invoicing period replaces the delivery date, and no date is derived from
   it. A validator that forbids empty elements (PEPPOL-EN16931-R008) reports this element; the
   behavior is now fixed by a test (#58).
-- Documentation: the performance comparison with Mustangproject 2.26.0 is repeated with Paniolo
-  1.5.0 on the same inputs, with updated measurements, corpus results and the comparison with
-  Paniolo 1.4.0. It documents the 58.29 MiB recheck and the phase diagnosis, including the
-  measured XSLT/XPath bottleneck and the limited JFR coverage, and the effect of the XSLT
-  optimization, with linked scope and sample data and the runs in
-  `large-invoice-optimization.csv`.
+- Documentation: repeat the performance study with `HEAD-SNAPSHOT` at commit `dda4c4a`
+  (10 December 2026), retaining Mustangproject 2.26.0 results from 9 December. The same input
+  bytes, native drivers and limits cover 36 fresh Paniolo JMH JVMs, 20 load JVMs, the corpus
+  and both very large invoices. The 58.29 MiB round trip completes in 19.834 s.
+  Dated SNAPSHOT CSVs and the comparison with 1.5.0 accompany the results; the release study,
+  timeout recheck, phase diagnosis and three optimization runs remain separate.
 
 ### Fixed
 
