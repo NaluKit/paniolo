@@ -10,7 +10,7 @@ reference in `docs/api/<version>.md`.
 
 - `LineExtension.effectiveNetUnitPrice` and `effectiveNetPriceBaseQuantity`: the effective net
   price of an EXTENDED line (BT-X-623, BT-X-624) of Factur-X 1.10.0 (ZUGFeRD 2.6). The reader fills
-  them and the writer states `EffectiveNetProductTradePrice`; only the rules of 1.10.0
+  them, the writer states `EffectiveNetProductTradePrice`, and the PDF and the visualizer show it; only the rules of 1.10.0
   (`FacturXRules.zugferd26()`) accept the element, the default rules of 1.09.2 reject it.
 - `ValidationMessage.RULE_SCHEMATRON_ASSERT` and `RULE_SCHEMATRON_REPORT`: the rule identifiers
   of a Schematron finding that the rule file states without an id.

@@ -808,6 +808,13 @@ class InvoiceRenderer
                               included.name(),
                               included.id())));
     }
+    parts.add(extended.effectiveNetUnitPrice() == null ?
+              null :
+              t.label("line.effectiveNetPrice",
+                      money(extended.effectiveNetUnitPrice()),
+                      extended.effectiveNetPriceBaseQuantity() == null ?
+                      "" :
+                      " / " + t.number(extended.effectiveNetPriceBaseQuantity()) + " " + unit));
     parts.add(extended.chargeFreeQuantity() == null ?
               null :
               t.label("line.chargeFree",

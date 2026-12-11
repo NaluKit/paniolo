@@ -122,4 +122,33 @@ class ExtendedMetadataLayoutTest {
                   () -> absent + " in\n" + text);
     }
   }
+
+  @ParameterizedTest
+  @CsvSource({ "de,Effektiver Nettopreis",
+               "en,Effective net price",
+               "fr,Prix net effectif" })
+  void showsTheEffectiveNetPriceOfALine(String language,
+                                        String label) {
+    var invoice = TestInvoices.simple("META-2")
+                              .processControl(ProcessControl.facturXExtended())
+                              .addLine(InvoiceLine.create()
+                                                  .id("91")
+                                                  .name("Wartung")
+                                                  .quantity(BigDecimal.ONE)
+                                                  .unitCode("C62")
+                                                  .netUnitPrice(new BigDecimal("50.00"))
+                                                  .tax(TestInvoices.VAT_19)
+                                                  .extended(LineExtension.create()
+                                                                         .effectiveNetUnitPrice(new BigDecimal("47.25"))
+                                                                         .effectiveNetPriceBaseQuantity(BigDecimal.TEN)
+                                                                         .build())
+                                                  .build())
+                              .build();
+    String text = text(PANIOLO.toPdf(invoice,
+                                     PdfLayout.of(Locale.forLanguageTag(language))));
+    assertTrue(text.contains(label),
+               () -> label + " missing in\n" + text);
+    assertTrue(text.contains("47,25") || text.contains("47.25"),
+               () -> "price missing in\n" + text);
+  }
 }
