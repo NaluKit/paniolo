@@ -55,6 +55,7 @@ import io.github.nalukit.paniolo.model.extended.TypedDocumentReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.verapdf.pdfa.flavours.PDFAFlavour;
 
 import java.math.BigDecimal;
@@ -797,5 +798,49 @@ class ExtendedTest {
     assertEquals(invoice,
                  PANIOLO.read(PANIOLO.toXml(invoice,
                                             InvoiceSyntax.CII)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "SalesAgentTradeParty:BuyerTradeParty",
+                           "BuyerTaxRepresentativeTradeParty:BuyerTradeParty",
+                           "ProductEndUserTradeParty:BuyerTradeParty",
+                           "BuyerAgentTradeParty:BuyerTradeParty",
+                           "UltimateShipToTradeParty:ShipToTradeParty",
+                           "ShipFromTradeParty:ShipToTradeParty",
+                           "InvoicerTradeParty:InvoiceCurrencyCode",
+                           "InvoiceeTradeParty:InvoiceCurrencyCode",
+                           "PayerTradeParty:InvoiceCurrencyCode" })
+  void readsHeaderPartiesWithoutPostalAddress(String roleAndAnchor) throws Exception {
+    String role   = roleAndAnchor.substring(0,
+                                            roleAndAnchor.indexOf(':'));
+    String anchor = roleAndAnchor.substring(roleAndAnchor.indexOf(':') + 1);
+    String source;
+    try (var input = ExtendedTest.class.getResourceAsStream("/facturx/extended-line-ship-to-without-address.xml")) {
+      source = new String(input.readAllBytes(),
+                          StandardCharsets.UTF_8);
+    }
+    String vat = role.equals("BuyerTaxRepresentativeTradeParty") ?
+                 "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE222222222</ram:ID></ram:SpecifiedTaxRegistration>" :
+                 "";
+    String party = "<ram:" + role + "><ram:ID>PARTY-001</ram:ID><ram:Name>Test party</ram:Name>" + vat + "</ram:" + role + ">";
+    // The party follows the element with the anchor name in the sequence of the schema.
+    String end = anchor.equals("InvoiceCurrencyCode") ?
+                 "</ram:InvoiceCurrencyCode>" :
+                 "</ram:" + anchor + ">";
+    // Use the header occurrence, the last one in the document.
+    int at = source.lastIndexOf(end) + end.length();
+    source = source.substring(0,
+                              at) + party + source.substring(at);
+    var result = PANIOLO.validate(source.getBytes(StandardCharsets.UTF_8),
+                                  FacturXProfile.EXTENDED);
+    assertTrue(result.isValid(),
+               result::toString);
+    var invoice = PANIOLO.read(source);
+    assertEquals(invoice,
+                 PANIOLO.read(PANIOLO.toXml(invoice,
+                                            InvoiceSyntax.CII)));
+    assertTrue(PANIOLO.toXml(invoice,
+                             InvoiceSyntax.CII)
+                      .contains("PARTY-001"));
   }
 }

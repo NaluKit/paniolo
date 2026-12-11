@@ -77,24 +77,8 @@ public record ExtendedInformation(Party salesAgent, Party buyerAgent, Party buye
    * @throws IllegalArgumentException if a value violates the checks of the model
    */
   public ExtendedInformation {
-    Party.requireAddress(salesAgent,
-                         "salesAgent");
-    Party.requireAddress(buyerAgent,
-                         "buyerAgent");
-    Party.requireAddress(buyerTaxRepresentative,
-                         "buyerTaxRepresentative");
-    Party.requireAddress(productEndUser,
-                         "productEndUser");
-    Party.requireAddress(shipFrom,
-                         "shipFrom");
-    Party.requireAddress(ultimateShipTo,
-                         "ultimateShipTo");
-    Party.requireAddress(invoicer,
-                         "invoicer");
-    Party.requireAddress(invoicee,
-                         "invoicee");
-    Party.requireAddress(payer,
-                         "payer");
+    // The parties need no postal address: the schema (TradePartyType) allows them with name and
+    // identifier only, and validation checks what the rules of the profile require.
     if (buyerTaxRepresentative != null && buyerTaxRepresentative.vatId() == null) {
       throw new IllegalArgumentException("The buyer's tax representative requires a VAT identifier");
     }

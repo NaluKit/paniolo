@@ -67,6 +67,12 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- A valid Factur-X EXTENDED invoice was refused on reading if a party of a line (deliver-to,
+  ultimate deliver-to, manufacturer) or of the document (sales agent, buyer agent, buyer's tax
+  representative, product end user, ship-from, ultimate deliver-to, invoicer, invoicee, payer) had a
+  name and identifier but no postal address, which the schema allows. The model no longer requires
+  an address for these parties; the rules of the profile are checked by validation. The header
+  deliver-to party and the identifiers of the lines stay separate.
 - A Schematron assert or report without an id in the rule file (the "not used in the given context"
   reports of the Factur-X rules and the asserts of the ZUGFeRD 1.0 rules) produced a
   `ValidationMessage` with an empty `ruleId`, which could neither be filtered nor given a severity in
