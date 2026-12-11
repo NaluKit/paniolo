@@ -492,6 +492,10 @@ class ViewerBrowserTest {
                                          "<udt:DateTimeString format=\"203\">202611141530</udt:DateTimeString>");
       case "cii-bad-hour" -> cii.replaceFirst("<udt:DateTimeString format=\"102\">20240828</udt:DateTimeString>",
                                               "<udt:DateTimeString format=\"204\">20261114253045</udt:DateTimeString>");
+      case "effective-net-price" -> new String(resource("/samples/invoice-extended-display.xml"),
+                                               StandardCharsets.UTF_8).replaceFirst("(</ram:UltimateCustomerOrderReferencedDocument>)(\\s*</ram:SpecifiedLineTradeAgreement>)",
+                                                                                    "$1<ram:EffectiveNetProductTradePrice><ram:ChargeAmount>47.25</ram:ChargeAmount>"
+                                                                                    + "<ram:BasisQuantity unitCode=\"H87\">10</ram:BasisQuantity></ram:EffectiveNetProductTradePrice>$2");
       case "indicators-numeric" -> display("1");
       case "indicators-zero" -> display("0");
       case "indicators-bad" -> display("TRUE");
@@ -980,6 +984,20 @@ class ViewerBrowserTest {
                "quantity with 24 decimals");
     assertTrue(text.contains("12.345.678.901.234.567.890.123,45"),
                "large integer part");
+    assertNoProblems();
+  }
+
+  @Test
+  void showsTheEffectiveNetPriceOfALineOfRelease110() {
+    String shown = shown("effective-net-price");
+    assertTrue(shown.contains("Effektiver Nettopreis"),
+               "label of the effective net price");
+    assertTrue(shown.contains("47,25") && shown.contains("/ 10"),
+               "price and base quantity");
+    assertEquals("47.25",
+                 page.evaluate("() => document.getElementById('v').model.lines.find(l => l.effectiveNetPrice).effectiveNetPrice"));
+    assertEquals("10",
+                 page.evaluate("() => document.getElementById('v').model.lines.find(l => l.effectiveNetPrice).effectiveNetBaseQuantity"));
     assertNoProblems();
   }
 
