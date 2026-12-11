@@ -6,6 +6,13 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-11
+
+Adds Factur-X 1.10.0 (ZUGFeRD 2.6) as a selectable rule release with the effective net price of
+EXTENDED lines, validates very large invoices much faster, gives Schematron findings without id a
+rule ID and reads EXTENDED parties without postal address. See the
+[API reference for 1.6.0](docs/api/1.6.0.md).
+
 ### Added
 
 - `LineExtension.effectiveNetUnitPrice` and `effectiveNetPriceBaseQuantity`: the effective net
@@ -954,7 +961,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.5.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.6.0...HEAD
+[1.6.0]: https://github.com/NaluKit/paniolo/releases/tag/1.6.0
 [1.5.0]: https://github.com/NaluKit/paniolo/releases/tag/1.5.0
 [1.4.0]: https://github.com/NaluKit/paniolo/releases/tag/1.4.0
 [1.3.0]: https://github.com/NaluKit/paniolo/releases/tag/1.3.0
