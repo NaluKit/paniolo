@@ -128,8 +128,12 @@ showed:
 - The 130 example invoices of the package (XML and hybrid PDFs, all profiles and XRECHNUNG) are
   valid without any finding, with 1.10.0 and with the packaged 1.09.2. Paniolo reads them all.
 - The profile schemas are unchanged except for one new EXTENDED element at the line,
-  `EffectiveNetProductTradePrice`, which the model does not carry. The code lists add values (for
-  example the ICD schemes 0241 to 0251 and the EAS code 9960); those of EXTENDED are renumbered.
+  `EffectiveNetProductTradePrice` (BT-X-623 with the base quantity BT-X-624), which the model carries
+  as `LineExtension.effectiveNetUnitPrice` and `effectiveNetPriceBaseQuantity`: the reader fills them,
+  the EXTENDED writer states the element. Only the schema of 1.10.0 knows it, so such a document is
+  valid with `FacturXRules.zugferd26()` and rejected by the default rules of 1.09.2. The code lists
+  add values (for example the ICD schemes 0241 to 0251 and the EAS code 9960); those of EXTENDED are
+  renumbered.
 - Faulty documents are rejected by both releases. 1.10.0 labels the flag `fatal` as `FATAL` where the
   rules of 1.09.2 without flag give `ERROR`; validity is the same.
 

@@ -909,6 +909,11 @@ public final class CiiInvoiceReader
       for (var order : agree.children("ram:UltimateCustomerOrderReferencedDocument")) {
         extended.addUltimateCustomerOrderReference(documentReference(order));
       }
+      var effective = agree.find("ram:EffectiveNetProductTradePrice");
+      if (effective != null) {
+        extended.effectiveNetUnitPrice(effective.decimal("ram:ChargeAmount"))
+                .effectiveNetPriceBaseQuantity(effective.decimal("ram:BasisQuantity"));
+      }
       for (var reference : agree.children("ram:AdditionalReferencedDocument")) {
         extended.addAdditionalReference(new TypedDocumentReference(reference.text("ram:IssuerAssignedID"),
                                                                    reference.text("ram:TypeCode"),

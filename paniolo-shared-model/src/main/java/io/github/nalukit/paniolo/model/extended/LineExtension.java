@@ -82,6 +82,11 @@ import java.util.List;
  *                                        a VAT category
  * @param otherTaxes                      taxes of another type than VAT, e.g. the insurance tax AAM, that
  *                                        describe the line; they do not count in the totals
+ * @param effectiveNetUnitPrice           effective net price of the item (BT-X-623) after the allowances,
+ *                                        charges and non-VAT taxes of the line, for information (Factur-X
+ *                                        1.10.0 / ZUGFeRD 2.6), or null
+ * @param effectiveNetPriceBaseQuantity   quantity the effective net price applies to (BT-X-624), in the
+ *                                        line unit, or null; requires the effective net price
  */
 public record LineExtension(String parentLineId, LineSubtype subtype, String statusCode, String productId, String industryItemId, String modelId, String modelName, String brandName, List<String> batchIds, List<ProductCharacteristic> characteristics,
                             List<ProductInstance> instances, Party manufacturer, List<IncludedProduct> includedProducts, String deliveryTermsCode, DocumentReference sellerOrderReference, DocumentReference quotationReference,
@@ -89,7 +94,8 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
                             Party ultimateShipTo, LocalDate actualDeliveryDate, DocumentReference despatchAdviceReference, DocumentReference receivingAdviceReference, DocumentReference deliveryNoteReference, DocumentReference precedingInvoiceReference,
                             String noteContentCode, String noteSubjectCode, List<TypedDocumentReference> additionalReferences, String accountingTypeCode, BigDecimal taxTotal, BigDecimal grossTotal,
                             List<GrossPriceAdjustment> priceAdjustments, List<AccountingAccount> additionalAccountingAccounts,
-                            List<ObjectIdentifier> furtherObjectIdentifiers, String taxDueDateTypeCode, List<OtherTax> otherTaxes) {
+                            List<ObjectIdentifier> furtherObjectIdentifiers, String taxDueDateTypeCode, List<OtherTax> otherTaxes,
+                            BigDecimal effectiveNetUnitPrice, BigDecimal effectiveNetPriceBaseQuantity) {
   /**
    * Applies the checks of the model and copies the lists.
    *
@@ -115,6 +121,16 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
       if (quantity != null) {
         ModelChecks.nonNegative(quantity,
                                 "line delivery quantity");
+      }
+    }
+    if (effectiveNetPriceBaseQuantity != null) {
+      if (effectiveNetUnitPrice == null) {
+        throw new IllegalArgumentException("effectiveNetPriceBaseQuantity requires effectiveNetUnitPrice");
+      }
+      if (ModelChecks.nonNegative(effectiveNetPriceBaseQuantity,
+                                  "effectiveNetPriceBaseQuantity")
+                     .signum() == 0) {
+        throw new IllegalArgumentException("effectiveNetPriceBaseQuantity must be positive");
       }
     }
     if (taxTotal != null) {
@@ -224,7 +240,9 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
                              additionalAccountingAccounts,
                              furtherObjectIdentifiers,
                              taxDueDateTypeCode,
-                             otherTaxes);
+                             otherTaxes,
+                             effectiveNetUnitPrice,
+                             effectiveNetPriceBaseQuantity);
   }
 
   /**
@@ -284,6 +302,8 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
     private List<OtherTax> otherTaxes = new ArrayList<>();
     private List<ObjectIdentifier>       furtherObjectIdentifiers        = new ArrayList<>();
     private String                       taxDueDateTypeCode;
+    private BigDecimal                   effectiveNetUnitPrice;
+    private BigDecimal                   effectiveNetPriceBaseQuantity;
 
     /**
      * Creates a builder with the defaults of the model; usually obtained with {@link LineExtension#create()}.
@@ -769,7 +789,9 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
                                additionalAccountingAccounts,
                                furtherObjectIdentifiers,
                                taxDueDateTypeCode,
-                               otherTaxes);
+                               otherTaxes,
+                               effectiveNetUnitPrice,
+                               effectiveNetPriceBaseQuantity);
     }
 
     /**
@@ -780,6 +802,28 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
      */
     public Builder taxDueDateTypeCode(String taxDueDateTypeCode) {
       this.taxDueDateTypeCode = taxDueDateTypeCode;
+      return this;
+    }
+
+    /**
+     * Sets {@link LineExtension#effectiveNetUnitPrice() effectiveNetUnitPrice}.
+     *
+     * @param effectiveNetUnitPrice effective net price of the item (BT-X-623), or null
+     * @return this builder
+     */
+    public Builder effectiveNetUnitPrice(BigDecimal effectiveNetUnitPrice) {
+      this.effectiveNetUnitPrice = effectiveNetUnitPrice;
+      return this;
+    }
+
+    /**
+     * Sets {@link LineExtension#effectiveNetPriceBaseQuantity() effectiveNetPriceBaseQuantity}.
+     *
+     * @param effectiveNetPriceBaseQuantity quantity the effective net price applies to (BT-X-624), or null
+     * @return this builder
+     */
+    public Builder effectiveNetPriceBaseQuantity(BigDecimal effectiveNetPriceBaseQuantity) {
+      this.effectiveNetPriceBaseQuantity = effectiveNetPriceBaseQuantity;
       return this;
     }
   }

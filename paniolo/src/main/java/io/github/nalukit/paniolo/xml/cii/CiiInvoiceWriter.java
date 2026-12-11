@@ -1124,6 +1124,19 @@ public final class CiiInvoiceWriter
                            "ram:UltimateCustomerOrderReferencedDocument",
                            order);
       }
+      // Factur-X 1.10.0 (ZUGFeRD 2.6) and later; the schema of 1.09.2 does not know the element.
+      if (extended.effectiveNetUnitPrice() != null) {
+        xml.start("ram:EffectiveNetProductTradePrice")
+           .element("ram:ChargeAmount",
+                    extended.effectiveNetUnitPrice());
+        if (extended.effectiveNetPriceBaseQuantity() != null) {
+          xml.element("ram:BasisQuantity",
+                      extended.effectiveNetPriceBaseQuantity(),
+                      "unitCode",
+                      unit);
+        }
+        xml.end();
+      }
     }
     xml.end();
     // A subtotal line without quantity, such as the sub-invoice line of a French multi-vendor

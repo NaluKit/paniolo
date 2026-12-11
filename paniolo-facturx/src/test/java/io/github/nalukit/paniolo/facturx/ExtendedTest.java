@@ -516,6 +516,55 @@ class ExtendedTest {
   }
 
   @Test
+  void writesAndReadsTheEffectiveNetPriceOfRelease110() {
+    var invoice = FacturXInvoices.invoice(FacturXProfile.EXTENDED,
+                                          InvoiceTypeCode.CODE_380)
+                                 .extended(FacturXInvoices.extended())
+                                 .lines(List.of(line("1",
+                                                     "Item",
+                                                     "100.00").extended(LineExtension.create()
+                                                                                     .effectiveNetUnitPrice(new BigDecimal("95.50"))
+                                                                                     .effectiveNetPriceBaseQuantity(new BigDecimal("1"))
+                                                                                     .build())
+                                                              .build()))
+                                 .build();
+    String xml = PANIOLO.toXml(invoice,
+                               InvoiceSyntax.CII);
+    int agreement = xml.indexOf("<ram:EffectiveNetProductTradePrice>");
+    assertTrue(agreement > xml.indexOf("<ram:NetPriceProductTradePrice>"),
+               xml);
+    assertTrue(xml.contains("<ram:ChargeAmount>95.50</ram:ChargeAmount>"),
+               xml);
+    var read = PANIOLO.read(xml);
+    assertEquals(new BigDecimal("95.50"),
+                 read.lines()
+                     .get(0)
+                     .extended()
+                     .effectiveNetUnitPrice());
+    assertEquals(0,
+                 BigDecimal.ONE.compareTo(read.lines()
+                                              .get(0)
+                                              .extended()
+                                              .effectiveNetPriceBaseQuantity()));
+    // Only the rules of Factur-X 1.10.0 know the element; the default, release 1.09.2, does not.
+    var rules110 = Paniolo.builder()
+                          .facturXRules(io.github.nalukit.paniolo.rules.facturx.FacturXRules.zugferd26())
+                          .build();
+    var result = rules110.validate(xml.getBytes(StandardCharsets.UTF_8),
+                                   FacturXProfile.EXTENDED);
+    assertTrue(result.isValid(),
+               result.toString());
+    assertTrue(!PANIOLO.validate(xml.getBytes(StandardCharsets.UTF_8),
+                                 FacturXProfile.EXTENDED)
+                       .isValid());
+    // A base quantity needs the price.
+    assertThrows(IllegalArgumentException.class,
+                 () -> LineExtension.create()
+                                    .effectiveNetPriceBaseQuantity(BigDecimal.ONE)
+                                    .build());
+  }
+
+  @Test
   void rejectsNoteContentCodesAndClassNamesOutsideTheProfile() {
     var note = FacturXInvoices.invoice(FacturXProfile.EN16931,
                                        InvoiceTypeCode.CODE_380)
