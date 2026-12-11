@@ -19,60 +19,31 @@ package io.github.nalukit.paniolo.validation;
 
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.FacturXProfile;
-import org.junit.jupiter.api.BeforeAll;
+import io.github.nalukit.paniolo.rules.facturx.FacturXRules;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Checks all five profiles against the rules of Factur-X 1.10.0 (ZUGFeRD 2.6) and compares the
- * result with the packaged release 1.09.2. The test runs only if {@code PANIOLO_FACTURX_RULES}
- * names the extracted package, e.g. the folder {@code Schema} of {@code ZUGFeRD_2.6.0_DE.zip}; with
- * another release or without the variable it is skipped. The examples are those of the package, one
- * per profile; the faulty documents are derived from them.
+ * Checks all five profiles against the packaged rules of Factur-X 1.10.0 (ZUGFeRD 2.6), selected
+ * with {@code FacturXRules.zugferd26()}, and compares the result with the default, the packaged
+ * release 1.09.2. The examples are those of the official package, one per profile; the faulty
+ * documents are derived from them.
  */
 class FacturX110PackageTest {
   private static final Paniolo PACKAGED = Paniolo.create();
-  private static Paniolo rules110;
-
-  @BeforeAll
-  static void selectPackage() throws IOException {
-    String directory = System.getenv("PANIOLO_FACTURX_RULES");
-    assumeTrue(directory != null && !directory.isBlank(),
-               "PANIOLO_FACTURX_RULES names no package");
-    try (Stream<Path> files = Files.walk(Path.of(directory))) {
-      boolean is110 = files.filter(file -> file.getFileName()
-                                               .toString()
-                                               .equals("FACTUR-X_MINIMUM_codedb.xml"))
-                           .anyMatch(file -> {
-                             try {
-                               return Files.readString(file,
-                                                       StandardCharsets.UTF_8)
-                                           .contains("Version: 1.10.0");
-                             } catch (IOException e) {
-                               return false;
-                             }
-                           });
-      assumeTrue(is110,
-                 "the package is not Factur-X 1.10.0");
-    }
-    rules110 = Paniolo.builder()
-                      .facturXRules(Path.of(directory))
-                      .build();
-  }
+  private static final Paniolo RULES_110 = Paniolo.builder()
+                                                  .facturXRules(FacturXRules.zugferd26())
+                                                  .build();
 
   private static String example(String name) throws IOException {
     try (var input = FacturX110PackageTest.class.getResourceAsStream("/facturx-1.10-examples/" + name + ".xml")) {
@@ -105,7 +76,7 @@ class FacturX110PackageTest {
   void examplesOfThePackageAreValidWithBothReleases(String name,
                                                     FacturXProfile profile) throws IOException {
     String xml = example(name);
-    var    now = validate(rules110,
+    var    now = validate(RULES_110,
                           xml,
                           profile);
     assertTrue(now.isValid(),
@@ -138,7 +109,7 @@ class FacturX110PackageTest {
     };
     assertFalse(faulty.equals(xml),
                 "the example was not changed");
-    var now = validate(rules110,
+    var now = validate(RULES_110,
                        faulty,
                        profile);
     assertFalse(now.isValid());
@@ -154,7 +125,7 @@ class FacturX110PackageTest {
   void rejectsADocumentWithoutInvoiceNumberByTheSchema() throws IOException {
     String xml = example("en16931").replaceFirst("(<rsm:ExchangedDocument>\\s*)<ram:ID>[^<]*</ram:ID>",
                                                  "$1");
-    var result = validate(rules110,
+    var result = validate(RULES_110,
                           xml,
                           FacturXProfile.EN16931);
     assertFalse(result.isValid());
@@ -170,10 +141,10 @@ class FacturX110PackageTest {
     assertTrue(ruleIds(validate(PACKAGED,
                                 xml,
                                 FacturXProfile.EXTENDED)).contains("BR-FXEXT-S08b"));
-    assertTrue(ruleIds(validate(rules110,
+    assertTrue(ruleIds(validate(RULES_110,
                                 xml,
                                 FacturXProfile.EXTENDED)).contains("BR-FXEXT-S-08b"));
-    assertFalse(ruleIds(validate(rules110,
+    assertFalse(ruleIds(validate(RULES_110,
                                  xml,
                                  FacturXProfile.EXTENDED)).contains("BR-FXEXT-S08b"));
   }

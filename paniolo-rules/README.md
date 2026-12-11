@@ -120,14 +120,16 @@ only then.
 
 | Packaged release                             | Content                                                                                            |
 |----------------------------------------------|----------------------------------------------------------------------------------------------------|
-| ZUGFeRD 2.5.2 / Factur-X 1.09.2 (2026-08-04) | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED: XSD, Schematron, compiled XSLT, code lists           |
+| ZUGFeRD 2.5.2 / Factur-X 1.09.2 (2026-08-04) | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED: XSD, Schematron, compiled XSLT, code lists (default) |
+| ZUGFeRD 2.6.0 / Factur-X 1.10.0 (2026-12-08) | the same files for the same five profiles (effective 2027-01-04; selectable, not the default)      |
 | ZUGFeRD 1.0 (2014-06-25)                     | XSD, Schematron, and the Schematron compiled to XSLT by the Mustang project                        |
 | Order-X 1.0 (2021-04-13)                     | BASIC, COMFORT, EXTENDED: XSD and Schematron, and the Schematron compiled to SVRL by Paniolo       |
 | FNFE-MPE France_RFE 1.4.0.04 (2026-09-04)    | CII EXTENDED-CTC-FR and BR-FR (flux 2): Schematron and compiled XSLT, also the `_WARNING` variants |
 
-ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04) is not packaged. It can
-be selected with `Paniolo.builder().facturXRules(path)`; the rule ids, the differences to 1.09.2
-and the check of the official package are described in the
+ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04) is packaged as a second
+release and is **not the default**: `FacturXRules.bundle()` and `Paniolo.create()` keep using 1.09.2.
+Select it with `Paniolo.builder().facturXRules(FacturXRules.zugferd26())`. Several rule ids differ
+from 1.09.2; the differences and the check of the official package are described in the
 [validation guide](../paniolo/docs/validation.md#factur-x-1100-zugferd-26).
 
 ### Usage
@@ -145,6 +147,8 @@ var validator = new InvoiceValidator(ValidationProfile.facturX(FacturXRules.bund
 | `FacturXRules.bundle()`                                                      | Extracts once per JVM into a private temporary directory, deleted on exit                                            |
 | `FacturXRules.bundle(Path)`                                                  | Extracts into the given directory and reuses it while it holds the same release; refuses other existing content      |
 | `VERSION`, `ZUGFERD`, `RELEASE`, `SHA256`                                    | Factur-X and ZUGFeRD version, release date, and archive checksum                                                     |
+| `FacturXRules.zugferd26()`                                                   | Extracts the rules of Factur-X 1.10.0 (ZUGFeRD 2.6.0) once per JVM into a private temporary directory; not the default |
+| `VERSION_26`, `ZUGFERD_26`, `RELEASE_26`, `EFFECTIVE_26`, `SHA256_26`        | Version, release date, effective date, and archive checksum of that release                                          |
 | `FacturXRules.zugferd1()`                                                    | Extracts the ZUGFeRD 1.0 rules once per JVM into a private temporary directory; for `ValidationProfile.zugferd1`     |
 | `FacturXRules.orderX()`                                                      | Extracts the Order-X rules once per JVM into a private temporary directory; for `ValidationProfile.orderX`           |
 | `FacturXRules.france()`                                                      | Extracts the French CII rules once per JVM into a private temporary directory; for `ValidationProfile.extendedCtcFr` |

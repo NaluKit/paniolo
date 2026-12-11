@@ -14,3 +14,9 @@ BASIC WL are marked "no longer supported" by the publisher; they serve as refere
 
 Package: `ZUGFeRD_2.6.0_DE.zip`, SHA-256
 `9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e`.
+
+`upstream-minimum.xml` is a MINIMUM invoice with fictitious data from the test corpus of the Mustang
+project (SHA-256 `784cb0e869e2b52bc6ee739c54f03fa83f91393b65e211714bca1503beda41b1`), unchanged.
+Valid against the schema, it makes five reports of the 1.10.0 rules fire (`FX-SCH-R-001535`,
+`-001540`, `-001581`, `-001569`, `-001568`), each flagged `warning`; `FacturXRuleVersionTest` uses it.
+The rules themselves come from `FacturXRules.zugferd26()`.

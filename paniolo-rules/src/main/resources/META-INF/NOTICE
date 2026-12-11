@@ -76,6 +76,11 @@ and Schematron) of the Factur-X / ZUGFeRD standard published by FeRD
   File: io/github/nalukit/paniolo/rules/facturx/<archive>.zip
   (exact version and SHA-256 in facturx-rules.properties next to it)
 
+  ZUGFeRD 2.6.0 / Factur-X 1.10.0, release 2026-12-08, effective 2027-01-04
+  https://www.ferd-net.de/publikationen-produkte/publikationen
+  File: io/github/nalukit/paniolo/rules/facturx/<zugferd26.archive>.zip
+  (exact version and SHA-256 in facturx-rules.properties next to it; selectable, not the default)
+
 The archive contains, for the profiles MINIMUM, BASIC WL, BASIC, EN 16931
 and EXTENDED, the XSD schemas, the Schematron, the compiled Schematron XSLT
 and the code lists of the folder "Schema" of the release package, with
@@ -87,7 +92,7 @@ checksum of each file as published.
   ZUGFeRD-Standards gelten die Apache 2.0 Lizenzbedingungen."
   https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte
 
-ZUGFeRD 2.5.2 (c) 2026 FNFE-MPE | FeRD. Factur-X and ZUGFeRD are an
+ZUGFeRD 2.5.2 and 2.6.0 (c) 2026 FNFE-MPE | FeRD. Factur-X and ZUGFeRD are an
 application of EN 16931-1 and CEN/TS 16931-3-3; the content of these
 publications is used with the permission of CEN and DIN, which hold their
 copyright. The Factur-X / ZUGFeRD schemas are based on the UN/CEFACT Cross

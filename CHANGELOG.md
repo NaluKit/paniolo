@@ -28,19 +28,16 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
-- **Rule release of Factur-X selectable and documented.** Tests with the official MINIMUM rules of
-  Factur-X 1.10.0 (ZUGFeRD 2.6) show that `Paniolo.builder().facturXRules(path)` keeps the official
-  rule ids (`FX-SCH-R-…`) and their `warning` flag, that the severity of one rule can be overridden
-  by its id, and that the packaged 1.09.2 rules keep the group id `SCHEMATRON-REPORT` and their
-  severities, which can be overridden as a fallback. The packaged rules and their severities are
-  unchanged. See the [validation guide](paniolo/docs/validation.md).
-- **Check of the official ZUGFeRD 2.6.0 package.** All five profiles load from the package
-  (`facturXRules(<package>/Schema)`), have the same rule ids and flags as the Mustang 2.27 copy, and
-  accept the 130 example invoices of the package like the packaged 1.09.2 rules. Several rule ids
-  change in 1.10.0 (for example `BR-AF-*`/`BR-AG-*` to `BR-IG-*`/`BR-IP-*`, `BR-FXEXT-S08b` to
-  `BR-FXEXT-S-08b`); a policy or severity override with old ids has to be reviewed before the
-  release is changed. The validation guide lists the changes. `FacturX110PackageTest` checks the
-  five profiles when `PANIOLO_FACTURX_RULES` names the package, and is skipped otherwise.
+- **Factur-X 1.10.0 (ZUGFeRD 2.6) selectable.** `paniolo-rules` packages the official rules of
+  ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04) as a second release:
+  `Paniolo.builder().facturXRules(FacturXRules.zugferd26())`. The default does not change:
+  `Paniolo.create()` and `FacturXRules.bundle()` keep using 1.09.2, with their rule ids and severities.
+  Several rule ids differ in 1.10.0 (for example `BR-AF-*`/`BR-AG-*` to `BR-IG-*`/`BR-IP-*`,
+  `BR-FXEXT-S08b` to `BR-FXEXT-S-08b`), the reports state official ids `FX-SCH-R-…` with the flag
+  `warning`, and the flag `fatal` is reported as `FATAL`; a policy or severity override with old ids
+  has to be reviewed before the release is changed. The tests check all five profiles with the
+  examples of the official package, faulty documents, overrides by id, and the fallback group id of
+  1.09.2. See the [validation guide](paniolo/docs/validation.md#factur-x-1100-zugferd-26).
 - **Fixed names as automatic modules.** The library JARs (`paniolo`, `paniolo-shared-model`,
   `paniolo-rules`, `paniolo-facturx`, `paniolo-pdfa`, `paniolo-json`, `paniolo-visualizer`,
   `paniolo-mustang`) now state `Automatic-Module-Name` in the manifest. The names are those that

@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.validation;
 
 import io.github.nalukit.paniolo.Paniolo;
+import io.github.nalukit.paniolo.rules.facturx.FacturXRules;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -34,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Selecting the Factur-X rule release: the official MINIMUM rules of Factur-X 1.10.0 (ZUGFeRD 2.6)
- * state a rule id and the flag warning for each report, the packaged rules of 1.09.2 do not. The
+ * state a rule id and the flag warning for each report, the default, the packaged rules of 1.09.2, do not. The
  * selection is explicit; the packaged rules and their severities stay unchanged.
  */
 class FacturXRuleVersionTest {
@@ -44,13 +45,12 @@ class FacturXRuleVersionTest {
                                                     "FX-SCH-R-001569",
                                                     "FX-SCH-R-001568");
 
-  private static Path rules110() throws Exception {
-    return Path.of(FacturXRuleVersionTest.class.getResource("/facturx-1.10-minimum")
-                                               .toURI());
+  private static Path rules110() {
+    return FacturXRules.zugferd26();
   }
 
   private static byte[] upstreamMinimum() throws IOException {
-    try (var input = FacturXRuleVersionTest.class.getResourceAsStream("/facturx-1.10-minimum/upstream-minimum.xml")) {
+    try (var input = FacturXRuleVersionTest.class.getResourceAsStream("/facturx-1.10-examples/upstream-minimum.xml")) {
       return input.readAllBytes();
     }
   }

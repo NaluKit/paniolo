@@ -107,14 +107,17 @@ var overridden = new ValidationProfile(profile.name(), profile.resourceRoot(), p
 ### Factur-X 1.10.0 (ZUGFeRD 2.6)
 
 FeRD released ZUGFeRD 2.6.0 / Factur-X 1.10.0 on 8 December 2026; it takes effect on 4 January 2027.
-Paniolo does not package it yet. To check against it, extract the official package
-(`ZUGFeRD_2.6.0_DE.zip`) and pass its folder `Schema`:
+`paniolo-rules` packages it next to the default, which stays release 1.09.2. Select it explicitly:
 
 ```java
-Paniolo paniolo = Paniolo.builder().facturXRules(Path.of("/path/to/ZUGFeRD_2.6.0_DE/Schema")).build();
+Paniolo paniolo = Paniolo.builder().facturXRules(FacturXRules.zugferd26()).build();
 ```
 
-What a check of the package (SHA-256 of the ZIP `9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e`)
+Or point `facturXRules` at the folder `Schema` of the extracted official package
+(`ZUGFeRD_2.6.0_DE.zip`). The packaged archive holds the files of that folder unmodified, without
+the Excel files (see [`paniolo-rules`](../../paniolo-rules/README.md)).
+
+What a check of the official package (SHA-256 of the ZIP `9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e`)
 showed:
 
 - All five profiles load; the files are found by name although the code list is in the package
@@ -143,9 +146,9 @@ of 1.09.2 may no longer match. Known changes (of the assert ids of the five prof
 | reports without id (`SCHEMATRON-REPORT`)           | official ids `FX-SCH-R-…` with the flag `warning`       |
 
 Check such a list against the new rules before changing the release. The tests
-`FacturXRuleVersionTest` (MINIMUM, in the repository) and `FacturX110PackageTest` (all five
-profiles, with `PANIOLO_FACTURX_RULES` set to the folder `Schema`) cover this. A check with KoSIT is
-not part of the tests.
+`FacturXRuleVersionTest` and `FacturX110PackageTest` (all five profiles) cover this; the optional
+environment variable `PANIOLO_FACTURX_RULES` runs the tests of `paniolo-facturx` against another
+release. A check with KoSIT is not part of the tests.
 
 The French profile EXTENDED-CTC-FR is checked in two steps, because its rules come from another
 package: the Factur-X EXTENDED schema alone, then the EXTENDED-CTC-FR Schematron of FNFE-MPE and,
