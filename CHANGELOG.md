@@ -6,6 +6,101 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-11
+
+Adds Factur-X 1.10.0 (ZUGFeRD 2.6) as a selectable rule release with the effective net price of
+EXTENDED lines, validates very large invoices much faster, gives Schematron findings without id a
+rule ID and reads EXTENDED parties without postal address. See the
+[API reference for 1.6.0](docs/api/1.6.0.md).
+
+### Added
+
+- `LineExtension.effectiveNetUnitPrice` and `effectiveNetPriceBaseQuantity`: the effective net
+  price of an EXTENDED line (BT-X-623, BT-X-624) of Factur-X 1.10.0 (ZUGFeRD 2.6). The reader fills
+  them, the writer states `EffectiveNetProductTradePrice`, and the PDF and the visualizer show it;
+  only the rules of 1.10.0 (`FacturXRules.zugferd26()`) accept the element, the default rules of
+  1.09.2 reject it.
+- `ValidationMessage.RULE_SCHEMATRON_ASSERT` and `RULE_SCHEMATRON_REPORT`: the rule identifiers
+  of a Schematron finding that the rule file states without an id.
+- Invoice corpus: 218 further unchanged files from the public ZUGFeRD corpus (ZUGFeRD 1.0 and 2
+  PDFs and XML from several vendors, the XRechnung samples in FX, CII and UBL, and their upstream
+  `fail` examples) with reviewed expectations in the manifest, the PDF/A expectations, and the
+  fidelity exceptions. The corpus now has 386 files: 280 pass, 106 are rejected, and 4 valid files
+  cannot be read into the model. The fidelity check leaves out ZUGFeRD 1.0, which is no
+  EN 16931 invoice. It found that attachments of invoice lines (EXTENDED) are not carried into the
+  model; this is recorded as a known exception. The corpus is test material and no part of the
+  library.
+- `paniolo-mustang` maps the proprietary account number of a credit transfer
+  (`IZUGFeRDTradeSettlementPayment.getProprietaryID`, Mustang 2.27 and later, read by reflection) to
+  `CreditTransfer.proprietary(...)`. An invoice whose account has only a proprietary number was
+  refused before (BR-61, no account); CII export and reading back keep the value. If the source
+  states an IBAN as well, the IBAN is used and the proprietary number is reported as `MappingLoss`
+  with its original value. The adapter is still built for Mustang 2.26.0 and is now also checked
+  with 2.27.0.
+
+### Changed
+
+- **Factur-X 1.10.0 (ZUGFeRD 2.6) selectable.** `paniolo-rules` packages the official rules of
+  ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04) as a second release:
+  `Paniolo.builder().facturXRules(FacturXRules.zugferd26())`. The default does not change:
+  `Paniolo.create()` and `FacturXRules.bundle()` keep using 1.09.2, with their rule ids and severities.
+  Several rule ids differ in 1.10.0 (for example `BR-AF-*`/`BR-AG-*` to `BR-IG-*`/`BR-IP-*`,
+  `BR-FXEXT-S08b` to `BR-FXEXT-S-08b`), the reports state official ids `FX-SCH-R-…` with the flag
+  `warning`, and the flag `fatal` is reported as `FATAL`; a policy or severity override with old ids
+  has to be reviewed before the release is changed. The tests check all five profiles with the
+  examples of the official package, faulty documents, overrides by id, and the fallback group id of
+  1.09.2. See the [validation guide](paniolo/docs/validation.md#factur-x-1100-zugferd-26).
+- **Fixed names as automatic modules.** The library JARs (`paniolo`, `paniolo-shared-model`,
+  `paniolo-rules`, `paniolo-facturx`, `paniolo-pdfa`, `paniolo-json`, `paniolo-visualizer`,
+  `paniolo-mustang`) now state `Automatic-Module-Name` in the manifest. The names are those that
+  the released JARs got from their file names (`paniolo`, `paniolo.shared.model`, `paniolo.rules`,
+  `paniolo.facturx`, `paniolo.pdfa`, `paniolo.json`, `paniolo.visualizer`, `paniolo.mustang`), so
+  no `requires` clause changes; snapshot JARs and renamed JARs get the same names.
+- **Validation of very large invoices is much faster.** The official Schematron stylesheets repeat
+  document-wide paths such as `//rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/…`
+  in the rule of every invoice line, and in CII the header follows all lines, so the time grew with
+  the square of the number of lines. Paniolo now evaluates these paths once per document before it
+  compiles the stylesheets, and does the same for the period rules PEPPOL-EN16931-R110 and R111
+  (the invoice period looked up from every line period, and the period predicates of the
+  patterns). A test or select expression that loops over a path from the document root and does
+  not depend on the context node (the rule BR-FXEXT-08 of Factur-X EXTENDED) is evaluated once as
+  well. Rules, messages, severities, locations and their order are unchanged. For the
+  58.29 MiB invoice with 63,404 lines, the round trip (validate, read, write CII, validate) takes
+  18 s instead of 296 s, and validating a CII with an invoice period and 63,404 line periods takes
+  8.5 to 9.2 s instead of 323 s; a Factur-X EXTENDED invoice with 63,404 lines takes 37 s instead
+  of 237 s. The figures are workstation measurements; see the
+  [performance comparison](docs/performance-comparison.md#xslt-optimization-on-10-december-2026).
+- The invoice PDF shows the despatch advice reference (BT-16) in the document data next to the
+  purchase order, as "Lieferschein", "Delivery note" or "Bon de livraison", and no longer in the
+  references. The customer number and the purchase order number were already shown there.
+- The invoice PDF shows the due date once, in the document data next to the invoice number and
+  date, and no longer repeats it in the payment section.
+- Documentation: an invoice without `delivery(...)` still gets one empty
+  `ram:ApplicableHeaderTradeDelivery` in CII, because the schema requires the element. For services
+  billed for a period, the invoicing period replaces the delivery date, and no date is derived from
+  it. A validator that forbids empty elements (PEPPOL-EN16931-R008) reports this element; the
+  behavior is now fixed by a test (#58).
+- Documentation: repeat the performance study with `HEAD-SNAPSHOT` at commit `dda4c4a`
+  (10 December 2026), retaining Mustangproject 2.26.0 results from 9 December. The same input
+  bytes, native drivers and limits cover 36 fresh Paniolo JMH JVMs, 20 load JVMs, the corpus
+  and both very large invoices. The 58.29 MiB round trip completes in 19.834 s.
+  Dated SNAPSHOT CSVs and the comparison with 1.5.0 accompany the results; the release study,
+  timeout recheck, phase diagnosis and three optimization runs remain separate.
+
+### Fixed
+
+- A valid Factur-X EXTENDED invoice was refused on reading if a party of a line (deliver-to,
+  ultimate deliver-to, manufacturer) or of the document (sales agent, buyer agent, buyer's tax
+  representative, product end user, ship-from, ultimate deliver-to, invoicer, invoicee, payer) had a
+  name and identifier but no postal address, which the schema allows. The model no longer requires
+  an address for these parties; the rules of the profile are checked by validation. The header
+  deliver-to party and the identifiers of the lines stay separate.
+- A Schematron assert or report without an id in the rule file (the "not used in the given context"
+  reports of the Factur-X rules and the asserts of the ZUGFeRD 1.0 rules) produced a
+  `ValidationMessage` with an empty `ruleId`, which could neither be filtered nor given a severity in
+  `severityOverrides`. It now has `SCHEMATRON-REPORT` or `SCHEMATRON-ASSERT`. Severity and validity
+  are unchanged.
+
 ## [1.5.0] - 2026-12-09
 
 Adds the representatives of the seller, e.g. the managing directors, to `Party` and shows them in
@@ -866,7 +961,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.5.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.6.0...HEAD
+[1.6.0]: https://github.com/NaluKit/paniolo/releases/tag/1.6.0
 [1.5.0]: https://github.com/NaluKit/paniolo/releases/tag/1.5.0
 [1.4.0]: https://github.com/NaluKit/paniolo/releases/tag/1.4.0
 [1.3.0]: https://github.com/NaluKit/paniolo/releases/tag/1.3.0

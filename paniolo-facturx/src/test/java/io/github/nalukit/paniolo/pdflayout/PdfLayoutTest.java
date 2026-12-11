@@ -23,6 +23,7 @@ import io.github.nalukit.paniolo.config.PdfAttachment;
 import io.github.nalukit.paniolo.config.PdfLayout;
 import io.github.nalukit.paniolo.model.Invoice;
 import io.github.nalukit.paniolo.model.common.Party;
+import io.github.nalukit.paniolo.model.common.References;
 import io.github.nalukit.paniolo.model.common.InvoiceLine;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -1110,6 +1111,49 @@ class PdfLayoutTest {
       assertEquals(List.of(),
                    TestInvoices.seller()
                                .representatives());
+    }
+  }
+  @Nested
+  @DisplayName("customer, order, and delivery note number in the header")
+  class HeaderReferences {
+    private String text(Locale locale)
+        throws IOException {
+      var invoice = TestInvoices.simple("R-HDR-1")
+                                .references(References.create()
+                                                      .purchaseOrderReference("PO-7")
+                                                      .despatchAdviceReference("LS-42")
+                                                      .build())
+                                .build();
+      return PdfLayoutTest.text(render("header-references",
+                                       invoice,
+                                       PdfLayout.of(locale))).replace('\n',
+                                                                    ' ');
+    }
+
+    @Test
+    @DisplayName("shows customer number, order number, and delivery note number once")
+    void german()
+        throws IOException {
+      String text = text(Locale.GERMAN);
+      assertTrue(text.contains("Kundennummer K-4711"),
+                 text);
+      assertTrue(text.contains("Bestellnummer PO-7"),
+                 text);
+      assertTrue(text.contains("Lieferschein LS-42"),
+                 text);
+      assertEquals(1,
+                   text.split("LS-42",
+                              -1).length - 1,
+                   text);
+      assertFalse(text.contains("Lieferavis"),
+                  text);
+    }
+
+    @Test
+    @DisplayName("labels the delivery note number in English")
+    void english()
+        throws IOException {
+      assertTrue(text(Locale.ENGLISH).contains("Delivery note LS-42"));
     }
   }
 }

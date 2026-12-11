@@ -118,6 +118,12 @@ class ImportFidelityTest {
   }
 
   private static List<String> readableFiles() throws IOException {
+    return readableFilesWithZugferd1().stream()
+                                      .filter(file -> !isZugferd1(file))
+                                      .toList();
+  }
+
+  private static List<String> readableFilesWithZugferd1() throws IOException {
     return Files.readAllLines(CORPUS.resolve("manifest.tsv"))
                 .stream()
                 .skip(1)
@@ -126,6 +132,39 @@ class ImportFidelityTest {
                 .filter(c -> c[5].equals("true"))
                 .map(c -> c[0])
                 .toList();
+  }
+
+  /**
+   * ZUGFeRD 1.0 is read, but it is no EN 16931 invoice: its original XML has no syntax of the
+   * model to compare or to export in, and {@code detect} refuses it by design. Such a document is
+   * not part of the fidelity check; {@link #onlyZugferd1DocumentsAreNotChecked()} keeps this
+   * exception from growing.
+   */
+  private static boolean isZugferd1(String file) {
+    try {
+      PANIOLO.detect(PANIOLO.importInvoice(Files.readAllBytes(CORPUS.resolve(file)),
+                                           ReadMode.LENIENT)
+                            .originalXml());
+      return false;
+    } catch (IllegalArgumentException e) {
+      return e.getMessage() != null && e.getMessage()
+                                        .startsWith("ZUGFeRD 1.0 is no EN 16931 invoice");
+    } catch (IOException | RuntimeException e) {
+      return false;
+    }
+  }
+
+  @Test
+  void onlyZugferd1DocumentsAreNotChecked() throws IOException {
+    var skipped = readableFilesWithZugferd1().stream()
+                                             .filter(ImportFidelityTest::isZugferd1)
+                                             .toList();
+    assertFalse(skipped.isEmpty(),
+                "the exception for ZUGFeRD 1.0 no longer applies");
+    for (String file : skipped) {
+      assertTrue(file.contains("/ZUGFeRDv1/"),
+                 "Only a ZUGFeRD 1.0 document may skip the fidelity check: " + file);
+    }
   }
 
   @Test

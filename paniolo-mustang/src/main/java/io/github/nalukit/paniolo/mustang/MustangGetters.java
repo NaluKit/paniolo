@@ -262,7 +262,9 @@ final class MustangGetters {
                                                                Set.of("getAccountingReference",
                                                                       "getTaxPointDate"),
                                                                "IZUGFeRDExportableProduct",
-                                                               Set.of("getIndustryAssignedID"));
+                                                               Set.of("getIndustryAssignedID"),
+                                                               "IZUGFeRDTradeSettlementPayment",
+                                                               Set.of("getProprietaryID"));
 
   private MustangGetters() {
   }

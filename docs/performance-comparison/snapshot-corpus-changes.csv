@@ -1,0 +1,2 @@
+id,field,previous,current,source,previous_observed_on,current_observed_on
+DOC-708e3f478bf5aad1557afd55,roundtrip_valid,,True,PEPPOL/Valid/Qvalia/Large_Invoice_sample2.xml,2026-12-09,2026-12-10

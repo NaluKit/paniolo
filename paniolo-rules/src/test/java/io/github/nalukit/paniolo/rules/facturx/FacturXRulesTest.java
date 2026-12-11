@@ -98,6 +98,72 @@ class FacturXRulesTest {
   }
 
   @Test
+  void keepsRelease109AsTheDefaultAndOffersRelease110() {
+    assertEquals("1.09.2",
+                 FacturXRules.VERSION);
+    assertEquals("1.10.0",
+                 FacturXRules.VERSION_26);
+    assertEquals("2.6.0",
+                 FacturXRules.ZUGFERD_26);
+    assertEquals("2026-12-08",
+                 FacturXRules.RELEASE_26);
+    assertEquals("2027-01-04",
+                 FacturXRules.EFFECTIVE_26);
+    assertEquals(64,
+                 FacturXRules.SHA256_26.length());
+    assertTrue(FacturXRules.bundle()
+                           .getFileName()
+                           .toString()
+                           .startsWith("paniolo-facturx-1.09.2-"));
+  }
+
+  @Test
+  void extractsRelease110OncePerJvmAndHoldsTheFilesAsPublished()
+      throws Exception {
+    Path bundle = FacturXRules.zugferd26();
+    assertSame(bundle,
+               FacturXRules.zugferd26());
+    assertTrue(bundle.getFileName()
+                     .toString()
+                     .startsWith("paniolo-facturx-1.10.0-"));
+    for (var profile : new String[][] { { "0_Factur-X_1.10.0_MINIMUM",
+                                          "MINIMUM",
+                                          "MINIMUM" },
+                                        { "1_Factur-X_1.10.0_BASICWL",
+                                          "BASICWL",
+                                          "BASIC-WL" },
+                                        { "2_Factur-X_1.10.0_BASIC",
+                                          "BASIC",
+                                          "BASIC" },
+                                        { "3_Factur-X_1.10.0_EN16931",
+                                          "EN16931",
+                                          "EN16931" },
+                                        { "4_Factur-X_1.10.0_EXTENDED",
+                                          "EXTENDED",
+                                          "EXTENDED" } }) {
+      Path directory = bundle.resolve(profile[0]);
+      assertTrue(Files.isRegularFile(directory.resolve("Factur-X_1.10.0_" + profile[1] + ".xsd")),
+                 profile[0]);
+      assertTrue(Files.isRegularFile(directory.resolve("_XSLT_" + profile[2] + "/FACTUR-X_" + profile[2] + ".xslt")),
+                 profile[0]);
+    }
+    var lines = Files.readAllLines(bundle.resolve("SHA256SUMS"));
+    assertEquals(40,
+                 lines.size());
+    for (String line : lines) {
+      Path file = bundle.resolve(line.substring(66)
+                                     .replaceFirst("^Schema/",
+                                                   ""));
+      assertEquals(line.substring(0,
+                                  64),
+                   HexFormat.of()
+                            .formatHex(MessageDigest.getInstance("SHA-256")
+                                                    .digest(Files.readAllBytes(file))),
+                   line);
+    }
+  }
+
+  @Test
   void extractsZugferd1OncePerJvm()
       throws Exception {
     Path bundle = FacturXRules.zugferd1();

@@ -30,7 +30,7 @@ the repository root with `mvn install`, use `HEAD-SNAPSHOT` instead; see
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>1.5.0</version>
+  <version>1.6.0</version>
 </dependency>
 ```
 
@@ -133,7 +133,7 @@ Paniolo paniolo = Paniolo.builder()
 | Builder method        | Without it                                                                                  |
 |-----------------------|---------------------------------------------------------------------------------------------|
 | `rules`               | The KoSIT release packaged in `paniolo-rules`                                     |
-| `facturXRules`        | The FeRD release packaged in `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2)      |
+| `facturXRules`        | The FeRD release packaged in `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2); `FacturXRules.zugferd26()` selects the packaged 1.10.0 |
 | `extendedCtcFrRules`  | The French EXTENDED-CTC-FR and BR-FR rules packaged in `paniolo-rules`              |
 | `orderXRules`         | The Order-X 1.0 rules of FNFE-MPE and FeRD packaged in `paniolo-rules`              |
 | `despatchAdviceRules` | `validateDespatchAdvice` checks the UBL schema only, information `PEPPOL-RULES-NOT-CHECKED` |

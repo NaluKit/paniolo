@@ -30,7 +30,7 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
 - [What Paniolo can do](#what-paniolo-can-do)
 - [Scope](#scope)
 - [Installation](#installation)
-- [Versioned API reference and reproducible quickstart](docs/api/1.5.0.md)
+- [Versioned API reference and reproducible quickstart](docs/api/1.6.0.md)
 - [Using Paniolo](#using-paniolo): [send an invoice](#send-an-xrechnung),
   [receive an invoice](#receive-and-process-an-invoice), [Factur-X](#create-a-factur-x--zugferd-pdf),
   [ZUGFeRD 1.0](#migrate-zugferd-10), [Order-X](#orders-order-x),
@@ -219,11 +219,11 @@ Technical references: [XRechnung](https://xeinkauf.de/xrechnung/),
 ## Installation
 
 For a complete, runnable example with a pinned source commit, exact Maven coordinates, and the
-expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.5.0.md)
-(release `1.5.0` at `60862bf91beb`). It also documents the facade, model, optional
+expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.6.0.md)
+(release `1.6.0` at `39fad19a3604`). It also documents the facade, model, optional
 modules, validation results, and how to generate the full JavaDoc for that baseline.
 
-The reference above describes release `1.5.0` and uses its Maven Central artifacts. Each release
+The reference above describes release `1.6.0` and uses its Maven Central artifacts. Each release
 gets its own reference `docs/api/<version>.md` whose quickstart
 uses the published Maven Central artifacts of exactly that version (see
 [releases and security](#releases-and-security)).
@@ -234,12 +234,12 @@ Paniolo needs **Java 21** or newer, at build and at run time; there is no build 
 versions. If an application cannot leave Java 11 or 17, run Paniolo in its own Java 21 process (the
 [CLI](#command-line) or a small service around the facade) and exchange XML, PDF, or JSON with it.
 
-The Maven group ID is `io.github.nalukit`. The current release is `1.5.0` on Maven Central. The
+The Maven group ID is `io.github.nalukit`. The current release is `1.6.0` on Maven Central. The
 development version `HEAD-SNAPSHOT` is built with `mvn install` from the repository root (see
 [building](#building-and-testing)).
 This README and the module READMEs describe the current source tree, including unreleased
-features. Dependency snippets use the published release `1.5.0`; its exact API is documented
-in the [versioned reference](docs/api/1.5.0.md). To use the current source after `mvn install`,
+features. Dependency snippets use the published release `1.6.0`; its exact API is documented
+in the [versioned reference](docs/api/1.6.0.md). To use the current source after `mvn install`,
 use `HEAD-SNAPSHOT` consistently for all Paniolo dependencies, or set `-Drevision=<version>` when
 building and use that version throughout the application.
 
@@ -249,7 +249,7 @@ Most applications need only `paniolo`:
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>1.5.0</version>
+  <version>1.6.0</version>
 </dependency>
 ```
 
@@ -270,6 +270,15 @@ a small class path:
 The optional PDF modules are found at runtime through `java.util.ServiceLoader`; there is nothing
 to configure. A PDF method called without `paniolo-facturx` raises an `IllegalStateException` that
 names the missing dependency.
+
+On the module path, the library JARs are automatic modules with fixed names (manifest entry
+`Automatic-Module-Name`), independent of the file name and version of the JAR: `paniolo`,
+`paniolo.shared.model`, `paniolo.rules`, `paniolo.facturx`, `paniolo.pdfa`, `paniolo.json`,
+`paniolo.visualizer`, and `paniolo.mustang`. These are the names that earlier releases derived from
+their file names, so existing `requires` clauses keep working. The JARs have no `module-info`, and
+third-party libraries on the module path, such as the JAXB variants that PDFBox and Mustang bring,
+may have conflicting packages that Paniolo does not solve; the executable jar of `paniolo-cli` is
+for the class path.
 
 | Maven artifact                                                 | Purpose                                                                                                                                                                                                                                                     |
 |----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -602,7 +611,7 @@ Paniolo paniolo = Paniolo.builder()
 | Builder method                   | Effect                                                                                                   | Without it                                                                          |
 |----------------------------------|----------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | `rules(bundle)`                  | An extracted KoSIT validator configuration instead of the packaged release, e.g. during a version change; the accepted BT-24 identifiers come from its `scenarios.xml` | The packaged release from `paniolo-rules`                                 |
-| `facturXRules(packageDirectory)` | An extracted Factur-X / ZUGFeRD release instead of the packaged one, e.g. during a version change        | The packaged release from `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2) |
+| `facturXRules(packageDirectory)` | Another Factur-X / ZUGFeRD release, e.g. `FacturXRules.zugferd26()` for Factur-X 1.10.0 or an extracted one | The packaged release from `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2) |
 | `extendedCtcFrRules(directory)`  | Another release of the French EXTENDED-CTC-FR and BR-FR rules (FNFE-MPE France_RFE)                      | The packaged release from `paniolo-rules` (France_RFE 1.4.0.04)             |
 | `orderXRules(packageDirectory)`  | Another Order-X release in `validateOrder`; the Schematron must be compiled to SVRL                      | The packaged Order-X 1.0 rules from `paniolo-rules`                         |
 | `despatchAdviceRules(xsltFile)`  | `validateDespatchAdvice` also runs the compiled Peppol BIS Despatch Advice Schematron                    | UBL schema only, information `PEPPOL-RULES-NOT-CHECKED`                             |
@@ -1302,7 +1311,7 @@ Hybrid invoices (a PDF/A-3 document with embedded CII XML) need the optional mod
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>1.5.0</version>
+  <version>1.6.0</version>
 </dependency>
 ```
 
@@ -1460,7 +1469,8 @@ to migrated ZUGFeRD 1.0 PDFs.
 
 The XML of all five Factur-X profiles is validated against the official schema and Schematron of
 its profile, packaged in [`paniolo-rules`](paniolo-rules/README.md): the FeRD
-release ZUGFeRD 2.5.2 / Factur-X 1.09.2, whose technical artifacts FeRD publishes under the Apache
+release ZUGFeRD 2.5.2 / Factur-X 1.09.2 by default and ZUGFeRD 2.6.0 / Factur-X 1.10.0 on request
+(`FacturXRules.zugferd26()`); FeRD publishes their technical artifacts under the Apache
 License 2.0
 ([Terms of use](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)).
 The profile is taken from the XMP metadata or BT-24, also in the ZUGFeRD 2.0 form; profile
@@ -1598,9 +1608,11 @@ Both properties are read once, when `Paniolo` is loaded.
 | eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
 | one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
 
-The [performance comparison](docs/performance-comparison.md) with the published release 1.4.0
-confirms this: eight separate instances in one 512 MiB JVM validate 3,815.6 documents per second
-with a P95 of 8.89 ms, and no rule set was compiled again during the diagnostic measurements.
+The [performance comparison](docs/performance-comparison.md) repeats this with `HEAD-SNAPSHOT`
+(commit `dda4c4a`, 10 December 2026): eight separate instances in one 512 MiB JVM validate
+3,662.7 documents per second with a P95 of 9.43 ms. No rule set was compiled
+again during the two diagnostic measurement phases. Mustang 2.26.0 results are retained from
+9 December; the published 1.5.0 study remains documented separately.
 
 ### Recommended configuration
 
@@ -1721,7 +1733,7 @@ Invoice content (names, addresses, bank accounts, finding texts) is never logged
 
 ## Building and testing
 
-The optional [public invoice corpus](test-paniolo-invoice-corpus/README.md) retains 168 pinned
+The optional [public invoice corpus](test-paniolo-invoice-corpus/README.md) retains 386 pinned
 third-party XML/PDF fixtures and repeatable validation/read baselines, including documented
 compatibility gaps. Run it with `mvn -Pinvoice-corpus -pl test-paniolo-invoice-corpus -am test`.
 
@@ -1775,9 +1787,20 @@ The tests of `paniolo-mustang` run against Mustang 2.26.0, which Maven downloads
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
-`benchmark`). The measured comparison of Paniolo 1.3.0 with
-Mustangproject 2.26.0 (import, validation, PDF tasks, parallel load, corpus, very large invoices)
-is on the [performance comparison](docs/performance-comparison.md) page.
+`benchmark`). The [performance comparison](docs/performance-comparison.md) contains fresh
+`HEAD-SNAPSHOT` measurements (commit `dda4c4a`, 10 December 2026), compared with the retained
+Mustangproject 2.26.0 results of 9 December: import, validation, PDF tasks, parallel load, corpus
+and very large invoices. The 58.29 MiB invoice now completes the same unprofiled round trip in
+19.834 s with the original 300-s limit. The earlier release studies remain dated separately.
+
+A separate [phase diagnosis of the 58.29 MiB invoice](docs/performance-comparison.md#phase-diagnosis-on-9-december-2026)
+completed a valid round trip with Paniolo 1.5.0 in 296.407 s with instrumentation. Its CII check
+spent 226.584 s (99.383%) in the EN16931 and XRechnung XSLTs; parsing, XSD and Saxon tree
+construction together took 1.405 s. The measured hot path is repeated XPath child traversal.
+The documentation records the complete phase data and limited JFR sampling window, followed by
+the [XSLT optimization](docs/performance-comparison.md#xslt-optimization-on-10-december-2026)
+and the new SNAPSHOT measurements. The instrumented diagnosis, three optimization runs and
+fresh unprofiled comparison retain their own measuring methods and dates.
 
 ## Releases and security
 

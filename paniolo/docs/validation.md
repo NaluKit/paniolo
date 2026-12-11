@@ -82,6 +82,78 @@ imported schemas, the compiled Schematron
 `FACTUR-X_<level>.xslt`, and its code list `FACTUR-X_<level>_codedb.xml` next to it. Each file must
 exist exactly once. The code list is declared as a lookup document of the profile (see below).
 
+### Rule release, rule ids and severities
+
+The release is chosen explicitly with the directory (`Paniolo.builder().facturXRules(path)`); the
+packaged release 1.09.2 stays the default and is not replaced implicitly. The severity of a finding comes from the rule
+file: the Schematron of Factur-X 1.10.0 (ZUGFeRD 2.6) states an id such as `FX-SCH-R-001535` and
+the flag `warning` for each report, so these findings are warnings and the invoice stays valid
+(`hasWarnings()`; an `AcceptancePolicy` with `rejectOnWarnings()` or `rejectOn("FX-SCH-R-001535")`
+rejects them separately). The reports of release 1.09.2 state neither: their findings carry the
+group id `SCHEMATRON-REPORT` (or `SCHEMATRON-ASSERT`) and the severity of a finding without flag,
+an error. Paniolo does not turn these into warnings.
+
+`severityOverrides` of a `ValidationProfile` are keyed by rule id, for the official ids of a newer
+release as well as for the group ids of an older one:
+
+```java
+var profile    = ValidationProfile.facturX(Path.of("/path/to/factur-x-1.10.0"), "MINIMUM");
+var overridden = new ValidationProfile(profile.name(), profile.resourceRoot(), profile.schema(),
+                                       profile.schematronStylesheets(),
+                                       Map.of("FX-SCH-R-001581", Severity.ERROR),
+                                       profile.documents());
+```
+
+### Factur-X 1.10.0 (ZUGFeRD 2.6)
+
+FeRD released ZUGFeRD 2.6.0 / Factur-X 1.10.0 on 8 December 2026; it takes effect on 4 January 2027.
+`paniolo-rules` packages it next to the default, which stays release 1.09.2. Select it explicitly:
+
+```java
+Paniolo paniolo = Paniolo.builder().facturXRules(FacturXRules.zugferd26()).build();
+```
+
+Or point `facturXRules` at the folder `Schema` of the extracted official package
+(`ZUGFeRD_2.6.0_DE.zip`). The packaged archive holds the files of that folder unmodified, without
+the Excel files (see [`paniolo-rules`](../../paniolo-rules/README.md)).
+
+What a check of the official package (SHA-256 of the ZIP `9d0ef87845a3cf5b710bfb0cbb10406e7412d417e95c05bad3d15cbaf3b8fd9e`)
+showed:
+
+- All five profiles load; the files are found by name although the code list is in the package
+  twice.
+- The compiled Schematron files have the same rule ids and flags as those in the Mustang 2.27 JAR
+  (`schema/ZF_260`, `xslt/ZF_260`): 932 reports and 2,128 asserts, each with an id and the flag
+  `fatal` or `warning`. A directory with these two folders of the JAR works as well.
+- The 130 example invoices of the package (XML and hybrid PDFs, all profiles and XRECHNUNG) are
+  valid without any finding, with 1.10.0 and with the packaged 1.09.2. Paniolo reads them all.
+- The profile schemas are unchanged except for one new EXTENDED element at the line,
+  `EffectiveNetProductTradePrice` (BT-X-623 with the base quantity BT-X-624), which the model carries
+  as `LineExtension.effectiveNetUnitPrice` and `effectiveNetPriceBaseQuantity`: the reader fills them,
+  the EXTENDED writer states the element. Only the schema of 1.10.0 knows it, so such a document is
+  valid with `FacturXRules.zugferd26()` and rejected by the default rules of 1.09.2. The code lists
+  add values (for example the ICD schemes 0241 to 0251 and the EAS code 9960); those of EXTENDED are
+  renumbered.
+- Faulty documents are rejected by both releases. 1.10.0 labels the flag `fatal` as `FATAL` where the
+  rules of 1.09.2 without flag give `ERROR`; validity is the same.
+
+**Rule ids change.** A policy (`AcceptancePolicy.rejectOn`) or `severityOverrides` written with ids
+of 1.09.2 may no longer match. Known changes (of the assert ids of the five profiles):
+
+| 1.09.2                                             | 1.10.0                                                  |
+|----------------------------------------------------|---------------------------------------------------------|
+| `BR-AF-*`, `BR-AG-*` (BASIC WL to EXTENDED)        | `BR-IG-*`, `BR-IP-*`                                    |
+| `BR-FXEXT-AF-*`, `BR-FXEXT-AG-*` (EXTENDED)        | `BR-FXEXT-IG-*`, `BR-FXEXT-IP-*`                        |
+| `BR-FXEXT-S08b`                                    | `BR-FXEXT-S-08b`                                        |
+| `CII-SR-464`, `CII-SR-471`, `PEPPOL-EN16931-R008`  | no longer in the rules                                  |
+| none                                               | `BR-CO-25`, `FX-SCH-A-002401`, `BR-FXEXT-13`, `-14`, `-27`, `BR-FXEXT-CO-32` and others |
+| reports without id (`SCHEMATRON-REPORT`)           | official ids `FX-SCH-R-…` with the flag `warning`       |
+
+Check such a list against the new rules before changing the release. The tests
+`FacturXRuleVersionTest` and `FacturX110PackageTest` (all five profiles) cover this; the optional
+environment variable `PANIOLO_FACTURX_RULES` runs the tests of `paniolo-facturx` against another
+release. A check with KoSIT is not part of the tests.
+
 The French profile EXTENDED-CTC-FR is checked in two steps, because its rules come from another
 package: the Factur-X EXTENDED schema alone, then the EXTENDED-CTC-FR Schematron of FNFE-MPE and,
 for invoices between French parties, the French rules BR-FR (flux 2). Run the second step only if
@@ -112,6 +184,12 @@ The ZUGFeRD 1.0 Schematron reports elements ZUGFeRD 1.0 does not use as successf
 without flag. `ValidationProfile.UNFLAGGED_REPORTS` in `severityOverrides` sets the severity of
 such reports; `zugferd1` sets it to `INFO`, otherwise they are errors like every finding without
 flag.
+
+An assert or report that the rule file states without an `id` (the ZUGFeRD 1.0 asserts, the "not
+used in the given context" reports of the Factur-X rules) is reported with the rule identifier
+`ValidationMessage.RULE_SCHEMATRON_ASSERT` (`SCHEMATRON-ASSERT`) or `RULE_SCHEMATRON_REPORT`
+(`SCHEMATRON-REPORT`), so that `ruleId` is never empty. The message and the location tell which
+check it was. Use these identifiers as keys of `severityOverrides` to change their severity.
 
 ## Validate against Order-X rules
 

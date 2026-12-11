@@ -184,6 +184,11 @@ class InvoiceRenderer
            "order",
            invoice.references()
                   .purchaseOrderReference());
+      // BT-16 is the despatch advice reference; on German invoices it is the delivery note number.
+      fact(rows,
+           "deliveryNote",
+           invoice.references()
+                  .despatchAdviceReference());
     }
     Party buyer = invoice.buyer();
     if (buyer != null) {
@@ -636,9 +641,6 @@ class InvoiceRenderer
           "payment.remittance",
           instruction.remittanceInformation());
     }
-    row(rows,
-        "payment.dueDate",
-        t.date(invoice.dueDate()));
     CashDiscount.Terms terms = CashDiscount.parse(invoice.paymentTerms());
     row(rows,
         "payment.terms",
@@ -806,6 +808,13 @@ class InvoiceRenderer
                               included.name(),
                               included.id())));
     }
+    parts.add(extended.effectiveNetUnitPrice() == null ?
+              null :
+              t.label("line.effectiveNetPrice",
+                      money(extended.effectiveNetUnitPrice()),
+                      extended.effectiveNetPriceBaseQuantity() == null ?
+                      "" :
+                      " / " + t.number(extended.effectiveNetPriceBaseQuantity()) + " " + unit));
     parts.add(extended.chargeFreeQuantity() == null ?
               null :
               t.label("line.chargeFree",
@@ -947,9 +956,6 @@ class InvoiceRenderer
       row(rows,
           "project",
           refs.projectReference());
-      row(rows,
-          "despatchAdvice",
-          refs.despatchAdviceReference());
       row(rows,
           "receivingAdvice",
           refs.receivingAdviceReference());

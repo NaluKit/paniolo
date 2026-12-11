@@ -55,6 +55,7 @@ import io.github.nalukit.paniolo.model.extended.TypedDocumentReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.verapdf.pdfa.flavours.PDFAFlavour;
 
 import java.math.BigDecimal;
@@ -515,6 +516,55 @@ class ExtendedTest {
   }
 
   @Test
+  void writesAndReadsTheEffectiveNetPriceOfRelease110() {
+    var invoice = FacturXInvoices.invoice(FacturXProfile.EXTENDED,
+                                          InvoiceTypeCode.CODE_380)
+                                 .extended(FacturXInvoices.extended())
+                                 .lines(List.of(line("1",
+                                                     "Item",
+                                                     "100.00").extended(LineExtension.create()
+                                                                                     .effectiveNetUnitPrice(new BigDecimal("95.50"))
+                                                                                     .effectiveNetPriceBaseQuantity(new BigDecimal("1"))
+                                                                                     .build())
+                                                              .build()))
+                                 .build();
+    String xml = PANIOLO.toXml(invoice,
+                               InvoiceSyntax.CII);
+    int agreement = xml.indexOf("<ram:EffectiveNetProductTradePrice>");
+    assertTrue(agreement > xml.indexOf("<ram:NetPriceProductTradePrice>"),
+               xml);
+    assertTrue(xml.contains("<ram:ChargeAmount>95.50</ram:ChargeAmount>"),
+               xml);
+    var read = PANIOLO.read(xml);
+    assertEquals(new BigDecimal("95.50"),
+                 read.lines()
+                     .get(0)
+                     .extended()
+                     .effectiveNetUnitPrice());
+    assertEquals(0,
+                 BigDecimal.ONE.compareTo(read.lines()
+                                              .get(0)
+                                              .extended()
+                                              .effectiveNetPriceBaseQuantity()));
+    // Only the rules of Factur-X 1.10.0 know the element; the default, release 1.09.2, does not.
+    var rules110 = Paniolo.builder()
+                          .facturXRules(io.github.nalukit.paniolo.rules.facturx.FacturXRules.zugferd26())
+                          .build();
+    var result = rules110.validate(xml.getBytes(StandardCharsets.UTF_8),
+                                   FacturXProfile.EXTENDED);
+    assertTrue(result.isValid(),
+               result.toString());
+    assertTrue(!PANIOLO.validate(xml.getBytes(StandardCharsets.UTF_8),
+                                 FacturXProfile.EXTENDED)
+                       .isValid());
+    // A base quantity needs the price.
+    assertThrows(IllegalArgumentException.class,
+                 () -> LineExtension.create()
+                                    .effectiveNetPriceBaseQuantity(BigDecimal.ONE)
+                                    .build());
+  }
+
+  @Test
   void rejectsNoteContentCodesAndClassNamesOutsideTheProfile() {
     var note = FacturXInvoices.invoice(FacturXProfile.EN16931,
                                        InvoiceTypeCode.CODE_380)
@@ -723,5 +773,123 @@ class ExtendedTest {
                             .build();
     assertThrows(IllegalArgumentException.class,
                  () -> PANIOLO.toOrderX(order));
+  }
+
+  @Test
+  void readsLineShipToPartiesWithoutPostalAddress() throws Exception {
+    byte[] source;
+    try (var input = ExtendedTest.class.getResourceAsStream("/facturx/extended-line-ship-to-without-address.xml")) {
+      source = input.readAllBytes();
+    }
+    assertTrue(PANIOLO.validate(source,
+                                FacturXProfile.EXTENDED)
+                      .isValid());
+    var invoice = PANIOLO.read(new String(source,
+                                          StandardCharsets.UTF_8));
+    var shipTos = invoice.lines()
+                         .stream()
+                         .map(line -> line.extended()
+                                          .shipTo())
+                         .toList();
+    assertEquals(List.of("SHIP-001",
+                         "SHIP-002"),
+                 shipTos.stream()
+                        .map(Party::identifier)
+                        .toList());
+    assertEquals(List.of("Test delivery site 1",
+                         "Test delivery site 2"),
+                 shipTos.stream()
+                        .map(Party::name)
+                        .toList());
+    assertTrue(shipTos.stream()
+                      .allMatch(party -> party.address() == null));
+    // The header party keeps its address and gets no identifier of the lines.
+    assertEquals("Test header delivery recipient",
+                 invoice.delivery()
+                        .partyName());
+    assertEquals(null,
+                 invoice.delivery()
+                        .locationId());
+    String written = PANIOLO.toXml(invoice,
+                                   InvoiceSyntax.CII);
+    assertTrue(PANIOLO.validate(written.getBytes(StandardCharsets.UTF_8),
+                                FacturXProfile.EXTENDED)
+                      .isValid());
+    assertEquals(invoice,
+                 PANIOLO.read(written));
+  }
+
+  @Test
+  void readsLineManufacturerWithoutPostalAddress() throws Exception {
+    String source;
+    try (var input = ExtendedTest.class.getResourceAsStream("/facturx/extended-line-ship-to-without-address.xml")) {
+      source = new String(input.readAllBytes(),
+                          StandardCharsets.UTF_8);
+    }
+    source = source.replace("<ram:SpecifiedTradeProduct><ram:Name>Test item 1</ram:Name></ram:SpecifiedTradeProduct>",
+                            "<ram:SpecifiedTradeProduct><ram:Name>Test item 1</ram:Name>"
+                            + "<ram:ManufacturerTradeParty><ram:ID>MAKER-001</ram:ID><ram:Name>Test maker</ram:Name>"
+                            + "</ram:ManufacturerTradeParty></ram:SpecifiedTradeProduct>");
+    assertTrue(PANIOLO.validate(source.getBytes(StandardCharsets.UTF_8),
+                                FacturXProfile.EXTENDED)
+                      .isValid());
+    var invoice = PANIOLO.read(source);
+    var maker = invoice.lines()
+                       .getFirst()
+                       .extended()
+                       .manufacturer();
+    assertEquals("MAKER-001",
+                 maker.identifier());
+    assertEquals("Test maker",
+                 maker.name());
+    assertEquals(null,
+                 maker.address());
+    assertEquals(invoice,
+                 PANIOLO.read(PANIOLO.toXml(invoice,
+                                            InvoiceSyntax.CII)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "SalesAgentTradeParty:BuyerTradeParty",
+                           "BuyerTaxRepresentativeTradeParty:BuyerTradeParty",
+                           "ProductEndUserTradeParty:BuyerTradeParty",
+                           "BuyerAgentTradeParty:BuyerTradeParty",
+                           "UltimateShipToTradeParty:ShipToTradeParty",
+                           "ShipFromTradeParty:ShipToTradeParty",
+                           "InvoicerTradeParty:InvoiceCurrencyCode",
+                           "InvoiceeTradeParty:InvoiceCurrencyCode",
+                           "PayerTradeParty:InvoiceCurrencyCode" })
+  void readsHeaderPartiesWithoutPostalAddress(String roleAndAnchor) throws Exception {
+    String role   = roleAndAnchor.substring(0,
+                                            roleAndAnchor.indexOf(':'));
+    String anchor = roleAndAnchor.substring(roleAndAnchor.indexOf(':') + 1);
+    String source;
+    try (var input = ExtendedTest.class.getResourceAsStream("/facturx/extended-line-ship-to-without-address.xml")) {
+      source = new String(input.readAllBytes(),
+                          StandardCharsets.UTF_8);
+    }
+    String vat = role.equals("BuyerTaxRepresentativeTradeParty") ?
+                 "<ram:SpecifiedTaxRegistration><ram:ID schemeID=\"VA\">DE222222222</ram:ID></ram:SpecifiedTaxRegistration>" :
+                 "";
+    String party = "<ram:" + role + "><ram:ID>PARTY-001</ram:ID><ram:Name>Test party</ram:Name>" + vat + "</ram:" + role + ">";
+    // The party follows the element with the anchor name in the sequence of the schema.
+    String end = anchor.equals("InvoiceCurrencyCode") ?
+                 "</ram:InvoiceCurrencyCode>" :
+                 "</ram:" + anchor + ">";
+    // Use the header occurrence, the last one in the document.
+    int at = source.lastIndexOf(end) + end.length();
+    source = source.substring(0,
+                              at) + party + source.substring(at);
+    var result = PANIOLO.validate(source.getBytes(StandardCharsets.UTF_8),
+                                  FacturXProfile.EXTENDED);
+    assertTrue(result.isValid(),
+               result::toString);
+    var invoice = PANIOLO.read(source);
+    assertEquals(invoice,
+                 PANIOLO.read(PANIOLO.toXml(invoice,
+                                            InvoiceSyntax.CII)));
+    assertTrue(PANIOLO.toXml(invoice,
+                             InvoiceSyntax.CII)
+                      .contains("PARTY-001"));
   }
 }

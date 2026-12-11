@@ -1,0 +1,7 @@
+# The fixtures are unchanged third-party files pinned by SHA-256. Git must not normalize their line
+# endings (for example with core.autocrlf), or the hashes in manifest.tsv no longer match.
+kosit/** -text
+en16931/** -text
+mustang/** -text
+zugferd/** -text
+licenses/** -text

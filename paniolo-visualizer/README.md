@@ -27,7 +27,7 @@ component and the document, e.g. for archives or e-mails; the CLI does the same 
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-visualizer</artifactId>
-  <version>1.5.0</version>
+  <version>1.6.0</version>
 </dependency>
 ```
 
@@ -49,8 +49,8 @@ The view has these tabs:
 - **Lines**: all lines with quantity, unit, price, VAT, and amount; nested sub-lines (CII EXTENDED,
   XRechnung extension); details per line such as item identifiers, attributes, line allowances and
   charges, periods, batches and serial numbers, and in EXTENDED the product, delivery, and
-  reference details and every invoiced object identifier (BT-128), e.g. the sub-invoice (AFL)
-  next to the object (AVV).
+  reference details, the effective net price (BT-X-623, BT-X-624, Factur-X 1.10.0), and every
+  invoiced object identifier (BT-128), e.g. the sub-invoice (AFL) next to the object (AVV).
 - **Details**: VAT breakdown, document allowances and charges, references (order, contract, project,
   preceding invoices, ...), delivery, further parties, and the process identifiers. EXTENDED
   logistics service charges count in the charges (BT-108), financial adjustments in the amount due.

@@ -1,9 +1,129 @@
-# Performance comparison: Paniolo 1.4.0 and Mustangproject 2.26.0
+# Performance comparison: Paniolo and Mustangproject
 
-Measured on **6 December 2026** (Europe/Berlin) with the official release binaries
-`paniolo-cli-1.4.0-all.jar` and `Mustang-CLI-2.26.0.jar`. The study calls the Java libraries
-directly; it does not start a CLI process per invoice. It repeats the study of 29 November 2026
-(Paniolo 1.3.0) on identical input bytes; both libraries were run again. It complements the
+## Current SNAPSHOT study: 10 December 2026
+
+Paniolo **HEAD-SNAPSHOT** was built from clean commit [`dda4c4a33e18`](https://github.com/NaluKit/paniolo/commit/dda4c4a33e1835f4abff6668d2eebc8df80c18b6) and measured anew on **10 December 2026, 17:00:38 to 17:20:40 CET**. Mustangproject **2.26.0 was not run again**: every Mustang time, allocation, load and corpus result below is retained from the **9 December 2026** main series. The same machine, Java version, seven native Java drivers, input bytes and limits are used. This is a comparison of observations from different dates; ratios do not isolate a causal version effect or simultaneous machine conditions. The [1.5.0 study](#release-150-study-9-december-2026) and its CSVs below remain historical.
+
+The SNAPSHOT includes the [XSLT optimization](#xslt-optimization-on-10-december-2026). It is a local development build, not a published release. CLI SHA-256: `5b7d31e0302f942d1201f3e0af01e08ff96b77c1200b0f7cba74f0c833eeb2b9`. The Maven package build succeeded with unit tests skipped; the fresh correctness controls listed below are separate. The published 1.5.0 CI evidence does not establish a successful CI run for this SNAPSHOT.
+
+- Paniolo has a lower mean in **14/15** task/size cells and lower allocation in **15/15**, compared with the retained Mustang observations.
+- At 100 lines, validation including the XML report takes **10.728 ms/op**, against Paniolo 1.5.0's 12.264 ms/op and the retained Mustang 81.507 ms/op.
+- With eight separate instances and 512 MiB, validation reaches **3,662.7 successes/s**, P95 **9.43 ms**; read/write/validate reaches **3,107.1/s**. All **20 fresh Paniolo load JVMs** complete without errors. The 16 Mustang load JVMs are retained observations.
+- The **58.29 MiB / 63,404-line** invoice completes a valid round trip in **19.834 s**, including both reads and process start-up. Original validation takes 8.516 s, output validation 8.785 s. The **24.50 MiB** invoice completes in **9.653 s**. Both previously used five-minute limits are unchanged; the 1.5.0 main-series timeout remains a timeout, without an invented completion time or exact speed factor.
+- Across 2,076 XML inputs, nine selected API observations differ from 1.5.0 in **1 changed value across 1 document**. Missing observations are counted separately; this checks selected behavior, not all model fields.
+
+### SNAPSHOT setup and data
+
+Apple M4 Max, 16 cores, 128 GiB, macOS 27.2.1; Temurin 21.0.12.1, JMH 1.37. The workstation was not isolated: the current run's one-minute system load ranged from 5.45 to 21.71, median 10.55. These host observations belong to the fresh Paniolo run only.
+
+Fresh Paniolo: 30 main JMH JVMs plus 6 for extraction of the shared frozen reference PDFs; 3 warm-up and 5 measurement intervals of 1 s, one worker, two independent JVMs per cell. The 36 Mustang JMH JVM observations are retained. Heap: 512 MiB; 2 GiB corpus/headroom controls; 12 GiB and 300 s per very large document. Load uses the same 24 CII inputs, 1/4/8 workers, 5 s warm-up and 20 s measurement with two repeats. Calls use native Java APIs; optional additional arithmetic checking is off in timing runs. The seven native drivers are byte-identical to the release comparison; only orchestration selects Paniolo and reuses Mustang data.
+
+The dated aggregate files are [`snapshot-jmh-results.csv`](performance-comparison/snapshot-jmh-results.csv), [`snapshot-load-results.csv`](performance-comparison/snapshot-load-results.csv), [`snapshot-large-invoices.csv`](performance-comparison/snapshot-large-invoices.csv), [`snapshot-corpus-2gib.csv`](performance-comparison/snapshot-corpus-2gib.csv) and [`snapshot-release-comparison.csv`](performance-comparison/snapshot-release-comparison.csv). Observation dates and reuse flags are included. Import, report scope and native rule packages differ between libraries. The 12 packaged rule payloads are byte-identical to 1.5.0. The optimization rewrites eligible XPath expressions before compilation; rule-file bytes are unchanged.
+
+One batch-duration anomaly is retained: reference-extraction repeat 1 took 95.037 s for the full three-size batch, repeat 2 took 25.408 s. Both contain all warm-up and measurement intervals and stable per-operation results (one-line fork means 0.168 / 0.165 ms). The extra batch time was not localized by profiling; no observations were discarded or replaced.
+
+### SNAPSHOT time and allocation
+
+Smaller is better. M/P divides the retained Mustang time by the fresh Paniolo time. KiB/op is allocated heap, not retained memory. PDF embedding uses the same prepared PDF/A templates; extraction uses the same frozen reference PDF bytes. It includes no layout rendering or file I/O.
+
+| Task | Lines | Paniolo ms/op | Mustang ms/op | M/P | Paniolo KiB/op | Mustang KiB/op |
+| --- | --- | --- | --- | --- | --- | --- |
+| CII import | 1 | 0.101 | 1.705 | 16.90 | 311.1 | 16,094.4 |
+| CII import | 100 | 1.125 | 22.887 | 20.34 | 3,214.9 | 28,860.1 |
+| CII import | 1000 | 11.038 | 215.994 | 19.57 | 29,632.0 | 153,429.4 |
+| CII generation | 1 | 0.050 | 0.081 | 1.61 | 183.0 | 205.7 |
+| CII generation | 100 | 0.599 | 1.042 | 1.74 | 2,152.1 | 3,590.7 |
+| CII generation | 1000 | 5.715 | 10.042 | 1.76 | 18,887.5 | 35,523.3 |
+| XML validation + XML report | 1 | 0.619 | 7.436 | 12.00 | 1,458.0 | 14,351.2 |
+| XML validation + XML report | 100 | 10.728 | 81.507 | 7.60 | 19,010.8 | 187,712.7 |
+| XML validation + XML report | 1000 | 97.791 | 945.544 | 9.67 | 174,926.2 | 1,788,100.6 |
+| XML from PDF | 1 | 0.167 | 0.162 | 0.97 | 370.2 | 529.6 |
+| XML from PDF | 100 | 0.241 | 0.755 | 3.13 | 1,318.4 | 2,804.2 |
+| XML from PDF | 1000 | 0.961 | 6.155 | 6.41 | 9,028.2 | 21,641.0 |
+| XML + PDF embedding | 1 | 0.294 | 0.590 | 2.00 | 827.4 | 1,405.3 |
+| XML + PDF embedding | 100 | 1.376 | 2.248 | 1.63 | 3,248.0 | 5,129.4 |
+| XML + PDF embedding | 1000 | 10.799 | 16.475 | 1.53 | 24,041.0 | 39,729.9 |
+
+| Task, 100 lines | Paniolo 1.5.0, 9 Dec ms/op | Paniolo SNAPSHOT, 10 Dec ms/op | Change % |
+| --- | --- | --- | --- |
+| CII import | 1.244 | 1.125 | -9.6 |
+| CII generation | 0.639 | 0.599 | -6.4 |
+| XML validation + XML report | 12.264 | 10.728 | -12.5 |
+| XML from PDF | 0.247 | 0.241 | -2.3 |
+| XML + PDF embedding | 1.568 | 1.376 | -12.2 |
+
+The release comparison is historical and has no contemporaneous Mustang control run. Short operations remain sensitive to load, JIT and CPU placement. No universal acceleration factor follows.
+
+### SNAPSHOT parallel load and memory
+
+One engine per worker, one 512 MiB heap shared by the JVM. Throughput divides total successes by total actual measured seconds; P95/P99 merge both 2% histograms. Peak RSS includes warm-up and native memory; CPU includes JVM/GC work, allocation covers workers. Repeat ranges, CPU and peak RSS are in the dated CSV.
+
+| Flow | Worker | Paniolo ops/s | Mustang ops/s | Paniolo P95 ms | Mustang P95 ms |
+| --- | --- | --- | --- | --- | --- |
+| Validate | 1 | 510.7 | 119.8 | 8.05 | 20.42 |
+| Validate | 4 | 1,972.2 | 472.2 | 8.55 | 21.25 |
+| Validate | 8 | 3,662.7 | 790.7 | 9.43 | 24.90 |
+| Read, write, validate | 1 | 432.4 | 91.6 | 9.25 | 24.90 |
+| Read, write, validate | 4 | 1,673.7 | 340.6 | 9.82 | 26.42 |
+| Read, write, validate | 8 | 3,107.1 | 626.6 | 10.63 | 29.17 |
+
+| Setup | Flow | Paniolo ops/s | Mustang ops/s |
+| --- | --- | --- | --- |
+| 8 workers, 2048 MiB, one instance per worker | validate | 3,608.4 | 813.9 |
+| 8 workers, 2048 MiB, one instance per worker | pipeline | 3,090.7 | 626.1 |
+| 8 workers, 512 MiB, shared Paniolo facade | validate | 3,655.9 | n/a |
+| 8 workers, 512 MiB, shared Paniolo facade | pipeline | 3,083.9 | n/a |
+
+Two additional 60-s Paniolo cache/GC diagnostics (eight separate instances, 512 MiB) follow the timing measurements:
+
+| Run | Creations initial / after warm-up / after measurement | GC pause % | Full GC |
+| --- | --- | --- | --- |
+| 1 | 0 / 5 / 5 | 3.665 | 0 |
+| 2 | 0 / 5 / 5 | 3.755 | 0 |
+
+Cache capacity / concurrent compilation limit: 8 / 1. No JFR data-loss event or full GC in these two recordings. Unchanged counters after warm-up show no extra compilation in this mix. The profile observations are separate from the unprofiled main measurements. These 20-s and 60-s intervals are not a soak or leak test.
+
+### SNAPSHOT corpus and very large invoices
+
+The same 2,423 distinct source candidates include 608 PDFs and yield 2,076 XML inputs (2,052 invoice candidates and 24 Order-X controls); 2,074 XML inputs are at most 8 MiB. Paniolo uses separate invoice and Order-X extraction APIs. The 24 Order-X outputs match the retained Mustang bytes. Valid/invalid counts reflect native rule policies and do not rank correctness.
+
+| Observation | Paniolo SNAPSHOT, 10 Dec | Mustang 2.26.0, 9 Dec |
+| --- | --- | --- |
+| Invoice XML candidates | 2052 | 2052 |
+| Original valid | 977 | 987 |
+| Original invalid | 1069 | 1064 |
+| Original without verdict | 6 | 1 |
+| Strict import | 1399 | 1681 |
+| Lenient import | 1911 | 2034 |
+| CII written | 1653 | 2024 |
+| Output valid | 1244 | 615 |
+| Timeout | 0 | 2 |
+
+For the 58.29 MiB case, the written CII remains byte-identical to the 1.5.0 output (132,803,754 bytes, SHA-256 `8b2ee7291509ce84eeed5361e9c7e9a2df8f72608e1fdd6dbc928dc0686948ba`). The selected API differences are listed in [`snapshot-corpus-changes.csv`](performance-comparison/snapshot-corpus-changes.csv); a newly completed output verdict is distinct from changed output bytes.
+
+No normal-corpus document runs out of memory with 512 MiB or 2 GiB (fresh Paniolo and retained Mustang). Normal-corpus process time is 29.9 s at 512 MiB and 24.9 s at 2 GiB; Mustang's dated times remain 73.3 / 73.9 s. These processes include rejected documents, I/O and report writing.
+
+| MiB / lines | Library | Original s | Strict read s | CII write s | Validate output s | Total s | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 58.29 / – | Mustang | – | – | – | – | 300.285 | timeout: validate |
+| 58.29 / 63404 | Paniolo | 8.516 | 0.802 | 0.699 | 8.785 | 19.834 | valid round trip |
+| 24.50 / 26813 | Mustang | 187.598 | 6.579 | 0.430 | – | 300.100 | timeout: roundtrip_validate |
+| 24.50 / 26813 | Paniolo | 4.201 | 0.417 | 0.306 | 3.878 | 9.653 | valid round trip |
+
+Large-case totals are whole process times and include lenient reading, serialization, hashing and file I/O as in the release study. They differ in scope from the earlier short optimization program, whose three runs and document-period variant remain in the [optimization section](#xslt-optimization-on-10-december-2026). The new measurements are unprofiled and retain the original input bytes and limits. A retained Mustang timeout supplies no invalidity verdict; sampled RSS for killed processes is a lower bound.
+
+Faster validation does not establish lower live memory. Original validation of the 58.29 MiB file allocates 10.46 GiB on the measured main thread over the call (1.5.0: 10.48 GiB). This is cumulative allocation, not peak or retained heap. The measured improvement is principally elapsed/CPU time; memory sizing remains a separate concern.
+
+Fresh Paniolo checks: 37 issue probes; contact JSON controls (16 accepted, 4 expected BASIC rejections, 4 negative XSD controls); 24 Order-X extractions byte-equal to retained Mustang XML; F01 (6 imports, 12 round trips, 3 conflict controls). Paniolo validates the six sample XMLs (three newly generated Paniolo files and three retained Mustang files); 12 XML/PDF sample outputs pass the arithmetic check and six PDFs pass PDF/A. Mustang sample generation and its validator results are dated 9 December, not rerun.
+
+The full German report, raw results, commands, source/build hashes, unchanged input manifests and reproduction helper are stored with the result archive `Leistungsvergleich-2026-12-10-HEAD-SNAPSHOT-dda4c4a`. Its hash manifest and local copy verification accompany the archive. No new Mustang execution or current issue inventory is implied.
+
+## Release 1.5.0 study (9 December 2026)
+
+Measured on **9 December 2026** (Europe/Berlin) with the official release binaries
+`paniolo-cli-1.5.0-all.jar` and `Mustang-CLI-2.26.0.jar`. The study calls the Java libraries
+directly; it does not start a CLI process per invoice. It repeats the study of 6 December 2026
+(Paniolo 1.4.0) on identical input bytes; both libraries were run again. It complements the
 [feature comparison](../Comparsion.md), which does not contain performance figures.
 
 This page summarizes the study. The aggregate results of the main series are in
@@ -11,37 +131,56 @@ This page summarizes the study. The aggregate results of the main series are in
 [`load-results.csv`](performance-comparison/load-results.csv),
 [`large-invoices.csv`](performance-comparison/large-invoices.csv),
 [`corpus-2gib.csv`](performance-comparison/corpus-2gib.csv) and
-[`release-comparison.csv`](performance-comparison/release-comparison.csv) (1.3.0 against 1.4.0).
+[`release-comparison.csv`](performance-comparison/release-comparison.csv) (1.4.0 against 1.5.0).
 
-## Summary
+The follow-up investigation covers only the 58.29 MiB invoice. Its
+[`recheck results`](performance-comparison/large-invoice-recheck.csv),
+[`phase timings`](performance-comparison/large-invoice-phases.csv),
+[`validator scopes`](performance-comparison/large-invoice-validation-scopes.csv) and
+[`JFR sample summary`](performance-comparison/large-invoice-hotspots.csv) are separate from
+the main-series aggregates. See the [phase diagnosis](#phase-diagnosis-on-9-december-2026). The
+[`optimization results`](performance-comparison/large-invoice-optimization.csv) of 10 December 2026
+belong to the [XSLT optimization](#xslt-optimization-on-10-december-2026), not to the 1.5.0 release.
+
+### Summary
 
 - In **14 of 15** measured task/size combinations Paniolo has a lower mean time, and in **15 of 15** it
-  allocates less heap. With 100 lines, CII import takes 1.096 ms (Paniolo) against 20.478 ms
-  (Mustang), XML validation including the XML report 10.516 ms against 74.531 ms.
-- The one exception is XML extraction from a one-line PDF (0.163 ms against 0.154 ms).
+  allocates less heap. With 100 lines, CII import takes 1.244 ms (Paniolo) against 22.887 ms
+  (Mustang), XML validation including the XML report 12.264 ms against 81.507 ms.
+- The exception is XML extraction from a one-line PDF (0.168 ms against 0.162 ms).
 - Under parallel load (24 real CII invoices; validate, or read, write and validate again) Paniolo
-  reaches 4.0 to 5.4 times the throughput of Mustang with the same heap size. All 36 load phases
+  reaches 4.0 to 4.9 times the throughput of Mustang at 512 MiB. All 36 load phases
   completed without errors.
 - **Eight separate Paniolo instances in one 512 MiB JVM completed both repeats.** Since 1.3.0 the
   compiled packaged rules are shared by all instances of a class loader. Validation reaches
-  3,815.6 successes/s with a P95 of 8.89 ms (Mustang: 865.8/s, 21.67 ms). Two separate diagnostic
+  3,633.6 successes/s with a P95 of 9.43 ms (Mustang: 790.7/s, 24.90 ms). Two separate diagnostic
   runs counted no compilation during the measurement phase. See
   [memory and heap sizing](../README.md#memory-and-heap-sizing).
-- **Order-X:** both libraries extract all 24 Order-X documents of the corpus, with byte-identical
-  XML. Paniolo uses `extractOrderXml(byte[])` for this; the invoice method `extractXml(byte[])`
-  rejects them on purpose.
+- **Order-X:** both libraries extract all 24 Order-X documents with byte-identical XML. Paniolo
+  uses `extractOrderXml(byte[])`; the invoice method `extractXml(byte[])` rejects them.
 - **Memory:** no document of either library ran out of memory in the normal corpus runs with
   512 MiB or 2 GiB heaps.
-- **Very large invoices:** Paniolo completed valid round trips of both UBL invoices: 24.5 MiB in
-  48.7 s and 58.3 MiB in 265.6 s. Mustang exceeded the five-minute limit of this setup on both:
-  during original validation for the larger invoice, and output validation for the smaller one.
-- Compared with 1.3.0, four values in nine selected functional features changed across two of the
-  2,076 XML documents: the EXTENDED buyer-description example can now be written with a valid
-  output, and the large invoice has a completed output verdict instead of a timeout.
+- **Very large invoices, main series:** Paniolo completed the 24.50 MiB round trip in 56.1 s; the 58.29 MiB
+  invoice reached the five-minute limit during output validation. Mustang reached the limit on both.
+- **Targeted phase diagnosis:** the same 58.29 MiB invoice completed a valid round trip in
+  **296.407 s** with instrumentation. CII validation spent **226.584 s** in its two XSLTs,
+  **99.383%** of the validator `check` scope. The measured hot path is repeated XPath child
+  traversal; period-pattern predicates R110/R111 are a concrete optimization target.
+  Phase timings are complete; JFR covers the first roughly 240 s. Release 1.5.0 applies no
+  optimization.
+- **XSLT optimization (10 December 2026, not yet released):** with the repeated document-wide paths of
+  the Schematron stylesheets evaluated once, the same invoice completes the round trip in
+  **18.06 s** (median of three runs, original validation 8.18 s, output validation 8.52 s); the
+  results are in the [XSLT optimization](#xslt-optimization-on-10-december-2026). With an invoice
+  period and a line period on each of the 63,404 lines, validating the written CII takes
+  8.5 to 9.2 s instead of 323.0 s with 1.5.0. These are workstation measurements of a working tree,
+  not of a published release.
+- In the main-series comparison with 1.4.0, the only difference in nine selected API observations across **2,076** XML
+  inputs is the missing output verdict for the 58.29 MiB invoice after the timeout.
 - Speed advantages of single tasks are not a general speed guarantee. The figures apply to the
   tasks, sizes and configuration described below.
 
-## Setup
+### Setup
 
 | | |
 | --- | --- |
@@ -55,32 +194,32 @@ This page summarizes the study. The aggregate results of the main series are in
 
 The validators are not reconfigured to an identical rule package. The figures compare the native
 API task with the rules and pre-checks each library ships, not the XSLT engine alone. The
-workstation was not isolated (one-minute load 4.4 to 20.6, median 7.7); the results are
+workstation was not isolated (one-minute load 3.1 to 14.5, median 5.9); the results are
 workstation measurements with the stated spread, not a hardware benchmark. The seven native Java
-drivers and all benchmark and load input bytes are unchanged from the 1.3.0 study.
+drivers and all benchmark and load input bytes are unchanged from the 1.4.0 study.
 
-## Time and heap allocation
+### Time and heap allocation
 
 Smaller is better. **Factor M/P = Mustang time / Paniolo time**; above 1 favours Paniolo. KiB/op is
 newly allocated heap, not retained memory.
 
 | Task | Lines | Paniolo ms/op | Mustang ms/op | Factor M/P | Paniolo KiB/op | Mustang KiB/op |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| CII import | 1 | 0.100 | 1.505 | 15.05 | 310.4 | 16,093.6 |
-| CII import | 100 | 1.096 | 20.478 | 18.68 | 3,224.3 | 28,859.2 |
-| CII import | 1,000 | 10.739 | 200.094 | 18.63 | 29,631.1 | 153,412.4 |
-| CII generation | 1 | 0.049 | 0.071 | 1.45 | 183.1 | 205.7 |
-| CII generation | 100 | 0.578 | 0.937 | 1.62 | 2,146.2 | 3,590.6 |
-| CII generation | 1,000 | 5.061 | 9.299 | 1.84 | 18,910.8 | 35,738.1 |
-| XML validation + XML report | 1 | 0.588 | 6.537 | 11.13 | 1,451.0 | 14,350.7 |
-| XML validation + XML report | 100 | 10.516 | 74.531 | 7.09 | 19,148.7 | 187,711.4 |
-| XML validation + XML report | 1,000 | 108.213 | 854.768 | 7.90 | 176,408.3 | 1,820,571.8 |
-| XML from PDF | 1 | 0.163 | 0.154 | 0.95 | 370.0 | 529.7 |
-| XML from PDF | 100 | 0.235 | 0.719 | 3.06 | 1,318.4 | 2,804.1 |
-| XML from PDF | 1,000 | 0.923 | 5.930 | 6.43 | 9,028.2 | 21,641.0 |
-| XML + PDF embedding | 1 | 0.290 | 0.503 | 1.74 | 831.8 | 1,404.6 |
-| XML + PDF embedding | 100 | 1.306 | 1.893 | 1.45 | 3,236.7 | 5,128.9 |
-| XML + PDF embedding | 1,000 | 10.066 | 14.652 | 1.46 | 24,003.6 | 39,958.7 |
+| CII import | 1 | 0.112 | 1.705 | 15.25 | 311.4 | 16,094.4 |
+| CII import | 100 | 1.244 | 22.887 | 18.39 | 3,225.2 | 28,860.1 |
+| CII import | 1,000 | 12.377 | 215.994 | 17.45 | 29,632.0 | 153,429.4 |
+| CII generation | 1 | 0.053 | 0.081 | 1.51 | 183.1 | 205.7 |
+| CII generation | 100 | 0.639 | 1.042 | 1.63 | 2,144.9 | 3,590.7 |
+| CII generation | 1,000 | 6.184 | 10.042 | 1.62 | 18,911.2 | 35,523.3 |
+| XML validation + XML report | 1 | 0.681 | 7.436 | 10.92 | 1,451.0 | 14,351.2 |
+| XML validation + XML report | 100 | 12.264 | 81.507 | 6.65 | 19,149.8 | 187,712.7 |
+| XML validation + XML report | 1,000 | 119.320 | 945.544 | 7.92 | 176,655.8 | 1,788,100.6 |
+| XML from PDF | 1 | 0.168 | 0.162 | 0.96 | 370.1 | 529.6 |
+| XML from PDF | 100 | 0.247 | 0.755 | 3.06 | 1,318.3 | 2,804.2 |
+| XML from PDF | 1,000 | 0.987 | 6.155 | 6.24 | 9,028.3 | 21,641.0 |
+| XML + PDF embedding | 1 | 0.318 | 0.590 | 1.85 | 827.8 | 1,405.3 |
+| XML + PDF embedding | 100 | 1.568 | 2.248 | 1.43 | 3,242.9 | 5,129.4 |
+| XML + PDF embedding | 1,000 | 12.669 | 16.475 | 1.30 | 24,216.4 | 39,729.9 |
 
 The PDF tasks use the same prepared PDF/A templates (1, 4 and 31 pages) for both libraries.
 The extraction table uses identical frozen reference PDF bytes for both libraries; measurements
@@ -90,25 +229,25 @@ rendering or file I/O. The report of Paniolo's validation result is serialized t
 measurement; the scope of both reports is similar but not identical. Quotients of very short
 operations are sensitive to workstation load and JIT effects.
 
-### Against Paniolo 1.3.0
+#### Against Paniolo 1.4.0
 
-100 lines, ms per operation. The 1.3.0 values are from 29 November 2026 and were not measured
-again; the new study is from 6 December. Mustang was measured in both studies.
+100 lines, ms per operation. The 1.4.0 values are from 6 December 2026 and were not measured
+again; the new study is from 9 December. Mustang was measured in both studies.
 
-| Task | Paniolo 1.3.0 | Paniolo 1.4.0 | Mustang, earlier / now |
+| Task | Paniolo 1.4.0 | Paniolo 1.5.0 | Mustang, earlier / now |
 | --- | ---: | ---: | ---: |
-| CII import | 1.121 | 1.096 | 20.770 / 20.478 |
-| CII generation | 0.575 | 0.578 | 0.956 / 0.937 |
-| XML validation + XML report | 10.297 | 10.516 | 73.889 / 74.531 |
-| XML from PDF | 0.241 | 0.235 | 0.767 / 0.719 |
-| XML + PDF embedding | 1.314 | 1.306 | 1.888 / 1.893 |
+| CII import | 1.096 | 1.244 | 20.478 / 22.887 |
+| CII generation | 0.578 | 0.639 | 0.937 / 1.042 |
+| XML validation + XML report | 10.516 | 12.264 | 74.531 / 81.507 |
+| XML from PDF | 0.235 | 0.247 | 0.719 / 0.755 |
+| XML + PDF embedding | 1.306 | 1.568 | 1.893 / 2.248 |
 
-The differences are within the range that workstation and JVM effects also produce; they are no
-isolated proof of a speed change between the releases. The shared-cache behaviour introduced in
-1.3.0 remains in 1.4.0 and is checked separately under parallel load. The complete table is in
-[`release-comparison.csv`](performance-comparison/release-comparison.csv).
+These historical workstation runs do not isolate a causal release effect. Version 1.5.0 adds
+seller representatives and their display in the PDF footer; this benchmark does not render PDF
+layouts. The twelve packaged rule payloads are byte-identical to 1.4.0. The complete comparison
+is in [`release-comparison.csv`](performance-comparison/release-comparison.csv).
 
-## Parallel load
+### Parallel load
 
 24 original CII invoices, one 512 MiB heap per JVM shared by all workers, one engine per worker.
 A: validate. B: read strictly, write CII, validate the written CII. Throughput in successful
@@ -116,110 +255,316 @@ operations per second.
 
 | Flow | Workers | Paniolo ops/s | Mustang ops/s | Paniolo P95 ms | Mustang P95 ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| A: validate | 1 | 539.6 | 134.3 | 7.59 | 18.50 |
-| A: validate | 4 | 1,963.4 | 483.7 | 8.72 | 20.83 |
-| A: validate | 8 | 3,815.6 | 865.8 | 8.89 | 21.67 |
-| B: read, write, validate | 1 | 455.5 | 103.7 | 8.72 | 22.11 |
-| B: read, write, validate | 4 | 1,662.2 | 349.6 | 10.01 | 25.90 |
-| B: read, write, validate | 8 | 3,223.1 | 595.0 | 10.21 | 30.35 |
+| A: validate | 1 | 481.6 | 119.8 | 8.55 | 20.42 |
+| A: validate | 4 | 1,969.5 | 472.2 | 8.55 | 21.25 |
+| A: validate | 8 | 3,633.6 | 790.7 | 9.43 | 24.90 |
+| B: read, write, validate | 1 | 399.2 | 91.6 | 9.82 | 24.90 |
+| B: read, write, validate | 4 | 1,641.2 | 340.6 | 10.01 | 26.42 |
+| B: read, write, validate | 8 | 3,090.1 | 626.6 | 10.63 | 29.17 |
 
 With eight separate instances in one 512 MiB JVM, the historical 1.1.0 study lost one measurement
 phase to an `OutOfMemoryError` and showed second-long latencies, because every instance compiled
 and held its own copy of the rules. Since 1.3.0 the instances share the compiled packaged rules.
-Two additional diagnostic runs of 60 s with 1.4.0 read the counters of the shared cache: five
-compilations during warm-up, none during measurement, 3.62 % and 3.63 % of the time in GC pauses
-and no full GC or JFR data loss. The cache holds at most eight validators strongly at 512 MiB and
+Two additional diagnostic runs of 60 s with 1.5.0 read the counters of the shared cache:
+
+| Run | Compilations initial / after warm-up / after measurement | GC pause % | Full GC |
+| ---: | --- | ---: | ---: |
+| 1 | 0 / 5 / 5 | 3.63 | 0 |
+| 2 | 0 / 5 / 5 | 3.54 | 0 |
+
+Neither recording lost JFR data. The cache holds at most eight validators strongly at 512 MiB and
 compiles one at a time; rules configured with a custom directory stay with their instance.
 Other configurations, each with separately stated total JVM heap and instance setup:
 
 | Setup | Flow | Paniolo ops/s | Mustang ops/s |
 | --- | --- | ---: | ---: |
-| 8 workers, 2 GiB, one instance per worker | A: validate | 3,740.2 | 848.0 |
-| 8 workers, 2 GiB, one instance per worker | B: read, write, validate | 3,210.9 | 617.9 |
-| 8 workers, 512 MiB, **one shared Paniolo facade** | A: validate | 3,749.8 | n/a |
-| 8 workers, 512 MiB, **one shared Paniolo facade** | B: read, write, validate | 3,220.6 | n/a |
+| 8 workers, 2 GiB, one instance per worker | A: validate | 3,598.7 | 813.9 |
+| 8 workers, 2 GiB, one instance per worker | B: read, write, validate | 3,091.2 | 626.1 |
+| 8 workers, 512 MiB, **one shared Paniolo facade** | A: validate | 3,670.8 | n/a |
+| 8 workers, 512 MiB, **one shared Paniolo facade** | B: read, write, validate | 3,105.5 | n/a |
 
-With 1.4.0, separate instances, a shared facade and a larger heap reach similar throughput in
-this document mix. A larger heap does not improve throughput here. The facade remains thread-safe
-and can still be reused as a singleton.
+The facade remains thread-safe and can be reused as a singleton. These alternatives describe
+this 24-document mix; a larger heap does not imply a higher throughput.
 CPU per success, peak RSS and the spread of both repeats are in
 [`load-results.csv`](performance-comparison/load-results.csv). This is a time-limited parallel run,
 not a soak test.
 
-## Corpus runs
+Throughput uses total successful operations divided by the total actual measurement duration.
+P95/P99 use merged histograms with about 2% resolution. Process CPU includes JVM and GC work;
+allocation covers the workers. Peak RSS includes warm-up and native memory as well as the heap.
+
+### Corpus runs
 
 Both libraries were run again on the unchanged inputs.
 
-|  | Paniolo 1.4.0 | Mustang 2.26.0 |
+|  | Paniolo 1.5.0 | Mustang 2.26.0 |
 | --- | ---: | ---: |
 | PDFs where the matching API returns XML (of 608) | 433 | 432 |
 | of these, invoice XML | 409 | 408 |
 | of these, Order-X XML (separate API) | 24 | 24 |
 | Invoice XML candidates validated | 2,046 | 2,051 |
 | valid / invalid by each library's own rules | 977 / 1,069 | 987 / 1,064 |
+| Original verdict missing | 6 | 1 |
 | Strict import succeeded | 1,399 | 1,681 |
 | Lenient import succeeded | 1,911 | 2,034 |
 | CII output written | 1,653 | 2,024 |
-| Written CII valid by the library's own validator | 1,244 | 615 |
-| Aborted documents (very large invoices, time limit) | 0 | 2 |
+| Written CII valid by the library's own validator | 1,243 | 615 |
+| Aborted documents (very large invoices, time limit) | 1 | 2 |
 
 The 24 Order-X documents are eight orders, 14 order responses and two order changes. The
 extraction of both libraries is byte-identical; the check covers extraction only, not the full
 field fidelity of orders or Order-X performance. A higher number of accepted documents does not
 prove higher correctness: rule generations, legacy profiles and the handling of warnings differ.
 This study does not arbitrate every individual difference; all differing verdicts are in the raw
-data of the study. Compared with 1.3.0 on identical input bytes, nine selected functional features
+data of the study. Compared with 1.4.0 on identical input bytes, nine selected functional features
 (original verdict, import flags, warning counts, common core values, output success, exact output
-hash and output verdict) have four changed values in two documents. The valid public
-`EXTENDED_comprehensive.xml` can now be written without rejecting the buyer description; the
-written CII is valid. The 63,404-line invoice now has a completed valid output verdict, which was
-missing after the earlier timeout. Original validation verdicts are unchanged. This comparison
-does not establish full fidelity of every model field.
+hash and output verdict) differ in 1 value across 1 XML document. Missing observations after
+rejection or timeout are tracked separately in the study's raw data. This comparison does not
+establish full fidelity of every model field.
+
+The difference is the missing output-validation verdict after the five-minute limit on the
+58.29 MiB invoice. Its original validation, import and CII generation succeeded. The timeout
+is an incomplete observation and gives no invalidity verdict for the output.
+
+The six generated XMLs passed both validators. Twelve generated XML/PDF outputs passed
+Paniolo with the arithmetic check enabled; the six PDFs also passed PDF/A validation. These
+correctness controls run outside the timing measurements.
 
 Run time of the full normal corpus (up to 8 MiB):
 
 | Heap | Paniolo | Mustang |
 | --- | ---: | ---: |
-| 512 MiB | 25.5 s | 71.6 s |
-| 2 GiB | 22.5 s | 65.6 s |
+| 512 MiB | 28.4 s | 73.3 s |
+| 2 GiB | 24.8 s | 73.9 s |
 
 The runs contain successful and rejected inputs, file I/O and report writing, so no isolated
 speed factor is derived from them. Logger settings are the same for both heap sizes in this
-study; they differed in the historical 1.3.0 corpus runs. With 512 MiB and with 2 GiB no document
+study, as in the historical 1.4.0 corpus runs. With 512 MiB and with 2 GiB no document
 of either library ran out of memory
 ([`corpus-2gib.csv`](performance-comparison/corpus-2gib.csv)).
 
-## Very large invoices
+### Very large invoices
 
-Two public UBL examples, each library with 12 GiB heap and a five-minute limit per document.
+Main series: two public UBL examples, each library with 12 GiB heap and a five-minute limit
+per document. The single-case follow-ups below retain their own results and methodology.
 
 | Size / lines | Library | Validation s | Strict read s | CII write s | Validate written s | Total s | Status |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| 58.29 MiB / 63,404 | Paniolo | 62.53 | 0.79 | 0.72 | 200.47 | 265.6 | valid round trip |
-| 58.29 MiB / 63,404 | Mustang | – | – | – | – | 300.2 | timeout during original validation |
-| 24.50 MiB / 26,813 | Paniolo | 12.41 | 0.38 | 0.32 | 35.06 | 48.7 | valid round trip |
-| 24.50 MiB / 26,813 | Mustang | 161.68 | 6.30 | 0.41 | – | 300.1 | timeout in the validation of the written CII |
+| 58.29 MiB / 63,404 | Paniolo | 72.94 | 0.82 | 0.71 | – | 300.4 | timeout during validation of the written CII |
+| 58.29 MiB / 63,404 | Mustang | – | – | – | – | 300.3 | timeout during original validation |
+| 24.50 MiB / 26,813 | Paniolo | 13.73 | 0.39 | 0.36 | 41.05 | 56.1 | valid round trip |
+| 24.50 MiB / 26,813 | Mustang | 187.60 | 6.58 | 0.43 | – | 300.1 | timeout during validation of the written CII |
 
-A timeout describes this configuration and is not a statement that the document cannot be
-processed with other limits; it gives no verdict, not an invalid one. In the 1.3.0 study the
-58.29 MiB invoice reached the limit during output validation; this time Paniolo completed it in
-265.6 s. The historical workstation runs do not isolate an effect of the library version.
-Paniolo's peak RSS was 2.0 GiB for the smaller invoice and 5.3 GiB for the larger one. For the
-Mustang processes ended by the limit only sampled lower bounds are known.
+A timeout describes this configuration and gives no completion verdict. It does not show that the
+document cannot be processed with other limits. The historical 1.4.0 study completed both Paniolo
+round trips (48.7 s and 265.6 s); Mustang timed out on both documents. These workstation runs do
+not isolate an effect of the library version. For processes ended by the limit, RSS samples are
+lower bounds when no final operating-system measurement is available. Timings, allocations and
+RSS are in [`large-invoices.csv`](performance-comparison/large-invoices.csv).
 
-## Known Mustang issues
+#### Targeted recheck on 9 December 2026
+
+Only the 58.29 MiB case was repeated once with Paniolo 1.5.0, in a cold JVM with the same
+512 MiB initial / 12 GiB maximum heap and 300 s total-process limit. The earlier series remains
+unchanged. The new process again timed out during output validation; original validation,
+both imports and CII generation succeeded. All three runs produced byte-identical CII.
+
+| Observation | Original validation s | Output validation s | Total s | Median 1-min system load | Result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1.4.0, 6 December (historical) | 62.53 | 200.47 | 265.62 | 8.84 | valid round trip |
+| 1.5.0, 9 December 14:41 (main series) | 72.94 | – | 300.36 | 3.90 | timeout |
+| 1.5.0, 9 December 15:35 (single recheck) | 75.97 | – | 300.25 | 6.96 | timeout |
+
+The faster historical run had a higher median system load, so a simple higher-load explanation
+is not established. The new original validation used 75.50 s of main-thread CPU time in 75.97 s
+of wall time. CPU frequency, core placement, JIT and GC effects were not separately measured.
+The 1.4.0 process had only 34.38 s of reserve: a 12.94% uniform slowdown would cross the limit.
+The limit covers the complete process, rather than granting another 300 s to output validation.
+
+The two releases have byte-identical validation classes (23), XML classes (40), core-package
+classes (25), Saxon classes (2,730) and rule resources. This case provides no evidence of changed
+validation logic in 1.5.0. The precise machine/JVM cause remains open.
+[`large-invoice-recheck.csv`](performance-comparison/large-invoice-recheck.csv) contains the
+three observations, partial timings, load statistics and input/output hashes.
+
+This recheck initially left XSD, individual XSLTs, document-wide lookups such as `BR-CO-18`,
+and the DOM/Saxon/SchXslt trees as profiling candidates. The phase diagnosis below now measures
+their time contributions and gives repeated XPath searches priority for elapsed-time work.
+
+#### Phase diagnosis on 9 December 2026
+
+One further run of this same invoice used the official 1.5.0 binary with an external timing agent
+and JFR sampling. The heap stayed at 512 MiB initial / 12 GiB maximum. The diagnostic limit was
+600 s to allow a previously interrupted phase to finish. The process completed in **296.407 s**
+with a valid original and valid, byte-identical CII output. This instrumented run is separate from
+the unprofiled main series; profiling overhead was not independently calibrated.
+
+| Phase | Original UBL wall s | UBL main-thread CPU s | Written CII wall s | CII main-thread CPU s |
+| --- | ---: | ---: | ---: | ---: |
+| XML parsing | 0.251 | 0.232 | 0.379 | 0.379 |
+| XSD validation | 0.449 | 0.424 | 0.533 | 0.532 |
+| Saxon tree construction | 0.369 | 0.353 | 0.494 | 0.427 |
+| EN16931 XSLT | 4.627 | 4.599 | 117.193 | 117.002 |
+| XRechnung XSLT | 58.774 | 58.697 | 109.390 | 109.234 |
+
+The two CII XSLTs consumed **226.584 s**, or **99.383%** of the 227.991 s validator `check`
+scope. Parsing, XSD and tree construction together consumed 1.405 s. The outer CII validation
+API took 228.230 s including profile selection, validator construction and report handling.
+The measured time bottleneck is XSLT execution, rather than parsing or XSD.
+[`large-invoice-phases.csv`](performance-comparison/large-invoice-phases.csv) contains all
+14 phase records, including transformer setup, CPU times and thread allocation.
+
+The validator construction and complete `check` scopes are recorded separately in
+[`large-invoice-validation-scopes.csv`](performance-comparison/large-invoice-validation-scopes.csv):
+
+| Scope | Original UBL wall s | UBL main-thread CPU s | Written CII wall s | CII main-thread CPU s |
+| --- | ---: | ---: | ---: | ---: |
+| Validator construction | 0.643 | 0.614 | 0.213 | 0.202 |
+| Complete validator `check` | 64.481 | 64.316 | 227.991 | 227.575 |
+
+In the secured JFR samples, `TinyTree.getNode` and `NamedElementChildIterator.next` account
+for 96–99% of leaf frames in the three slow stylesheets. The XRechnung stacks lead through
+`BasePatternWithPredicate` and `AncestorQualifiedPattern` during template selection. Both formats
+contain 63,404 line periods with start/end dates and no document-level period. The ancestor
+predicates of period rules R110/R111 are therefore a concrete target for document-wide caching;
+the two rules were not timed individually. EN16931-CII shows child searches during boolean
+filter/exists evaluation; BR-CO-18 has not been isolated as its sole cause.
+
+The percentages below count leaf samples in `TinyTree.getNode` or
+`NamedElementChildIterator.next`; they are not separately measured method durations.
+[`large-invoice-hotspots.csv`](performance-comparison/large-invoice-hotspots.csv) contains the
+counts and sampling coverage.
+
+| Stylesheet | Main-thread samples | Child-iteration leaf samples | Leaf-sample share | Sampling coverage |
+| --- | ---: | ---: | ---: | --- |
+| EN16931-UBL-validation.xsl | 122 | 24 | 19.67% | whole phase |
+| XRechnung-UBL-validation.xsl | 2,095 | 2,067 | 98.66% | whole phase |
+| EN16931-CII-validation.xsl | 4,192 | 4,031 | 96.16% | whole phase |
+| XRechnung-CII-validation.xsl | 1,953 | 1,927 | 98.67% | first roughly 54 of 109 s |
+
+All phase timings are complete. The last secured JFR snapshot covers only the first roughly
+240 of 296 s because the final shutdown dump was not written. Sampling claims are limited to
+that window; it contains 0.403 s of GC pauses and no full GC or data-loss events. The last roughly
+56 s of XRechnung-CII are outside that snapshot. No optimization or further invoice run was
+performed. Runtime work should first target repeated XPath searches and period-pattern
+predicates; tree/memory construction is secondary for this case's elapsed time.
+
+#### Optimization targets supported by the diagnosis
+
+| Priority | Observed cost and target | Next change to evaluate | Acceptance evidence |
+| --- | --- | --- | --- |
+| P1 | XRechnung pattern matching scans children while checking ancestor predicates; 63,404 line periods, no document period | Evaluate the R110/R111 document-period predicates once per document | Preserve rule coverage, messages, severities, locations, order and statistics for present, missing and invalid period cases; reduce the affected XSLT CPU and wall times |
+| P1 | EN16931-CII takes 117.193 s, with child searches during boolean filter/exists evaluation | Identify and cache document/header invariants; BR-CO-18 remains one candidate | Identify the expressions responsible, preserve positive and negative validation results, then demonstrate lower CPU and wall times |
+| P2 | Parsing, XSD and Saxon construction together take 1.405 s for CII | Reduce intermediate trees only for a separately measured memory goal | Preserve validation behavior and demonstrate lower allocation or live heap; measure any runtime effect separately |
+
+These were the candidates for the next implementation when the diagnosis was written. The
+[next section](#xslt-optimization-on-10-december-2026) reports the implementation and the
+measured effect. Official rule resources and the coverage of the native validation task remain the
+reference for equivalence.
+
+#### XSLT optimization on 10 December 2026
+
+The three rows of the table above are addressed in a change that is not part of release 1.5.0.
+Before compiling a Schematron stylesheet, Paniolo evaluates paths that start at the document root
+once in global variables, instead of once per invoice line, and tests the period predicates of
+PEPPOL-EN16931-R110/R111 once per document. For the line period rules R110/R111 itself, the way up
+from the line period to the invoice period is replaced by the path below the one transaction (CII)
+or document element (UBL), which the document has once. The rules, messages, severities, locations and
+their order are unchanged. In the CII syntax the header follows all lines, so every evaluation of
+such a path walked over all lines and the time grew with the square of the number of lines; this
+is the repeated child search that the phase diagnosis measured.
+
+**Method.** The working tree is the commit of 10 December 2026 with the change applied; the CLI jar
+was built from it. Same workstation, Temurin 21.0.12.1, 512 MiB initial and 12 GiB maximum heap, and
+the same 58.29 MiB UBL invoice with 63,404 lines as above. A short program calls the library directly: validate the
+original, read it, write CII, validate the written CII. The workstation was not isolated: the
+one-minute load was 12.1 to 14.0 at the start of the three runs, higher than in the earlier
+runs of this page (median 3.90 to 8.84). No JFR or timing agent was attached, which differs from the
+phase diagnosis. The written CII has 132,803,749 characters.
+
+| Phase | 1.5.0, 9 December (phase diagnosis, with timing agent) | Working tree, 10 December, median of 3 | Range of the 3 runs |
+| --- | ---: | ---: | --- |
+| Original validation (UBL) s | 64.481 | 8.178 | 8.053 to 8.185 |
+| Strict read s | 0.82 | 0.752 | 0.742 to 0.761 |
+| CII write s | 0.71 | 0.627 | 0.579 to 0.703 |
+| Validation of the written CII s | 227.991 | 8.515 | 8.426 to 8.645 |
+| Whole round trip s | 296.407 | 18.059 | 18.041 to 18.067 |
+
+All three runs reported the original and the written CII as valid. The 1.5.0 column is the
+single instrumented run of the phase diagnosis (validator `check` scopes; read and write from
+the main series). The original validation of 1.5.0 is the validator `check` scope; the new figure
+is the whole `validate` call including parsing, XSD and tree construction, which together took about
+1.1 s in the diagnosis. The comparison therefore combines different measuring methods and loads. The
+speedup is far larger than the plausible spread of these influences, but the ratio is no precise
+factor. The 24.50 MiB invoice was not measured again.
+
+**Invoice with a document period.** The 58.29 MiB invoice has no invoice period, so the period
+rules R110/R111 compare nothing in the run above. To measure them, one `BillingSpecifiedPeriod`
+from the earliest start to the latest end of the 63,404 line periods (20231222 to 20240125) was
+added to the written CII in the position the schema requires; no other byte was changed (SHA-256
+`9f33ee68430c1250ae1e9f1a17d6acae7e539b830c8f184b9ce1c13fbc3b5d5b`, 132,804,009 bytes). Every line then
+has its period compared with the invoice period. Validation of this file alone takes 1.5.0 longer
+than the five-minute limit of the main series, for the validation step only.
+
+| Build | Validation of the CII with a document period s | Result |
+| --- | ---: | --- |
+| Working tree, 10 December, three runs | 8.526, 8.990, 9.185 | valid |
+| Release 1.5.0, one run (one-minute load 13.15 at the start) | 323.023 | valid |
+
+In a separate check of the XRechnung CII stylesheet alone (Saxon without Paniolo, not part of the
+table) on the first 16,000 lines of a variant with an invoice period and an extra period on every
+line, sharing only the root-relative paths took 14 s and the further step for the way up in R110/R111 took
+3 s. This shows the remaining quadratic part that the further step removes.
+
+**Equivalence.** The findings of the SVRL reports (kind, rule identifier and location) of the official
+and of the rewritten stylesheets were compared with Saxon alone: on the written CII (XRechnung: one
+finding, EN16931: none; identical), on its first 16,000 lines (identical), and on the variant with an
+extra period on every line of all 63,404 lines (13,439 findings; identical; this variant is not valid
+against the XSD and was used for the XSLT only). The tests of all modules (544 in the module `paniolo`, including the French EXTENDED-CTC-FR examples) and
+the 387 checks of the public invoice corpus pass, including the 106 expected rejections. This establishes equal results for
+these inputs, not for every possible document.
+
+**Limits of this measurement.** One invoice, one workstation, three runs of the current tree and a
+single run of 1.5.0 on the document-period file. The remaining time of about 8 s per validation was
+not profiled again. The rewrite assumes what the schema guarantees, that the transaction (CII) or the
+document element (UBL) exists once; documents that violate it are rejected by the XSD check before
+the Schematron stylesheets run. Path expressions that are not root-relative or not a plain sequence of
+element names are left as they are, so other quadratic patterns in future rule releases are not covered.
+[`large-invoice-optimization.csv`](performance-comparison/large-invoice-optimization.csv) holds the runs.
+
+##### Loops over the whole document: Factur-X EXTENDED (11 December 2026)
+
+The check of further large cases found one that the optimization above did not reach. A generated invoice with 63,404 lines, an invoice period and a period on every line (written as CII; about 118.3 million characters) was validated through the API under its XRechnung specification identifier and under that of Factur-X EXTENDED (`urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended`). Under the Factur-X EXTENDED identifier the validation took **237.405 s**; under the XRechnung identifier 8.695 s. The profile of the stylesheet `FACTUR-X_EXTENDED.xslt` pointed to the rule BR-FXEXT-08. Its test is a loop over all lines (`every $item in //ram:IncludedSupplyChainTradeLineItem[…] satisfies … sum(for $child in //…)`) that does not depend on the context, but the rule of every line evaluates it again, so the time grows with the square of the lines.
+
+Paniolo now also moves a whole test or select expression into a global variable if it loops (`for`, `some`, `every`) over a path from the document root and does not depend on the context: no relative path, no `.`, no function that reads the context node or the position, and no variable that is not bound inside the expression. The 16,000-line check with Saxon alone fell from 22 s to 9 s when the loop was moved by hand. The same invoice with 63,404 lines now takes **36.962 s** through Paniolo; with 16,000 lines the API takes 9.595 and 9.724 s (two runs), so the growth is linear in the lines (3.96 times the lines, 3.8 times the time).
+
+| Build | Factur-X EXTENDED, 63,404 lines s | XRechnung identifier, same invoice s |
+| --- | ---: | ---: |
+| Optimization of 10 December, one run | 237.405 | 8.695 |
+| With the shared loops, one run | 36.962 | 8.756 |
+| With the shared loops, 16,000 lines, two runs | 9.724, 9.595 | – |
+
+The other Factur-X stylesheets were checked with Saxon alone on the same invoice, after the rewrite: EN16931 and BASIC 27 s, BASIC-WL 15 s for 63,404 lines (wall time in whole seconds). EN16931 takes 7 s for 16,000 lines, so it is linear, and its original stylesheet takes 10 s for 16,000 lines, so it was not quadratic before. The identifier of Factur-X EN16931 is not mapped to its own rule set for XML documents in Paniolo; the figures for EN16931 and BASIC are Saxon-alone figures and not API timings. The 24.50 MiB invoice of the main series was measured again with the same program as above: round trips of 8.399, 8.570 and 8.743 s (original validation 3.9 to 4.2 s, output validation 3.8 s, one-minute load 6.5 to 7.1), in line with the 9.653 s whole-process time of the SNAPSHOT study.
+
+The findings of the official and of the rewritten EXTENDED stylesheet are equal where the rule fires: the French example UC12 (1 finding), `invalidSubInvoiceLineHierarchy.xml` of the corpus (6 findings, BR-FXEXT-08) and a copy of UC12 with the total of a line changed (5 findings, BR-FXEXT-08 and FX-SCH-A-000636). Tests of all modules and the 387 checks of the corpus pass.
+
+A new test, `ValidationScalingTest`, builds an invoice with an invoice period and a period on every line in CII and in UBL and validates 5,000 and 20,000 lines in one JVM. The factor of the times must stay below 5.5 (linear growth gives 4, quadratic growth 16). On the author's workstation it is 3.3 (CII) and 3.9 (UBL); with the sharing of the paths switched off, 11.0 (CII) and 6.7 (UBL), so the test fails without the optimization. It checks the paths of the XRechnung rules, not the Factur-X EXTENDED rule; a growth of another stylesheet is not covered by it.
+
+**Limits.** One generated invoice; one API run per row; the one-minute load of the runs with 63,404 lines was not recorded (11.5 at the 16,000-line runs). The remaining 37 s of the EXTENDED validation were not profiled further (the profile of the 16,000-line run shows 60 million calls of the template for text nodes, which grow linearly, and the shared loop itself). The recognition of expressions that do not depend on the context is deliberately strict; a loop that reads a variable of its rule, such as a local `xsl:variable`, stays in the rule. [`facturx-extended-optimization.csv`](performance-comparison/facturx-extended-optimization.csv) holds the runs.
+
+### Known Mustang issues
 
 The open and closed Mustang issues (783 at the review day of 27 November, 147 open) were indexed,
 and 37 targeted Paniolo probes for the issues #1354 to #1359 (UBL party names, VAT and tax
 identifiers, payment means, payment text, attachment description, multiple seller identifiers) all
-passed again against Paniolo 1.4.0. The probes show how Paniolo behaves for these documents; they
+passed again against Paniolo 1.5.0. The probes show how Paniolo behaves for these documents; they
 do not claim a separate new reproduction run for each Mustang report. Mustang's CII-to-UBL
 conversion of a valid single-reference credit note (#1362) produced a document that an independent
 validation did not accept, whereas Paniolo writes UBL credit notes directly. An index entry is not
 an individually reproduced or fixed defect.
 
 **Structured due date (F01):** a UBL credit note with only `PaymentTerms/PaymentDueDate` is read
-with its due date by Paniolo since 1.1.0; with 1.4.0 again in all three read modes (six imports,
+with its due date by Paniolo since 1.1.0; with 1.5.0 again in all three read modes (six imports,
 twelve date-preserving round trips, three conflict controls checked). Conflicting dates are
 rejected by strict reading and reported as `READ-DUE-DATE` by the lenient modes; the official
 warning `UBL-CR-463` stays in the validation report. Mustang 2.26.0 still accepts the document and
@@ -229,12 +574,12 @@ Documented limits, unchanged: Paniolo does not implement VAT category B (Italian
 does not yet select the language of official Schematron messages, and does not claim support for
 EN 16931:2026 or XRechnung 4.0.
 
-## Releasing and CI
+### Releasing and CI
 
-Paniolo's [release run of 1.4.0](https://github.com/NaluKit/paniolo/actions/runs/47639174711) covers
+Paniolo's [release run of 1.5.0](https://github.com/NaluKit/paniolo/actions/runs/48303447453) covers
 verify on Java 21 and 25, the invoice corpus, browser tests, security scan (build breaks at CVSS 7,
 data at most 14 days old), release dry run, deployment to Maven Central and GitHub Packages, SBOMs,
-checksums, provenance and published test evidence (1,321 test cases per Java job including 3
+checksums, provenance and published test evidence (1,327 test cases per Java job including 3
 skipped, 0 failures; 48 browser test cases). The 599 files of the published evidence were
 hash-checked and the test counts independently recounted. These are published CI results, not
 new local module-test runs. The Mustang workflow reviewed in the earlier study of 29 November
@@ -242,7 +587,7 @@ builds and tests with one Java version and has no comparable public release job;
 Mustang processes are not assessed. A workflow shows traceable steps; it does not prove fewer
 production defects. Release immutability is off for both releases.
 
-## Limits of the results
+### Limits of the results
 
 - The figures describe the stated tasks, input sizes, heap sizes and the workstation. They are no
   universal factor and no statement about every profile or document.
@@ -253,6 +598,8 @@ production defects. Release immutability is off for both releases.
   rule sets in use still leads to repeated compilation.
 - Two load repeats of 20 s and two diagnostic runs of 60 s are no soak test and no isolation or
   leak test.
+- The XSLT optimization figures are measurements of a working tree on one invoice. They do not show
+  the same factor for every document: invoices with few lines never had the quadratic part.
 - For capacity planning, repeat the measurements with the document sizes and profiles of the target
   application. Large documents and unexplained corpus differences deserve their own acceptance
   criteria.

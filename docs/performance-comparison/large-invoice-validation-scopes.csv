@@ -1,0 +1,5 @@
+id,kind,profile,wall_s,cpu_s
+1,validator_build,EN16931 XRechnung (UBL Invoice),0.643038917,0.614177
+2,validation,EN16931 XRechnung (UBL Invoice),64.480607917,64.315718
+3,validator_build,EN16931 XRechnung (CII),0.212943875,0.201963
+4,validation,EN16931 XRechnung (CII),227.990819958,227.575419
