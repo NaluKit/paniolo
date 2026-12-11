@@ -27,10 +27,13 @@ reference in `docs/api/<version>.md`.
   the square of the number of lines. Paniolo now evaluates these paths once per document before it
   compiles the stylesheets, and does the same for the period rules PEPPOL-EN16931-R110 and R111
   (the invoice period looked up from every line period, and the period predicates of the
-  patterns). Rules, messages, severities, locations and their order are unchanged. For the
+  patterns). A test or select expression that loops over a path from the document root and does
+  not depend on the context node (the rule BR-FXEXT-08 of Factur-X EXTENDED) is evaluated once as
+  well. Rules, messages, severities, locations and their order are unchanged. For the
   58.29 MiB invoice with 63,404 lines, the round trip (validate, read, write CII, validate) takes
   18 s instead of 296 s, and validating a CII with an invoice period and 63,404 line periods takes
-  8.5 to 9.2 s instead of 323 s. The figures are workstation measurements; see the
+  8.5 to 9.2 s instead of 323 s; a Factur-X EXTENDED invoice with 63,404 lines takes 37 s instead
+  of 237 s. The figures are workstation measurements; see the
   [performance comparison](docs/performance-comparison.md#xslt-optimization-on-10-december-2026).
 - The invoice PDF shows the despatch advice reference (BT-16) in the document data next to the
   purchase order, as "Lieferschein", "Delivery note" or "Bon de livraison", and no longer in the

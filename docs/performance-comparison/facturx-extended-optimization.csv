@@ -1,0 +1,17 @@
+kind,build,profile_or_stylesheet,lines,seconds,note
+api_validate,optimization-of-10-december,Factur-X EXTENDED,63404,237.405,valid; the rule BR-FXEXT-08 loops over all lines for every line
+api_validate,loop-sharing-of-11-december,Factur-X EXTENDED,63404,36.962,valid
+api_validate,loop-sharing-of-11-december,Factur-X EXTENDED,16000,9.724,valid; one-minute load 11.45
+api_validate,loop-sharing-of-11-december,Factur-X EXTENDED,16000,9.595,valid; one-minute load about 11.5
+api_validate,optimization-of-10-december,EN16931 XRechnung (CII),63404,8.695,valid; same invoice
+api_validate,loop-sharing-of-11-december,EN16931 XRechnung (CII),63404,8.756,valid; same invoice
+saxon_only,rewritten,FACTUR-X_EN16931.xslt,16000,7,wall time in whole seconds
+saxon_only,original,FACTUR-X_EN16931.xslt,16000,10,wall time in whole seconds
+saxon_only,rewritten,FACTUR-X_EN16931.xslt,63404,27,wall time in whole seconds
+saxon_only,rewritten,FACTUR-X_BASIC.xslt,63404,27,wall time in whole seconds
+saxon_only,rewritten,FACTUR-X_BASIC-WL.xslt,63404,15,wall time in whole seconds
+saxon_only,rewritten,FACTUR-X_EXTENDED.xslt,16000,9,wall time in whole seconds; loop shared by hand
+saxon_only,as of 10 December,FACTUR-X_EXTENDED.xslt,16000,22,wall time in whole seconds
+roundtrip_24.50MiB,loop-sharing-of-11-december,Paniolo.validate+read+toXml(CII)+validate,26813,8.399,original validation 3.927 s; read 0.404 s; write 0.300 s; output validation 3.768 s; one-minute load 6.47
+roundtrip_24.50MiB,loop-sharing-of-11-december,Paniolo.validate+read+toXml(CII)+validate,26813,8.570,original validation 4.028 s; read 0.398 s; write 0.325 s; output validation 3.819 s; one-minute load 6.47
+roundtrip_24.50MiB,loop-sharing-of-11-december,Paniolo.validate+read+toXml(CII)+validate,26813,8.743,original validation 4.198 s; read 0.394 s; write 0.318 s; output validation 3.833 s; one-minute load 7.07

@@ -532,6 +532,26 @@ the Schematron stylesheets run. Path expressions that are not root-relative or n
 element names are left as they are, so other quadratic patterns in future rule releases are not covered.
 [`large-invoice-optimization.csv`](performance-comparison/large-invoice-optimization.csv) holds the runs.
 
+##### Loops over the whole document: Factur-X EXTENDED (11 December 2026)
+
+The check of further large cases found one that the optimization above did not reach. A generated invoice with 63,404 lines, an invoice period and a period on every line (written as CII; about 118.3 million characters) was validated through the API under its XRechnung specification identifier and under that of Factur-X EXTENDED (`urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended`). Under the Factur-X EXTENDED identifier the validation took **237.405 s**; under the XRechnung identifier 8.695 s. The profile of the stylesheet `FACTUR-X_EXTENDED.xslt` pointed to the rule BR-FXEXT-08. Its test is a loop over all lines (`every $item in //ram:IncludedSupplyChainTradeLineItem[…] satisfies … sum(for $child in //…)`) that does not depend on the context, but the rule of every line evaluates it again, so the time grows with the square of the lines.
+
+Paniolo now also moves a whole test or select expression into a global variable if it loops (`for`, `some`, `every`) over a path from the document root and does not depend on the context: no relative path, no `.`, no function that reads the context node or the position, and no variable that is not bound inside the expression. The 16,000-line check with Saxon alone fell from 22 s to 9 s when the loop was moved by hand. The same invoice with 63,404 lines now takes **36.962 s** through Paniolo; with 16,000 lines the API takes 9.595 and 9.724 s (two runs), so the growth is linear in the lines (3.96 times the lines, 3.8 times the time).
+
+| Build | Factur-X EXTENDED, 63,404 lines s | XRechnung identifier, same invoice s |
+| --- | ---: | ---: |
+| Optimization of 10 December, one run | 237.405 | 8.695 |
+| With the shared loops, one run | 36.962 | 8.756 |
+| With the shared loops, 16,000 lines, two runs | 9.724, 9.595 | – |
+
+The other Factur-X stylesheets were checked with Saxon alone on the same invoice, after the rewrite: EN16931 and BASIC 27 s, BASIC-WL 15 s for 63,404 lines (wall time in whole seconds). EN16931 takes 7 s for 16,000 lines, so it is linear, and its original stylesheet takes 10 s for 16,000 lines, so it was not quadratic before. The identifier of Factur-X EN16931 is not mapped to its own rule set for XML documents in Paniolo; the figures for EN16931 and BASIC are Saxon-alone figures and not API timings. The 24.50 MiB invoice of the main series was measured again with the same program as above: round trips of 8.399, 8.570 and 8.743 s (original validation 3.9 to 4.2 s, output validation 3.8 s, one-minute load 6.5 to 7.1), in line with the 9.653 s whole-process time of the SNAPSHOT study.
+
+The findings of the official and of the rewritten EXTENDED stylesheet are equal where the rule fires: the French example UC12 (1 finding), `invalidSubInvoiceLineHierarchy.xml` of the corpus (6 findings, BR-FXEXT-08) and a copy of UC12 with the total of a line changed (5 findings, BR-FXEXT-08 and FX-SCH-A-000636). Tests of all modules and the 387 checks of the corpus pass.
+
+A new test, `ValidationScalingTest`, builds an invoice with an invoice period and a period on every line in CII and in UBL and validates 5,000 and 20,000 lines in one JVM. The factor of the times must stay below 5.5 (linear growth gives 4, quadratic growth 16). On the author's workstation it is 3.3 (CII) and 3.9 (UBL); with the sharing of the paths switched off, 11.0 (CII) and 6.7 (UBL), so the test fails without the optimization. It checks the paths of the XRechnung rules, not the Factur-X EXTENDED rule; a growth of another stylesheet is not covered by it.
+
+**Limits.** One generated invoice; one API run per row; the one-minute load of the runs with 63,404 lines was not recorded (11.5 at the 16,000-line runs). The remaining 37 s of the EXTENDED validation were not profiled further (the profile of the 16,000-line run shows 60 million calls of the template for text nodes, which grow linearly, and the shared loop itself). The recognition of expressions that do not depend on the context is deliberately strict; a loop that reads a variable of its rule, such as a local `xsl:variable`, stays in the rule. [`facturx-extended-optimization.csv`](performance-comparison/facturx-extended-optimization.csv) holds the runs.
+
 ### Known Mustang issues
 
 The open and closed Mustang issues (783 at the review day of 27 November, 147 open) were indexed,
