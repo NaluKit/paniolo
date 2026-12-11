@@ -82,6 +82,32 @@ imported schemas, the compiled Schematron
 `FACTUR-X_<level>.xslt`, and its code list `FACTUR-X_<level>_codedb.xml` next to it. Each file must
 exist exactly once. The code list is declared as a lookup document of the profile (see below).
 
+### Rule release, rule ids and severities
+
+The release is chosen explicitly with the directory (`Paniolo.builder().facturXRules(path)`); the
+packaged release 1.09.2 stays the default and is not replaced implicitly. The severity of a finding comes from the rule
+file: the Schematron of Factur-X 1.10.0 (ZUGFeRD 2.6) states an id such as `FX-SCH-R-001535` and
+the flag `warning` for each report, so these findings are warnings and the invoice stays valid
+(`hasWarnings()`; an `AcceptancePolicy` with `rejectOnWarnings()` or `rejectOn("FX-SCH-R-001535")`
+rejects them separately). The reports of release 1.09.2 state neither: their findings carry the
+group id `SCHEMATRON-REPORT` (or `SCHEMATRON-ASSERT`) and the severity of a finding without flag,
+an error. Paniolo does not turn these into warnings.
+
+`severityOverrides` of a `ValidationProfile` are keyed by rule id, for the official ids of a newer
+release as well as for the group ids of an older one:
+
+```java
+var profile    = ValidationProfile.facturX(Path.of("/path/to/factur-x-1.10.0"), "MINIMUM");
+var overridden = new ValidationProfile(profile.name(), profile.resourceRoot(), profile.schema(),
+                                       profile.schematronStylesheets(),
+                                       Map.of("FX-SCH-R-001581", Severity.ERROR),
+                                       profile.documents());
+```
+
+The files of Factur-X 1.10.0 are also in the Mustang 2.27 JAR (`schema/ZF_260`, `xslt/ZF_260`), which
+`facturX` reads from a directory with these two folders. A check of the other profiles of the
+release and with KoSIT is not part of the tests: they cover MINIMUM with the official files.
+
 The French profile EXTENDED-CTC-FR is checked in two steps, because its rules come from another
 package: the Factur-X EXTENDED schema alone, then the EXTENDED-CTC-FR Schematron of FNFE-MPE and,
 for invoices between French parties, the French rules BR-FR (flux 2). Run the second step only if

@@ -28,6 +28,12 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
+- **Rule release of Factur-X selectable and documented.** Tests with the official MINIMUM rules of
+  Factur-X 1.10.0 (ZUGFeRD 2.6) show that `Paniolo.builder().facturXRules(path)` keeps the official
+  rule ids (`FX-SCH-R-…`) and their `warning` flag, that the severity of one rule can be overridden
+  by its id, and that the packaged 1.09.2 rules keep the group id `SCHEMATRON-REPORT` and their
+  severities, which can be overridden as a fallback. The packaged rules and their severities are
+  unchanged. See the [validation guide](paniolo/docs/validation.md).
 - **Fixed names as automatic modules.** The library JARs (`paniolo`, `paniolo-shared-model`,
   `paniolo-rules`, `paniolo-facturx`, `paniolo-pdfa`, `paniolo-json`, `paniolo-visualizer`,
   `paniolo-mustang`) now state `Automatic-Module-Name` in the manifest. The names are those that
