@@ -1608,11 +1608,10 @@ Both properties are read once, when `Paniolo` is loaded.
 | eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
 | one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
 
-The [performance comparison](docs/performance-comparison.md) repeats this with `HEAD-SNAPSHOT`
-(commit `dda4c4a`, 10 December 2026): eight separate instances in one 512 MiB JVM validate
-3,662.7 documents per second with a P95 of 9.43 ms. No rule set was compiled
-again during the two diagnostic measurement phases. Mustang 2.26.0 results are retained from
-9 December; the published 1.5.0 study remains documented separately.
+The [performance comparison](docs/performance-comparison.md) with Paniolo 1.6.0 and Mustangproject
+2.27.0 (11 December 2026) repeats both libraries on the same inputs. Eight separate Paniolo instances
+in one 512 MiB JVM validate 3,694.7 documents/s, P95 9.25 ms.
+The diagnostic cache counts and older release/SNAPSHOT measurements remain dated separately.
 
 ### Recommended configuration
 
@@ -1787,11 +1786,10 @@ The tests of `paniolo-mustang` run against Mustang 2.26.0, which Maven downloads
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
-`benchmark`). The [performance comparison](docs/performance-comparison.md) contains fresh
-`HEAD-SNAPSHOT` measurements (commit `dda4c4a`, 10 December 2026), compared with the retained
-Mustangproject 2.26.0 results of 9 December: import, validation, PDF tasks, parallel load, corpus
-and very large invoices. The 58.29 MiB invoice now completes the same unprofiled round trip in
-19.834 s with the original 300-s limit. The earlier release studies remain dated separately.
+`benchmark`). The [performance comparison](docs/performance-comparison.md) measures both official
+releases Paniolo 1.6.0 and Mustangproject 2.27.0 anew (11 December 2026): import, validation, PDF
+tasks, parallel load, corpus and very large invoices. The 58.29 MiB invoice is valid in 20.324 s
+with Paniolo at the original 300-s process limit. Earlier studies retain their own dates and methods.
 
 A separate [phase diagnosis of the 58.29 MiB invoice](docs/performance-comparison.md#phase-diagnosis-on-9-december-2026)
 completed a valid round trip with Paniolo 1.5.0 in 296.407 s with instrumentation. Its CII check

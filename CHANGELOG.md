@@ -6,6 +6,14 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation: repeat the complete performance study with the official Paniolo 1.6.0 and
+  Mustangproject 2.27.0 releases (11 December 2026). Both libraries are measured anew on the
+  unchanged inputs: 72 JMH measurement JVMs, 36 load JVMs, both corpus heaps and both large
+  invoices. Dated CSVs, release/SNAPSHOT history and the native API correctness controls accompany
+  the results. The 58.29 MiB invoice is valid in 20.324 s with Paniolo.
+
 ## [1.6.0] - 2026-12-11
 
 Adds Factur-X 1.10.0 (ZUGFeRD 2.6) as a selectable rule release with the effective net price of
