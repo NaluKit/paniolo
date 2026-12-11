@@ -212,6 +212,62 @@ class SchematronHoistingTest {
   }
 
   @Test
+  void recognizesExpressionsThatDoNotDependOnTheContext() {
+    assertTrue(SchematronHoisting.independent("every $a in //ram:L[ram:S = '1'] satisfies number(normalize-space($a/ram:S)) = 1"));
+    assertTrue(SchematronHoisting.independent("count(//ram:L) * 2 = sum(for $l in //ram:L return xs:decimal($l/ram:S))"));
+    assertTrue(SchematronHoisting.independent("not(some $a in /rsm:C//ram:L satisfies $a/@x = ('a', 'b'))"));
+    // Relative paths, the context node, positions and functions of the context depend on it.
+    assertEquals(false,
+                 SchematronHoisting.independent("every $a in //ram:L satisfies ram:S = '1'"));
+    assertEquals(false,
+                 SchematronHoisting.independent("every $a in //ram:L satisfies . = '1'"));
+    assertEquals(false,
+                 SchematronHoisting.independent("every $a in //ram:L satisfies ../ram:S = '1'"));
+    assertEquals(false,
+                 SchematronHoisting.independent("some $a in //ram:L satisfies @x = '1'"));
+    assertEquals(false,
+                 SchematronHoisting.independent("some $a in //ram:L satisfies normalize-space() = '1'"));
+    assertEquals(false,
+                 SchematronHoisting.independent("some $a in //ram:L satisfies position() = 1"));
+    assertEquals(false,
+                 SchematronHoisting.independent("some $a in //ram:L satisfies text() = '1'"));
+    assertEquals(false,
+                 SchematronHoisting.independent("some $a in //ram:L satisfies self::ram:L"));
+  }
+
+  @Test
+  void movesALoopOverTheDocumentIntoAVariableOnlyIfItIgnoresTheContext() throws Exception {
+    String body = """
+        <xsl:template match="/"><xsl:apply-templates select="//ram:L"/></xsl:template>
+        <xsl:template match="ram:L">
+          <xsl:if test="every $a in //ram:L[ram:S &gt; 0] satisfies number($a/ram:S) &lt; 10">A</xsl:if>
+          <xsl:if test="some $a in //ram:L satisfies number($a/ram:S) = number(ram:S) + 1">B</xsl:if>
+          <xsl:if test="count(//ram:L) = sum(for $a in //ram:L return 1)">C</xsl:if>;
+        </xsl:template>
+        """;
+    var original  = stylesheet(body);
+    var rewritten = stylesheet(body);
+    SchematronHoisting.hoist(rewritten.getDocumentElement());
+    var tests = new ArrayList<String>();
+    var ifs   = rewritten.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Transform",
+                                                 "if");
+    for (int i = 0; i < ifs.getLength(); i++) {
+      tests.add(((Element) ifs.item(i)).getAttribute("test"));
+    }
+    assertTrue(tests.get(0)
+                    .startsWith("$paniolo_shared_"),
+               tests.get(0));
+    assertTrue(tests.get(1)
+                    .contains("ram:S)"),
+               "depends on the context: " + tests.get(1));
+    assertTrue(tests.get(2)
+                    .startsWith("$paniolo_shared_"),
+               tests.get(2));
+    assertEquals(transform(original),
+                 transform(rewritten));
+  }
+
+  @Test
   void packagedStylesheetsStillCompileAndShareTheirPaths() throws Exception {
     int shared = 0;
     int checked = 0;

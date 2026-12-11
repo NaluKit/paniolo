@@ -91,6 +91,80 @@ final class SchematronHoisting {
                                                      "fork",
                                                      "source-document",
                                                      "on-completion");
+  /** Names that stand for a step or a function of the context node when they begin a path. */
+  private static final Set<String> KIND_TESTS = Set.of("text",
+                                                       "node",
+                                                       "comment",
+                                                       "element",
+                                                       "attribute",
+                                                       "processing-instruction",
+                                                       "document-node",
+                                                       "schema-element",
+                                                       "schema-attribute",
+                                                       "namespace-node");
+  /** Functions that read the context, with any number of arguments. */
+  private static final Set<String> CONTEXT_FUNCTIONS = Set.of("current",
+                                                              "current-group",
+                                                              "current-grouping-key",
+                                                              "key",
+                                                              "id",
+                                                              "idref",
+                                                              "position",
+                                                              "last");
+  /** Functions that read the context when they have no argument. */
+  private static final Set<String> CONTEXT_WITHOUT_ARGUMENT = Set.of("string",
+                                                                     "normalize-space",
+                                                                     "number",
+                                                                     "string-length",
+                                                                     "name",
+                                                                     "local-name",
+                                                                     "namespace-uri",
+                                                                     "base-uri",
+                                                                     "document-uri",
+                                                                     "root",
+                                                                     "lang",
+                                                                     "data",
+                                                                     "nilled",
+                                                                     "generate-id",
+                                                                     "path",
+                                                                     "node-name",
+                                                                     "has-children");
+  /** The words of XPath that are no names. */
+  private static final Set<String> KEYWORDS = Set.of("for",
+                                                     "in",
+                                                     "some",
+                                                     "every",
+                                                     "satisfies",
+                                                     "return",
+                                                     "if",
+                                                     "then",
+                                                     "else",
+                                                     "and",
+                                                     "or",
+                                                     "div",
+                                                     "mod",
+                                                     "idiv",
+                                                     "eq",
+                                                     "ne",
+                                                     "lt",
+                                                     "le",
+                                                     "gt",
+                                                     "ge",
+                                                     "is",
+                                                     "to",
+                                                     "union",
+                                                     "intersect",
+                                                     "except",
+                                                     "instance",
+                                                     "of",
+                                                     "cast",
+                                                     "castable",
+                                                     "treat",
+                                                     "as",
+                                                     "let");
+  private static final Pattern LOOP = Pattern.compile("\\b(?:for|some|every)\\s+\\$");
+  private static final Pattern BOUND = Pattern.compile("\\$([\\w.:-]+)\\s+in\\b|\\blet\\s+\\$([\\w.:-]+)\\s*:=");
+  private static final Pattern VARIABLE = Pattern.compile("\\$([\\w.:-]+)");
   /** Elements that exist once in a document; a pattern predicate on them is evaluated once. */
   private static final Set<String> SINGLETONS = Set.of("SupplyChainTradeTransaction",
                                                        "CrossIndustryInvoice",
@@ -149,8 +223,9 @@ final class SchematronHoisting {
                                    name)) {
           String value = element.getAttributeNS(null,
                                                 name);
-          String result = rewrite(element,
-                                  value);
+          String result = shareWhole(element,
+                                     rewrite(element,
+                                             value));
           if (!result.equals(value)) {
             element.setAttributeNS(null,
                                    name,
@@ -389,8 +464,10 @@ final class SchematronHoisting {
         return null;
       }
     }
+    // One space between the tokens: a loop expression needs them, a path does not mind.
     String key = path.replaceAll("\\s+",
-                                 "");
+                                 " ")
+                     .strip();
     return variables.computeIfAbsent(key,
                                      ignored -> PREFIX + (variables.size() + 1));
   }
@@ -452,6 +529,212 @@ final class SchematronHoisting {
                                      ignored -> PREFIX + (variables.size() + 1));
   }
 
+
+  /**
+   * Moves a whole expression into a variable if it loops over document-wide paths and does not
+   * depend on the context node, the position, or a variable of the rule. Every rule of a Schematron
+   * stylesheet evaluates its tests for every context node of the rule, and the loop would run
+   * again each time, over all lines for every line.
+   */
+  private String shareWhole(Element owner,
+                            String expression) {
+    if (!(expression.contains("//") || expression.contains("$" + PREFIX)) ||
+        !LOOP.matcher(expression)
+             .find() ||
+        !independent(expression)) {
+      return expression;
+    }
+    var bound = new java.util.HashSet<String>();
+    var found = BOUND.matcher(expression);
+    while (found.find()) {
+      bound.add(found.group(1) != null ?
+                found.group(1) :
+                found.group(2));
+    }
+    var used = VARIABLE.matcher(expression);
+    while (used.find()) {
+      if (!bound.contains(used.group(1)) && !used.group(1)
+                                                 .startsWith(PREFIX)) {
+        return expression;
+      }
+    }
+    String name = variable(owner,
+                           expression.strip());
+    return name == null ?
+           expression :
+           "$" + name;
+  }
+
+  /**
+   * Whether the expression has the same value for every context node: every path in it starts at
+   * the document or at a variable, and no function reads the context. Whatever is inside a
+   * predicate has the node of its step as context and is not looked at.
+   */
+  static boolean independent(String e) {
+    int     n       = e.length();
+    int     i       = 0;
+    boolean operand = false;
+    while (i < n) {
+      char c = e.charAt(i);
+      if (Character.isWhitespace(c)) {
+        i++;
+      } else if (c == '\'' || c == '"') {
+        int end = e.indexOf(c,
+                            i + 1);
+        if (end < 0) {
+          return false;
+        }
+        i       = end + 1;
+        operand = true;
+      } else if (c == '(' && i + 1 < n && e.charAt(i + 1) == ':') {
+        int end = e.indexOf(":)",
+                            i + 2);
+        if (end < 0) {
+          return false;
+        }
+        i = end + 2;
+      } else if (Character.isDigit(c) || (c == '.' && i + 1 < n && Character.isDigit(e.charAt(i + 1)))) {
+        while (i < n && (Character.isLetterOrDigit(e.charAt(i)) || e.charAt(i) == '.')) {
+          i++;
+        }
+        operand = true;
+      } else if (c == '$') {
+        i++;
+        while (i < n && (Character.isLetterOrDigit(e.charAt(i)) || "_.:-".indexOf(e.charAt(i)) >= 0)) {
+          i++;
+        }
+        operand = true;
+      } else if (c == '[') {
+        i = closing(e,
+                    i);
+        if (i < 0) {
+          return false;
+        }
+        operand = true;
+      } else if (c == '/') {
+        i++;
+        if (i < n && e.charAt(i) == '/') {
+          i++;
+        }
+        while (i < n && Character.isWhitespace(e.charAt(i))) {
+          i++;
+        }
+        i       = step(e,
+                       i);
+        operand = i >= 0;
+        if (i < 0) {
+          return false;
+        }
+      } else if (c == ')') {
+        i++;
+        operand = true;
+      } else if (Character.isLetter(c) || c == '_') {
+        int start = i;
+        while (i < n && (Character.isLetterOrDigit(e.charAt(i)) || "_.:-".indexOf(e.charAt(i)) >= 0)) {
+          i++;
+        }
+        String word = e.substring(start,
+                                  i);
+        int    look = i;
+        while (look < n && Character.isWhitespace(e.charAt(look))) {
+          look++;
+        }
+        if (look < n && e.charAt(look) == '(') {
+          int    colon = word.indexOf(':');
+          String local = colon < 0 ? word : word.substring(colon + 1);
+          int    after = look + 1;
+          while (after < n && Character.isWhitespace(e.charAt(after))) {
+            after++;
+          }
+          boolean none = after < n && e.charAt(after) == ')';
+          if (KIND_TESTS.contains(word) ||
+              (colon < 0 && CONTEXT_FUNCTIONS.contains(local)) ||
+              (colon < 0 && none && CONTEXT_WITHOUT_ARGUMENT.contains(local))) {
+            return false;
+          }
+          operand = false;
+        } else if (e.startsWith("::",
+                                look) || !KEYWORDS.contains(word)) {
+          return false;
+        } else {
+          operand = false;
+        }
+      } else if (c == '*') {
+        if (!operand) {
+          return false;
+        }
+        i++;
+        operand = false;
+      } else if (c == '.' || c == '@') {
+        return false;
+      } else {
+        i++;
+        operand = false;
+      }
+    }
+    return true;
+  }
+
+  /** The position behind the step that starts at the position; -1 for a step this does not know. */
+  private static int step(String e,
+                          int position) {
+    int n = e.length();
+    int i = position;
+    if (i < n && e.charAt(i) == '@') {
+      i++;
+    }
+    if (i < n && e.charAt(i) == '*') {
+      return i + 1;
+    }
+    if (i < n && e.charAt(i) == '.') {
+      return -1;
+    }
+    int start = i;
+    while (i < n && (Character.isLetterOrDigit(e.charAt(i)) || "_.:-".indexOf(e.charAt(i)) >= 0)) {
+      i++;
+    }
+    if (i == start) {
+      return -1;
+    }
+    int look = i;
+    while (look < n && Character.isWhitespace(e.charAt(look))) {
+      look++;
+    }
+    if (look < n && e.charAt(look) == '(') {
+      // A kind test such as text() or element(ram:X) ends at its closing parenthesis.
+      int depth = 0;
+      for (int k = look; k < n; k++) {
+        if (e.charAt(k) == '(') {
+          depth++;
+        } else if (e.charAt(k) == ')' && --depth == 0) {
+          return k + 1;
+        }
+      }
+      return -1;
+    }
+    return e.startsWith("::",
+                        look) ? -1 : i;
+  }
+
+  /** The position behind the bracket that closes the one at the position, or -1. */
+  private static int closing(String e,
+                             int position) {
+    int  depth = 0;
+    char quote = 0;
+    for (int k = position; k < e.length(); k++) {
+      char c = e.charAt(k);
+      if (quote != 0) {
+        quote = c == quote ? 0 : quote;
+      } else if (c == '\'' || c == '"') {
+        quote = c;
+      } else if (c == '[') {
+        depth++;
+      } else if (c == ']' && --depth == 0) {
+        return k + 1;
+      }
+    }
+    return -1;
+  }
 
   /**
    * The way up from the context node to the singleton element for a template whose pattern is
