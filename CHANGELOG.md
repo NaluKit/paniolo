@@ -28,6 +28,12 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
+- **Fixed names as automatic modules.** The library JARs (`paniolo`, `paniolo-shared-model`,
+  `paniolo-rules`, `paniolo-facturx`, `paniolo-pdfa`, `paniolo-json`, `paniolo-visualizer`,
+  `paniolo-mustang`) now state `Automatic-Module-Name` in the manifest. The names are those that
+  the released JARs got from their file names (`paniolo`, `paniolo.shared.model`, `paniolo.rules`,
+  `paniolo.facturx`, `paniolo.pdfa`, `paniolo.json`, `paniolo.visualizer`), so no `requires`
+  clause changes; snapshot JARs and renamed JARs get the same names.
 - **Validation of very large invoices is much faster.** The official Schematron stylesheets repeat
   document-wide paths such as `//rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/…`
   in the rule of every invoice line, and in CII the header follows all lines, so the time grew with

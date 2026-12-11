@@ -271,6 +271,15 @@ The optional PDF modules are found at runtime through `java.util.ServiceLoader`;
 to configure. A PDF method called without `paniolo-facturx` raises an `IllegalStateException` that
 names the missing dependency.
 
+On the module path, the library JARs are automatic modules with fixed names (manifest entry
+`Automatic-Module-Name`), independent of the file name and version of the JAR: `paniolo`,
+`paniolo.shared.model`, `paniolo.rules`, `paniolo.facturx`, `paniolo.pdfa`, `paniolo.json`,
+`paniolo.visualizer`, and `paniolo.mustang`. These are the names that earlier releases derived from
+their file names, so existing `requires` clauses keep working. The JARs have no `module-info`, and
+third-party libraries on the module path, such as the JAXB variants that PDFBox and Mustang bring,
+may have conflicting packages that Paniolo does not solve; the executable jar of `paniolo-cli` is
+for the class path.
+
 | Maven artifact                                                 | Purpose                                                                                                                                                                                                                                                     |
 |----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`paniolo`](paniolo/README.md)                                 | **Entry point for applications**: `Paniolo` facade; UBL and CII writers and readers ([XML](paniolo/docs/xml.md), [UBL](paniolo/docs/ubl.md), [CII](paniolo/docs/cii.md)), [validation](paniolo/docs/validation.md) with Saxon-HE, structured validation results and XML report; includes the model and the rules |
