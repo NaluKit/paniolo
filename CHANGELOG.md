@@ -18,6 +18,13 @@ reference in `docs/api/<version>.md`.
   EN 16931 invoice. It found that attachments of invoice lines (EXTENDED) are not carried into the
   model; this is recorded as a known exception. The corpus is test material and no part of the
   library.
+- `paniolo-mustang` maps the proprietary account number of a credit transfer
+  (`IZUGFeRDTradeSettlementPayment.getProprietaryID`, Mustang 2.27 and later, read by reflection) to
+  `CreditTransfer.proprietary(...)`. An invoice whose account has only a proprietary number was
+  refused before (BR-61, no account); CII export and reading back keep the value. If the source
+  states an IBAN as well, the IBAN is used and the proprietary number is reported as `MappingLoss`
+  with its original value. The adapter is still built for Mustang 2.26.0 and is now also checked
+  with 2.27.0.
 
 ### Changed
 

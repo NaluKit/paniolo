@@ -1723,7 +1723,7 @@ Invoice content (names, addresses, bank accounts, finding texts) is never logged
 
 ## Building and testing
 
-The optional [public invoice corpus](test-paniolo-invoice-corpus/README.md) retains 168 pinned
+The optional [public invoice corpus](test-paniolo-invoice-corpus/README.md) retains 386 pinned
 third-party XML/PDF fixtures and repeatable validation/read baselines, including documented
 compatibility gaps. Run it with `mvn -Pinvoice-corpus -pl test-paniolo-invoice-corpus -am test`.
 

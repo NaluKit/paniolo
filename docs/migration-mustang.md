@@ -11,7 +11,7 @@ The guide is based on a runnable sample integration in the test sources of `pani
 
 ## Adapter `paniolo-mustang`
 
-To keep the Mustang objects for now, use the optional module [`paniolo-mustang`](../paniolo-mustang/README.md). `MustangInvoiceAdapter` maps a real `org.mustangproject.Invoice` (any `IExportableTransaction`, tested with Mustang 2.26.0) to the Paniolo `Invoice` and reports every value it cannot carry over as `MappingLoss`; `toInvoice` refuses such invoices. Amounts are calculated as in Mustang's export; the test compares line amounts and totals with Mustang's own XRechnung XML. `MustangInvoiceAdapter.FIELDS` contains the mapping of all getters of the current export interfaces. The Paniolo core stays free of Mustang: only the module depends on it, with scope `provided`.
+To keep the Mustang objects for now, use the optional module [`paniolo-mustang`](../paniolo-mustang/README.md). `MustangInvoiceAdapter` maps a real `org.mustangproject.Invoice` (any `IExportableTransaction`, built for Mustang 2.26.0, also checked with 2.27.0) to the Paniolo `Invoice` and reports every value it cannot carry over as `MappingLoss`; `toInvoice` refuses such invoices. Amounts are calculated as in Mustang's export; the test compares line amounts and totals with Mustang's own XRechnung XML. `MustangInvoiceAdapter.FIELDS` contains the mapping of all getters of the current export interfaces. The Paniolo core stays free of Mustang: only the module depends on it, with scope `provided`.
 
 ```java
 Invoice migrated = MustangInvoiceAdapter.builder()
@@ -135,7 +135,9 @@ The example maps Mustang's `getOwnIBAN()` as an IBAN. When the application suppl
 non-IBAN account number, construct `CreditTransfer.proprietary(id, name, bic)` instead: CII
 writes `ProprietaryID`, while UBL carries only the account number and Paniolo reads its kind as
 IBAN. Do not pass a proprietary account number to the IBAN constructor. This is an explicit
-mapping decision. For newer Mustang getters, check the adapter's
+mapping decision. Mustang 2.27 and later state such a number with
+`IZUGFeRDTradeSettlementPayment.getProprietaryID()`; the adapter maps it to
+`CreditTransfer.proprietary(...)` and uses the IBAN if both are set. For newer Mustang getters, check the adapter's
 [runtime compatibility rules](../paniolo-mustang/README.md#newer-mustang-versions).
 
 ### Attachments

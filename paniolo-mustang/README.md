@@ -132,8 +132,8 @@ before an application upgrades Mustang, run them against it:
 
 ```sh
 mvn install -DskipTests                                    # the Paniolo modules
-scripts/mustang-matrix.sh 2.27.0                           # 2.27.0 and a version from Maven Central
-scripts/mustang-matrix.sh --mustang-checkout ../mustangproject   # 2.27.0 and a local checkout
+scripts/mustang-matrix.sh 2.27.0                           # 2.26.0 and a version from Maven Central
+scripts/mustang-matrix.sh --mustang-checkout ../mustangproject   # 2.26.0 and a local checkout
 mvn test -pl paniolo-mustang -Dmustang.version=2.27.0      # one version only
 ```
 
