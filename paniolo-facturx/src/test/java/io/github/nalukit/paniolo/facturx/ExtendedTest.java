@@ -724,4 +724,78 @@ class ExtendedTest {
     assertThrows(IllegalArgumentException.class,
                  () -> PANIOLO.toOrderX(order));
   }
+
+  @Test
+  void readsLineShipToPartiesWithoutPostalAddress() throws Exception {
+    byte[] source;
+    try (var input = ExtendedTest.class.getResourceAsStream("/facturx/extended-line-ship-to-without-address.xml")) {
+      source = input.readAllBytes();
+    }
+    assertTrue(PANIOLO.validate(source,
+                                FacturXProfile.EXTENDED)
+                      .isValid());
+    var invoice = PANIOLO.read(new String(source,
+                                          StandardCharsets.UTF_8));
+    var shipTos = invoice.lines()
+                         .stream()
+                         .map(line -> line.extended()
+                                          .shipTo())
+                         .toList();
+    assertEquals(List.of("SHIP-001",
+                         "SHIP-002"),
+                 shipTos.stream()
+                        .map(Party::identifier)
+                        .toList());
+    assertEquals(List.of("Test delivery site 1",
+                         "Test delivery site 2"),
+                 shipTos.stream()
+                        .map(Party::name)
+                        .toList());
+    assertTrue(shipTos.stream()
+                      .allMatch(party -> party.address() == null));
+    // The header party keeps its address and gets no identifier of the lines.
+    assertEquals("Test header delivery recipient",
+                 invoice.delivery()
+                        .partyName());
+    assertEquals(null,
+                 invoice.delivery()
+                        .locationId());
+    String written = PANIOLO.toXml(invoice,
+                                   InvoiceSyntax.CII);
+    assertTrue(PANIOLO.validate(written.getBytes(StandardCharsets.UTF_8),
+                                FacturXProfile.EXTENDED)
+                      .isValid());
+    assertEquals(invoice,
+                 PANIOLO.read(written));
+  }
+
+  @Test
+  void readsLineManufacturerWithoutPostalAddress() throws Exception {
+    String source;
+    try (var input = ExtendedTest.class.getResourceAsStream("/facturx/extended-line-ship-to-without-address.xml")) {
+      source = new String(input.readAllBytes(),
+                          StandardCharsets.UTF_8);
+    }
+    source = source.replace("<ram:SpecifiedTradeProduct><ram:Name>Test item 1</ram:Name></ram:SpecifiedTradeProduct>",
+                            "<ram:SpecifiedTradeProduct><ram:Name>Test item 1</ram:Name>"
+                            + "<ram:ManufacturerTradeParty><ram:ID>MAKER-001</ram:ID><ram:Name>Test maker</ram:Name>"
+                            + "</ram:ManufacturerTradeParty></ram:SpecifiedTradeProduct>");
+    assertTrue(PANIOLO.validate(source.getBytes(StandardCharsets.UTF_8),
+                                FacturXProfile.EXTENDED)
+                      .isValid());
+    var invoice = PANIOLO.read(source);
+    var maker = invoice.lines()
+                       .getFirst()
+                       .extended()
+                       .manufacturer();
+    assertEquals("MAKER-001",
+                 maker.identifier());
+    assertEquals("Test maker",
+                 maker.name());
+    assertEquals(null,
+                 maker.address());
+    assertEquals(invoice,
+                 PANIOLO.read(PANIOLO.toXml(invoice,
+                                            InvoiceSyntax.CII)));
+  }
 }

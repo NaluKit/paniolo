@@ -99,13 +99,10 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
     if (taxDueDateTypeCode != null && taxDueDateTypeCode.isBlank()) {
       throw new IllegalArgumentException("taxDueDateTypeCode must not be blank");
     }
-    Party.requireAddress(manufacturer,
-                         "manufacturer");
     // The item seller is not checked: French sub-invoice lines state it partially (BR-FR-MV-03).
-    Party.requireAddress(shipTo,
-                         "shipTo");
-    Party.requireAddress(ultimateShipTo,
-                         "ultimateShipTo");
+    // Nor are the manufacturer and the deliver-to parties of the line: the schema (TradePartyType)
+    // allows them with name and identifier only, without postal address, and the header deliver-to
+    // party is independent of them.
     if (parentLineId != null) {
       ModelChecks.required(parentLineId,
                            "parent line id");
