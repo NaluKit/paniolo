@@ -58,6 +58,8 @@ import io.github.nalukit.paniolo.model.extended.FinancialAdjustment;
 import io.github.nalukit.paniolo.model.extended.GrossPriceAdjustment;
 import io.github.nalukit.paniolo.model.extended.IncludedProduct;
 import io.github.nalukit.paniolo.model.extended.LineExtension;
+import io.github.nalukit.paniolo.model.extended.PriceType;
+import io.github.nalukit.paniolo.model.extended.PriceVariant;
 import io.github.nalukit.paniolo.model.extended.LineSubtype;
 import io.github.nalukit.paniolo.model.extended.LogisticsServiceCharge;
 import io.github.nalukit.paniolo.model.extended.ObjectIdentifier;
@@ -670,8 +672,10 @@ public final class CiiInvoiceReader
                                          ReadContext exemptions,
                                          ReadContext context) {
     var quantity   = item.find("ram:SpecifiedLineTradeDelivery/ram:BilledQuantity");
-    var price      = item.find("ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice");
-    var gross      = item.find("ram:SpecifiedLineTradeAgreement/ram:GrossPriceProductTradePrice");
+    var price      = appliedPrice(item.find("ram:SpecifiedLineTradeAgreement"),
+                                      "ram:NetPriceProductTradePrice");
+    var gross      = appliedPrice(item.find("ram:SpecifiedLineTradeAgreement"),
+                                      "ram:GrossPriceProductTradePrice");
     var settlement = item.find("ram:SpecifiedLineTradeSettlement");
     var product    = item.find("ram:SpecifiedTradeProduct");
     String lineId = item.text("ram:AssociatedDocumentLineDocument/ram:LineID");
@@ -755,7 +759,9 @@ public final class CiiInvoiceReader
       // EN 16931 knows one discount (BT-147); EXTENDED may state several allowances and charges,
       // which together make up that discount.
       BigDecimal discount = null;
-      for (var adjustment : grossPriceAdjustments(gross)) {
+      for (var adjustment : grossPriceAdjustments(gross,
+                                                  context,
+                                                  lineId)) {
         discount = (discount == null ?
                     BigDecimal.ZERO :
                     discount).add(adjustment.discount());
@@ -803,17 +809,71 @@ public final class CiiInvoiceReader
   }
 
   /**
-   * Reads the allowances and charges on the gross price in the order stated.
+   * Reads the allowances and charges on the gross price in the order stated. An amount below zero
+   * has no place in the model: strict reading rejects the line; lenient reading drops all gross price
+   * adjustments of the line and keeps the stated gross and net price, and reports it with the
+   * context, which is null for the second read of the same element.
    */
-  private static List<GrossPriceAdjustment> grossPriceAdjustments(XmlElement gross) {
+  private static List<GrossPriceAdjustment> grossPriceAdjustments(XmlElement gross,
+                                                                  ReadContext context,
+                                                                  String lineId) {
     var adjustments = new ArrayList<GrossPriceAdjustment>();
     for (var adjustment : gross.children("ram:AppliedTradeAllowanceCharge")) {
+      BigDecimal amount = adjustment.decimal("ram:ActualAmount");
+      if (amount != null && amount.signum() < 0 && (context == null || context.negativeGrossPriceAdjustment(lineId,
+                                                                                                            amount))) {
+        return List.of();
+      }
       adjustments.add(new GrossPriceAdjustment(adjustment.booleanValue("ram:ChargeIndicator/udt:Indicator"),
                                                adjustment.decimal("ram:ActualAmount"),
                                                adjustment.text("ram:ReasonCode"),
-                                               adjustment.text("ram:Reason")));
+                                               adjustment.text("ram:Reason"),
+                                               adjustment.decimal("ram:CategoryTradeTax/ram:GrandTotalAmount")));
     }
     return adjustments;
+  }
+
+  /**
+   * Returns the price group without price type code: the applied price. Factur-X 1.10.0 allows up to
+   * three groups, the applied one and an old and a new price with the codes AAL and AAK.
+   */
+  private static XmlElement appliedPrice(XmlElement agreement,
+                                         String name) {
+    if (agreement == null) {
+      return null;
+    }
+    for (var group : agreement.children(name)) {
+      if (group.text("ram:TypeCode") == null) {
+        return group;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Reads the old and new price groups, those with the price type code AAL or AAK.
+   */
+  private static List<PriceVariant> priceVariants(XmlElement agreement,
+                                                  String name,
+                                                  boolean gross) {
+    var variants = new ArrayList<PriceVariant>();
+    for (var group : agreement.children(name)) {
+      PriceType type = PriceType.ofCode(group.text("ram:TypeCode"));
+      BigDecimal amount = group.decimal("ram:ChargeAmount");
+      if (type != null && amount != null) {
+        variants.add(new PriceVariant(gross,
+                                      type,
+                                      amount,
+                                      group.decimal("ram:BasisQuantity"),
+                                      group.decimal("ram:IncludedTradeTax/ram:GrandTotalAmount"),
+                                      gross ?
+                                      grossPriceAdjustments(group,
+                                                            null,
+                                                            null) :
+                                      List.of()));
+      }
+    }
+    return variants;
   }
 
   /**
@@ -897,18 +957,36 @@ public final class CiiInvoiceReader
               .contractReference(documentReference(agree.find("ram:ContractReferencedDocument")))
               .itemSeller(party(agree.find("ram:ItemSellerTradeParty"),
                     context));
-      var gross = agree.find("ram:GrossPriceProductTradePrice");
+      var gross = appliedPrice(agree,
+                               "ram:GrossPriceProductTradePrice");
       if (gross != null) {
-        var adjustments = grossPriceAdjustments(gross);
+        // Already reported with the line.
+        var adjustments = grossPriceAdjustments(gross,
+                                                null,
+                                                null);
         // A single allowance without reason is the EN 16931 discount (BT-147) and needs no parts.
         if (adjustments.size() > 1 || adjustments.stream()
-                                                 .anyMatch(adjustment -> adjustment.charge() || adjustment.reasonCode() != null || adjustment.reason() != null)) {
+                                                 .anyMatch(adjustment -> adjustment.charge() || adjustment.reasonCode() != null || adjustment.reason() != null || adjustment.amountInclVat() != null)) {
           adjustments.forEach(extended::addPriceAdjustment);
         }
       }
       for (var order : agree.children("ram:UltimateCustomerOrderReferencedDocument")) {
         extended.addUltimateCustomerOrderReference(documentReference(order));
       }
+      var appliedNet = appliedPrice(agree,
+                                    "ram:NetPriceProductTradePrice");
+      extended.grossUnitPriceInclVat(gross == null ?
+                                     null :
+                                     gross.decimal("ram:IncludedTradeTax/ram:GrandTotalAmount"))
+              .netUnitPriceInclVat(appliedNet == null ?
+                                   null :
+                                   appliedNet.decimal("ram:IncludedTradeTax/ram:GrandTotalAmount"));
+      priceVariants(agree,
+                    "ram:GrossPriceProductTradePrice",
+                    true).forEach(extended::addPriceVariant);
+      priceVariants(agree,
+                    "ram:NetPriceProductTradePrice",
+                    false).forEach(extended::addPriceVariant);
       var effective = agree.find("ram:EffectiveNetProductTradePrice");
       if (effective != null) {
         extended.effectiveNetUnitPrice(effective.decimal("ram:ChargeAmount"))

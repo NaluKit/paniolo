@@ -35,11 +35,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FacturXRulesTest {
   @Test
   void exposesPinnedRelease() {
-    assertEquals("1.09.2",
+    assertEquals("1.10.0",
                  FacturXRules.VERSION);
-    assertEquals("2.5.2",
+    assertEquals("2.6.0",
                  FacturXRules.ZUGFERD);
-    assertFalse(FacturXRules.RELEASE.contains("${"));
+    assertEquals("2026-12-08",
+                 FacturXRules.RELEASE);
+    assertEquals("2027-01-02",
+                 FacturXRules.EFFECTIVE);
     assertEquals(64,
                  FacturXRules.SHA256.length());
   }
@@ -49,23 +52,23 @@ class FacturXRulesTest {
     Path bundle = FacturXRules.bundle();
     assertSame(bundle,
                FacturXRules.bundle());
-    for (var profile : new String[][] { { "0_Factur-X_1.09.2_MINIMUM",
+    for (var profile : new String[][] { { "0_Factur-X_1.10.0_MINIMUM",
                                           "MINIMUM",
                                           "MINIMUM" },
-                                        { "1_Factur-X_1.09.2_BASICWL",
+                                        { "1_Factur-X_1.10.0_BASICWL",
                                           "BASICWL",
                                           "BASIC-WL" },
-                                        { "2_Factur-X_1.09.2_BASIC",
+                                        { "2_Factur-X_1.10.0_BASIC",
                                           "BASIC",
                                           "BASIC" },
-                                        { "3_Factur-X_1.09.2_EN16931",
+                                        { "3_Factur-X_1.10.0_EN16931",
                                           "EN16931",
                                           "EN16931" },
-                                        { "4_Factur-X_1.09.2_EXTENDED",
+                                        { "4_Factur-X_1.10.0_EXTENDED",
                                           "EXTENDED",
                                           "EXTENDED" } }) {
       Path directory = bundle.resolve(profile[0]);
-      assertTrue(Files.isRegularFile(directory.resolve("Factur-X_1.09.2_" + profile[1] + ".xsd")),
+      assertTrue(Files.isRegularFile(directory.resolve("Factur-X_1.10.0_" + profile[1] + ".xsd")),
                  profile[0]);
       assertTrue(Files.isRegularFile(directory.resolve("_XSLT_" + profile[2] + "/FACTUR-X_" + profile[2] + ".xslt")),
                  profile[0]);
@@ -98,51 +101,60 @@ class FacturXRulesTest {
   }
 
   @Test
-  void keepsRelease109AsTheDefaultAndOffersRelease110() {
+  void offersRelease109AndKeepsTheAliasesOfRelease110() {
     assertEquals("1.09.2",
-                 FacturXRules.VERSION);
-    assertEquals("1.10.0",
-                 FacturXRules.VERSION_26);
-    assertEquals("2.6.0",
-                 FacturXRules.ZUGFERD_26);
-    assertEquals("2026-12-08",
-                 FacturXRules.RELEASE_26);
-    assertEquals("2027-01-04",
-                 FacturXRules.EFFECTIVE_26);
+                 FacturXRules.VERSION_25);
+    assertEquals("2.5.2",
+                 FacturXRules.ZUGFERD_25);
+    assertEquals("2026-08-04",
+                 FacturXRules.RELEASE_25);
     assertEquals(64,
-                 FacturXRules.SHA256_26.length());
+                 FacturXRules.SHA256_25.length());
+    assertFalse(FacturXRules.SHA256_25.equals(FacturXRules.SHA256));
+    assertEquals(FacturXRules.VERSION,
+                 FacturXRules.VERSION_26);
+    assertEquals(FacturXRules.ZUGFERD,
+                 FacturXRules.ZUGFERD_26);
+    assertEquals(FacturXRules.RELEASE,
+                 FacturXRules.RELEASE_26);
+    assertEquals(FacturXRules.EFFECTIVE,
+                 FacturXRules.EFFECTIVE_26);
+    assertEquals(FacturXRules.SHA256,
+                 FacturXRules.SHA256_26);
+    assertSame(FacturXRules.bundle(),
+               FacturXRules.zugferd26());
     assertTrue(FacturXRules.bundle()
                            .getFileName()
                            .toString()
-                           .startsWith("paniolo-facturx-1.09.2-"));
+                           .startsWith("paniolo-facturx-1.10.0-"));
   }
 
   @Test
-  void extractsRelease110OncePerJvmAndHoldsTheFilesAsPublished()
+  void extractsRelease109OncePerJvmAndHoldsTheFilesAsPublished()
       throws Exception {
-    Path bundle = FacturXRules.zugferd26();
+    Path bundle = FacturXRules.zugferd25();
     assertSame(bundle,
-               FacturXRules.zugferd26());
+               FacturXRules.zugferd25());
     assertTrue(bundle.getFileName()
                      .toString()
-                     .startsWith("paniolo-facturx-1.10.0-"));
-    for (var profile : new String[][] { { "0_Factur-X_1.10.0_MINIMUM",
+                     .startsWith("paniolo-facturx-1.09.2-"));
+    for (var profile : new String[][] { { "0_Factur-X_1.09.2_MINIMUM",
                                           "MINIMUM",
                                           "MINIMUM" },
-                                        { "1_Factur-X_1.10.0_BASICWL",
+                                        { "1_Factur-X_1.09.2_BASICWL",
                                           "BASICWL",
                                           "BASIC-WL" },
-                                        { "2_Factur-X_1.10.0_BASIC",
+                                        { "2_Factur-X_1.09.2_BASIC",
                                           "BASIC",
                                           "BASIC" },
-                                        { "3_Factur-X_1.10.0_EN16931",
+                                        { "3_Factur-X_1.09.2_EN16931",
                                           "EN16931",
                                           "EN16931" },
-                                        { "4_Factur-X_1.10.0_EXTENDED",
+                                        { "4_Factur-X_1.09.2_EXTENDED",
                                           "EXTENDED",
                                           "EXTENDED" } }) {
       Path directory = bundle.resolve(profile[0]);
-      assertTrue(Files.isRegularFile(directory.resolve("Factur-X_1.10.0_" + profile[1] + ".xsd")),
+      assertTrue(Files.isRegularFile(directory.resolve("Factur-X_1.09.2_" + profile[1] + ".xsd")),
                  profile[0]);
       assertTrue(Files.isRegularFile(directory.resolve("_XSLT_" + profile[2] + "/FACTUR-X_" + profile[2] + ".xslt")),
                  profile[0]);

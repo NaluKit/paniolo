@@ -513,7 +513,7 @@ public final class Paniolo
    * <pre>{@code
    * Paniolo paniolo = Paniolo.builder()
    *                          .rules(Path.of("/opt/kosit/xrechnung-3.0.2"))          // optional: other KoSIT bundle
-   *                          .facturXRules(Path.of("/opt/factur-x/1.09.2"))        // optional: other Factur-X release
+   *                          .facturXRules(FacturXRules.zugferd25())               // optional: other Factur-X release
    *                          .orderXRules(Path.of("/opt/order-x/1.0"))             // optional: Order-X
    *                          .despatchAdviceRules(Path.of("/opt/peppol/despatch.xslt")) // optional
    *                          .calculationCheck(true)                               // optional: recalculate amounts
@@ -1897,7 +1897,7 @@ public final class Paniolo
    * }</pre>
    *
    * <p>CII is checked against the official Factur-X schema and Schematron of the profile: those
-   * packaged in {@code paniolo-rules} (FeRD release ZUGFeRD 2.5.2 / Factur-X 1.09.2), or the
+   * packaged in {@code paniolo-rules} (FeRD release ZUGFeRD 2.6.0 / Factur-X 1.10.0), or the
    * release configured with {@link Builder#facturXRules(Path)}. Profile XRECHNUNG is always checked
    * against EN 16931 and XRechnung.
    *
@@ -3619,9 +3619,6 @@ public final class Paniolo
    */
   private ValidationResult calculated(byte[] document,
                                       ValidationResult result) {
-    if (!calculationCheck) {
-      return result;
-    }
     byte[] xml = document;
     if (isPdf(document)) {
       try {
@@ -3631,16 +3628,38 @@ public final class Paniolo
         return result;
       }
     }
+    // The notice for prices including VAT runs without the calculation check, but only reads
+    // documents that contain a price element with a tax group.
+    boolean notice = !calculationCheck && mayStatePriceInclVat(xml);
+    if (!calculationCheck && !notice) {
+      return result;
+    }
     var messages = new ArrayList<>(result.messages());
     try {
       // Only the read result is needed; importXml would also keep a copy of the XML.
-      messages.addAll(CalculationCheck.check(invoiceReader(xml).fromBytes(xml,
-                                                                          ReadMode.LENIENT),
-                                             result.messages()));
+      var read = invoiceReader(xml).fromBytes(xml,
+                                              ReadMode.LENIENT);
+      if (calculationCheck) {
+        messages.addAll(CalculationCheck.check(read,
+                                               result.messages()));
+      }
+      messages.addAll(CalculationCheck.priceInclVatNotice(read));
     } catch (IllegalArgumentException | UncheckedIOException e) {
-      messages.add(CalculationCheck.notChecked(e.getMessage()));
+      if (calculationCheck) {
+        messages.add(CalculationCheck.notChecked(e.getMessage()));
+      }
     }
     return result.withMessages(messages);
+  }
+
+  /**
+   * Cheap test before the notice for prices including VAT reads a document: Factur-X 1.10.0 states
+   * them in a tax group of the price or of a price allowance or charge.
+   */
+  private static boolean mayStatePriceInclVat(byte[] xml) {
+    String text = new String(xml,
+                             StandardCharsets.UTF_8);
+    return text.contains("ram:GrandTotalAmount") && (text.contains("<ram:IncludedTradeTax>") || text.contains("<ram:CategoryTradeTax>"));
   }
 
   private ValidationResult measured(PanioloStopWatch watch,
@@ -4321,16 +4340,17 @@ public final class Paniolo
 
     /**
      * Uses an extracted Factur-X / ZUGFeRD release instead of the rules packaged in
-     * {@code paniolo-rules} (ZUGFeRD 2.5.2 / Factur-X 1.09.2).
+     * {@code paniolo-rules} (ZUGFeRD 2.6.0 / Factur-X 1.10.0).
      *
      * <p>Typical use cases: validating against a newer release before Paniolo ships it, or against an
-     * older one during a version change. Download the package from FeRD or FNFE-MPE, extract it, and
-     * pass the directory; see {@link ValidationProfile#facturX(Path, String)} for the expected file
+     * older one, e.g. {@code FacturXRules.zugferd25()} for ZUGFeRD 2.5.2 / Factur-X 1.09.2. For
+     * another release, download the package from FeRD or FNFE-MPE, extract it, and pass the
+     * directory; see {@link ValidationProfile#facturX(Path, String)} for the expected file
      * names.
      *
      * <pre>{@code
      * Paniolo paniolo = Paniolo.builder()
-     *                          .facturXRules(Path.of("/opt/factur-x/1.09.2"))
+     *                          .facturXRules(Path.of("/opt/factur-x/1.10.0"))
      *                          .build();
      * }</pre>
      *

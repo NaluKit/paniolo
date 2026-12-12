@@ -123,7 +123,7 @@ KoSIT bundle of `rules` is loaded on the first validation or by `warmUp()`:
 ```java
 Paniolo paniolo = Paniolo.builder()
                          .rules(Path.of("/opt/kosit/xrechnung-3.0.2"))              // other KoSIT release
-                         .facturXRules(Path.of("/opt/factur-x/1.09.2"))             // other Factur-X release
+                         .facturXRules(FacturXRules.zugferd25())                    // other Factur-X release
                          .orderXRules(Path.of("/opt/order-x/1.0"))                  // other Order-X release
                          .despatchAdviceRules(Path.of("/opt/peppol/despatch-advice.xslt")) // compiled Peppol Schematron
                          .calculationCheck(true)                                    // recalculate amounts
@@ -133,7 +133,7 @@ Paniolo paniolo = Paniolo.builder()
 | Builder method        | Without it                                                                                  |
 |-----------------------|---------------------------------------------------------------------------------------------|
 | `rules`               | The KoSIT release packaged in `paniolo-rules`                                     |
-| `facturXRules`        | The FeRD release packaged in `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2); `FacturXRules.zugferd26()` selects the packaged 1.10.0 |
+| `facturXRules`        | The FeRD release packaged in `paniolo-rules` (ZUGFeRD 2.6.0 / Factur-X 1.10.0); `FacturXRules.zugferd25()` selects the packaged 1.09.2 |
 | `extendedCtcFrRules`  | The French EXTENDED-CTC-FR and BR-FR rules packaged in `paniolo-rules`              |
 | `orderXRules`         | The Order-X 1.0 rules of FNFE-MPE and FeRD packaged in `paniolo-rules`              |
 | `despatchAdviceRules` | `validateDespatchAdvice` checks the UBL schema only, information `PEPPOL-RULES-NOT-CHECKED` |

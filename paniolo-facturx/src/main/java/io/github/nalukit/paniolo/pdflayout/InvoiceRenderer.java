@@ -44,6 +44,7 @@ import io.github.nalukit.paniolo.model.extended.ObjectIdentifier;
 import io.github.nalukit.paniolo.model.extended.OtherTax;
 import io.github.nalukit.paniolo.model.extended.PaymentTerm;
 import io.github.nalukit.paniolo.model.extended.PaymentTermsAdjustment;
+import io.github.nalukit.paniolo.model.extended.PriceType;
 import io.github.nalukit.paniolo.model.extended.ProductCharacteristic;
 import io.github.nalukit.paniolo.model.extended.ProductInstance;
 import io.github.nalukit.paniolo.model.extended.TypedDocumentReference;
@@ -815,6 +816,28 @@ class InvoiceRenderer
                       extended.effectiveNetPriceBaseQuantity() == null ?
                       "" :
                       " / " + t.number(extended.effectiveNetPriceBaseQuantity()) + " " + unit));
+    // Prices including VAT and the old and new price groups (Factur-X 1.10.0 / ZUGFeRD 2.6).
+    parts.add(extended.grossUnitPriceInclVat() == null ?
+              null :
+              t.label("line.grossPriceInclVat",
+                      money(extended.grossUnitPriceInclVat())));
+    parts.add(extended.netUnitPriceInclVat() == null ?
+              null :
+              t.label("line.netPriceInclVat",
+                      money(extended.netUnitPriceInclVat())));
+    for (var variant : extended.priceVariants()) {
+      parts.add(t.label("line." + (variant.type() == PriceType.OLD ?
+                                  "old" :
+                                  "new") + (variant.gross() ?
+                                            "GrossPrice" :
+                                            "NetPrice"),
+                        money(variant.amount()) + (variant.amountInclVat() == null ?
+                                                    "" :
+                                                    " (" + money(variant.amountInclVat()) + ")"),
+                        variant.baseQuantity() == null ?
+                        "" :
+                        " / " + t.number(variant.baseQuantity()) + " " + unit));
+    }
     parts.add(extended.chargeFreeQuantity() == null ?
               null :
               t.label("line.chargeFree",

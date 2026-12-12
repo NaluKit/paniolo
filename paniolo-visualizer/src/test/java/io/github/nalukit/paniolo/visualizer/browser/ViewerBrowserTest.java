@@ -496,6 +496,13 @@ class ViewerBrowserTest {
                                                StandardCharsets.UTF_8).replaceFirst("(</ram:UltimateCustomerOrderReferencedDocument>)(\\s*</ram:SpecifiedLineTradeAgreement>)",
                                                                                     "$1<ram:EffectiveNetProductTradePrice><ram:ChargeAmount>47.25</ram:ChargeAmount>"
                                                                                     + "<ram:BasisQuantity unitCode=\"H87\">10</ram:BasisQuantity></ram:EffectiveNetProductTradePrice>$2");
+      case "price-groups" -> new String(resource("/samples/invoice-extended-display.xml"),
+                                        StandardCharsets.UTF_8).replaceFirst("<ram:GrossPriceProductTradePrice>",
+                                                                             "<ram:GrossPriceProductTradePrice><ram:TypeCode>AAL</ram:TypeCode><ram:ChargeAmount>120.00</ram:ChargeAmount></ram:GrossPriceProductTradePrice>"
+                                                                             + "<ram:GrossPriceProductTradePrice>")
+                                                               .replaceFirst("(</ram:NetPriceProductTradePrice>)",
+                                                                             "$1<ram:NetPriceProductTradePrice><ram:TypeCode>AAK</ram:TypeCode><ram:ChargeAmount>95.00</ram:ChargeAmount>"
+                                                                             + "<ram:IncludedTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:GrandTotalAmount>113.05</ram:GrandTotalAmount></ram:IncludedTradeTax></ram:NetPriceProductTradePrice>");
       case "indicators-numeric" -> display("1");
       case "indicators-zero" -> display("0");
       case "indicators-bad" -> display("TRUE");
@@ -984,6 +991,20 @@ class ViewerBrowserTest {
                "quantity with 24 decimals");
     assertTrue(text.contains("12.345.678.901.234.567.890.123,45"),
                "large integer part");
+    assertNoProblems();
+  }
+
+  @Test
+  void showsTheOldAndNewPriceGroupsAndKeepsTheAppliedPrices() {
+    String shown = shown("price-groups");
+    assertTrue(shown.contains("Alter Bruttopreis") && shown.contains("120,00"),
+               "old gross price");
+    assertTrue(shown.contains("Neuer Nettopreis") && shown.contains("113,05"),
+               "new net price with price including VAT");
+    assertEquals("100.00",
+                 page.evaluate("() => document.getElementById('v').model.lines.find(l => l.priceVariants).netPrice"));
+    assertEquals("110.00",
+                 page.evaluate("() => document.getElementById('v').model.lines.find(l => l.priceVariants).grossPrice"));
     assertNoProblems();
   }
 

@@ -600,7 +600,7 @@ behavior:
 ```java
 Paniolo paniolo = Paniolo.builder()
                          .rules(Path.of("/opt/kosit/xrechnung-3.0.2"))
-                         .facturXRules(Path.of("/opt/factur-x/1.09.2"))
+                         .facturXRules(FacturXRules.zugferd25())
                          .orderXRules(Path.of("/opt/order-x/1.0"))
                          .despatchAdviceRules(Path.of("/opt/peppol/despatch-advice.xslt"))
                          .calculationCheck(true)
@@ -611,7 +611,7 @@ Paniolo paniolo = Paniolo.builder()
 | Builder method                   | Effect                                                                                                   | Without it                                                                          |
 |----------------------------------|----------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | `rules(bundle)`                  | An extracted KoSIT validator configuration instead of the packaged release, e.g. during a version change; the accepted BT-24 identifiers come from its `scenarios.xml` | The packaged release from `paniolo-rules`                                 |
-| `facturXRules(packageDirectory)` | Another Factur-X / ZUGFeRD release, e.g. `FacturXRules.zugferd26()` for Factur-X 1.10.0 or an extracted one | The packaged release from `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2) |
+| `facturXRules(packageDirectory)` | Another Factur-X / ZUGFeRD release, e.g. `FacturXRules.zugferd25()` for Factur-X 1.09.2 or an extracted one | The packaged release from `paniolo-rules` (ZUGFeRD 2.6.0 / Factur-X 1.10.0) |
 | `extendedCtcFrRules(directory)`  | Another release of the French EXTENDED-CTC-FR and BR-FR rules (FNFE-MPE France_RFE)                      | The packaged release from `paniolo-rules` (France_RFE 1.4.0.04)             |
 | `orderXRules(packageDirectory)`  | Another Order-X release in `validateOrder`; the Schematron must be compiled to SVRL                      | The packaged Order-X 1.0 rules from `paniolo-rules`                         |
 | `despatchAdviceRules(xsltFile)`  | `validateDespatchAdvice` also runs the compiled Peppol BIS Despatch Advice Schematron                    | UBL schema only, information `PEPPOL-RULES-NOT-CHECKED`                             |
@@ -945,6 +945,7 @@ result.warnings().forEach(w -> log(w.code(), w.lineId(), w.message()));
 | `READ-OTHER-TAX`      | A tax type the model does not keep, other than VAT and the supported insurance tax `AAM` | The tax is not read and never taken for VAT; the calculated totals lack it, and `NORMALIZED` export is refused (see below) |
 | `READ-TAX-EXEMPTION`  | EXTENDED: a line, allowance, or charge states another VAT exemption reason or code than its VAT breakdown, or a further breakdown repeats category and rate with another reason | The model keeps one breakdown per category and rate (per sub-invoice for French multi-vendor invoices); the text of the first breakdown is kept and the amounts are merged |
 | `READ-GROSS-PRICE`    | UBL: a price discount (BT-147) without gross price (BT-148)                                                                                                                     | The gross price is derived as net price plus discount; the original document keeps its form, a normalized export states the derived gross price                            |
+| `READ-GROSS-PRICE-ADJUSTMENT` | EXTENDED: an allowance or charge on the gross price states an amount below zero | The gross price adjustments of the line are dropped, the gross and net price kept; strict reading rejects the line |
 | `READ-LINE-QUANTITY`  | The stated line net amount has the opposite sign of quantity x net price outside the profiles that allow a negative net price                                                   | The quantity (BT-129) takes the sign of the amount, the price stays; `result.deviations()` lists BT-129 and BT-131                                                         |
 | `READ-TAX-RATE`       | A VAT category without a rate other than zero (Z, E, AE, K, G) states another rate or none, e.g. an exempt VAT breakdown with 19 % and VAT amount zero                         | Rate zero is kept; strict reading rejects the document with the location                                                                                                  |
 | `READ-ALLOWANCE-CHARGE-TOTAL` | A total of allowances (BT-107) or charges (BT-108) that the listed document allowances and charges do not explain, e.g. the total alone of a ZUGFeRD 1.0 BASIC invoice | No allowance or charge is invented (amount, sign and reason would be guesses); the totals of the invoice differ from the document and `result.deviations()` lists BT-107 or BT-108 with the other totals that follow. Given in strict reading as well, which rejects the document by its VAT total |
@@ -1240,9 +1241,15 @@ result.messages(ValidationMessage.Stage.CALCULATION);                 // additio
 |---------------------------------|------------------------------------------------------------------|----------------------------------|
 | `PANIOLO-CALC-LINE-NET-AMOUNT`  | BT-131 = BT-129 x BT-146 / BT-149 + line charges - line allowances | PEPPOL-EN16931-R120 (XRechnung) |
 | `PANIOLO-CALC-NET-PRICE`        | BT-146 = BT-148 - BT-147                                         | PEPPOL-EN16931-R046 (XRechnung) |
+| `PANIOLO-CALC-PRICE-INCL-VAT`   | BT-X-619 = BT-X-621 - BT-X-620 + BT-X-622 (EXTENDED 1.10.0)      | -                               |
 | `PANIOLO-CALC-ALLOWANCE-CHARGE` | allowance or charge = base amount x percentage / 100             | PEPPOL-EN16931-R040 (XRechnung) |
 | `PANIOLO-CALC-TOTAL`            | stated totals BT-106 to BT-115 = calculated totals                | BR-CO-10 to BR-CO-17             |
 | `PANIOLO-CALC-NOT-CHECKED`      | the amounts could not be recalculated (information)             | -                                |
+
+`PANIOLO-PRICE-INCL-VAT-DE` is a notice of its own, reported without the calculation check: an
+EXTENDED invoice of a seller in Germany that states a price including VAT (BT-X-619 to BT-X-622 of
+Factur-X 1.10.0) is valid, but FeRD and the BMF letter do not release these amounts for domestic
+invoices.
 
 The findings are warnings and never change `isValid()`. If an official rule of the same result
 already reports the relationship, the finding is lowered to information and names that rule; a VAT
@@ -1378,7 +1385,7 @@ payment terms, logistics service charges, and advance payments, and the line inf
 [profile EXTENDED](paniolo-facturx/README.md#profile-extended). Further files such as a time sheet
 can be embedded and read with `attachments(pdf)`. ZUGFeRD 1.0 PDFs are migrated with
 `migrateZugferd1(pdf)`. The container follows the Factur-X specification for Germany; the written
-XML is validated against the packaged official Factur-X 1.09.2 rules. See the
+XML is validated against the packaged official Factur-X 1.10.0 rules. See the
 [module README](paniolo-facturx/README.md).
 
 ### Profiles without lines (MINIMUM and BASIC WL)
@@ -1469,8 +1476,9 @@ to migrated ZUGFeRD 1.0 PDFs.
 
 The XML of all five Factur-X profiles is validated against the official schema and Schematron of
 its profile, packaged in [`paniolo-rules`](paniolo-rules/README.md): the FeRD
-release ZUGFeRD 2.5.2 / Factur-X 1.09.2 by default and ZUGFeRD 2.6.0 / Factur-X 1.10.0 on request
-(`FacturXRules.zugferd26()`); FeRD publishes their technical artifacts under the Apache
+release ZUGFeRD 2.6.0 / Factur-X 1.10.0 by default and ZUGFeRD 2.5.2 / Factur-X 1.09.2 on request
+(`FacturXRules.zugferd25()`; the documents of both releases carry the same specification identifier,
+so the release is always chosen explicitly); FeRD publishes their technical artifacts under the Apache
 License 2.0
 ([Terms of use](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)).
 The profile is taken from the XMP metadata or BT-24, also in the ZUGFeRD 2.0 form; profile
