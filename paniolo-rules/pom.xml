@@ -42,19 +42,20 @@
     <!-- Declared as resource directory so IDE builds, which skip Maven plugins, still copy the archive. -->
     <xrechnung.resources>${project.build.directory}/generated-resources/xrechnung</xrechnung.resources>
 
-    <!-- Pinned FeRD release; update all four values together with the archive. -->
-    <facturx.version>1.09.2</facturx.version>
-    <facturx.zugferd>2.5.2</facturx.zugferd>
-    <facturx.release>2026-08-04</facturx.release>
-    <facturx.sha256>9ae5c41bd06f48e5d432e5ab2cf7fd42592f1b065dfef984effaf6141f853843</facturx.sha256>
+    <!-- Pinned FeRD release, the default; update all values together with the archive.
+         ZUGFeRD 2.6.0 / Factur-X 1.10.0, effective 2027-01-02. -->
+    <facturx.version>1.10.0</facturx.version>
+    <facturx.zugferd>2.6.0</facturx.zugferd>
+    <facturx.release>2026-12-08</facturx.release>
+    <facturx.effective>2027-01-02</facturx.effective>
+    <facturx.sha256>c81158811f8acca138e51377e4fb1a9c6d8f3f48b072b32239855e39559d4957</facturx.sha256>
     <facturx.archive>factur-x-${facturx.version}-zugferd-${facturx.zugferd}.zip</facturx.archive>
-    <!-- ZUGFeRD 2.6.0 / Factur-X 1.10.0, effective 2027-01-04: selectable with FacturXRules.zugferd26(), not the default. -->
-    <facturx26.version>1.10.0</facturx26.version>
-    <facturx26.zugferd>2.6.0</facturx26.zugferd>
-    <facturx26.release>2026-12-08</facturx26.release>
-    <facturx26.effective>2027-01-04</facturx26.effective>
-    <facturx26.sha256>c81158811f8acca138e51377e4fb1a9c6d8f3f48b072b32239855e39559d4957</facturx26.sha256>
-    <facturx26.archive>factur-x-${facturx26.version}-zugferd-${facturx26.zugferd}.zip</facturx26.archive>
+    <!-- Previous FeRD release ZUGFeRD 2.5.2 / Factur-X 1.09.2: selectable with FacturXRules.zugferd25(), not the default. -->
+    <facturx25.version>1.09.2</facturx25.version>
+    <facturx25.zugferd>2.5.2</facturx25.zugferd>
+    <facturx25.release>2026-08-04</facturx25.release>
+    <facturx25.sha256>9ae5c41bd06f48e5d432e5ab2cf7fd42592f1b065dfef984effaf6141f853843</facturx25.sha256>
+    <facturx25.archive>factur-x-${facturx25.version}-zugferd-${facturx25.zugferd}.zip</facturx25.archive>
     <!-- ZUGFeRD 1.0 (FeRD, 2014-06-25), no longer published by FeRD; taken from the Mustang project. -->
     <zugferd1.archive>zugferd-1.0-2014-06-25.zip</zugferd1.archive>
     <zugferd1.sha256>92d75b9f82bdb2725fc09e58ff4949d9f513cadfc103ca8ffc7200843b26e141</zugferd1.sha256>

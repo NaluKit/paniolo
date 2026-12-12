@@ -6,8 +6,71 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Added
+
+- **Prices including VAT of Factur-X 1.10.0 (EXTENDED).** `LineExtension.grossUnitPriceInclVat()`
+  (BT-X-621), `netUnitPriceInclVat()` (BT-X-619) and `GrossPriceAdjustment.amountInclVat()` (BT-X-620
+  for an allowance, BT-X-622 for a charge) keep the amounts including VAT of the price groups. The
+  reader fills them, the writer states them with the tax type `VAT`, and the schema of 1.09.2 does not
+  know them, so such a document is invalid under `FacturXRules.zugferd25()`. The existing constructor of
+  `GrossPriceAdjustment` stays. Negative unit prices need no change: they were and are read and written.
+  The calculation check reports a net price including VAT that is not the gross price including VAT
+  minus the allowances plus the charges as `PANIOLO-CALC-PRICE-INCL-VAT`. A document of a seller in
+  Germany (BT-40 `DE`) that states a price including VAT gets the warning `PANIOLO-PRICE-INCL-VAT-DE`,
+  also without the calculation check: FeRD and the BMF letter do not release the prices including VAT
+  for domestic invoices, so the use is at the risk of the seller. The document stays valid. The PDF
+  layout and the viewer show the amounts in the detail text of the line.
+- **Old and new price groups of Factur-X 1.10.0 (EXTENDED).** A line may state up to three gross and
+  three net price groups: the applied price without price type code and an old (`AAL`) and a new
+  (`AAK`) price. The applied prices stay the prices of the line (`InvoiceLine.grossPrice()` and
+  `netUnitPrice()`; the reader no longer takes the first group but the one without type code). The
+  further groups are kept in `LineExtension.priceVariants()` as `PriceVariant` with `PriceType`
+  (`OLD`, `NEW`), amount, base quantity, amount including VAT and, for a gross price, its allowances
+  and charges. Reader and writer state them; the schema of 1.09.2 allows one group only, so such a
+  document is invalid under `FacturXRules.zugferd25()`. The PDF layout and the viewer show them in the detail text of the line, in German, English and French.
+
+### Fixed
+
+- Lenient reading (`ReadMode.LENIENT`, `LENIENT_KEEP_LINES`) of a line whose EXTENDED gross price
+  adjustment states an amount below zero, as the FNFE example `Avoir_FR_type380_EN16931.pdf` does
+  with -0.45: the read failed with "gross price adjustment amount must not be negative". The model
+  keeps these amounts per unit and not negative, and the sign does not say whether an allowance or
+  a charge was meant, so lenient reading now drops the gross price adjustments of the line, keeps
+  the stated gross and net price, and reports it with the new warning
+  `ReadWarning.GROSS_PRICE_ADJUSTMENT` (`READ-GROSS-PRICE-ADJUSTMENT`). Strict reading still rejects
+  the line, and the message names the line and the amount.
+
 ### Changed
 
+- **Factur-X 1.10.0 (ZUGFeRD 2.6) is the default.** `Paniolo.create()`, `FacturXRules.bundle()` and
+  the `paniolo-rules` constants `VERSION`, `ZUGFERD`, `RELEASE` and `SHA256` now name ZUGFeRD 2.6.0 /
+  Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-02; new constant `EFFECTIVE`). The previous
+  release 2.5.2 / 1.09.2 stays packaged and is selected with the new `FacturXRules.zugferd25()`
+  (`Paniolo.builder().facturXRules(FacturXRules.zugferd25())`; constants `VERSION_25`, `ZUGFERD_25`,
+  `RELEASE_25`, `SHA256_25`). `FacturXRules.zugferd26()` and the constants `*_26` stay and equal the
+  default. The release is always chosen explicitly: the documents of both releases state the same
+  specification identifier and XMP version, and 2.6 is backward compatible, so a document does not
+  show which release it follows. The Factur-X XML of the writer is checked against 1.10.0 by default.
+  Rule ids and severities of findings change with the default (for example `BR-AF-*`/`BR-AG-*` to
+  `BR-IG-*`/`BR-IP-*`, findings without id of 1.09.2 get official ids `FX-SCH-R-…` with the severity
+  warning); a policy or severity override written with ids of 1.09.2 has to be reviewed, or the
+  instance built with `FacturXRules.zugferd25()`. See the
+  [validation guide](paniolo/docs/validation.md#factur-x-1100-zugferd-26).
+  Two documents that Paniolo writes or reads are valid only with the rules of 2.5.2: BR-47 and
+  BR-48 of 1.10.0 accept VAT breakdowns only, so a header tax of another type (for example
+  insurance tax AAM, `OtherTax`) is rejected. Check such documents with
+  `FacturXRules.zugferd25()`.
+  The corrected BR-FXEXT-E-01 of 1.10.0 and its siblings reject a VAT breakdown that only an
+  EXTENDED line of subtype INFORMATION or GROUP justifies, which 1.09.2 required. The writer and
+  the calculated totals (`InvoiceTotals.calculate`) follow 1.10.0: such a line gives no VAT
+  breakdown without amount any more. The written document is valid with 1.10.0 and rejected by
+  1.09.2 (BR-FXEXT-E-01).
+  BR-CO-03 of 1.10.0 also tests the whole document instead of each VAT breakdown: a document with
+  `DueDateTypeCode` in one breakdown and `TaxPointDate` in another is rejected, as is the Mustang
+  example `EXTENDED_comprehensive.xml`.
+  The invoice corpus baseline is now that of 1.10.0: 12 documents that 1.09.2 rejected because of
+  Schematron reports without id are valid (the reports are warnings with official ids `FX-SCH-R-…`
+  in 1.10.0), and one is rejected.
 - Documentation: repeat the complete performance study with the official Paniolo 1.6.0 and
   Mustangproject 2.27.0 releases (11 December 2026). Both libraries are measured anew on the
   unchanged inputs: 72 JMH measurement JVMs, 36 load JVMs, both corpus heaps and both large
@@ -49,7 +112,7 @@ rule ID and reads EXTENDED parties without postal address. See the
 ### Changed
 
 - **Factur-X 1.10.0 (ZUGFeRD 2.6) selectable.** `paniolo-rules` packages the official rules of
-  ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04) as a second release:
+  ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-02) as a second release:
   `Paniolo.builder().facturXRules(FacturXRules.zugferd26())`. The default does not change:
   `Paniolo.create()` and `FacturXRules.bundle()` keep using 1.09.2, with their rule ids and severities.
   Several rule ids differ in 1.10.0 (for example `BR-AF-*`/`BR-AG-*` to `BR-IG-*`/`BR-IP-*`,

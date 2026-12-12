@@ -69,7 +69,7 @@ caller must inspect.
 ## What is written
 
 Following the Factur-X / ZUGFeRD 2 specification for Germany (container and XMP as defined since
-Factur-X 1.07 / ZUGFeRD 2.3; the written XML is tested against the packaged official Factur-X 1.09.2 rules):
+Factur-X 1.07 / ZUGFeRD 2.3; the written XML is tested against the packaged official Factur-X 1.10.0 rules):
 
 | Item                        | `BASIC`                                                       | `EN16931`                 | `EXTENDED`                                                        | `XRECHNUNG`                                            |
 |-----------------------------|---------------------------------------------------------------|---------------------------|-------------------------------------------------------------------|--------------------------------------------------------|
@@ -529,8 +529,8 @@ to a profile, also for ZUGFeRD 2.0 and all XRechnung versions.
 
 Every Factur-X profile is checked against the official Factur-X schema and Schematron. They are
 packaged in [`paniolo-rules`](../paniolo-rules/README.md), which `paniolo` brings
-along: the FeRD release ZUGFeRD 2.5.2 / Factur-X 1.09.2 as default and ZUGFeRD 2.6.0 /
-Factur-X 1.10.0 as a selectable release (`FacturXRules.zugferd26()`, see the
+along: the FeRD release ZUGFeRD 2.6.0 / Factur-X 1.10.0 as default and ZUGFeRD 2.5.2 /
+Factur-X 1.09.2 as a selectable release (`FacturXRules.zugferd25()`, see the
 [validation guide](../paniolo/docs/validation.md#factur-x-1100-zugferd-26)). FeRD publishes their
 technical artifacts under the Apache License 2.0
 ([Terms of use](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)).

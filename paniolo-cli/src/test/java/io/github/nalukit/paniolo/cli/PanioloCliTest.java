@@ -809,8 +809,10 @@ class PanioloCliTest {
     assertEquals(PanioloCli.EXIT_INVALID,
                  reported.exitCode(),
                  reported.err());
+    // The rules of Factur-X 1.10.0 flag the finding fatal, those of 1.09.2 give it no flag (error).
     assertTrue(reported.err()
-                       .contains("error "),
+                       .contains("error ") || reported.err()
+                                                      .contains("fatal "),
                reported.err());
   }
 

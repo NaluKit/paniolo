@@ -34,6 +34,8 @@ import io.github.nalukit.paniolo.model.common.value.DateTimeQualifier;
 import io.github.nalukit.paniolo.model.extended.AccountingAccount;
 import io.github.nalukit.paniolo.model.extended.DocumentReference;
 import io.github.nalukit.paniolo.model.extended.ExtendedInformation;
+import io.github.nalukit.paniolo.model.extended.GrossPriceAdjustment;
+import io.github.nalukit.paniolo.model.extended.LineExtension;
 import io.github.nalukit.paniolo.model.extended.OtherTax;
 import io.github.nalukit.paniolo.model.extended.PaymentTermsAdjustment;
 import io.github.nalukit.paniolo.xml.InvoiceXmlWriter;
@@ -739,6 +741,76 @@ public final class CiiInvoiceWriter
   }
 
   /**
+   * Writes the allowances and charges on a gross price in the order stated.
+   */
+  private static void priceAdjustments(XmlBuilder xml,
+                                       List<GrossPriceAdjustment> adjustments) {
+    for (var adjustment : adjustments) {
+      xml.start("ram:AppliedTradeAllowanceCharge")
+         .start("ram:ChargeIndicator")
+         .element("udt:Indicator",
+                  adjustment.charge())
+         .end()
+         .element("ram:ActualAmount",
+                  adjustment.amount())
+         .element("ram:ReasonCode",
+                  adjustment.reasonCode())
+         .element("ram:Reason",
+                  adjustment.reason());
+      // Factur-X 1.10.0 (ZUGFeRD 2.6) and later; the schema of 1.09.2 does not know the element.
+      if (adjustment.amountInclVat() != null) {
+        xml.start("ram:CategoryTradeTax")
+           .element("ram:TypeCode",
+                    "VAT")
+           .element("ram:GrandTotalAmount",
+                    adjustment.amountInclVat())
+           .end();
+      }
+      xml.end();
+    }
+  }
+
+  /**
+   * Writes the old and new price groups of the gross or the net price (price type codes AAL and
+   * AAK); Factur-X 1.10.0 (ZUGFeRD 2.6) and later.
+   */
+  private static void priceVariants(XmlBuilder xml,
+                                    LineExtension extended,
+                                    boolean gross,
+                                    String unit) {
+    for (var variant : extended.priceVariants()) {
+      if (variant.gross() != gross) {
+        continue;
+      }
+      xml.start(gross ?
+                "ram:GrossPriceProductTradePrice" :
+                "ram:NetPriceProductTradePrice")
+         .element("ram:TypeCode",
+                  variant.type()
+                         .code())
+         .element("ram:ChargeAmount",
+                  variant.amount());
+      if (variant.baseQuantity() != null) {
+        xml.element("ram:BasisQuantity",
+                    variant.baseQuantity(),
+                    "unitCode",
+                    unit);
+      }
+      priceAdjustments(xml,
+                       variant.adjustments());
+      if (variant.amountInclVat() != null) {
+        xml.start("ram:IncludedTradeTax")
+           .element("ram:TypeCode",
+                    "VAT")
+           .element("ram:GrandTotalAmount",
+                    variant.amountInclVat())
+           .end();
+      }
+      xml.end();
+    }
+  }
+
+  /**
    * Writes a party of the profile EXTENDED; like the seller, it may carry a tax number (FC).
    */
   private static void extendedParty(XmlBuilder xml,
@@ -1078,20 +1150,8 @@ public final class CiiInvoiceWriter
       if (extended != null && !extended.priceAdjustments()
                                        .isEmpty()) {
         // EXTENDED states the parts of the discount (BT-147); the model ensures that they add up.
-        for (var adjustment : extended.priceAdjustments()) {
-          xml.start("ram:AppliedTradeAllowanceCharge")
-             .start("ram:ChargeIndicator")
-             .element("udt:Indicator",
-                      adjustment.charge())
-             .end()
-             .element("ram:ActualAmount",
-                      adjustment.amount())
-             .element("ram:ReasonCode",
-                      adjustment.reasonCode())
-             .element("ram:Reason",
-                      adjustment.reason())
-             .end();
-        }
+        priceAdjustments(xml,
+                         extended.priceAdjustments());
       } else if (line.priceDiscount() != null) {
         xml.start("ram:AppliedTradeAllowanceCharge")
            .start("ram:ChargeIndicator")
@@ -1102,7 +1162,21 @@ public final class CiiInvoiceWriter
                     line.priceDiscount())
            .end();
       }
+      if (extended != null && extended.grossUnitPriceInclVat() != null) {
+        xml.start("ram:IncludedTradeTax")
+           .element("ram:TypeCode",
+                    "VAT")
+           .element("ram:GrandTotalAmount",
+                    extended.grossUnitPriceInclVat())
+           .end();
+      }
       xml.end();
+    }
+    if (extended != null) {
+      priceVariants(xml,
+                    extended,
+                    true,
+                    unit);
     }
     // An EXTENDED subtotal or information line may have no price.
     if (line.netUnitPrice() != null) {
@@ -1112,8 +1186,22 @@ public final class CiiInvoiceWriter
          .element("ram:BasisQuantity",
                   line.priceBaseQuantity(),
                   "unitCode",
-                  unit)
-         .end();
+                  unit);
+      if (extended != null && extended.netUnitPriceInclVat() != null) {
+        xml.start("ram:IncludedTradeTax")
+           .element("ram:TypeCode",
+                    "VAT")
+           .element("ram:GrandTotalAmount",
+                    extended.netUnitPriceInclVat())
+           .end();
+      }
+      xml.end();
+    }
+    if (extended != null) {
+      priceVariants(xml,
+                    extended,
+                    false,
+                    unit);
     }
     if (extended != null) {
       extendedParty(xml,

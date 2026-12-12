@@ -700,8 +700,19 @@ function ciiLine(l, index) {
     const delivery = one(l, 'SpecifiedLineTradeDelivery|SpecifiedSupplyChainTradeDelivery');
     const settlement = one(l, 'SpecifiedLineTradeSettlement|SpecifiedSupplyChainTradeSettlement');
     const quantity = one(delivery, 'BilledQuantity|AgreedQuantity|RequestedQuantity|DespatchedQuantity');
-    const gross = one(agreement, 'GrossPriceProductTradePrice');
-    const net = one(agreement, 'NetPriceProductTradePrice');
+    // Factur-X 1.10.0 allows an old (AAL) and a new (AAK) group next to the applied price.
+    const appliedPrice = name => all(agreement, name).find(g => !txt(g, 'TypeCode')) || null;
+    const gross = appliedPrice('GrossPriceProductTradePrice');
+    const net = appliedPrice('NetPriceProductTradePrice');
+    const priceVariants = ['Gross', 'Net'].flatMap(kind => all(agreement, kind + 'PriceProductTradePrice')
+        .filter(g => ['AAL', 'AAK'].includes(txt(g, 'TypeCode')))
+        .map(g => clean({
+            kind: kind.toLowerCase(),
+            type: txt(g, 'TypeCode') === 'AAL' ? 'old' : 'new',
+            amount: txt(g, 'ChargeAmount'),
+            baseQuantity: txt(g, 'BasisQuantity'),
+            amountInclVat: txt(g, 'IncludedTradeTax/GrandTotalAmount')
+        })));
     const basis = one(net, 'BasisQuantity') || one(gross, 'BasisQuantity');
     const tax = one(settlement, 'ApplicableTradeTax');
     return clean({
@@ -762,6 +773,9 @@ function ciiLine(l, index) {
         deliveryNote: txt(delivery, 'DeliveryNoteReferencedDocument/IssuerAssignedID'),
         despatchAdvice: txt(delivery, 'DespatchAdviceReferencedDocument/IssuerAssignedID'),
         receivingAdvice: txt(delivery, 'ReceivingAdviceReferencedDocument/IssuerAssignedID'),
+        grossPriceInclVat: txt(gross, 'IncludedTradeTax/GrandTotalAmount'),
+        netPriceInclVat: txt(net, 'IncludedTradeTax/GrandTotalAmount'),
+        priceVariants: priceVariants.length ? priceVariants : undefined,
         effectiveNetPrice: txt(one(agreement, 'EffectiveNetProductTradePrice'), 'ChargeAmount'),
         effectiveNetBaseQuantity: txt(one(agreement, 'EffectiveNetProductTradePrice'), 'BasisQuantity'),
         chargeFreeQuantity: txt(delivery, 'ChargeFreeQuantity'),
@@ -1841,7 +1855,8 @@ const TEXTS = {
         brand: 'Marke',
         manufacturer: 'Hersteller',
         includedProducts: 'Enthält',
-        effectiveNetPrice: 'Effektiver Nettopreis',
+        effectiveNetPrice: 'Effektiver Nettopreis', grossPriceInclVat: 'Bruttopreis inkl. USt', netPriceInclVat: 'Nettopreis inkl. USt',
+        oldGrossPrice: 'Alter Bruttopreis', newGrossPrice: 'Neuer Bruttopreis', oldNetPrice: 'Alter Nettopreis', newNetPrice: 'Neuer Nettopreis',
         chargeFree: 'Kostenlos',
         packages: 'Packstücke',
         itemSeller: 'Verkäufer der Position',
@@ -1963,7 +1978,8 @@ const TEXTS = {
         payer: 'Payer', debitAccountName: 'Debited account holder', debitBic: 'Debited account BIC',
         subtypes: {GROUP: 'Subtotal', INFORMATION: 'For information, not included in the total', DETAIL: 'Detail line'},
         productId: 'Product ID', model: 'Model', brand: 'Brand', manufacturer: 'Manufacturer', includedProducts: 'Includes',
-        effectiveNetPrice: 'Effective net price', chargeFree: 'Free of charge', packages: 'Packages', itemSeller: 'Seller of the line',
+        effectiveNetPrice: 'Effective net price', grossPriceInclVat: 'Gross price incl. VAT', netPriceInclVat: 'Net price incl. VAT',
+        oldGrossPrice: 'Old gross price', newGrossPrice: 'New gross price', oldNetPrice: 'Old net price', newNetPrice: 'New net price', chargeFree: 'Free of charge', packages: 'Packages', itemSeller: 'Seller of the line',
         precedingInvoice: 'Preceding invoice', lineReferences: 'Further references',
         priceAdjustments: 'Price allowances and charges', lineVat: 'Line VAT', lineGross: 'Line total with VAT',
         notes: 'Notes', references: 'References', delivery: 'Delivery', parties: 'Further parties',
@@ -2057,7 +2073,8 @@ const TEXTS = {
         debitBic: 'BIC du compte débité',
         subtypes: {GROUP: 'Sous-total', INFORMATION: 'Pour information, non inclus dans le total', DETAIL: 'Ligne de détail'},
         productId: 'ID produit', model: 'Modèle', brand: 'Marque', manufacturer: 'Fabricant', includedProducts: 'Comprend',
-        effectiveNetPrice: 'Prix net effectif', chargeFree: 'Gratuit', packages: 'Colis', itemSeller: 'Vendeur de la ligne',
+        effectiveNetPrice: 'Prix net effectif', grossPriceInclVat: 'Prix brut TTC', netPriceInclVat: 'Prix net TTC',
+        oldGrossPrice: 'Ancien prix brut', newGrossPrice: 'Nouveau prix brut', oldNetPrice: 'Ancien prix net', newNetPrice: 'Nouveau prix net', chargeFree: 'Gratuit', packages: 'Colis', itemSeller: 'Vendeur de la ligne',
         precedingInvoice: 'Facture précédente', lineReferences: 'Autres références',
         priceAdjustments: 'Remises et majorations sur le prix', lineVat: 'TVA de la ligne', lineGross: 'TTC de la ligne',
         notes: 'Remarques', references: 'Références', delivery: 'Livraison', parties: 'Autres parties',
@@ -3221,6 +3238,11 @@ class Renderer {
             [t.includedProducts, (l.includedProducts || []).map(i => [i.quantity !== undefined ? `${f.number(i.quantity)} ${f.unit(i.unit)}` : '',
                 i.name, i.id].filter(Boolean).join(' ')).join(', ')],
             [t.effectiveNetPrice, l.effectiveNetPrice !== undefined ? this.money(l.effectiveNetPrice) + (l.effectiveNetBaseQuantity ? ` / ${f.number(l.effectiveNetBaseQuantity)} ${f.unit(l.unit)}` : '') : ''],
+            [t.grossPriceInclVat, l.grossPriceInclVat !== undefined ? this.money(l.grossPriceInclVat) : ''],
+            [t.netPriceInclVat, l.netPriceInclVat !== undefined ? this.money(l.netPriceInclVat) : ''],
+            ...(l.priceVariants || []).map(v => [t[v.type + (v.kind === 'gross' ? 'GrossPrice' : 'NetPrice')],
+                this.money(v.amount) + (v.amountInclVat !== undefined ? ` (${this.money(v.amountInclVat)})` : '') +
+                (v.baseQuantity ? ` / ${f.number(v.baseQuantity)} ${f.unit(l.unit)}` : '')]),
             [t.chargeFree, l.chargeFreeQuantity !== undefined ? `${f.number(l.chargeFreeQuantity)} ${f.unit(l.unit)}` : ''],
             [t.packages, l.packageQuantity !== undefined ? [f.number(l.packageQuantity),
                 l.perPackageQuantity !== undefined ? `× ${f.number(l.perPackageQuantity)} ${f.unit(l.unit)}` : ''].filter(Boolean).join(' ') : ''],

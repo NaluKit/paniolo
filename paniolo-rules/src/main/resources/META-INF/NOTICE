@@ -76,7 +76,7 @@ and Schematron) of the Factur-X / ZUGFeRD standard published by FeRD
   File: io/github/nalukit/paniolo/rules/facturx/<archive>.zip
   (exact version and SHA-256 in facturx-rules.properties next to it)
 
-  ZUGFeRD 2.6.0 / Factur-X 1.10.0, release 2026-12-08, effective 2027-01-04
+  ZUGFeRD 2.6.0 / Factur-X 1.10.0, release 2026-12-08, effective 2027-01-02
   https://www.ferd-net.de/publikationen-produkte/publikationen
   File: io/github/nalukit/paniolo/rules/facturx/<zugferd26.archive>.zip
   (exact version and SHA-256 in facturx-rules.properties next to it; selectable, not the default)

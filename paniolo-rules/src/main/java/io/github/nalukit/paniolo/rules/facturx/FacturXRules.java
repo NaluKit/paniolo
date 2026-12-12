@@ -58,11 +58,11 @@ public final class FacturXRules {
   private static final String        MARKER     = ".paniolo-facturx-rules";
   private static final Properties    PROPERTIES = load();
   /**
-   * Factur-X version of the packaged rules, e.g. {@code 1.09.2}.
+   * Factur-X version of the packaged rules, the default, e.g. {@code 1.10.0}.
    */
   public static final String VERSION                = PROPERTIES.getProperty("version");
   /**
-   * ZUGFeRD version of the same release, e.g. {@code 2.5.2}.
+   * ZUGFeRD version of the same release, e.g. {@code 2.6.0}.
    */
   public static final String ZUGFERD                = PROPERTIES.getProperty("zugferd");
   /**
@@ -70,29 +70,50 @@ public final class FacturXRules {
    */
   public static final String RELEASE                = PROPERTIES.getProperty("release");
   /**
+   * Date from which the packaged release applies, {@code 2027-01-02}.
+   */
+  public static final String EFFECTIVE              = PROPERTIES.getProperty("effective");
+  /**
    * SHA-256 of the packaged archive, which holds the files of the FeRD release unmodified.
    */
   public static final String SHA256                 = PROPERTIES.getProperty("sha256");
   /**
-   * Factur-X version of the selectable release, {@code 1.10.0}; see {@link #zugferd26()}.
+   * Factur-X version of the previous release, {@code 1.09.2}; see {@link #zugferd25()}.
    */
-  public static final String VERSION_26             = PROPERTIES.getProperty("zugferd26.version");
+  public static final String VERSION_25             = PROPERTIES.getProperty("zugferd25.version");
   /**
-   * ZUGFeRD version of the selectable release, {@code 2.6.0}.
+   * ZUGFeRD version of the previous release, {@code 2.5.2}.
    */
-  public static final String ZUGFERD_26             = PROPERTIES.getProperty("zugferd26.zugferd");
+  public static final String ZUGFERD_25             = PROPERTIES.getProperty("zugferd25.zugferd");
   /**
-   * Release date of the selectable release.
+   * Release date of the previous release.
    */
-  public static final String RELEASE_26             = PROPERTIES.getProperty("zugferd26.release");
+  public static final String RELEASE_25             = PROPERTIES.getProperty("zugferd25.release");
   /**
-   * Date from which the selectable release applies.
+   * SHA-256 of the archive of the previous release.
    */
-  public static final String EFFECTIVE_26           = PROPERTIES.getProperty("zugferd26.effective");
+  public static final String SHA256_25              = PROPERTIES.getProperty("zugferd25.sha256");
   /**
-   * SHA-256 of the archive of the selectable release.
+   * Same as {@link #VERSION}: since the release that made ZUGFeRD 2.6 the default, kept for
+   * compatibility.
    */
-  public static final String SHA256_26              = PROPERTIES.getProperty("zugferd26.sha256");
+  public static final String VERSION_26             = VERSION;
+  /**
+   * Same as {@link #ZUGFERD}, kept for compatibility.
+   */
+  public static final String ZUGFERD_26             = ZUGFERD;
+  /**
+   * Same as {@link #RELEASE}, kept for compatibility.
+   */
+  public static final String RELEASE_26             = RELEASE;
+  /**
+   * Same as {@link #EFFECTIVE}, kept for compatibility.
+   */
+  public static final String EFFECTIVE_26           = EFFECTIVE;
+  /**
+   * Same as {@link #SHA256}, kept for compatibility.
+   */
+  public static final String SHA256_26              = SHA256;
   /**
    * Version of the packaged French rules of FNFE-MPE, e.g. {@code 1.4.0.04}: the first two digits
    * name the version of XP Z12-012.
@@ -104,7 +125,7 @@ public final class FacturXRules {
   public static final String FRANCE_RELEASE         = PROPERTIES.getProperty("france.release");
   private static Path temporaryBundle;
   private static Path zugferd1Bundle;
-  private static Path zugferd26Bundle;
+  private static Path zugferd25Bundle;
   private static Path franceBundle;
   private static Path orderXBundle;
 
@@ -112,8 +133,10 @@ public final class FacturXRules {
   }
 
   /**
-   * Returns the rules extracted to a private temporary directory, created once per JVM and
-   * deleted on exit.
+   * Returns the rules of ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective
+   * 2027-01-02), the default, extracted to a private temporary directory, created once per JVM and
+   * deleted on exit. The rules of the previous release 2.5.2 / 1.09.2 are {@link #zugferd25()};
+   * several rule ids differ, review a policy or severity override before changing the release.
    *
    * @return the directory with the rules
    * @throws java.io.UncheckedIOException if the rules cannot be extracted
@@ -137,32 +160,45 @@ public final class FacturXRules {
   }
 
   /**
-   * Returns the rules of ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04)
+   * Returns the rules of the previous release ZUGFeRD 2.5.2 / Factur-X 1.09.2 (2026-08-04)
    * extracted to a private temporary directory, created once per JVM and deleted on exit, for
    * {@code Paniolo.builder().facturXRules(Path)} or {@code ValidationProfile.facturX(Path, String)}.
-   * They are not the default: {@link #bundle()} stays the release {@link #VERSION}.
-   * Several rule ids differ from the packaged release; review a policy or severity override before
-   * changing the release.
+   * They are not the default: {@link #bundle()} is the release {@link #VERSION}. Use them to check
+   * documents against the rules of ZUGFeRD 2.5, e.g. archived invoices or those of a receiver that
+   * still checks against the older rules. The documents do not say which release they follow: the
+   * specification identifier is the same.
    *
    * @return the directory with the rules
    * @throws java.io.UncheckedIOException if the rules cannot be extracted
    */
-  public static synchronized Path zugferd26() {
-    if (zugferd26Bundle == null) {
+  public static synchronized Path zugferd25() {
+    if (zugferd25Bundle == null) {
       try {
-        Path directory = Files.createTempDirectory("paniolo-facturx-" + VERSION_26 + "-");
+        Path directory = Files.createTempDirectory("paniolo-facturx-" + VERSION_25 + "-");
         extract(directory,
-                PROPERTIES.getProperty("zugferd26.archive"),
-                SHA256_26);
+                PROPERTIES.getProperty("zugferd25.archive"),
+                SHA256_25);
         Runtime.getRuntime()
                .addShutdownHook(new Thread(() -> deleteQuietly(directory)));
-        zugferd26Bundle = directory;
+        zugferd25Bundle = directory;
       } catch (IOException e) {
-        throw new UncheckedIOException("Cannot extract Factur-X rules " + VERSION_26,
+        throw new UncheckedIOException("Cannot extract Factur-X rules " + VERSION_25,
                                        e);
       }
     }
-    return zugferd26Bundle;
+    return zugferd25Bundle;
+  }
+
+  /**
+   * Returns the rules of ZUGFeRD 2.6.0 / Factur-X 1.10.0. Since the release that made them the
+   * default this is the same directory as {@link #bundle()}; the method stays for code written
+   * when they had to be selected. The rules of the previous release are {@link #zugferd25()}.
+   *
+   * @return the directory with the rules
+   * @throws java.io.UncheckedIOException if the rules cannot be extracted
+   */
+  public static Path zugferd26() {
+    return bundle();
   }
 
   /**

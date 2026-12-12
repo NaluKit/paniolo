@@ -546,17 +546,17 @@ class ExtendedTest {
                                               .get(0)
                                               .extended()
                                               .effectiveNetPriceBaseQuantity()));
-    // Only the rules of Factur-X 1.10.0 know the element; the default, release 1.09.2, does not.
-    var rules110 = Paniolo.builder()
-                          .facturXRules(io.github.nalukit.paniolo.rules.facturx.FacturXRules.zugferd26())
+    // Only the rules of Factur-X 1.10.0, the default, know the element; release 1.09.2 does not.
+    var rules109 = Paniolo.builder()
+                          .facturXRules(io.github.nalukit.paniolo.rules.facturx.FacturXRules.zugferd25())
                           .build();
-    var result = rules110.validate(xml.getBytes(StandardCharsets.UTF_8),
-                                   FacturXProfile.EXTENDED);
+    var result = PANIOLO.validate(xml.getBytes(StandardCharsets.UTF_8),
+                                  FacturXProfile.EXTENDED);
     assertTrue(result.isValid(),
                result.toString());
-    assertTrue(!PANIOLO.validate(xml.getBytes(StandardCharsets.UTF_8),
-                                 FacturXProfile.EXTENDED)
-                       .isValid());
+    assertTrue(!rules109.validate(xml.getBytes(StandardCharsets.UTF_8),
+                                  FacturXProfile.EXTENDED)
+                        .isValid());
     // A base quantity needs the price.
     assertThrows(IllegalArgumentException.class,
                  () -> LineExtension.create()

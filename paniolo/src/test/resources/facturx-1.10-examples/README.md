@@ -19,4 +19,4 @@ Package: `ZUGFeRD_2.6.0_DE.zip`, SHA-256
 project (SHA-256 `784cb0e869e2b52bc6ee739c54f03fa83f91393b65e211714bca1503beda41b1`), unchanged.
 Valid against the schema, it makes five reports of the 1.10.0 rules fire (`FX-SCH-R-001535`,
 `-001540`, `-001581`, `-001569`, `-001568`), each flagged `warning`; `FacturXRuleVersionTest` uses it.
-The rules themselves come from `FacturXRules.zugferd26()`.
+The rules themselves are the default `FacturXRules.bundle()`; `FacturXRules.zugferd25()` gives the previous release for comparison.

@@ -151,7 +151,7 @@ The report is laid out as conformance report. At the top, a verdict in the color
 conform (green), conform with warnings (amber), or not conform with the recommendation to reject
 the document (red), followed by the number of findings per severity. Then the validation time
 (UTC), duration and software, the validated file with size and SHA-256, the rules applied
-(profile) and the rule releases of the instance (e.g. KoSIT XRechnung 3.0.2, Factur-X 1.09.2), the
+(profile) and the rule releases of the instance (e.g. KoSIT XRechnung 3.0.2, Factur-X 1.10.0), the
 validation stages with their findings per severity and result, and the Schematron and PDF/A
 statistics if the validation collected them. Every finding follows as a block with number,
 severity, complete rule identifier, message and location, grouped by stage like
@@ -221,8 +221,9 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   - in the lines: subtotal (GROUP) and information lines, which are marked as not included in the
     total; sub-lines indented below their parent; product ID, model, manufacturer, included
     products, quantities free of charge, delivery terms, item seller, ship-to parties, line
-    references, the stated line VAT and gross amount, and the effective net price (BT-X-623,
-    BT-X-624, Factur-X 1.10.0);
+    references, the stated line VAT and gross amount, the effective net price (BT-X-623,
+    BT-X-624, Factur-X 1.10.0), the prices including VAT (BT-X-619, BT-X-621) and the old and new
+    price groups (AAL, AAK);
   - in the totals: logistics service charges with their VAT rate, financial adjustments, and the
     exchange rate; the debited account holder and BIC of a direct debit in the payment details.
 

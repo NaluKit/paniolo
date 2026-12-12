@@ -87,6 +87,15 @@ import java.util.List;
  *                                        1.10.0 / ZUGFeRD 2.6), or null
  * @param effectiveNetPriceBaseQuantity   quantity the effective net price applies to (BT-X-624), in the
  *                                        line unit, or null; requires the effective net price
+ * @param grossUnitPriceInclVat           gross price of the item including VAT (BT-X-621), per price
+ *                                        base quantity, or null; for information (Factur-X 1.10.0 /
+ *                                        ZUGFeRD 2.6)
+ * @param netUnitPriceInclVat             net price of the item including VAT (BT-X-619), per price
+ *                                        base quantity, or null; for information (Factur-X 1.10.0 /
+ *                                        ZUGFeRD 2.6)
+ * @param priceVariants                   old and new gross and net price groups next to the applied
+ *                                        prices (price type codes AAL and AAK, Factur-X 1.10.0 /
+ *                                        ZUGFeRD 2.6), gross groups first, in document order
  */
 public record LineExtension(String parentLineId, LineSubtype subtype, String statusCode, String productId, String industryItemId, String modelId, String modelName, String brandName, List<String> batchIds, List<ProductCharacteristic> characteristics,
                             List<ProductInstance> instances, Party manufacturer, List<IncludedProduct> includedProducts, String deliveryTermsCode, DocumentReference sellerOrderReference, DocumentReference quotationReference,
@@ -95,7 +104,9 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
                             String noteContentCode, String noteSubjectCode, List<TypedDocumentReference> additionalReferences, String accountingTypeCode, BigDecimal taxTotal, BigDecimal grossTotal,
                             List<GrossPriceAdjustment> priceAdjustments, List<AccountingAccount> additionalAccountingAccounts,
                             List<ObjectIdentifier> furtherObjectIdentifiers, String taxDueDateTypeCode, List<OtherTax> otherTaxes,
-                            BigDecimal effectiveNetUnitPrice, BigDecimal effectiveNetPriceBaseQuantity) {
+                            BigDecimal effectiveNetUnitPrice, BigDecimal effectiveNetPriceBaseQuantity,
+                            BigDecimal grossUnitPriceInclVat, BigDecimal netUnitPriceInclVat,
+                            List<PriceVariant> priceVariants) {
   /**
    * Applies the checks of the model and copies the lists.
    *
@@ -133,12 +144,17 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
         throw new IllegalArgumentException("effectiveNetPriceBaseQuantity must be positive");
       }
     }
+    // Prices including VAT follow the sign rules of the prices without VAT only in part: the
+    // model keeps what the document states and checks the relation in the calculation.
     if (taxTotal != null) {
       taxTotal = ModelChecks.money(taxTotal);
     }
     if (grossTotal != null) {
       grossTotal = ModelChecks.money(grossTotal);
     }
+    priceVariants                   = priceVariants == null ?
+                                      List.of() :
+                                      List.copyOf(priceVariants);
     batchIds                        = List.copyOf(batchIds);
     characteristics                 = List.copyOf(characteristics);
     instances                       = List.copyOf(instances);
@@ -242,7 +258,10 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
                              taxDueDateTypeCode,
                              otherTaxes,
                              effectiveNetUnitPrice,
-                             effectiveNetPriceBaseQuantity);
+                             effectiveNetPriceBaseQuantity,
+                             grossUnitPriceInclVat,
+                             netUnitPriceInclVat,
+                             priceVariants);
   }
 
   /**
@@ -304,6 +323,9 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
     private String                       taxDueDateTypeCode;
     private BigDecimal                   effectiveNetUnitPrice;
     private BigDecimal                   effectiveNetPriceBaseQuantity;
+    private BigDecimal                   grossUnitPriceInclVat;
+    private BigDecimal                   netUnitPriceInclVat;
+    private List<PriceVariant>           priceVariants                   = new ArrayList<>();
 
     /**
      * Creates a builder with the defaults of the model; usually obtained with {@link LineExtension#create()}.
@@ -791,7 +813,10 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
                                taxDueDateTypeCode,
                                otherTaxes,
                                effectiveNetUnitPrice,
-                               effectiveNetPriceBaseQuantity);
+                               effectiveNetPriceBaseQuantity,
+                               grossUnitPriceInclVat,
+                               netUnitPriceInclVat,
+                               priceVariants);
     }
 
     /**
@@ -825,6 +850,39 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
      */
     public Builder effectiveNetPriceBaseQuantity(BigDecimal effectiveNetPriceBaseQuantity) {
       this.effectiveNetPriceBaseQuantity = effectiveNetPriceBaseQuantity;
+      return this;
+    }
+
+    /**
+     * Sets {@link LineExtension#grossUnitPriceInclVat() grossUnitPriceInclVat}.
+     *
+     * @param grossUnitPriceInclVat gross price of the item including VAT (BT-X-621), or null
+     * @return this builder
+     */
+    public Builder grossUnitPriceInclVat(BigDecimal grossUnitPriceInclVat) {
+      this.grossUnitPriceInclVat = grossUnitPriceInclVat;
+      return this;
+    }
+
+    /**
+     * Sets {@link LineExtension#netUnitPriceInclVat() netUnitPriceInclVat}.
+     *
+     * @param netUnitPriceInclVat net price of the item including VAT (BT-X-619), or null
+     * @return this builder
+     */
+    public Builder netUnitPriceInclVat(BigDecimal netUnitPriceInclVat) {
+      this.netUnitPriceInclVat = netUnitPriceInclVat;
+      return this;
+    }
+
+    /**
+     * Adds an old or new price group next to the applied prices.
+     *
+     * @param value the price group to add
+     * @return this builder
+     */
+    public Builder addPriceVariant(PriceVariant value) {
+      this.priceVariants.add(value);
       return this;
     }
   }
