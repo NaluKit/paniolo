@@ -122,7 +122,7 @@ jobs:
         working-directory: source
         env:
           TIMESTAMP: ${{ steps.timestamp.outputs.value }}
-        run: mvn package -ntp -DskipTests -Dgpg.skip -P release -Drevision="$VERSION" -Dproject.build.outputTimestamp="$TIMESTAMP"
+        run: mvn verify -ntp -DskipTests -Dgpg.skip -P release -Drevision="$VERSION" -Dproject.build.outputTimestamp="$TIMESTAMP"
       - name: Collect release files
         working-directory: source
         run: scripts/release/collect-release-files.sh "$VERSION" ../release-files

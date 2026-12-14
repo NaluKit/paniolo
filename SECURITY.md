@@ -74,7 +74,7 @@ Maven version, operating system, and resolved build dependencies when comparing 
    ```bash
    git checkout <version>
    timestamp=$(TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)
-   mvn package -DskipTests -Dgpg.skip -P release -Drevision=<version> \
+   mvn verify -DskipTests -Dgpg.skip -P release -Drevision=<version> \
        -Dproject.build.outputTimestamp="$timestamp"
    scripts/release/collect-release-files.sh <version> rebuilt
    diff rebuilt/SHA256SUMS downloaded-release/SHA256SUMS

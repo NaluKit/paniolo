@@ -18,7 +18,9 @@ reference in `docs/api/<version>.md`.
   of each part of a mixed archive. `paniolo:bundled` marks what was found in the JAR; a library that
   only appears as a Maven dependency is not claimed as bundled. The build fails if a font or archive
   is not in the catalog, a SHA-256 differs, a catalog entry is missing from the JAR or an embedded
-  component is not recorded, so a new or changed resource must be entered in the catalog.
+  component is not recorded, so a new or changed resource must be entered in the catalog. The release asset workflow builds with `mvn verify` (it
+  stopped at `package`, which does not reach the inventory step), and `collect-release-files.sh` refuses
+  the SBOMs of the CLI, the rules and Factur-X without it.
 - **Prices including VAT of Factur-X 1.10.0 (EXTENDED).** `LineExtension.grossUnitPriceInclVat()`
   (BT-X-621), `netUnitPriceInclVat()` (BT-X-619) and `GrossPriceAdjustment.amountInclVat()` (BT-X-620
   for an allowance, BT-X-622 for a charge) keep the amounts including VAT of the price groups. The

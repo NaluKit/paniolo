@@ -25,7 +25,7 @@
 #   RELEASE-NOTES.md                                  the section of the version in CHANGELOG.md
 #
 # Run it after a build with the release profile of the same version:
-#   mvn package -DskipTests -Dgpg.skip -P release -Drevision=<version> \
+#   mvn verify -DskipTests -Dgpg.skip -P release -Drevision=<version> \
 #       -Dproject.build.outputTimestamp=<commit time, UTC>
 #   scripts/release/collect-release-files.sh <version> <directory>
 set -euo pipefail
@@ -65,6 +65,16 @@ for module in $modules; do
     echo "Missing SBOM $target/bom.json" >&2
     exit 1
   fi
+  # the inventory of bundled resources is added in the phase pre-integration-test, so a build that
+  # stopped at package leaves these SBOMs incomplete
+  case $module in
+    paniolo-cli|paniolo-rules|paniolo-facturx)
+      if ! grep -q '"paniolo:inventory"' "$target/bom.json"; then
+        echo "SBOM $target/bom.json lacks the bundled resources; build with mvn verify, not mvn package" >&2
+        exit 1
+      fi
+      ;;
+  esac
   cp "$target/bom.json" "$OUT/$module-$VERSION-cyclonedx.json"
 done
 if [[ -f $ROOT/target/bom.json ]]; then
