@@ -31,6 +31,12 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- The SBOMs (`*-cyclonedx.json`) of the CLI and of the PDF/A module named `BSD-4-Clause` for
+  `net.java.dev.stax-utils:stax-utils:20070216`. The POM of the library only says "BSD", which the SBOM
+  plugin resolved to the wrong identifier. The classes and the shipped text
+  (`META-INF/licenses/stax-utils-BSD-3-Clause.txt`) carry the BSD-3-Clause terms, so the release build
+  now sets `BSD-3-Clause` for this component and fails if the correction does not apply.
+  `LicenseNoticesIT` checks the SBOM when it was built.
 - Lenient reading (`ReadMode.LENIENT`, `LENIENT_KEEP_LINES`) of a line whose EXTENDED gross price
   adjustment states an amount below zero, as the FNFE example `Avoir_FR_type380_EN16931.pdf` does
   with -0.45: the read failed with "gross price adjustment amount must not be negative". The model

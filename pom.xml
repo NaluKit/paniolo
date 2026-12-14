@@ -69,6 +69,7 @@
     <jackson.version>3.3.0</jackson.version>
 
     <plugin.central-publishing.version>0.12.0</plugin.central-publishing.version>
+    <plugin.antrun.version>3.1.0</plugin.antrun.version>
     <plugin.compiler.version>3.16.0</plugin.compiler.version>
     <plugin.cyclonedx.version>2.9.3</plugin.cyclonedx.version>
     <plugin.dependency-check.version>13.0.0</plugin.dependency-check.version>
@@ -317,6 +318,39 @@
                 <goals>
                   <goal>makeBom</goal>
                 </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <!-- The POM of net.java.dev.stax-utils:stax-utils:20070216 only says "BSD", which the SBOM
+               plugin resolves to BSD-4-Clause. The classes and the shipped license text
+               (META-INF/licenses/stax-utils-BSD-3-Clause.txt) carry the BSD-3-Clause terms, so the
+               license of this one component is corrected after the SBOM is written. The build
+               fails if the correction no longer applies, e.g. after a plugin or version change. -->
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-antrun-plugin</artifactId>
+            <version>${plugin.antrun.version}</version>
+            <executions>
+              <execution>
+                <id>sbom-stax-utils-license</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>run</goal>
+                </goals>
+                <configuration>
+                  <target>
+                    <available file="${project.build.directory}/bom.json" property="sbom.present"/>
+                    <fail message="SBOM ${project.build.directory}/bom.json was not written" unless="sbom.present"/>
+                    <replaceregexp file="${project.build.directory}/bom.json" flags="s"
+                                   match="(&quot;name&quot;\s*:\s*&quot;stax-utils&quot;.*?&quot;licenses&quot;\s*:\s*\[\s*\{\s*&quot;license&quot;\s*:\s*\{\s*&quot;id&quot;\s*:\s*&quot;)BSD-4-Clause"
+                                   replace="\1BSD-3-Clause"/>
+                    <fail message="SBOM still classifies stax-utils as BSD-4-Clause">
+                      <condition>
+                        <resourcecontains resource="${project.build.directory}/bom.json" substring="BSD-4-Clause" casesensitive="true"/>
+                      </condition>
+                    </fail>
+                  </target>
+                </configuration>
               </execution>
             </executions>
           </plugin>

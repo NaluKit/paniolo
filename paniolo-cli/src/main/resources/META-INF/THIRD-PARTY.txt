@@ -109,4 +109,6 @@ when changing dependencies. Saxon and veraPDF versions are filled in by
 Maven, including the Saxon source link; the transitive Rhino, StAX-Utils,
 JAXB and Activation versions and the XMP copyright holders must be
 reviewed when upgrading. The
+SBOM license of StAX-Utils is set to BSD-3-Clause in the release profile of the parent POM
+(its POM only says "BSD"); check it when the version changes. The
 LicenseNoticesIT test checks the packaged *-all.jar for these notices.
