@@ -159,7 +159,8 @@ jobs:
       - name: Check the release note links
         run: scripts/release/test-release-notes.sh
 
-  # Regression tests of the CI scripts for the OWASP database: the age check and the image update.
+  # Regression tests of the CI scripts for the OWASP database (the age check and the image update) and
+  # of the SBOM inventory script.
   ci-scripts:
     runs-on: ubuntu-26.04
     timeout-minutes: 8
@@ -174,6 +175,8 @@ jobs:
         run: |
           scripts/ci/test-update-owasp-image.sh
           scripts/ci/test-owasp-db-age.sh
+      - name: Check the SBOM inventory script
+        run: scripts/release/test-sbom-inventory.sh
 
   # Builds sources and JavaDoc with the release profile, without signing or publishing anything,
   # so problems with the release build show up before a merge and not only in the deploy job.
@@ -205,6 +208,16 @@ jobs:
               failed=1
             else
               echo "$bom: $(jq -r '.specVersion' "$bom"), $(jq '.components // [] | length' "$bom") components"
+            fi
+          done
+          # Bundled resources and embedded components (scripts/release/sbom-inventory.py)
+          inventory() { jq "[.. | objects | select(.properties? // [] | any(.name == \"paniolo:inventory\"))] | length" "$1/target/bom.json"; }
+          for expected in paniolo-cli:17 paniolo-rules:11 paniolo-facturx:2; do
+            module=${expected%%:*}
+            count=$(inventory "$module")
+            if [[ $count -ne ${expected##*:} ]]; then
+              echo "::error::$module/target/bom.json lists $count bundled components and resources, expected ${expected##*:}"
+              failed=1
             fi
           done
           exit $failed

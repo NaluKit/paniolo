@@ -111,4 +111,6 @@ JAXB and Activation versions and the XMP copyright holders must be
 reviewed when upgrading. The
 SBOM license of StAX-Utils is set to BSD-3-Clause in the release profile of the parent POM
 (its POM only says "BSD"); check it when the version changes. The
+scripts/release/sbom-inventory.json lists the embedded JAXB components
+and the bundled resources for the SBOM; update it with them. The
 LicenseNoticesIT test checks the packaged *-all.jar for these notices.

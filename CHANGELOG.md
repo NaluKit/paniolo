@@ -8,6 +8,17 @@ reference in `docs/api/<version>.md`.
 
 ### Added
 
+- **Bundled resources and embedded components in the SBOMs.** The SBOMs listed Maven dependencies
+  only. The release build now completes them (`scripts/release/sbom-inventory.py`, catalog
+  `scripts/release/sbom-inventory.json`) with what the JARs bundle besides: the four JAXB components
+  inside `jaxb-core` and `jaxb-impl` of the CLI (`jaxb-runtime`, `jaxb-core`, `txw2`,
+  `istack-commons-runtime`) as components nested in the dependency that contains them, and the
+  IBM Plex Sans fonts and the eleven rule archives as file components of the artifact (`paniolo-facturx`,
+  `paniolo-rules`, `paniolo-cli`) with SHA-256, version, origin, copyright, license file and the license
+  of each part of a mixed archive. `paniolo:bundled` marks what was found in the JAR; a library that
+  only appears as a Maven dependency is not claimed as bundled. The build fails if a font or archive
+  is not in the catalog, a SHA-256 differs, a catalog entry is missing from the JAR or an embedded
+  component is not recorded, so a new or changed resource must be entered in the catalog.
 - **Prices including VAT of Factur-X 1.10.0 (EXTENDED).** `LineExtension.grossUnitPriceInclVat()`
   (BT-X-621), `netUnitPriceInclVat()` (BT-X-619) and `GrossPriceAdjustment.amountInclVat()` (BT-X-620
   for an allowance, BT-X-622 for a charge) keep the amounts including VAT of the price groups. The

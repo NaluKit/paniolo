@@ -352,6 +352,28 @@
                   </target>
                 </configuration>
               </execution>
+              <!-- The SBOM lists Maven dependencies only. This adds the Maven components that sit
+                   inside another dependency (JAXB) and the bundled resources (fonts, rule
+                   archives) of the packaged JAR (the shaded one for the CLI), and fails if the JAR and
+                   scripts/release/sbom-inventory.json differ. It runs after the shaded JAR of the
+                   CLI exists, so the SBOM describes the JAR that is distributed. -->
+              <execution>
+                <id>sbom-inventory</id>
+                <phase>pre-integration-test</phase>
+                <goals>
+                  <goal>run</goal>
+                </goals>
+                <configuration>
+                  <target>
+                    <exec executable="python3" failonerror="true">
+                      <arg value="${maven.multiModuleProjectDirectory}/scripts/release/sbom-inventory.py"/>
+                      <arg value="${project.build.directory}/bom.json"/>
+                      <arg value="${project.build.directory}/${project.build.finalName}"/>
+                      <arg value="${project.artifactId}"/>
+                    </exec>
+                  </target>
+                </configuration>
+              </execution>
             </executions>
           </plugin>
           <plugin>
