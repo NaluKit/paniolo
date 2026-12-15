@@ -85,7 +85,7 @@
     <plugin.license.version>5.1.2</plugin.license.version>
     <plugin.resources.version>3.5.0</plugin.resources.version>
     <plugin.source.version>3.4.0</plugin.source.version>
-    <plugin.surefire.version>3.6.1</plugin.surefire.version>
+    <plugin.surefire.version>3.7.0</plugin.surefire.version>
 
     <maven.compiler.source>21</maven.compiler.source>
     <maven.compiler.target>21</maven.compiler.target>
