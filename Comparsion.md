@@ -82,7 +82,7 @@ from applicability. Supporting ZUGFeRD 2.6 does not establish EN 16931:2026 supp
 | Received documents | STRICT, LENIENT and LENIENT_KEEP_LINES; original XML and stated amounts through `importInvoice`; deviation guard | Invoice import with configurable recalculation behavior | Test supplier documents and retain originals. The historical import comparison is not evidence for the current revision. [P4, M1] |
 | Quotations | PDF, optional lines, conversion to invoice, JSON and CLI; **since 1.0.0**, no quotation XML | Equivalent workflow not established in reviewed sources | A documented Paniolo workflow, not a claim that Mustang cannot represent any quotation data. [P5] |
 | JSON and command line | Optional JSON module, including seller representatives since 1.5.0; CLI for conversion, validation, PDF and visualization | Jackson integration and CLI actions | These capabilities exist in both ecosystems; commands and models differ. [P1, P8, M2, M4] |
-| Migration | Adapter compiled against 2.26.0, also checked with 2.27.0; proprietary accounts mapped, unknown getters/lost values reported | Existing application interfaces and objects remain usable | Migration is incremental but requires profile decisions and acceptance of any reported losses. [P6] |
+| Migration | Adapter compiled against 2.27.0, also usable with 2.26.0; proprietary accounts mapped, unknown getters/lost values reported | Existing application interfaces and objects remain usable | Migration is incremental but requires profile decisions and acceptance of any reported losses. [P6] |
 
 The historical extraction recheck found **all 24 Order-X documents extractable with both
 libraries, with byte-identical XML**. There is no Paniolo extraction disadvantage from those

@@ -148,7 +148,7 @@ Supported:
   created from them; see [Quotations](#quotations).
 - JSON storage of invoices, orders, quotations, and despatch advices with the checks of the model (`paniolo-json`).
 - Migration of Mustang integrations: `paniolo-mustang` maps `org.mustangproject.Invoice` (any
-  `IExportableTransaction`) to the model; built for Mustang 2.26.0, newer Mustang versions are
+  `IExportableTransaction`) to the model; built for Mustang 2.27.0, newer Mustang versions are
   checked at runtime and in a test matrix.
 
 Not included:
@@ -290,7 +290,7 @@ for the class path.
 | [`paniolo-json`](paniolo-json/README.md)                       | Optional JSON storage of invoices, orders, quotations, and despatch advices (Jackson 3) |
 | [`paniolo-visualizer`](paniolo-visualizer/README.md)           | Optional browser visualizer: web component `<paniolo-viewer>` that renders UBL, CII, Factur-X / ZUGFeRD PDFs, ZUGFeRD 1.0, Order-X, despatch advices, and validation reports from bytes; standalone HTML from Java                                          |
 | [`paniolo-cli`](paniolo-cli/README.md)                         | Command line interface for scripts: validation, reading, conversion, inventory, and visualization; executable jar with PDF, JSON, and visualization support (picocli)                                                                                                                                               |
-| [`paniolo-mustang`](paniolo-mustang/README.md)                 | Optional migration adapter: maps a Mustang invoice (`IExportableTransaction`) to the Paniolo model and reports every value it cannot carry over; built for Mustang 2.26.0, newer versions checked at runtime and in a test matrix                          |
+| [`paniolo-mustang`](paniolo-mustang/README.md)                 | Optional migration adapter: maps a Mustang invoice (`IExportableTransaction`) to the Paniolo model and reports every value it cannot carry over; built for Mustang 2.27.0, newer versions checked at runtime and in a test matrix                          |
 
 ## Using Paniolo
 
@@ -472,7 +472,7 @@ payments, attachments, allowances, and EXTENDED fields; its tested sample integr
 To keep the Mustang objects for now, the optional module [`paniolo-mustang`](paniolo-mustang/README.md)
 maps them directly: `MustangInvoiceAdapter.create().map(mustangInvoice)` returns the Paniolo
 invoice and every value it could not carry over; `toInvoice(...)` refuses invoices with such
-values. It is tested against the real classes of Mustang 2.26.0 and Mustang's own export.
+values. It is tested against the real classes of Mustang 2.27.0 and Mustang's own export.
 
 ### Orders (Order-X)
 
@@ -1790,7 +1790,7 @@ test another release, set `PANIOLO_FACTURX_RULES` to the extracted FeRD / FNFE-M
 PANIOLO_FACTURX_RULES=/path/to/factur-x-package mvn verify
 ```
 
-The tests of `paniolo-mustang` run against Mustang 2.26.0, which Maven downloads as `provided`
+The tests of `paniolo-mustang` run against Mustang 2.27.0, which Maven downloads as `provided`
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile

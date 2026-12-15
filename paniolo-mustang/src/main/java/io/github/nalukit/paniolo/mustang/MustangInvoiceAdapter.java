@@ -129,10 +129,10 @@ import java.util.Set;
  * (fax numbers, invoicer and invoicee, line hierarchy, several price allowances, product
  * characteristics, ...) is carried over only if the target profile is EXTENDED.
  *
- * <p>Compiled and tested against Mustang 2.26.0; the application brings its own Mustang library.
- * Getters of newer Mustang versions that the adapter maps (BT-19 {@code getAccountingReference},
- * BT-7 {@code getTaxPointDate}, {@code getIndustryAssignedID}, {@code getProprietaryID} of a
- * credit transfer) are read by reflection; every other
+ * <p>Compiled and tested against Mustang 2.27.0; the application brings its own Mustang library.
+ * Getters that the adapter maps and that Mustang 2.26.0 does not have (BT-19
+ * {@code getAccountingReference}, BT-7 {@code getTaxPointDate}, {@code getIndustryAssignedID},
+ * {@code getProprietaryID} of a credit transfer) are read by reflection, so 2.26.0 still works; every other
  * getter of the export interfaces it does not know is reported as loss if it carries a value.
  * Instances are immutable and thread-safe; the Mustang objects are only read.
  */

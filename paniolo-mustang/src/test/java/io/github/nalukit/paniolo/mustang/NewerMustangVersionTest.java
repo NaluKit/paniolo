@@ -18,9 +18,6 @@
 package io.github.nalukit.paniolo.mustang;
 
 import io.github.nalukit.paniolo.Paniolo;
-import io.github.nalukit.paniolo.config.InvoiceSyntax;
-import io.github.nalukit.paniolo.model.common.ProcessControl;
-import io.github.nalukit.paniolo.validation.Severity;
 import org.junit.jupiter.api.Test;
 import org.mustangproject.BankDetails;
 import org.mustangproject.Contact;
@@ -43,7 +40,6 @@ import org.mustangproject.ZUGFeRD.IZUGFeRDTradeSettlementPayment;
 
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Date;
@@ -53,14 +49,13 @@ import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Mustang versions after 2.26.0, reproduced with sub-interfaces: the getters the adapter knows are
- * mapped (BT-19 {@code getAccountingReference}, BT-7 {@code getTaxPointDate},
- * {@code getIndustryAssignedID}), every other new getter with a value is a {@link MappingLoss}.
+ * Mustang versions after {@link MustangGetters#RELEASE}, reproduced with a sub-interface: a new
+ * getter with a value that the adapter does not know is a {@link MappingLoss}. The newer getters
+ * the adapter maps are checked against the real classes in {@link MustangLatestTest}.
  */
 class NewerMustangVersionTest {
   private static final Paniolo PANIOLO = Paniolo.create();
@@ -68,26 +63,11 @@ class NewerMustangVersionTest {
   private static final String  BT19    = "CURRENT-MUSTANG-BT19-20261030";
 
   /**
-   * The getters a newer Mustang adds to IExportableTransaction, and one the adapter does not know.
+   * A getter a newer Mustang adds to IExportableTransaction, which the adapter does not know.
    */
   interface NewerTransaction
       extends IExportableTransaction {
-    default String getAccountingReference() {
-      return null;
-    }
-
-    default Date getTaxPointDate() {
-      return null;
-    }
-
     default String getFutureField() {
-      return null;
-    }
-  }
-
-  interface NewerProductInterface
-      extends IZUGFeRDExportableProduct {
-    default String getIndustryAssignedID() {
       return null;
     }
   }
@@ -95,43 +75,11 @@ class NewerMustangVersionTest {
   static final class NewerInvoice
       extends Invoice
       implements NewerTransaction {
-    String accountingReference;
-    Date   taxPointDate;
     String futureField;
-
-    @Override
-    public String getAccountingReference() {
-      return accountingReference;
-    }
-
-    @Override
-    public Date getTaxPointDate() {
-      return taxPointDate;
-    }
 
     @Override
     public String getFutureField() {
       return futureField;
-    }
-  }
-
-  static final class NewerProduct
-      extends Product
-      implements NewerProductInterface {
-    String industryId;
-
-    NewerProduct(String name,
-                 String unit,
-                 BigDecimal vat) {
-      super(name,
-            null,
-            unit,
-            vat);
-    }
-
-    @Override
-    public String getIndustryAssignedID() {
-      return industryId;
     }
   }
 
@@ -145,7 +93,7 @@ class NewerMustangVersionTest {
                               .toInstant());
   }
 
-  private static NewerInvoice invoice(NewerProduct product) {
+  private static NewerInvoice invoice(Product product) {
     var invoice = new NewerInvoice();
     invoice.setNumber("R-2026-0816")
            .setIssueDate(date(2026,
@@ -180,45 +128,17 @@ class NewerMustangVersionTest {
     return invoice;
   }
 
-  private static NewerProduct product() {
-    return new NewerProduct("Beratung",
-                            "HUR",
-                            new BigDecimal("19"));
+  private static Product product() {
+    return new Product("Beratung",
+                       null,
+                       "HUR",
+                       new BigDecimal("19"));
   }
 
   private static MustangInvoiceAdapter adapter() {
     return MustangInvoiceAdapter.builder()
                                 .zone(ZONE)
                                 .build();
-  }
-
-  @Test
-  void keepsTheBuyerAccountingReferenceOfNewerMustangVersions() {
-    var invoice = invoice(product());
-    invoice.accountingReference = BT19;
-    var mapping = adapter().map(invoice);
-    assertTrue(mapping.isLossless(),
-               mapping.losses()::toString);
-    assertEquals(BT19,
-                 mapping.invoice()
-                        .references()
-                        .buyerAccountingReference());
-    for (InvoiceSyntax syntax : InvoiceSyntax.values()) {
-      byte[] xml = PANIOLO.toBytes(mapping.invoice(),
-                                   syntax);
-      assertTrue(new String(xml,
-                            StandardCharsets.UTF_8).contains(BT19),
-                 syntax::name);
-      var result = PANIOLO.validate(xml);
-      assertTrue(result.messages()
-                       .stream()
-                       .noneMatch(message -> message.severity() != Severity.INFO),
-                 result::toString);
-      assertEquals(BT19,
-                   PANIOLO.read(xml)
-                          .references()
-                          .buyerAccountingReference());
-    }
   }
 
   @Test
@@ -238,59 +158,13 @@ class NewerMustangVersionTest {
     assertTrue(mapping.losses()
                       .getFirst()
                       .reason()
-                      .contains("built for Mustang 2.26.0"),
+                      .contains("built for Mustang " + MustangGetters.RELEASE),
                mapping.losses()::toString);
     var refused = assertThrows(IllegalArgumentException.class,
                                () -> adapter().toInvoice(invoice));
     assertTrue(refused.getMessage()
                       .contains("getFutureField"),
                refused::getMessage);
-  }
-
-  @Test
-  void mapsTheVatPointDateUnlessItsCodeIsSet() {
-    var invoice = invoice(product());
-    invoice.taxPointDate = date(2026,
-                                10,
-                                29);
-    var mapped = adapter().toInvoice(invoice);
-    assertEquals(LocalDate.of(2026,
-                              10,
-                              29),
-                 mapped.taxPointDate());
-    // BT-7 and BT-8 exclude each other (BR-CO-3): the code is kept, the date reported.
-    invoice.setVATDueDateTypeCode("5");
-    var mapping = adapter().map(invoice);
-    assertNull(mapping.invoice()
-                      .taxPointDate());
-    assertEquals(List.of("IExportableTransaction.getTaxPointDate"),
-                 mapping.losses()
-                        .stream()
-                        .map(MappingLoss::getter)
-                        .toList());
-  }
-
-  @Test
-  void mapsTheIndustryItemIdentifierInExtended() {
-    var product = product();
-    product.industryId = "IND-4711";
-    var invoice = invoice(product);
-    assertEquals(List.of("IZUGFeRDExportableProduct.getIndustryAssignedID"),
-                 adapter().map(invoice)
-                          .losses()
-                          .stream()
-                          .map(MappingLoss::getter)
-                          .toList());
-    var extended = MustangInvoiceAdapter.builder()
-                                        .processControl(ProcessControl.facturXExtended())
-                                        .zone(ZONE)
-                                        .build()
-                                        .toInvoice(invoice);
-    assertEquals("IND-4711",
-                 extended.lines()
-                         .getFirst()
-                         .extended()
-                         .industryItemId());
   }
 
   /**

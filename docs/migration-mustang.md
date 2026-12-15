@@ -11,7 +11,7 @@ The guide is based on a runnable sample integration in the test sources of `pani
 
 ## Adapter `paniolo-mustang`
 
-To keep the Mustang objects for now, use the optional module [`paniolo-mustang`](../paniolo-mustang/README.md). `MustangInvoiceAdapter` maps a real `org.mustangproject.Invoice` (any `IExportableTransaction`, built for Mustang 2.26.0, also checked with 2.27.0) to the Paniolo `Invoice` and reports every value it cannot carry over as `MappingLoss`; `toInvoice` refuses such invoices. Amounts are calculated as in Mustang's export; the test compares line amounts and totals with Mustang's own XRechnung XML. `MustangInvoiceAdapter.FIELDS` contains the mapping of all getters of the current export interfaces. The Paniolo core stays free of Mustang: only the module depends on it, with scope `provided`.
+To keep the Mustang objects for now, use the optional module [`paniolo-mustang`](../paniolo-mustang/README.md). `MustangInvoiceAdapter` maps a real `org.mustangproject.Invoice` (any `IExportableTransaction`, built for Mustang 2.27.0, also usable with 2.26.0) to the Paniolo `Invoice` and reports every value it cannot carry over as `MappingLoss`; `toInvoice` refuses such invoices. Amounts are calculated as in Mustang's export; the test compares line amounts and totals with Mustang's own XRechnung XML. `MustangInvoiceAdapter.FIELDS` contains the mapping of all getters of the current export interfaces. The Paniolo core stays free of Mustang: only the module depends on it, with scope `provided`.
 
 ```java
 Invoice migrated = MustangInvoiceAdapter.builder()

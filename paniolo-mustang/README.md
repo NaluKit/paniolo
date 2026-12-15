@@ -22,7 +22,7 @@ invoice. The Paniolo core does not depend on Mustang; only this module does.
 ```
 
 The Mustang library is a `provided` dependency: the application brings its own
-`org.mustangproject:library`. The adapter is compiled and tested against **Mustang 2.26.0**, the
+`org.mustangproject:library`. The adapter is compiled and tested against **Mustang 2.27.0**, the
 default test baseline. Newer Mustang versions are handled explicitly: see
 [newer Mustang versions](#newer-mustang-versions) and the [test matrix](#test-matrix).
 
@@ -83,21 +83,20 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
 
 ## Newer Mustang versions
 
-Mustang adds getters to its export interfaces from time to time. The adapter is built for 2.26.0
+Mustang adds getters to its export interfaces from time to time. The adapter is built for 2.27.0
 and handles newer versions explicitly:
 
-- Getters of newer versions that it maps are read by reflection: `getAccountingReference` (BT-19
+- Getters that it maps and that Mustang 2.26.0 does not have are read by reflection: `getAccountingReference` (BT-19
   buyer accounting reference), `getTaxPointDate` (BT-7 VAT point date; reported as loss if BT-8 is
   set as well), and `IZUGFeRDExportableProduct.getIndustryAssignedID` (EXTENDED industry item
-  identifier), and `IZUGFeRDTradeSettlementPayment.getProprietaryID` (Mustang 2.27 and later,
-  proprietary account number). With 2.26.0 these getters do not exist and nothing changes.
+  identifier), and `IZUGFeRDTradeSettlementPayment.getProprietaryID` (proprietary account number). With 2.26.0 these getters do not exist and nothing changes.
 - A credit transfer account is either an IBAN or a proprietary account number. A source with only
   a proprietary number becomes `CreditTransfer.proprietary(...)` (CII `ram:ProprietaryID`). If the
   source has both, the IBAN is used and the proprietary number is reported as `MappingLoss` with
   its original value.
 - Every other getter of the export interfaces at runtime that the adapter does not know is checked
   as well: if it carries a value, the mapping reports it as `MappingLoss` ("the adapter, built for
-  Mustang 2.26.0, does not know this getter ...") and `toInvoice` refuses the invoice. A newer
+  Mustang 2.27.0, does not know this getter ...") and `toInvoice` refuses the invoice. A newer
   Mustang version can therefore not lose a value silently.
 
 ## Not mapped
@@ -127,20 +126,20 @@ on the real classes of a newer Mustang version against Mustang's own export (ski
 
 ### Test matrix
 
-The tests run against Mustang 2.26.0 by default. To check another Mustang version, for example
+The tests run against Mustang 2.27.0 by default. To check another Mustang version, for example
 before an application upgrades Mustang, run them against it:
 
 ```sh
 mvn install -DskipTests                                    # the Paniolo modules
-scripts/mustang-matrix.sh 2.27.0                           # 2.26.0 and a version from Maven Central
-scripts/mustang-matrix.sh --mustang-checkout ../mustangproject   # 2.26.0 and a local checkout
-mvn test -pl paniolo-mustang -Dmustang.version=2.27.0      # one version only
+scripts/mustang-matrix.sh 2.28.0                           # 2.27.0 and a version from Maven Central
+scripts/mustang-matrix.sh --mustang-checkout ../mustangproject   # 2.27.0 and a local checkout
+mvn test -pl paniolo-mustang -Dmustang.version=2.26.0      # one version only (2.26.0: the two getter-list tests fail, it lacks four getters)
 ```
 
 `--mustang-checkout` builds the library of the checkout in a temporary copy and installs it into
 the local Maven repository under its version (e.g. `HEAD-SNAPSHOT`); the checkout is not changed.
 With a newer version, `NewerMustangVersionTest.knowsTheGettersOfTheMustangVersionAtRuntime` fails
-if a getter known from 2.26.0 is gone or a new getter is neither mapped
+if a getter known from 2.27.0 is gone or a new getter is neither mapped
 (`MustangGetters.NEWER_GETTERS`) nor reviewed (`REVIEWED_UNMAPPED`). Such a getter would not lose
 data silently, because the adapter reports set values of unknown getters, but it needs a decision.
 

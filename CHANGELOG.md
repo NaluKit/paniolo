@@ -61,6 +61,13 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
+- **`paniolo-mustang` is built and tested against Mustangproject 2.27.0** (before: 2.26.0). The
+  getters that 2.27.0 added and the adapter already mapped by reflection (`getAccountingReference`,
+  `getTaxPointDate`, `getIndustryAssignedID`, `getProprietaryID`) are now part of the known release
+  getters; the mapping itself is unchanged. The tests of these getters run against the real
+  classes of 2.27.0. Mustang 2.26.0 still works (the four getters are read by reflection and are simply absent); with
+  it, only the two getter-list tests of the test matrix fail, because they expect the 2.27.0 getters.
+
 - **Factur-X 1.10.0 (ZUGFeRD 2.6) is the default.** `Paniolo.create()`, `FacturXRules.bundle()` and
   the `paniolo-rules` constants `VERSION`, `ZUGFERD`, `RELEASE` and `SHA256` now name ZUGFeRD 2.6.0 /
   Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-02; new constant `EFFECTIVE`). The previous
