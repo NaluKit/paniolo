@@ -69,7 +69,7 @@
     <jackson.version>3.3.0</jackson.version>
 
     <plugin.central-publishing.version>0.12.0</plugin.central-publishing.version>
-    <plugin.antrun.version>3.1.0</plugin.antrun.version>
+    <plugin.antrun.version>3.2.0</plugin.antrun.version>
     <plugin.compiler.version>3.16.0</plugin.compiler.version>
     <plugin.cyclonedx.version>2.9.3</plugin.cyclonedx.version>
     <plugin.dependency-check.version>13.0.0</plugin.dependency-check.version>
