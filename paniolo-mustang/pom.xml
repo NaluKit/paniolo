@@ -16,7 +16,7 @@
 
   <properties>
     <!-- Compiled and tested against this Mustang release; the application brings its own Mustang. -->
-    <mustang.version>2.26.0</mustang.version>
+    <mustang.version>2.27.0</mustang.version>
   </properties>
 
   <dependencies>
