@@ -929,4 +929,46 @@ class OriginalValuesTest {
             mustang,
             "IZUGFeRDAllowanceCharge.getPercent");
   }
+
+  /**
+   * E14: the base amount of a cash discount survives the XRechnung text, which lacks it.
+   */
+  @Test
+  void keepsTheBaseAmountOfCashDiscounts() {
+    Invoice mustang = mustangInvoice();
+    mustang.addCashDiscount(new org.mustangproject.CashDiscount(new BigDecimal("2"),
+                                                                14).setBasisAmount(new BigDecimal("595.00")));
+    mustang.addCashDiscount(new org.mustangproject.CashDiscount(new BigDecimal("1.5"),
+                                                                21));
+    mustang.addCashDiscount(new org.mustangproject.CashDiscount(new BigDecimal("1"),
+                                                                30).setBasisAmount(new BigDecimal("300.00")));
+    var mapping = plain().map(mustang);
+    assertEquals(List.of(new CashDiscount(14,
+                                          new BigDecimal("2"),
+                                          new BigDecimal("595.00")),
+                         CashDiscount.of(21,
+                                         new BigDecimal("1.5")),
+                         new CashDiscount(30,
+                                          new BigDecimal("1"),
+                                          new BigDecimal("300.00"))),
+                 mapping.invoice()
+                        .cashDiscounts());
+    assertTrue(mapping.isLossless(),
+               () -> String.valueOf(mapping.losses()));
+  }
+
+  /**
+   * E14: a base amount that is not valid in the model is reported, not dropped.
+   */
+  @Test
+  void reportsABaseAmountOfACashDiscountTheModelCannotHold() {
+    Invoice mustang = mustangInvoice();
+    mustang.addCashDiscount(new org.mustangproject.CashDiscount(new BigDecimal("2"),
+                                                                14).setBasisAmount(new BigDecimal("1.234")));
+    var mapping = plain().map(mustang);
+    assertTrue(!mapping.isLossless());
+    refused(plain(),
+            mustang,
+            "getCashDiscounts");
+  }
 }
