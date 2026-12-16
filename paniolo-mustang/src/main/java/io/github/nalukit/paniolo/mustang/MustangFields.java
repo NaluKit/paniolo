@@ -527,7 +527,7 @@ final class MustangFields {
       new FieldMapping("IExportableTransaction.getCashDiscounts",
                        FieldMapping.Status.MAPPED,
                        "Invoice.cashDiscounts",
-                       "CashDiscount.parse(getAsXRechnung())"),
+                       "CashDiscount.parse(getAsXRechnung()); the base amount (getBasisAmount) is read from the object, as the text lacks it in Mustang 2.27; one not assignable is reported as loss"),
       new FieldMapping("IExportableTransaction.getExtendedPaymentTerms",
                        FieldMapping.Status.EXTENDED,
                        "ExtendedInformation.paymentTerms (PaymentTerm)",

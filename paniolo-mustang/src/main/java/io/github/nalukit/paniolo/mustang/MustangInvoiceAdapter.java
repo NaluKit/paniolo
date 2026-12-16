@@ -76,6 +76,7 @@ import org.mustangproject.ZUGFeRD.IZUGFeRDExportableProduct;
 import org.mustangproject.ZUGFeRD.IZUGFeRDExportableTradeParty;
 import org.mustangproject.ZUGFeRD.IZUGFeRDLegalOrganisation;
 import org.mustangproject.ZUGFeRD.IZUGFeRDLogisticsServiceCharge;
+import org.mustangproject.ZUGFeRD.IZUGFeRDCashDiscount;
 import org.mustangproject.ZUGFeRD.IZUGFeRDPaymentDiscountTerms;
 import org.mustangproject.ZUGFeRD.IZUGFeRDPaymentTerms;
 import org.mustangproject.ZUGFeRD.IZUGFeRDTradeSettlementDebit;
@@ -1250,8 +1251,8 @@ public final class MustangInvoiceAdapter {
                      discounts);
       }
       for (var discount : list(t.getCashDiscounts())) {
-        discounts.addAll(CashDiscount.parse(discount.getAsXRechnung())
-                                     .discounts());
+        cashDiscountLine(discount,
+                         discounts);
       }
       // Mustang's extended payment terms start with getPaymentTerms; Mustang writes the further ones
       // as additional payment terms, which only the profile EXTENDED has.
@@ -1302,6 +1303,79 @@ public final class MustangInvoiceAdapter {
       }
       builder.paymentTerms(description)
              .cashDiscounts(discounts);
+    }
+
+    /**
+     * A cash discount of Mustang's list. Its XRechnung text lacks the base amount in some Mustang
+     * versions, so the base amount is read from the object itself; a base amount that cannot be
+     * assigned to exactly one parsed discount is reported as loss, never dropped silently.
+     */
+    private void cashDiscountLine(IZUGFeRDCashDiscount discount,
+                                  List<CashDiscount> discounts) {
+      var        parsed = CashDiscount.parse(discount.getAsXRechnung())
+                                      .discounts();
+      BigDecimal basis  = basisAmount(discount);
+      if (basis == null) {
+        discounts.addAll(parsed);
+        return;
+      }
+      String subject = "the cash discount of the list of cash discounts";
+      if (parsed.size() != 1) {
+        discounts.addAll(parsed);
+        lost("IExportableTransaction.getCashDiscounts",
+             basis,
+             subject,
+             "the base amount cannot be assigned: its cash discount text has " + parsed.size() + " readable cash discounts instead of one");
+        return;
+      }
+      var one = parsed.get(0);
+      if (one.baseAmount() != null) {
+        discounts.add(one);
+        if (one.baseAmount()
+               .compareTo(basis) != 0) {
+          lost("IExportableTransaction.getCashDiscounts",
+               basis,
+               subject,
+               "the base amount differs from " + one.baseAmount() + " of its cash discount text");
+        }
+        return;
+      }
+      try {
+        var withBasis = new CashDiscount(one.days(),
+                                         one.percent(),
+                                         basis);
+        discounts.add(withBasis);
+        if (withBasis.baseAmount()
+                     .compareTo(basis) != 0) {
+          lost("IExportableTransaction.getCashDiscounts",
+               basis,
+               subject,
+               "the base amount has more than two decimals and is rounded to " + withBasis.baseAmount());
+        }
+      } catch (IllegalArgumentException e) {
+        discounts.add(one);
+        lost("IExportableTransaction.getCashDiscounts",
+             basis,
+             subject,
+             "the base amount is not a valid amount of the model: " + e.getMessage());
+      }
+    }
+
+    /**
+     * The base amount of a cash discount object, or null if it has none or its class has no getter
+     * for it (older Mustang versions).
+     */
+    private BigDecimal basisAmount(IZUGFeRDCashDiscount discount) {
+      try {
+        Object value = discount.getClass()
+                               .getMethod("getBasisAmount")
+                               .invoke(discount);
+        return value instanceof BigDecimal amount ?
+               amount :
+               null;
+      } catch (ReflectiveOperationException | RuntimeException e) {
+        return null;
+      }
     }
 
     /**
