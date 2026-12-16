@@ -971,4 +971,34 @@ class OriginalValuesTest {
             mustang,
             "getCashDiscounts");
   }
+
+  /**
+   * E14 / T170-E14-7: a non-public subclass that overrides the public getter does not hide the base.
+   */
+  @Test
+  void keepsTheBaseAmountOfANonPublicCashDiscountSubclass() {
+    Invoice mustang = mustangInvoice();
+    mustang.addCashDiscount(new HiddenDiscount());
+    var mapping = plain().map(mustang);
+    assertEquals(List.of(new CashDiscount(14,
+                                          new BigDecimal("2"),
+                                          new BigDecimal("595.00"))),
+                 mapping.invoice()
+                        .cashDiscounts());
+    assertTrue(mapping.isLossless(),
+               () -> String.valueOf(mapping.losses()));
+  }
+
+  private static class HiddenDiscount extends org.mustangproject.CashDiscount {
+    HiddenDiscount() {
+      super(new BigDecimal("2"),
+            14);
+      setBasisAmount(new BigDecimal("595.00"));
+    }
+
+    @Override
+    public BigDecimal getBasisAmount() {
+      return super.getBasisAmount();
+    }
+  }
 }

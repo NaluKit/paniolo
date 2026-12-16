@@ -58,6 +58,12 @@ reference in `docs/api/<version>.md`.
   the stated gross and net price, and reports it with the new warning
   `ReadWarning.GROSS_PRICE_ADJUSTMENT` (`READ-GROSS-PRICE-ADJUSTMENT`). Strict reading still rejects
   the line, and the message names the line and the amount.
+- **`paniolo-mustang` keeps the base amount of cash discounts.** Mustangproject 2.27.0 does not write
+  the base amount (`BASISBETRAG`) into the XRechnung text of a cash discount, so the adapter dropped a
+  partial base without a `MappingLoss` and a strict mapping accepted it as lossless. The base amount
+  is now read from the cash discount object itself, also from a non-public subclass. A base amount
+  that cannot be assigned to exactly one discount, contradicts the text, has more than two decimals
+  or cannot be read is reported as `MappingLoss`.
 
 ### Changed
 

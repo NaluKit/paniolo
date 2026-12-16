@@ -86,6 +86,7 @@ import org.mustangproject.ZUGFeRD.TransactionCalculator;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -1363,17 +1364,34 @@ public final class MustangInvoiceAdapter {
 
     /**
      * The base amount of a cash discount object, or null if it has none or its class has no getter
-     * for it (older Mustang versions).
+     * for it (older Mustang versions). The getter is called through the nearest public class that
+     * declares it, so a non-public subclass does not hide it; a getter that cannot be called is
+     * reported as loss, never treated as a missing base amount.
      */
     private BigDecimal basisAmount(IZUGFeRDCashDiscount discount) {
+      Method getter = null;
+      for (Class<?> type = discount.getClass(); type != null && getter == null; type = type.getSuperclass()) {
+        if (Modifier.isPublic(type.getModifiers())) {
+          try {
+            getter = type.getMethod("getBasisAmount");
+          } catch (NoSuchMethodException e) {
+            // Not declared by this class: try its superclass.
+          }
+        }
+      }
+      if (getter == null) {
+        return null;
+      }
       try {
-        Object value = discount.getClass()
-                               .getMethod("getBasisAmount")
-                               .invoke(discount);
-        return value instanceof BigDecimal amount ?
+        return getter.invoke(discount) instanceof BigDecimal amount ?
                amount :
                null;
       } catch (ReflectiveOperationException | RuntimeException e) {
+        lost("IExportableTransaction.getCashDiscounts",
+             discount.getClass()
+                     .getName(),
+             "the cash discount of the list of cash discounts",
+             "the base amount (getBasisAmount) cannot be read: " + e);
         return null;
       }
     }
