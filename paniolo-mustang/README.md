@@ -76,7 +76,10 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   as base amount, percentage); outside EXTENDED each further entry is reported as loss. The cash
   discount of the first entry counts from the issue date: a period from another base date is
   recounted to the same end and its base date reported; a period in another unit than days is
-  reported and not converted.
+  reported and not converted. The `#SKONTO#` lines of the description become cash discounts and
+  are paired one to one with the equal entries of `getCashDiscounts`, which Mustang's import fills
+  from the same lines, so each cash discount is written once; a line that names a cash discount but
+  is not readable as one stays in the text and is reported.
 - **Field reference.** `MustangInvoiceAdapter.FIELDS` lists every getter of Mustang's export
   interfaces with its EN 16931 business term, Paniolo field, and status: `MAPPED`, `EXTENDED`
   (EXTENDED only), `DECISION` (changed representation), or `LOST`.

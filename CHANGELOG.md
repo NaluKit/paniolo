@@ -64,6 +64,18 @@ reference in `docs/api/<version>.md`.
   is now read from the cash discount object itself, also from a non-public subclass. A base amount
   that cannot be assigned to exactly one discount, contradicts the text, has more than two decimals
   or cannot be read is reported as `MappingLoss`.
+- **`paniolo-mustang` writes a cash discount of the payment terms text and the list once.** Mustang's
+  import of an XRechnung keeps the `#SKONTO#` lines in the payment terms description and adds them
+  to `getCashDiscounts()` as well. The adapter took over both, so the written invoice stated each cash
+  discount twice, `map()` reported no loss and a strict mapping accepted it; every further migration
+  round doubled the cash discounts (1, 2, 4). The `#SKONTO#` lines of the description now become
+  `Invoice.cashDiscounts` and are paired one to one with the equal entries of the list (same days,
+  percentage and base amount, or no base amount where the line has one, as Mustang's import does not
+  read it). Equal entries stated more often in the list or in the text stay as often as stated, other
+  days, percentages or base amounts stay separate. A line that names a cash discount but is not
+  readable as one (not on its own line, not of the BR-DE-18 form) stays in the text and is reported
+  as `MappingLoss` with the line, as is a list entry whose text (`getAsXRechnung`) states no cash
+  discount.
 
 ### Changed
 

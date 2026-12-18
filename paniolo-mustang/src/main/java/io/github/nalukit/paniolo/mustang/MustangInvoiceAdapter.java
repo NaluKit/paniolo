@@ -100,9 +100,11 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Maps a Mustang invoice ({@code org.mustangproject.Invoice}, or any other
@@ -1242,6 +1244,10 @@ public final class MustangInvoiceAdapter {
              "the payment terms object (getPaymentTerms) has another due date, which Mustang writes instead");
       }
       builder.dueDate(date(due));
+      var stated    = statedCashDiscounts(description,
+                                          terms == null ?
+                                          "IExportableTransaction.getPaymentTermDescription" :
+                                          "IExportableTransaction.getPaymentTerms");
       var discounts = new ArrayList<CashDiscount>();
       if (terms != null && terms.getDiscountTerms() != null) {
         var discount = terms.getDiscountTerms();
@@ -1302,25 +1308,147 @@ public final class MustangInvoiceAdapter {
                                             null,
                                             adjustment));
       }
-      builder.paymentTerms(description)
-             .cashDiscounts(discounts);
+      // A description without cash discount lines stays as it is; otherwise its lines become
+      // structured cash discounts, as a reader of the written invoice gets them.
+      builder.paymentTerms(stated.discounts()
+                                 .isEmpty() ?
+                           description :
+                           stated.text())
+             .cashDiscounts(mergedCashDiscounts(stated.discounts(),
+                                                discounts));
+    }
+
+    /**
+     * Splits the description of the payment terms into free text and the cash discount lines it
+     * states. Mustang's import keeps the cash discount lines of BT-20 in the description and adds
+     * them to the list of cash discounts as well. A line that names a cash discount but cannot be
+     * read as one, e.g. one that does not start its own line or lacks the two decimals of the
+     * percentage, stays in the text and is reported: Mustang may read it as a cash discount, a
+     * reader of the written invoice does not.
+     */
+    private CashDiscount.Terms statedCashDiscounts(String description,
+                                                   String getter) {
+      var    stated  = CashDiscount.parse(description);
+      String subject = "the description of the payment terms (BT-20)";
+      for (var line : stated.unreadable()) {
+        lost(getter,
+             line.line(),
+             subject,
+             "the line is no cash discount, " + line.reason() + "; it stays in the text");
+      }
+      if (stated.text() != null) {
+        for (String line : stated.text()
+                                 .split("\n")) {
+          String stripped = line.strip();
+          String upper    = stripped.toUpperCase(Locale.ROOT);
+          // Lines that start with #SKONTO# are the unreadable ones above.
+          if (!stripped.startsWith("#SKONTO#") && upper.contains("#SKONTO#")) {
+            lost(getter,
+                 stripped,
+                 subject,
+                 upper.startsWith("#SKONTO#") ?
+                 "the line is no cash discount, not of the form #SKONTO#TAGE=n#PROZENT=n.nn# (BR-DE-18); it stays in the text" :
+                 "the cash discount does not start its own line, as BR-DE-18 requires, and is no cash discount; it stays in the text");
+          }
+        }
+      }
+      return stated;
+    }
+
+    /**
+     * The cash discounts of the invoice from the lines of the payment terms description and the
+     * structured cash discounts (list and payment terms object), each stated discount once. A
+     * structured discount that repeats a line of the description is the same discount: Mustang's
+     * import adds every line of the description to the list, Mustang's export writes the list
+     * after the description. A structured discount without base amount also repeats a line with
+     * the same days and percentage and a base amount, as Mustang's import does not read the base
+     * amount of a line. The pairing is one to one: equal discounts stated more often in the list
+     * than in the description stay as often as the list states them. The order is the description
+     * first, then the further structured discounts, as Mustang writes them.
+     */
+    private static List<CashDiscount> mergedCashDiscounts(List<CashDiscount> stated,
+                                                          List<CashDiscount> structured) {
+      var result  = new ArrayList<>(stated);
+      var paired  = new boolean[stated.size()];
+      var further = new ArrayList<CashDiscount>();
+      for (var discount : structured) {
+        int index = unpaired(stated,
+                             paired,
+                             line -> sameCashDiscount(line,
+                                                      discount));
+        if (index < 0) {
+          further.add(discount);
+        } else {
+          paired[index] = true;
+        }
+      }
+      for (var discount : further) {
+        int index = discount.baseAmount() != null ?
+                    -1 :
+                    unpaired(stated,
+                             paired,
+                             line -> line.baseAmount() != null && line.days() == discount.days() && line.percent()
+                                                                                                         .compareTo(discount.percent()) == 0);
+        if (index < 0) {
+          result.add(discount);
+        } else {
+          paired[index] = true;
+        }
+      }
+      return result;
+    }
+
+    private static int unpaired(List<CashDiscount> stated,
+                                boolean[] paired,
+                                Predicate<CashDiscount> matches) {
+      for (int index = 0; index < stated.size(); index++) {
+        if (!paired[index] && matches.test(stated.get(index))) {
+          return index;
+        }
+      }
+      return -1;
+    }
+
+    private static boolean sameCashDiscount(CashDiscount one,
+                                            CashDiscount other) {
+      return one.days() == other.days() && one.percent()
+                                              .compareTo(other.percent()) == 0 && (one.baseAmount() == null ?
+                                                                                   other.baseAmount() == null :
+                                                                                   other.baseAmount() != null && one.baseAmount()
+                                                                                                                    .compareTo(other.baseAmount()) == 0);
     }
 
     /**
      * A cash discount of Mustang's list. Its XRechnung text lacks the base amount in some Mustang
      * versions, so the base amount is read from the object itself; a base amount that cannot be
-     * assigned to exactly one parsed discount is reported as loss, never dropped silently.
+     * assigned to exactly one parsed discount is reported as loss, never dropped silently. A text
+     * without readable cash discount is reported as well.
      */
     private void cashDiscountLine(IZUGFeRDCashDiscount discount,
                                   List<CashDiscount> discounts) {
-      var        parsed = CashDiscount.parse(discount.getAsXRechnung())
-                                      .discounts();
-      BigDecimal basis  = basisAmount(discount);
+      String     text    = discount.getAsXRechnung();
+      var        terms   = CashDiscount.parse(text);
+      var        parsed  = terms.discounts();
+      String     subject = "the cash discount of the list of cash discounts";
+      if (parsed.isEmpty()) {
+        lost("IExportableTransaction.getCashDiscounts",
+             text == null ?
+             discount.getClass()
+                     .getName() :
+             text.strip(),
+             subject,
+             terms.unreadable()
+                  .isEmpty() ?
+             "its cash discount text (getAsXRechnung) states no cash discount" :
+             "its cash discount text (getAsXRechnung) is no cash discount, " + terms.unreadable()
+                                                                                    .get(0)
+                                                                                    .reason());
+      }
+      BigDecimal basis   = basisAmount(discount);
       if (basis == null) {
         discounts.addAll(parsed);
         return;
       }
-      String subject = "the cash discount of the list of cash discounts";
       if (parsed.size() != 1) {
         discounts.addAll(parsed);
         lost("IExportableTransaction.getCashDiscounts",

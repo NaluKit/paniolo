@@ -131,6 +131,11 @@ PaymentInstruction.create()
 invoice.cashDiscounts(CashDiscount.parse(cashDiscount.getAsXRechnung()).discounts());
 ```
 
+An invoice that Mustang imported from an XRechnung keeps the `#SKONTO#` lines in
+`getPaymentTermDescription()` and has them in `getCashDiscounts()` as well. Split the description
+with `CashDiscount.parse` and take each cash discount once; passing the description unchanged as
+`paymentTerms` together with the list writes every cash discount twice. The adapter does this.
+
 The example maps Mustang's `getOwnIBAN()` as an IBAN. When the application supplies a separate
 non-IBAN account number, construct `CreditTransfer.proprietary(id, name, bic)` instead: CII
 writes `ProprietaryID`, while UBL carries only the account number and Paniolo reads its kind as
@@ -304,9 +309,9 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `ExportableTransaction.getTradeSettlement` | decision | BG-19 DirectDebit | used if there is no credit transfer; EN 16931 has one payment means code per invoice |
 | `ExportableTransaction.getCreditorReferenceID` | mapped | BT-90 DirectDebit.creditorId | only together with a direct debit |
 | `ExportableTransaction.getPaymentReference` | mapped | BT-83 PaymentInstruction.remittanceInformation |  |
-| `ExportableTransaction.getPaymentTermDescription` | mapped | BT-20 Invoice.paymentTerms |  |
+| `ExportableTransaction.getPaymentTermDescription` | mapped | BT-20 Invoice.paymentTerms | #SKONTO# lines become Invoice.cashDiscounts, paired one to one with equal entries of getCashDiscounts; unreadable ones stay in the text and are reported |
 | `ExportableTransaction.getPaymentTerms` | mapped | BT-20, BT-9, Invoice.cashDiscounts | see PaymentTerms |
-| `ExportableTransaction.getCashDiscounts` | mapped | Invoice.cashDiscounts | parsed from the XRechnung text with CashDiscount.parse |
+| `ExportableTransaction.getCashDiscounts` | mapped | Invoice.cashDiscounts | parsed from the XRechnung text with CashDiscount.parse; an entry repeating a #SKONTO# line of the description is that line |
 | `ExportableTransaction.getTotalPrepaidAmount` | mapped | BT-113 Invoice.paidAmount |  |
 | `ExportableTransaction.getRoundingAmount` | mapped | BT-114 Invoice.roundingAmount |  |
 | `TradeSettlementPayment.getPaymentMeansCode` | mapped | BT-81 PaymentInstruction.meansCode | PaymentMeansCode.of(code) |
