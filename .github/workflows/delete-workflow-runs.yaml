@@ -1,5 +1,10 @@
 name: Delete workflow runs
+
+# Runs monthly and can be started by hand. A scheduled run has no inputs and uses the defaults: of
+# every workflow, the completed runs older than 30 days are deleted, except for the 6 newest of them.
 on:
+  schedule:
+    - cron: '43 3 1 * *'
   workflow_dispatch:
     inputs:
       days:

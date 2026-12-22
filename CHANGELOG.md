@@ -120,6 +120,9 @@ reference in `docs/api/<version>.md`.
   unchanged inputs: 72 JMH measurement JVMs, 36 load JVMs, both corpus heaps and both large
   invoices. Dated CSVs, release/SNAPSHOT history and the native API correctness controls accompany
   the results. The 58.29 MiB invoice is valid in 20.324 s with Paniolo.
+- The workflow that deletes old workflow runs now also runs once a month (on the 1st) instead of only when
+  started by hand. It deletes the completed runs older than 30 days and keeps the 6 newest of them for
+  each workflow. Release assets are not affected.
 
 ## [1.6.0] - 2026-12-11
 
