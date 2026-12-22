@@ -72,7 +72,7 @@
     <plugin.antrun.version>3.2.0</plugin.antrun.version>
     <plugin.compiler.version>3.16.0</plugin.compiler.version>
     <plugin.cyclonedx.version>2.9.3</plugin.cyclonedx.version>
-    <plugin.dependency-check.version>13.0.0</plugin.dependency-check.version>
+    <plugin.dependency-check.version>13.1.0</plugin.dependency-check.version>
     <!-- H2 driver of dependency-check-maven (driver.h2database.version of its parent POM); the
          plugin uses it and scripts/ci/check-owasp-db-age.sh reads the database with it -->
     <plugin.dependency-check.h2.version>2.5.252</plugin.dependency-check.h2.version>
