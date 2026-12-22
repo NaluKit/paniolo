@@ -70,7 +70,7 @@ public final class FacturXRules {
    */
   public static final String RELEASE                = PROPERTIES.getProperty("release");
   /**
-   * Date from which the packaged release applies, {@code 2027-01-02}.
+   * Date from which the packaged release applies, {@code 2027-01-04}.
    */
   public static final String EFFECTIVE              = PROPERTIES.getProperty("effective");
   /**
@@ -134,7 +134,7 @@ public final class FacturXRules {
 
   /**
    * Returns the rules of ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective
-   * 2027-01-02), the default, extracted to a private temporary directory, created once per JVM and
+   * 2027-01-04), the default, extracted to a private temporary directory, created once per JVM and
    * deleted on exit. The rules of the previous release 2.5.2 / 1.09.2 are {@link #zugferd25()};
    * several rule ids differ, review a policy or severity override before changing the release.
    *

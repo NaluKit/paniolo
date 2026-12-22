@@ -109,7 +109,7 @@ var overridden = new ValidationProfile(profile.name(), profile.resourceRoot(), p
 
 ### Factur-X 1.10.0 (ZUGFeRD 2.6)
 
-FeRD released ZUGFeRD 2.6.0 / Factur-X 1.10.0 on 8 December 2026; it takes effect on 2 January 2027.
+FeRD released ZUGFeRD 2.6.0 / Factur-X 1.10.0 on 8 December 2026; it takes effect on 4 January 2027.
 `paniolo-rules` packages it as the default; the previous release 1.09.2 stays packaged next to it.
 `Paniolo.create()` uses 1.10.0. To check a document against the rules of the previous release,
 select them explicitly:

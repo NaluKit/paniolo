@@ -120,13 +120,13 @@ only then.
 
 | Packaged release                             | Content                                                                                            |
 |----------------------------------------------|----------------------------------------------------------------------------------------------------|
-| ZUGFeRD 2.6.0 / Factur-X 1.10.0 (2026-12-08) | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED: XSD, Schematron, compiled XSLT, code lists (effective 2027-01-02; default) |
+| ZUGFeRD 2.6.0 / Factur-X 1.10.0 (2026-12-08) | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED: XSD, Schematron, compiled XSLT, code lists (effective 2027-01-04; default) |
 | ZUGFeRD 2.5.2 / Factur-X 1.09.2 (2026-08-04) | the same files for the same five profiles (selectable with `FacturXRules.zugferd25()`, not the default)  |
 | ZUGFeRD 1.0 (2014-06-25)                     | XSD, Schematron, and the Schematron compiled to XSLT by the Mustang project                        |
 | Order-X 1.0 (2021-04-13)                     | BASIC, COMFORT, EXTENDED: XSD and Schematron, and the Schematron compiled to SVRL by Paniolo       |
 | FNFE-MPE France_RFE 1.4.0.04 (2026-09-04)    | CII EXTENDED-CTC-FR and BR-FR (flux 2): Schematron and compiled XSLT, also the `_WARNING` variants |
 
-ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-02) is the **default**:
+ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04) is the **default**:
 `FacturXRules.bundle()` and `Paniolo.create()` use it. The previous release 2.5.2 / 1.09.2 stays
 packaged for documents that have to be checked against it, such as archived invoices or those of a
 receiver that still uses the older rules. Select it with

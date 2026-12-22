@@ -43,11 +43,11 @@
     <xrechnung.resources>${project.build.directory}/generated-resources/xrechnung</xrechnung.resources>
 
     <!-- Pinned FeRD release, the default; update all values together with the archive.
-         ZUGFeRD 2.6.0 / Factur-X 1.10.0, effective 2027-01-02. -->
+         ZUGFeRD 2.6.0 / Factur-X 1.10.0, effective 2027-01-04. -->
     <facturx.version>1.10.0</facturx.version>
     <facturx.zugferd>2.6.0</facturx.zugferd>
     <facturx.release>2026-12-08</facturx.release>
-    <facturx.effective>2027-01-02</facturx.effective>
+    <facturx.effective>2027-01-04</facturx.effective>
     <facturx.sha256>c81158811f8acca138e51377e4fb1a9c6d8f3f48b072b32239855e39559d4957</facturx.sha256>
     <facturx.archive>factur-x-${facturx.version}-zugferd-${facturx.zugferd}.zip</facturx.archive>
     <!-- Previous FeRD release ZUGFeRD 2.5.2 / Factur-X 1.09.2: selectable with FacturXRules.zugferd25(), not the default. -->

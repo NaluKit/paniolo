@@ -41,7 +41,7 @@ class FacturXRulesTest {
                  FacturXRules.ZUGFERD);
     assertEquals("2026-12-08",
                  FacturXRules.RELEASE);
-    assertEquals("2027-01-02",
+    assertEquals("2027-01-04",
                  FacturXRules.EFFECTIVE);
     assertEquals(64,
                  FacturXRules.SHA256.length());

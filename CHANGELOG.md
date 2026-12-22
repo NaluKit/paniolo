@@ -88,7 +88,7 @@ reference in `docs/api/<version>.md`.
 
 - **Factur-X 1.10.0 (ZUGFeRD 2.6) is the default.** `Paniolo.create()`, `FacturXRules.bundle()` and
   the `paniolo-rules` constants `VERSION`, `ZUGFERD`, `RELEASE` and `SHA256` now name ZUGFeRD 2.6.0 /
-  Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-02; new constant `EFFECTIVE`). The previous
+  Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04; new constant `EFFECTIVE`). The previous
   release 2.5.2 / 1.09.2 stays packaged and is selected with the new `FacturXRules.zugferd25()`
   (`Paniolo.builder().facturXRules(FacturXRules.zugferd25())`; constants `VERSION_25`, `ZUGFERD_25`,
   `RELEASE_25`, `SHA256_25`). `FacturXRules.zugferd26()` and the constants `*_26` stay and equal the
@@ -156,7 +156,7 @@ rule ID and reads EXTENDED parties without postal address. See the
 ### Changed
 
 - **Factur-X 1.10.0 (ZUGFeRD 2.6) selectable.** `paniolo-rules` packages the official rules of
-  ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-02) as a second release:
+  ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04) as a second release:
   `Paniolo.builder().facturXRules(FacturXRules.zugferd26())`. The default does not change:
   `Paniolo.create()` and `FacturXRules.bundle()` keep using 1.09.2, with their rule ids and severities.
   Several rule ids differ in 1.10.0 (for example `BR-AF-*`/`BR-AG-*` to `BR-IG-*`/`BR-IP-*`,
