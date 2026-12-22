@@ -64,7 +64,15 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+      # Not the cache of setup-java: it has one key for all jobs, so the first job to finish saved its
+      # few files for everyone, and it starts empty after every change of a pom.xml. Both made each
+      # job download most of its dependencies again, until Maven Central answered with 429. Here
+      # each job has its own cache and falls back to its latest one when a pom.xml has changed.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       # The public invoice corpus (test-paniolo-invoice-corpus) is part of every build: it is the
       # regression evidence for the validation results. Its fixtures are in the repository.
       - name: Verify with Maven
@@ -108,7 +116,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Install the browser
         run: >
           mvn -ntp -P browser-tests -pl paniolo-visualizer test-compile
@@ -170,7 +182,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Check the OWASP image update and database age scripts
         run: |
           scripts/ci/test-update-owasp-image.sh
@@ -190,7 +206,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Package with release profile
         run: mvn verify -ntp -DskipTests -Dgpg.skip -P release
       # Every published module and the parent must have produced a CycloneDX SBOM, so a missing or
@@ -234,7 +254,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Check versions with Maven
         run: mvn versions:display-dependency-updates -ntp
 
@@ -256,7 +280,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Copy owasp database from container to runner
         run: docker cp "$(docker ps -aqf "name=owasp-db")":/dependency-check/data ./dependency-checker-db/
       # The age comes from the update metadata in the database (nvd.api.last.modified), not from
@@ -310,10 +338,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
           server-id: central
           server-username-env-var: MAVEN_USERNAME
           server-password-env-var: MAVEN_PASSWORD
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Extract Maven project version
         id: project
         run: |
@@ -392,7 +424,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
           server-id: github
           server-username-env-var: GITHUB_USER
           server-password-env-var: GITHUB_TOKEN
