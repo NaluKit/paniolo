@@ -46,7 +46,7 @@ final class OrderCommand {
                   cli.json()
                      .toPrettyJson(cli.paniolo()
                                       .readOrder(cli.io()
-                                                    .read(file),
+                                                    .readDocument(file),
                                                  ignoreUnsupported)));
     return PanioloCli.EXIT_OK;
   }
@@ -103,7 +103,7 @@ final class OrderCommand {
 
   private Order order(Path file) {
     byte[] content = cli.io()
-                        .read(file);
+                        .readDocument(file);
     return Io.isJson(content) ?
            cli.json()
               .read(content,

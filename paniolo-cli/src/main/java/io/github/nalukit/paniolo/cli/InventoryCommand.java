@@ -26,6 +26,7 @@ import io.github.nalukit.paniolo.validation.ValidationResult;
 import io.github.nalukit.paniolo.xml.cii.CiiDespatchAdviceWriter;
 import io.github.nalukit.paniolo.xml.cii.OrderXWriter;
 import io.github.nalukit.paniolo.xml.cii.ZugferdV1InvoiceReader;
+import io.github.nalukit.paniolo.xml.util.XmlDocuments;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
@@ -35,7 +36,6 @@ import picocli.CommandLine.ParentCommand;
 import picocli.CommandLine.Spec;
 import picocli.CommandLine.Model.CommandSpec;
 
-import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -121,7 +121,7 @@ final class InventoryCommand
       if (error == null) {
         try {
           entry = entry(cli.io()
-                           .read(input.path()));
+                           .readDocument(input.path()));
         } catch (RuntimeException e) {
           error = message(e);
         }
@@ -352,13 +352,8 @@ final class InventoryCommand
   }
 
   static Entry classify(byte[] xml) {
-    var factory = XMLInputFactory.newFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     try {
-      XMLStreamReader reader = factory.createXMLStreamReader(new ByteArrayInputStream(xml));
+      XMLStreamReader reader = XmlDocuments.streamReader(new ByteArrayInputStream(xml));
       try {
         String root          = null;
         String namespace     = null;

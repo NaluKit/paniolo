@@ -46,7 +46,7 @@ final class DespatchAdviceCommand {
                   cli.json()
                      .toPrettyJson(cli.paniolo()
                                       .readDespatchAdvice(cli.io()
-                                                             .read(file),
+                                                             .readDocument(file),
                                                           ignoreUnsupported)));
     return PanioloCli.EXIT_OK;
   }
@@ -109,7 +109,7 @@ final class DespatchAdviceCommand {
 
   private DespatchAdvice advice(Path file) {
     byte[] content = cli.io()
-                        .read(file);
+                        .readDocument(file);
     return Io.isJson(content) ?
            cli.json()
               .read(content,

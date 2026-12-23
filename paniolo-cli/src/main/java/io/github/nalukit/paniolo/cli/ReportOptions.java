@@ -279,7 +279,7 @@ final class ReportOptions {
       String           error   = input.error();
       if (error == null) {
         try {
-          content = io.read(input.path());
+          content = io.readDocument(input.path());
           result  = validation.apply(content);
         } catch (RuntimeException e) {
           // One unreadable or unsupported file does not stop the others; xml and pdf report one file.

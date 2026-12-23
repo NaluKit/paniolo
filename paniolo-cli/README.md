@@ -130,6 +130,12 @@ case-insensitive (`--profile en16931`).
   the active patterns, fired rules, failed asserts, and successful reports, per PDF/A check the
   checks and the failures per rule. Text shows them as `statistics ...` lines below the file,
   JSON as object `statistics`, XML as element `statistics`. Slower; meant for audits.
+- **Size of files**: XML may have at most 20 MiB, like in the library; the system property
+  `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, or an attachment,
+  may have at most 512 MiB (`paniolo.cli.maxFileBytes`). Both are set in bytes, e.g.
+  `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML. Files and standard input are not
+  read beyond the limit. `validate` reports larger XML as `invalid` with the finding `XML-PARSE`;
+  otherwise a larger file is a processing error with exit code `3`.
 - **Logging**: only errors are logged; `--verbose` logs details and prints stack traces.
 
 ## Exit codes

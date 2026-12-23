@@ -244,7 +244,7 @@ public final class PanioloCli {
   @Command(name = "detect", description = "Prints the document type: UBL_INVOICE, UBL_CREDIT_NOTE, CII, or PDF.")
   int detect(
       @Parameters(paramLabel = "FILE", description = "Invoice XML or PDF; - for standard input.") Path file) {
-    byte[] content = io.read(file);
+    byte[] content = io.readDocument(file);
     io.write(null,
              Paniolo.isPdf(content) ?
              "PDF" :
@@ -263,7 +263,7 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "JSON file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice XML or PDF; - for standard input.") Path file) {
-    ReadResult result = paniolo().read(io.read(file),
+    ReadResult result = paniolo().read(io.readDocument(file),
                                        keepLineValues ?
                                        ReadMode.LENIENT_KEEP_LINES :
                                        lenient ?
@@ -313,7 +313,7 @@ public final class PanioloCli {
                         "--output" }, paramLabel = "FILE", description = "XML file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice as JSON, XML, or PDF; - for standard input.") Path file) {
     io.write(output,
-             paniolo().toBytes(invoice(io.read(file)),
+             paniolo().toBytes(invoice(io.readDocument(file)),
                                syntax));
     return EXIT_OK;
   }
@@ -331,7 +331,7 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "PDF file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice as JSON or XML; - for standard input.") Path file) {
-    Invoice invoice = invoice(io.read(file));
+    Invoice invoice = invoice(io.readDocument(file));
     io.write(output,
              pdf == null ?
              paniolo().toFacturX(invoice,
@@ -359,8 +359,12 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "PDF file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "CII invoice XML; - for standard input.") Path file) {
+    byte[] xml = io.readDocument(file);
+    // The PDF contains the XML as it is, so it must be complete.
+    Io.checkXmlSize(file,
+                    xml);
     FacturXResult result = paniolo().embedXml(io.read(pdf),
-                                              io.read(file),
+                                              xml,
                                               profile,
                                               attachments(attachments));
     for (ValidationMessage message : result.validation()
@@ -393,7 +397,7 @@ public final class PanioloCli {
                         "--output" }, paramLabel = "FILE", description = "PDF file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice as JSON, XML, or PDF; - for standard input.") Path file) {
     io.write(output,
-             paniolo().toPdf(invoice(io.read(file)),
+             paniolo().toPdf(invoice(io.readDocument(file)),
                              layout.layout(io)));
     return EXIT_OK;
   }
@@ -404,7 +408,7 @@ public final class PanioloCli {
                         "--output" }, paramLabel = "FILE", description = "XML file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "PDF; - for standard input.") Path file) {
     io.write(output,
-             paniolo().extractXml(io.read(file)));
+             paniolo().extractXml(io.readDocument(file)));
     return EXIT_OK;
   }
 
@@ -419,7 +423,7 @@ public final class PanioloCli {
                         "--extract" }, paramLabel = "DIR", description = "Directory to write the attachments to.") Path directory,
       @Option(names = "--overwrite", description = "With --extract: replace existing regular files; symbolic links are still refused.") boolean overwrite,
       @Parameters(paramLabel = "FILE", description = "PDF; - for standard input.") Path file) {
-    var attachments = paniolo().attachments(io.read(file));
+    var attachments = paniolo().attachments(io.readDocument(file));
     var targets     = directory == null ?
                       List.<String>of() :
                       io.extractionNames(directory,
@@ -458,7 +462,7 @@ public final class PanioloCli {
   int producer(
       @Parameters(paramLabel = "FILE", description = "PDF; - for standard input.") Path file) {
     io.write(null,
-             Printable.value(paniolo().producer(io.read(file))
+             Printable.value(paniolo().producer(io.readDocument(file))
                                       .describe()));
     return EXIT_OK;
   }
@@ -470,7 +474,7 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "Output file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "ZUGFeRD 1.0 XML or PDF; - for standard input.") Path file) {
-    byte[] document = io.read(file);
+    byte[] document = io.readDocument(file);
     io.write(output,
              profile == null ?
              paniolo().migrateZugferd1(document) :
@@ -489,7 +493,10 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "HTML file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice, order, or despatch advice as XML or PDF; - for standard input.") Path file) {
-    byte[] document = io.read(file);
+    byte[] document = io.readDocument(file);
+    // The page contains the document as it is, so it must be complete.
+    Io.checkXmlSize(file,
+                    document);
     byte[] validationReport = source == null ?
                               null :
                               source.report != null ?
