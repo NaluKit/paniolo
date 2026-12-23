@@ -84,8 +84,9 @@ exist exactly once. The code list is declared as a lookup document of the profil
 
 ### Rule release, rule ids and severities
 
-The release is chosen explicitly with the directory (`Paniolo.builder().facturXRules(path)`); the
-packaged release 1.10.0 is the default, the previous release 1.09.2 is `FacturXRules.zugferd25()`.
+The release is chosen explicitly with `Paniolo.builder().facturXVersion(...)`: `ZUGFERD_2_6`
+(1.10.0) is the default, `ZUGFERD_2_5` the previous release 1.09.2. `facturXRules(path)` uses the
+rules of an extracted package instead.
 The release cannot be read from a document: ZUGFeRD 2.6 is backward compatible, and the
 specification identifier (`urn:cen.eu:en16931:2017#…#urn:factur-x.eu:1p0:<profile>`) and the XMP
 version `1.0` are the same in both. Choose the rules of the release the receiver checks against. The severity of a finding comes from the rule
@@ -111,14 +112,32 @@ var overridden = new ValidationProfile(profile.name(), profile.resourceRoot(), p
 
 FeRD released ZUGFeRD 2.6.0 / Factur-X 1.10.0 on 8 December 2026; it takes effect on 4 January 2027.
 `paniolo-rules` packages it as the default; the previous release 1.09.2 stays packaged next to it.
-`Paniolo.create()` uses 1.10.0. To check a document against the rules of the previous release,
-select them explicitly:
+`Paniolo.create()` uses 1.10.0.
+
+#### Write and validate for ZUGFeRD 2.5
+
+For a receiver that still checks against the rules of the previous release, select it for the
+instance:
 
 ```java
-Paniolo paniolo = Paniolo.builder().facturXRules(FacturXRules.zugferd25()).build();
+Paniolo paniolo = Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5).build();
 ```
 
-Or point `facturXRules` at the folder `Schema` of the extracted official package
+The version applies to the CII writer and to the rules, so an instance accepts what it writes. The
+written document does not name the release. Only EXTENDED documents differ:
+
+| EXTENDED content                                                              | `ZUGFERD_2_5`                                    | `ZUGFERD_2_6` (default) |
+|-------------------------------------------------------------------------------|--------------------------------------------------|-------------------------|
+| VAT category that only lines of subtype INFORMATION or GROUP carry            | VAT breakdown without amount, required by 1.09.2 | No VAT breakdown        |
+| Prices including VAT, effective net price, old and new prices (BT-X-617 to BT-X-624) | `IllegalArgumentException`                | Written                 |
+
+`Invoice.totals()` does not depend on the version and follows 1.10.0; the additional breakdown exists
+in the written XML only. `facturXRules(FacturXRules.zugferd25())` alone checks against the old rules
+but still writes for 2.6.
+
+#### Differences between the releases
+
+To use the official package itself, point `facturXRules` at the folder `Schema` of the extracted official package
 (`ZUGFeRD_2.6.0_DE.zip`). The packaged archive holds the files of that folder unmodified, without
 the Excel files (see [`paniolo-rules`](../../paniolo-rules/README.md)).
 
@@ -172,14 +191,14 @@ release only:
   INFORMATION and GROUP. 1.09.2 requires a VAT breakdown for the category of such a line and
   1.10.0 rejects it when only these lines carry the category. The writer follows 1.10.0: lines that
   do not count give no breakdown. A document written so is valid with 1.10.0 and rejected by
-  1.09.2 (BR-FXEXT-E-01).
+  1.09.2 (BR-FXEXT-E-01). With `FacturXVersion.ZUGFERD_2_5` the writer follows 1.09.2 instead.
 
 - BR-CO-03 tests the whole document instead of each VAT breakdown. A document with
   `DueDateTypeCode` in one breakdown and `TaxPointDate` in another is rejected by 1.10.0, although
   the rule of 1.09.2 accepts it.
 
-Check such documents with `FacturXRules.zugferd25()`. The tests
-`FacturXRuleVersionTest` and `FacturX110PackageTest` (all five profiles) cover this; the optional
+Check such documents with `FacturXVersion.ZUGFERD_2_5`. The tests
+`FacturXVersionTest`, `FacturXRuleVersionTest` and `FacturX110PackageTest` (all five profiles) cover this; the optional
 environment variable `PANIOLO_FACTURX_RULES` runs the tests of `paniolo-facturx` against another
 release. A check with KoSIT is not part of the tests.
 

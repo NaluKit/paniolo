@@ -542,7 +542,9 @@ paniolo.validate(facturXXml, FacturXProfile.BASIC);        // extracted factur-x
 ```
 
 The schema and Schematron of the profile replace the KoSIT schema and the EN 16931 Schematron in
-the XML stage; profile XRECHNUNG and unknown profiles use EN 16931 and XRechnung. To validate
+the XML stage; profile XRECHNUNG and unknown profiles use EN 16931 and XRechnung. For the
+packaged previous release ZUGFeRD 2.5.2 / Factur-X 1.09.2, build the instance with
+`facturXVersion(FacturXVersion.ZUGFERD_2_5)`. To validate
 against another release, download it from FeRD or FNFE-MPE ([factur-x](https://fnfe-mpe.org/factur-x/factur-x_en/)), extract it,
 and configure the directory
 with `Paniolo.builder().facturXRules(path)`; the expected file names are described

@@ -8,6 +8,16 @@ reference in `docs/api/<version>.md`.
 
 ### Added
 
+- **The Factur-X / ZUGFeRD release to write and validate for.**
+  `Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5)` and the CLI option
+  `--facturx-version ZUGFERD_2_5` select ZUGFeRD 2.5.2 / Factur-X 1.09.2 for receivers that still
+  check against the older rules; the default is `ZUGFERD_2_6`. Unlike `facturXRules(Path)`, which
+  replaces the rules only, the version also applies to the CII writer, so that an instance accepts what
+  it writes. Only EXTENDED documents differ: for ZUGFeRD 2.5 the VAT category of a line of subtype
+  INFORMATION or GROUP gets the VAT breakdown without amount that BR-FXEXT-E-01 of 1.09.2 and its
+  siblings require (as up to 1.6.0), and the prices that 1.10.0 introduced (BT-X-619 to BT-X-624, old
+  and new price groups) are rejected with an `IllegalArgumentException` instead of being written into a
+  document that the schema of 1.09.2 does not accept.
 - **Bundled resources and embedded components in the SBOMs.** The SBOMs listed Maven dependencies
   only. The release build now completes them (`scripts/release/sbom-inventory.py`, catalog
   `scripts/release/sbom-inventory.json`) with what the JARs bundle besides: the four JAXB components
@@ -108,8 +118,9 @@ reference in `docs/api/<version>.md`.
 - **Factur-X 1.10.0 (ZUGFeRD 2.6) is the default.** `Paniolo.create()`, `FacturXRules.bundle()` and
   the `paniolo-rules` constants `VERSION`, `ZUGFERD`, `RELEASE` and `SHA256` now name ZUGFeRD 2.6.0 /
   Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04; new constant `EFFECTIVE`). The previous
-  release 2.5.2 / 1.09.2 stays packaged and is selected with the new `FacturXRules.zugferd25()`
-  (`Paniolo.builder().facturXRules(FacturXRules.zugferd25())`; constants `VERSION_25`, `ZUGFERD_25`,
+  release 2.5.2 / 1.09.2 stays packaged and is selected with
+  `Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5)`, its rules alone with the new
+  `FacturXRules.zugferd25()` (constants `VERSION_25`, `ZUGFERD_25`,
   `RELEASE_25`, `SHA256_25`). `FacturXRules.zugferd26()` and the constants `*_26` stay and equal the
   default. The release is always chosen explicitly: the documents of both releases state the same
   specification identifier and XMP version, and 2.6 is backward compatible, so a document does not
@@ -127,7 +138,7 @@ reference in `docs/api/<version>.md`.
   EXTENDED line of subtype INFORMATION or GROUP justifies, which 1.09.2 required. The writer and
   the calculated totals (`InvoiceTotals.calculate`) follow 1.10.0: such a line gives no VAT
   breakdown without amount any more. The written document is valid with 1.10.0 and rejected by
-  1.09.2 (BR-FXEXT-E-01).
+  1.09.2 (BR-FXEXT-E-01), unless the instance is built for `FacturXVersion.ZUGFERD_2_5`.
   BR-CO-03 of 1.10.0 also tests the whole document instead of each VAT breakdown: a document with
   `DueDateTypeCode` in one breakdown and `TaxPointDate` in another is rejected, as is the Mustang
   example `EXTENDED_comprehensive.xml`.

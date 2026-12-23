@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.xml.cii;
 
+import io.github.nalukit.paniolo.config.FacturXProfile;
+import io.github.nalukit.paniolo.config.FacturXVersion;
 import io.github.nalukit.paniolo.model.Invoice;
 import io.github.nalukit.paniolo.model.common.Address;
 import io.github.nalukit.paniolo.model.common.CashDiscount;
@@ -59,7 +61,7 @@ import java.util.Objects;
  *
  * <p>Amounts are derived from the model. Writing does not run XSD or Schematron validation;
  * validate the resulting document separately before transmission. The base syntax is CII D16B;
- * some EXTENDED fields require the Factur-X schemas. Stateless and thread-safe.
+ * some EXTENDED fields require the Factur-X schemas. Immutable and thread-safe.
  *
  * @see io.github.nalukit.paniolo.xml.InvoiceXmlWriter
  */
@@ -70,11 +72,25 @@ public final class CiiInvoiceWriter
    */
   private static final String ZUGFERD_2_MINIMUM  = "urn:zugferd.de:2p0:minimum";
   private static final String ZUGFERD_2_BASIC_WL = "urn:zugferd.de:2p0:basicwl";
+  private static final BigDecimal NO_AMOUNT      = new BigDecimal("0.00");
+
+  private final FacturXVersion version;
 
   /**
-   * Creates a writer; it has no state.
+   * Creates a writer for the default release {@link FacturXVersion#ZUGFERD_2_6}.
    */
   public CiiInvoiceWriter() {
+    this(FacturXVersion.ZUGFERD_2_6);
+  }
+
+  /**
+   * Creates a writer for a Factur-X / ZUGFeRD release; see {@link FacturXVersion} for what differs.
+   *
+   * @param version the release whose rules the EXTENDED documents satisfy
+   */
+  public CiiInvoiceWriter(FacturXVersion version) {
+    this.version = Objects.requireNonNull(version,
+                                          "version");
   }
 
   private static void agreement(XmlBuilder xml,
@@ -290,7 +306,8 @@ public final class CiiInvoiceWriter
   private static void settlement(XmlBuilder xml,
                                  Invoice invoice,
                                  References references,
-                                 boolean extendedProfile) {
+                                 boolean extendedProfile,
+                                 List<VatBreakdown> breakdowns) {
     var totals = invoice.totals();
     String currency = invoice.currencyCode()
                              .name();
@@ -361,7 +378,7 @@ public final class CiiInvoiceWriter
                        !extended.logisticsServiceCharges()
                                 .isEmpty();
     boolean firstBreakdown = true;
-    for (var breakdown : totals.vatBreakdowns()) {
+    for (var breakdown : breakdowns) {
       xml.start("ram:ApplicableTradeTax");
       tax(xml,
           breakdown.tax(),
@@ -1839,6 +1856,76 @@ public final class CiiInvoiceWriter
   }
 
   /**
+   * Returns the VAT breakdowns to write. BR-FXEXT-E-01 of Factur-X 1.09.2 and its siblings also count
+   * the lines of subtype INFORMATION and GROUP and require a breakdown for their VAT category;
+   * 1.10.0 rejects it. For ZUGFeRD 2.5 the categories only such lines carry follow without amount.
+   */
+  private List<VatBreakdown> breakdowns(Invoice invoice) {
+    var breakdowns = invoice.totals()
+                            .vatBreakdowns();
+    if (version != FacturXVersion.ZUGFERD_2_5 || FacturXProfile.ofSpecificationId(invoice.processControl()
+                                                                                        .specificationId()) != FacturXProfile.EXTENDED) {
+      return breakdowns;
+    }
+    var result = new ArrayList<>(breakdowns);
+    for (var line : invoice.lines()) {
+      if (line.tax() != null &&
+          line.extended() != null &&
+          !line.extended()
+               .counts() &&
+          result.stream()
+                .noneMatch(breakdown -> sameGroup(breakdown.tax(),
+                                                  line.tax()))) {
+        result.add(new VatBreakdown(line.tax(),
+                                    NO_AMOUNT,
+                                    NO_AMOUNT));
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Returns true if both taxes belong to the same VAT breakdown: same category and rate.
+   */
+  private static boolean sameGroup(TaxCategory first,
+                                   TaxCategory second) {
+    return first.code() == second.code() && (first.rate() == null || second.rate() == null ?
+                                             first.rate() == second.rate() :
+                                             first.rate()
+                                                  .compareTo(second.rate()) == 0);
+  }
+
+  /**
+   * Rejects the EXTENDED prices that Factur-X 1.10.0 (ZUGFeRD 2.6) introduced: the schema of 1.09.2
+   * does not know them, and they are not dropped silently.
+   */
+  private static void rejectContentOf26(Invoice invoice) {
+    for (var line : invoice.lines()) {
+      var extended = line.extended();
+      if (extended == null) {
+        continue;
+      }
+      var found = new ArrayList<String>();
+      if (extended.grossUnitPriceInclVat() != null || extended.netUnitPriceInclVat() != null || extended.priceAdjustments()
+                                                                                                        .stream()
+                                                                                                        .anyMatch(adjustment -> adjustment.amountInclVat() != null)) {
+        found.add("prices including VAT (BT-X-619 to BT-X-622)");
+      }
+      if (extended.effectiveNetUnitPrice() != null) {
+        found.add("the effective net price (BT-X-623)");
+      }
+      if (!extended.priceVariants()
+                   .isEmpty()) {
+        found.add("old and new prices (price type codes AAL and AAK)");
+      }
+      if (!found.isEmpty()) {
+        throw new IllegalArgumentException("Line " + line.id() + ": " + String.join(", ",
+                                                                                    found) + " can only be written for ZUGFeRD 2.6 / Factur-X 1.10.0 (FacturXVersion.ZUGFERD_2_6), not for the configured ZUGFeRD 2.5");
+      }
+    }
+  }
+
+  /**
    * Names the EXTENDED information of an invoice for the message that rejects it outside EXTENDED,
    * e.g. {@code seller contact with name and department, line 2}.
    */
@@ -1921,6 +2008,9 @@ public final class CiiInvoiceWriter
     if (invoice.hasExtendedInformation() && !extendedProfile) {
       throw new IllegalArgumentException("EXTENDED information (" + extendedContent(invoice) + ") requires the specification identifier of the Factur-X profile EXTENDED (ProcessControl.facturXExtended()) or EXTENDED-CTC-FR (ProcessControl.facturXExtendedCtcFr(...)); the profile " + invoice.processControl()
                                                                                                                                                                                                                                                                                                                  .specificationId() + " has no place for it, and it is not dropped silently");
+    }
+    if (version == FacturXVersion.ZUGFERD_2_5) {
+      rejectContentOf26(invoice);
     }
     // KoSIT validates sub invoice lines, third party payments, and their MIME codes for UBL only (BR-DEX-15).
     if (invoice.hasXrechnungExtensionInformation()) {
@@ -2039,7 +2129,8 @@ public final class CiiInvoiceWriter
     settlement(xml,
                invoice,
                references,
-               extendedProfile);
+               extendedProfile,
+               breakdowns(invoice));
     xml.end();
     return xml.toXml();
   }

@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.cli;
 
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.FacturXProfile;
+import io.github.nalukit.paniolo.config.FacturXVersion;
 import io.github.nalukit.paniolo.config.FacturXResult;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.config.PdfAttachment;
@@ -103,6 +104,8 @@ public final class PanioloCli {
   private final PanioloJson json = PanioloJson.create();
   @Option(names = "--rules", paramLabel = "DIR", scope = ScopeType.INHERIT, description = "Extracted KoSIT XRechnung validator configuration instead of the packaged rules.")
   Path rules;
+  @Option(names = "--facturx-version", paramLabel = "VERSION", defaultValue = "ZUGFERD_2_6", scope = ScopeType.INHERIT, description = "Factur-X / ZUGFeRD release to write and validate CII for: ${COMPLETION-CANDIDATES}. ZUGFERD_2_6 (default) is Factur-X 1.10.0; ZUGFERD_2_5, Factur-X 1.09.2, is for receivers that still check against the older rules.")
+  FacturXVersion facturXVersion;
   @Option(names = "--facturx-rules", paramLabel = "DIR", scope = ScopeType.INHERIT, description = "Extracted Factur-X / ZUGFeRD package instead of the packaged rules.")
   Path facturXRules;
   @Option(names = "--extended-ctc-fr-rules", paramLabel = "DIR", scope = ScopeType.INHERIT, description = "Directory with the French EXTENDED-CTC-FR rules of FNFE-MPE.")
@@ -519,7 +522,8 @@ public final class PanioloCli {
    */
   Paniolo paniolo() {
     if (paniolo == null) {
-      var builder = Paniolo.builder();
+      var builder = Paniolo.builder()
+                           .facturXVersion(facturXVersion);
       if (rules != null) {
         builder.rules(rules);
       }

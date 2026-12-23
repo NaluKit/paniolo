@@ -600,7 +600,7 @@ behavior:
 ```java
 Paniolo paniolo = Paniolo.builder()
                          .rules(Path.of("/opt/kosit/xrechnung-3.0.2"))
-                         .facturXRules(FacturXRules.zugferd25())
+                         .facturXVersion(FacturXVersion.ZUGFERD_2_5)
                          .orderXRules(Path.of("/opt/order-x/1.0"))
                          .despatchAdviceRules(Path.of("/opt/peppol/despatch-advice.xslt"))
                          .calculationCheck(true)
@@ -611,7 +611,8 @@ Paniolo paniolo = Paniolo.builder()
 | Builder method                   | Effect                                                                                                   | Without it                                                                          |
 |----------------------------------|----------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | `rules(bundle)`                  | An extracted KoSIT validator configuration instead of the packaged release, e.g. during a version change; the accepted BT-24 identifiers come from its `scenarios.xml` | The packaged release from `paniolo-rules`                                 |
-| `facturXRules(packageDirectory)` | Another Factur-X / ZUGFeRD release, e.g. `FacturXRules.zugferd25()` for Factur-X 1.09.2 or an extracted one | The packaged release from `paniolo-rules` (ZUGFeRD 2.6.0 / Factur-X 1.10.0) |
+| `facturXVersion(ZUGFERD_2_5)`    | Writes and validates CII for ZUGFeRD 2.5.2 / Factur-X 1.09.2, for receivers that still check against the older rules; see [Factur-X version](paniolo/docs/validation.md#write-and-validate-for-zugferd-25) | `ZUGFERD_2_6`: ZUGFeRD 2.6.0 / Factur-X 1.10.0 |
+| `facturXRules(packageDirectory)` | The rules of an extracted Factur-X / ZUGFeRD release; does not change what is written | The packaged rules of the `facturXVersion` |
 | `extendedCtcFrRules(directory)`  | Another release of the French EXTENDED-CTC-FR and BR-FR rules (FNFE-MPE France_RFE)                      | The packaged release from `paniolo-rules` (France_RFE 1.4.0.04)             |
 | `orderXRules(packageDirectory)`  | Another Order-X release in `validateOrder`; the Schematron must be compiled to SVRL                      | The packaged Order-X 1.0 rules from `paniolo-rules`                         |
 | `despatchAdviceRules(xsltFile)`  | `validateDespatchAdvice` also runs the compiled Peppol BIS Despatch Advice Schematron                    | UBL schema only, information `PEPPOL-RULES-NOT-CHECKED`                             |
@@ -1478,7 +1479,7 @@ to migrated ZUGFeRD 1.0 PDFs.
 The XML of all five Factur-X profiles is validated against the official schema and Schematron of
 its profile, packaged in [`paniolo-rules`](paniolo-rules/README.md): the FeRD
 release ZUGFeRD 2.6.0 / Factur-X 1.10.0 by default and ZUGFeRD 2.5.2 / Factur-X 1.09.2 on request
-(`FacturXRules.zugferd25()`; the documents of both releases carry the same specification identifier,
+(`Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5)`; the documents of both releases carry the same specification identifier,
 so the release is always chosen explicitly); FeRD publishes their technical artifacts under the Apache
 License 2.0
 ([Terms of use](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)).

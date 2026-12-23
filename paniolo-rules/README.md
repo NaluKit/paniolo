@@ -130,7 +130,8 @@ ZUGFeRD 2.6.0 / Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04) is t
 `FacturXRules.bundle()` and `Paniolo.create()` use it. The previous release 2.5.2 / 1.09.2 stays
 packaged for documents that have to be checked against it, such as archived invoices or those of a
 receiver that still uses the older rules. Select it with
-`Paniolo.builder().facturXRules(FacturXRules.zugferd25())`. The release is always chosen
+`Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5)`, which also applies to the written
+documents, or its rules alone with `facturXRules(FacturXRules.zugferd25())`. The release is always chosen
 explicitly: the documents of both releases state the same specification identifier, and ZUGFeRD 2.6
 is backward compatible, so a document does not show which release it follows. Several rule ids
 differ between the releases; the differences and the check of the official package are described in

@@ -109,6 +109,11 @@ case-insensitive (`--profile en16931`).
   use IBM Plex Sans Regular and Bold; `--font` alone emboldens the given font for bold text.
   A watermarked preview may use a placeholder invoice number such as `DRAFT`; the model still
   requires a non-blank number. Assign the final number before creating the final invoice.
+- **Factur-X version**: `--facturx-version ZUGFERD_2_5` writes and validates CII for ZUGFeRD 2.5.2 /
+  Factur-X 1.09.2, for receivers that still check against the older rules
+  (`Paniolo.Builder.facturXVersion`); the default is `ZUGFERD_2_6`. `--facturx-rules` replaces the
+  rules only. See
+  [what differs](../paniolo/docs/validation.md#write-and-validate-for-zugferd-25).
 - **Rules**: `--rules`, `--facturx-rules`, `--extended-ctc-fr-rules`, `--order-x-rules`, and
   `--despatch-advice-rules` configure the facade like the methods of `Paniolo.builder()`.
 - **Calculation check**: `--calculation-check` adds the optional recalculation of the amounts

@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo;
 
 import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.config.FacturXResult;
+import io.github.nalukit.paniolo.config.FacturXVersion;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.config.PdfAttachment;
 import io.github.nalukit.paniolo.config.PdfLayout;
@@ -341,10 +342,8 @@ public final class Paniolo
   private final        String                               xrechnungRelease;
   private final        String                               facturXRelease;
   private final        String                               orderXRelease;
-  private final        Map<InvoiceSyntax, InvoiceXmlWriter> writers               = new EnumMap<>(Map.of(InvoiceSyntax.UBL,
-                                                                                                         new UblInvoiceWriter(),
-                                                                                                         InvoiceSyntax.CII,
-                                                                                                         new CiiInvoiceWriter()));
+  private final        FacturXVersion                       facturXVersion;
+  private final        Map<InvoiceSyntax, InvoiceXmlWriter> writers;
   private final        Map<InvoiceSyntax, InvoiceXmlReader> readers               = new EnumMap<>(Map.of(InvoiceSyntax.UBL,
                                                                                                          new UblInvoiceReader(),
                                                                                                          InvoiceSyntax.CII,
@@ -364,6 +363,7 @@ public final class Paniolo
 
   private Paniolo(Supplier<Path> rules,
                   Supplier<List<XrechnungSpecification>> xrechnungSpecifications,
+                  FacturXVersion facturXVersion,
                   Supplier<Path> facturXRules,
                   Supplier<Path> franceRules,
                   Supplier<Path> orderXRules,
@@ -379,6 +379,11 @@ public final class Paniolo
     this.packagedSources     = Set.copyOf(packagedSources);
     this.rules               = rules;
     this.xrechnungSpecificationsSource = xrechnungSpecifications;
+    this.facturXVersion      = facturXVersion;
+    this.writers             = new EnumMap<>(Map.of(InvoiceSyntax.UBL,
+                                                    new UblInvoiceWriter(),
+                                                    InvoiceSyntax.CII,
+                                                    new CiiInvoiceWriter(facturXVersion)));
     this.facturXRules        = facturXRules;
     this.franceRules         = franceRules;
     this.orderXRules         = orderXRules;
@@ -572,7 +577,7 @@ public final class Paniolo
    * <pre>{@code
    * Paniolo paniolo = Paniolo.builder()
    *                          .rules(Path.of("/opt/kosit/xrechnung-3.0.2"))          // optional: other KoSIT bundle
-   *                          .facturXRules(FacturXRules.zugferd25())               // optional: other Factur-X release
+   *                          .facturXVersion(FacturXVersion.ZUGFERD_2_5)           // optional: previous Factur-X release
    *                          .orderXRules(Path.of("/opt/order-x/1.0"))             // optional: Order-X
    *                          .despatchAdviceRules(Path.of("/opt/peppol/despatch.xslt")) // optional
    *                          .calculationCheck(true)                               // optional: recalculate amounts
@@ -1938,7 +1943,8 @@ public final class Paniolo
    *
    * <p>CII is checked against the official Factur-X schema and Schematron of the profile: those
    * packaged in {@code paniolo-rules} (FeRD release ZUGFeRD 2.6.0 / Factur-X 1.10.0), or the
-   * release configured with {@link Builder#facturXRules(Path)}. Profile XRECHNUNG is always checked
+   * release configured with {@link Builder#facturXVersion(FacturXVersion)} or
+   * {@link Builder#facturXRules(Path)}. Profile XRECHNUNG is always checked
    * against EN 16931 and XRechnung.
    *
    * <p>The Factur-X schemas describe CII only. UBL XML with a Factur-X profile is checked against
@@ -3874,7 +3880,8 @@ public final class Paniolo
     // The Factur-X schemas describe CII only; UBL falls back to EN 16931.
     if (type == ValidationProfile.Syntax.CII) {
       String level = profile.getRulesLevel();
-      return validation.apply(compiled(new FacturXKey(level),
+      return validation.apply(compiled(new FacturXKey(level,
+                                                      facturXVersion),
                                        () -> newValidator(ValidationProfile.facturX(facturXRules.get(),
                                                                                             level))));
     }
@@ -3909,7 +3916,8 @@ public final class Paniolo
    */
   private ValidationResult validateExtendedCtcFr(boolean frenchDomestic,
                                                  Function<InvoiceValidator, ValidationResult> validation) {
-    var schema = validation.apply(compiled(new FacturXSchemaKey("EXTENDED"),
+    var schema = validation.apply(compiled(new FacturXSchemaKey("EXTENDED",
+                                                                facturXVersion),
                                            () -> newValidator(ValidationProfile.facturXSchema(facturXRules.get(),
                                                                                                       "EXTENDED"))));
     if (!schema.isValid()) {
@@ -4100,12 +4108,12 @@ public final class Paniolo
 
 
 
-  private record FacturXKey(String level) {
+  private record FacturXKey(String level, FacturXVersion version) {
   }
 
 
 
-  private record FacturXSchemaKey(String level) {
+  private record FacturXSchemaKey(String level, FacturXVersion version) {
   }
 
 
@@ -4222,6 +4230,7 @@ public final class Paniolo
   public static final class Builder {
     private Path rules;
     private Path facturXRules;
+    private FacturXVersion facturXVersion = FacturXVersion.ZUGFERD_2_6;
     private Path franceRules;
     private Path orderXRules;
     private Path    despatchAdviceRules;
@@ -4390,13 +4399,40 @@ public final class Paniolo
     }
 
     /**
-     * Uses an extracted Factur-X / ZUGFeRD release instead of the rules packaged in
-     * {@code paniolo-rules} (ZUGFeRD 2.6.0 / Factur-X 1.10.0).
+     * Selects the Factur-X / ZUGFeRD release the instance writes CII for and validates against,
+     * {@link FacturXVersion#ZUGFERD_2_6} by default. Use {@link FacturXVersion#ZUGFERD_2_5} for
+     * receivers that still check against the rules of the previous release.
      *
-     * <p>Typical use cases: validating against a newer release before Paniolo ships it, or against an
-     * older one, e.g. {@code FacturXRules.zugferd25()} for ZUGFeRD 2.5.2 / Factur-X 1.09.2. For
-     * another release, download the package from FeRD or FNFE-MPE, extract it, and pass the
-     * directory; see {@link ValidationProfile#facturX(Path, String)} for the expected file
+     * <pre>{@code
+     * Paniolo paniolo = Paniolo.builder()
+     *                          .facturXVersion(FacturXVersion.ZUGFERD_2_5)
+     *                          .build();
+     * }</pre>
+     *
+     * <p>The release concerns writing and validation together: the packaged rules of the release are
+     * used, and the writer follows them where the releases contradict each other in the profile
+     * EXTENDED. With {@link FacturXVersion#ZUGFERD_2_5}, writing the prices that only ZUGFeRD 2.6 knows
+     * throws an {@link IllegalArgumentException}. The written document does not name the release.
+     * {@link #facturXRules(Path)} replaces the rules only; the writer still follows this version.
+     *
+     * @param version the release; must not be {@code null}
+     * @return this builder
+     * @see FacturXVersion
+     */
+    public Builder facturXVersion(FacturXVersion version) {
+      this.facturXVersion = Objects.requireNonNull(version,
+                                                   "version");
+      return this;
+    }
+
+    /**
+     * Uses an extracted Factur-X / ZUGFeRD release instead of the rules packaged in
+     * {@code paniolo-rules} for the {@link #facturXVersion(FacturXVersion) version} of the instance.
+     *
+     * <p>Typical use case: validating against a newer release before Paniolo ships it. The rules do
+     * not change what is written; to write and validate for ZUGFeRD 2.5, use
+     * {@link #facturXVersion(FacturXVersion)}. For another release, download the package from FeRD
+     * or FNFE-MPE, extract it, and pass the directory; see {@link ValidationProfile#facturX(Path, String)} for the expected file
      * names.
      *
      * <pre>{@code
@@ -4521,6 +4557,7 @@ public final class Paniolo
       Path configured = rules;
       // The packaged rules are only extracted when the first validation needs them.
       Path configuredFacturX = facturXRules;
+      FacturXVersion version = facturXVersion;
       Path configuredFrance  = franceRules;
       Path configuredOrderX  = orderXRules;
       List<XrechnungSpecification> packaged = XrechnungIdentifiers.packagedCurrent();
@@ -4532,9 +4569,12 @@ public final class Paniolo
                          packaged != null ?
                          () -> packaged :
                          () -> ValidationProfile.xrechnungSpecifications(XrechnungRules.bundle()),
-                         configuredFacturX == null ?
-                         FacturXRules::bundle :
-                         () -> configuredFacturX,
+                         version,
+                         configuredFacturX != null ?
+                         () -> configuredFacturX :
+                         version == FacturXVersion.ZUGFERD_2_5 ?
+                         FacturXRules::zugferd25 :
+                         FacturXRules::bundle,
                          configuredFrance == null ?
                          FacturXRules::france :
                          () -> configuredFrance,
@@ -4549,9 +4589,11 @@ public final class Paniolo
                          configured == null ?
                          "KoSIT XRechnung " + XrechnungRules.VERSION + " (" + XrechnungRules.RELEASE + ")" :
                          "XRechnung rules from " + configured,
-                         configuredFacturX == null ?
-                         "Factur-X " + FacturXRules.VERSION + " / ZUGFeRD " + FacturXRules.ZUGFERD + " (" + FacturXRules.RELEASE + ")" :
-                         "Factur-X rules from " + configuredFacturX,
+                         configuredFacturX != null ?
+                         "Factur-X rules from " + configuredFacturX :
+                         version == FacturXVersion.ZUGFERD_2_5 ?
+                         "Factur-X " + FacturXRules.VERSION_25 + " / ZUGFeRD " + FacturXRules.ZUGFERD_25 + " (" + FacturXRules.RELEASE_25 + ")" :
+                         "Factur-X " + FacturXRules.VERSION + " / ZUGFeRD " + FacturXRules.ZUGFERD + " (" + FacturXRules.RELEASE + ")",
                          configuredOrderX == null ?
                          "Order-X 1.0 (packaged)" :
                          "Order-X rules from " + configuredOrderX,

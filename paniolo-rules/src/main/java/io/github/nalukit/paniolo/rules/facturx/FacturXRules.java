@@ -166,7 +166,8 @@ public final class FacturXRules {
    * They are not the default: {@link #bundle()} is the release {@link #VERSION}. Use them to check
    * documents against the rules of ZUGFeRD 2.5, e.g. archived invoices or those of a receiver that
    * still checks against the older rules. The documents do not say which release they follow: the
-   * specification identifier is the same.
+   * specification identifier is the same. To write for ZUGFeRD 2.5 as well, use
+   * {@code Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5)}.
    *
    * @return the directory with the rules
    * @throws java.io.UncheckedIOException if the rules cannot be extracted
