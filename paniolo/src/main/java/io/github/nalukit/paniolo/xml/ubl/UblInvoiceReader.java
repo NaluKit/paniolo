@@ -63,6 +63,7 @@ import org.w3c.dom.Document;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -172,8 +173,10 @@ public final class UblInvoiceReader
       var matcher = CREDIT_NOTE_DUE_DATE.matcher(terms)
                                         .region(end,
                                                 terms.length());
-      if (matcher.matches()) {
-        textDue = LocalDate.parse(matcher.group(1));
+      textDue = matcher.matches() ?
+                dateOrNull(matcher.group(1)) :
+                null;
+      if (textDue != null) {
         while (end > 0 && isWhiteSpace(terms.charAt(end - 1))) {
           end--;
         }
@@ -189,6 +192,17 @@ public final class UblInvoiceReader
             root,
             textDue,
             readContext);
+  }
+
+  /**
+   * The date, or null if the calendar has no such day; the text is then no due date.
+   */
+  private static LocalDate dateOrNull(String text) {
+    try {
+      return LocalDate.parse(text);
+    } catch (DateTimeParseException e) {
+      return null;
+    }
   }
 
   /**

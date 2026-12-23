@@ -19,9 +19,13 @@ package io.github.nalukit.paniolo;
 
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
+import io.github.nalukit.paniolo.xml.ReadMode;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 import static io.github.nalukit.paniolo.LimitSamples.PANIOLO;
@@ -102,6 +106,36 @@ class PaymentTermsLimitsTest {
     assertTerms("a\u3000",
                 DUE,
                 "a\u3000" + SUFFIX);
+  }
+
+  /**
+   * A day the calendar does not have is no due date; the terms stay complete.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = { "2026-99-99", "2026-02-29", "2026-00-10", "2026-01-32", "0000-00-00" })
+  void anImpossibleDateStaysInTheTerms(String date) {
+    assertTerms("Net 30 days\nDue date: " + date,
+                null,
+                "Net 30 days\nDue date: " + date);
+    assertTerms("Due date: " + date,
+                null,
+                "Due date: " + date);
+    for (var mode : ReadMode.values()) {
+      assertEquals("Due date: " + date,
+                   PANIOLO.importInvoice(creditNote("Due date: " + date).getBytes(StandardCharsets.UTF_8),
+                                         mode)
+                          .invoice()
+                          .paymentTerms());
+    }
+  }
+
+  @Test
+  void aLeapDayIsADueDate() {
+    assertTerms("Net 30 days",
+                LocalDate.of(2028,
+                             2,
+                             29),
+                "Net 30 days\nDue date: 2028-02-29");
   }
 
   @Test

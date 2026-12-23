@@ -25,9 +25,11 @@ import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.pdmodel.font.encoding.DictionaryEncoding;
 import org.apache.pdfbox.pdmodel.font.encoding.Encoding;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -53,6 +55,10 @@ final class PageContents {
    * Most different resources and characters of streams that are inside of each other.
    */
   private static final long    MAX_OPEN_NAMES = 500_000;
+  /**
+   * Bytes that count for every use of a stream besides its contents.
+   */
+  private static final int     STREAM_BYTES   = 256;
   private static final String  PAGE_TOO_LARGE = "The contents of a page of the PDF have more than " + MAX_PAGE_ITEMS + " elements";
   private static final COSName CHAR_PROCS     = COSName.getPDFName("CharProcs");
   private static final COSName PATTERN        = COSName.getPDFName("Pattern");
@@ -75,14 +81,29 @@ final class PageContents {
 
 
 
-  private final Map<COSStream, Long>   sizes     = new IdentityHashMap<>();
-  private final Map<Key, Long>         counted   = new HashMap<>();
-  private final Map<COSBase, Encoding> encodings = new IdentityHashMap<>();
-  private final Set<COSBase>           holders   = Collections.newSetFromMap(new IdentityHashMap<>());
-  private final long                   maxBytes;
-  private final String                 tooLarge;
-  private       long                   bytes;
-  private       long                   names;
+  /**
+   * The items of streams that are read as one, without those of what they use.
+   */
+  private record Contents(ContentItems items, long bytes) {
+    int names() {
+      return items.uses()
+                  .size() + items.shown()
+                                 .size();
+    }
+  }
+
+
+
+  private final Map<COSStream, Long>           sizes     = new IdentityHashMap<>();
+  private final Map<List<COSStream>, Contents> contents  = new HashMap<>();
+  private final Map<Key, Long>                 counted   = new HashMap<>();
+  private final Map<COSBase, Encoding>         encodings = new IdentityHashMap<>();
+  private final Set<COSBase>                   holders   = Collections.newSetFromMap(new IdentityHashMap<>());
+  private final long                           maxBytes;
+  private final String                         tooLarge;
+  private       long                           bytes;
+  private       long                           openNames;
+  private       long                           keptNames;
 
   /**
    * @param maxBytes the most bytes of all contents; a stream counts for each set of resources it is
@@ -159,9 +180,31 @@ final class PageContents {
 
   private long page(COSDictionary page,
                     COSDictionary resources) {
-    long items = all(page.getDictionaryObject(COSName.CONTENTS),
+    long items = 0;
+    if (page.getDictionaryObject(COSName.CONTENTS) instanceof COSArray array) {
+      // The streams of an array are one content; a token may begin in one and end in another.
+      holders.add(array);
+      Long known = counted.get(new Key(array,
+                                       resources));
+      if (known != null) {
+        items = known;
+      } else {
+        var streams = new ArrayList<COSStream>();
+        for (int i = 0; i < array.size(); i++) {
+          if (array.getObject(i) instanceof COSStream stream) {
+            streams.add(stream);
+          }
+        }
+        items = streams(array,
+                        streams,
+                        resources,
+                        0);
+      }
+    } else if (page.getDictionaryObject(COSName.CONTENTS) instanceof COSStream stream) {
+      items = stream(stream,
                      resources,
                      0);
+    }
     if (page.getDictionaryObject(COSName.ANNOTS) instanceof COSArray annotations) {
       for (int i = 0; i < annotations.size(); i++) {
         if (annotations.getObject(i) instanceof COSDictionary annotation && annotation.getDictionaryObject(COSName.AP) instanceof COSDictionary appearances) {
@@ -179,7 +222,7 @@ final class PageContents {
   }
 
   /**
-   * The items of a stream, or of all streams of an array or a dictionary.
+   * The items of a stream, or of all streams of a dictionary.
    */
   private long all(COSBase value,
                    COSDictionary resources,
@@ -189,16 +232,6 @@ final class PageContents {
       items = stream(stream,
                      resources,
                      level);
-    } else if (value instanceof COSArray array) {
-      holders.add(array);
-      for (int i = 0; i < array.size(); i++) {
-        if (array.getObject(i) instanceof COSStream stream) {
-          items = sum(items,
-                      stream(stream,
-                             resources,
-                             level));
-        }
-      }
     } else if (value instanceof COSDictionary dictionary) {
       holders.add(dictionary);
       for (COSName name : dictionary.keySet()) {
@@ -219,9 +252,18 @@ final class PageContents {
   private long stream(COSStream stream,
                       COSDictionary inherited,
                       int level) {
-    COSDictionary resources = resources(stream,
-                                        inherited);
-    var  key   = new Key(stream,
+    return streams(stream,
+                   List.of(stream),
+                   resources(stream,
+                             inherited),
+                   level);
+  }
+
+  private long streams(COSBase holder,
+                       List<COSStream> streams,
+                       COSDictionary resources,
+                       int level) {
+    var  key   = new Key(holder,
                          resources);
     Long known = counted.putIfAbsent(key,
                                      1L);
@@ -229,13 +271,11 @@ final class PageContents {
       return known;
     }
     checkLevel(level);
-    var  own   = read(stream);
+    var  read  = read(streams);
+    var  own   = read.items();
     long items = own.items() + 1;
-    int  open  = own.uses()
-                    .size() + own.shown()
-                                 .size();
-    names += open;
-    if (names > MAX_OPEN_NAMES) {
+    openNames += read.names();
+    if (openNames > MAX_OPEN_NAMES) {
       throw new StreamTooLargeException("The nested contents of the PDF use more than " + MAX_OPEN_NAMES + " different resources and characters");
     }
     for (var use : own.uses()
@@ -256,24 +296,57 @@ final class PageContents {
                                 level + 1)));
       }
     }
-    names -= open;
+    openNames -= read.names();
     counted.put(key,
                 items);
     return items;
   }
 
-  private ContentItems read(COSStream stream) {
-    var  items = new ContentItems(MAX_PAGE_ITEMS,
-                                  PAGE_TOO_LARGE);
-    long size  = PdfBoxFacturXSupport.expandedSize(stream,
-                                                   maxBytes - bytes,
-                                                   tooLarge,
-                                                   items);
+  /**
+   * Reads streams as one. They are decoded once, but their size counts for every use, which limits the
+   * time for looking up what they use.
+   */
+  private Contents read(List<COSStream> streams) {
+    use((long) STREAM_BYTES * streams.size());
+    var known = contents.get(streams);
+    if (known != null) {
+      use(known.bytes());
+      return known;
+    }
+    var     items = new ContentItems(MAX_PAGE_ITEMS,
+                                     PAGE_TOO_LARGE);
+    long    all   = 0;
+    boolean first = true;
+    for (COSStream stream : streams) {
+      if (!first) {
+        items.write('\r');
+      }
+      first = false;
+      long size = PdfBoxFacturXSupport.expandedSize(stream,
+                                                    maxBytes - bytes,
+                                                    tooLarge,
+                                                    items);
+      use(size);
+      all += size;
+      sizes.put(stream,
+                size);
+    }
     items.close();
+    var read = new Contents(items,
+                            all);
+    if (keptNames + read.names() <= MAX_OPEN_NAMES) {
+      keptNames += read.names();
+      contents.put(streams,
+                   read);
+    }
+    return read;
+  }
+
+  private void use(long size) {
     bytes += size;
-    sizes.put(stream,
-              size);
-    return items;
+    if (bytes > maxBytes) {
+      throw new StreamTooLargeException(tooLarge);
+    }
   }
 
   /**
@@ -340,6 +413,17 @@ final class PageContents {
     }
     Encoding glyphNames = encodings.get(encoding);
     holders.add(glyphs);
+    if (code == ContentItems.ANY_CODE) {
+      long most = 0;
+      for (int each = 0; each < 256; each++) {
+        most = Math.max(most,
+                        glyph(font,
+                              each,
+                              resources,
+                              level));
+      }
+      return most;
+    }
     return glyphNames != null && glyphs.getDictionaryObject(glyphNames.getName(code)) instanceof COSStream glyph ?
            stream(glyph,
                   resources(font,

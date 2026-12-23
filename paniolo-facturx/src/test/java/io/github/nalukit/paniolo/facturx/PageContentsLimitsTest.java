@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -72,7 +73,13 @@ class PageContentsLimitsTest {
                  <414243> Tj                | 8
                  [(a) 5 (b)] TJ             | 10
                  /F1<</A/B>>BDC             | 7
-                 % q q q q                  | 1
+                 % q q                      | 3
+                 q1Q1                       | 4
+                 1-1--1                     | 4
+                 0 0 d0 1 0 0 0 1 1d1       | 10
+                 q% q q                     | 3
+                 [<<4142>>] TJ              | 7
+                 <~ab~> Tj                  | 6
                  """)
   void theItemsOfAContentStreamAreCounted(String content,
                                           long expected) {
@@ -128,9 +135,22 @@ class PageContentsLimitsTest {
   /**
    * The bytes of an inline image are no operators; the operators behind it count again.
    */
-  @Test
-  void anInlineImageEndsWithItsOperator() {
-    var uses = count("BI /W 1 /H 1 ID /X Do (( EI /A Do").uses();
+  @ParameterizedTest
+  @ValueSource(strings = { "BI /W 1 /H 1 ID /X Do (( EI /A Do",
+                           "BI ID /X Do (EI /A Do",
+                           "BI IDEI /A Do",
+                           "BI ID /X Do EI % comment\n/A Do",
+                           "BI ID /X Do EI q /A Do",
+                           "BI ID /X Do EI true /A Do",
+                           // no operator follows, so the image goes on
+                           "BI ID /X Do EI x /X Do EI /A Do",
+                           "BI ID /X Do EI xEI /A Do",
+                           // the image is not shorter than it states
+                           "BI /L 20 ID /X Do EI /X Do 9012 EI /A Do",
+                           "BI /Length 20/L 8 ID /X Do EI /A Do",
+                           "ID /X Do EI /A Do" })
+  void anInlineImageEndsWithItsOperator(String content) {
+    var uses = count(content).uses();
     assertEquals(java.util.Map.of(new ContentItems.Use(ContentItems.Kind.X_OBJECT,
                                                        "A"),
                                   1),
@@ -224,6 +244,51 @@ class PageContentsLimitsTest {
                                                                                               repeated("q Q ",
                                                                                                        1))
                                                                                       .withTable()),
+                   new Sample("a page behind a small image",
+                              "contents of a page",
+                              () -> document(1,
+                                             "/Contents 10 0 R").stream(10,
+                                                                        "",
+                                                                        bytes("BI /W 1 /H 1 /BPC 8 /CS /G ID xEI " + "q Q ".repeat(2 << 20)))
+                                                                .withTable()),
+                   new Sample("a text that ends in the second stream",
+                              "contents of a page",
+                              () -> document(1,
+                                             "/Contents[11 0 R 10 0 R]").stream(10,
+                                                                                "",
+                                                                                bytes("% ) " + "q Q ".repeat(2 << 20)))
+                                                                        .stream(11,
+                                                                                "",
+                                                                                bytes("("))
+                                                                        .withTable()),
+                   new Sample("operators and numbers without spaces",
+                              "contents of a page",
+                              () -> document(1,
+                                             "/Contents 10 0 R").stream(10,
+                                                                        FLATE,
+                                                                        repeated("q1Q1",
+                                                                                 8))
+                                                                .withTable()),
+                   new Sample("many pages with the same contents and other resources",
+                              "expand to more than",
+                              () -> {
+                                var kids = new StringBuilder();
+                                var pdf  = new RawPdf().object(1,
+                                                               "<</Type/Catalog/Pages 2 0 R>>");
+                                for (int i = 0; i < 1_000; i++) {
+                                  kids.append(100 + i)
+                                      .append(" 0 R ");
+                                  pdf.object(100 + i,
+                                             "<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Contents 10 0 R/Resources<</Font<<>>>>>>");
+                                }
+                                return pdf.object(2,
+                                                  "<</Type/Pages/Kids[" + kids + "]/Count 1000>>")
+                                          .stream(10,
+                                                  FLATE,
+                                                  repeated("0".repeat(63) + " ",
+                                                           1))
+                                          .withTable();
+                              }),
                    new Sample("the text of one page",
                               "contents of a page",
                               () -> document(1,
@@ -343,9 +408,37 @@ class PageContentsLimitsTest {
                              .message());
   }
 
+  /**
+   * An image of three megabytes with every byte value, in which the end of an image seems to occur.
+   */
+  private static byte[] largeImage() {
+    byte[] data = new byte[3 << 20];
+    new java.util.Random(1).nextBytes(data);
+    byte[] end = bytes(" EI x");
+    for (int i = 0; i < data.length - end.length; i += 100_000) {
+      System.arraycopy(end,
+                       0,
+                       data,
+                       i,
+                       end.length);
+    }
+    var content = new java.io.ByteArrayOutputStream();
+    content.writeBytes(bytes("q BI /W 1024 /H 1024 /BPC 8 /CS /RGB ID "));
+    content.writeBytes(data);
+    content.writeBytes(bytes(" EI Q"));
+    return content.toByteArray();
+  }
+
   static List<Sample> usual() {
     String form = "/Type/XObject/Subtype/Form/BBox[0 0 1 1]";
-    return List.of(new Sample("a full page",
+    return List.of(new Sample("a large image in the contents",
+                              "",
+                              () -> document(1,
+                                             "/Contents 10 0 R").stream(10,
+                                                                        "",
+                                                                        largeImage())
+                                                                .withTable()),
+                   new Sample("a full page",
                               "",
                               () -> document(1,
                                              "/Contents 10 0 R").stream(10,

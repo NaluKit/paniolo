@@ -57,6 +57,8 @@ reference in `docs/api/<version>.md`.
 - `Paniolo.validate(byte[])` reports a PDF whose invoice file states no `AFRelationship` as
   `FX-AF-RELATIONSHIP`, and one whose invoice file cannot be read as `FX-NOT-READABLE`, instead of
   ending with an exception.
+- A UBL credit note whose payment terms end with a due date that is no day of the calendar can be read.
+  The text stays in the payment terms, and the due date is empty.
 - The PDF labelled the credit note type codes 81, 83, 296, 308, 420, 458 and 532 as an invoice: in
   French with the title "Facture" and "N° de facture", in German with "Rechnungsnummer" and
   "Rechnungsdatum", in English with "Invoice no.". They now get the credit note labels (French title:
