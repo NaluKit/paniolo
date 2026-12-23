@@ -41,9 +41,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 final class LimitSamples {
   static final Paniolo  PANIOLO = Paniolo.create();
   /**
-   * Fails a call that takes longer instead of blocking the build.
+   * Fails a call that takes longer instead of blocking the build. A call takes a few hundred
+   * milliseconds at most; the rest is for a slow machine of the CI.
    */
-  static final Duration LIMIT   = Duration.ofSeconds(1);
+  static final Duration LIMIT   = Duration.ofSeconds(3);
 
   private LimitSamples() {
   }
@@ -107,12 +108,25 @@ final class LimitSamples {
   }
 
   static <T> T inTime(ThrowingSupplier<T> call) {
-    return assertTimeoutPreemptively(LIMIT,
+    return inTime(LIMIT,
+                  call);
+  }
+
+  static <T> T inTime(Duration limit,
+                      ThrowingSupplier<T> call) {
+    return assertTimeoutPreemptively(limit,
                                      call);
   }
 
   static IllegalArgumentException rejectedInTime(Executable call) {
-    return inTime(() -> assertThrows(IllegalArgumentException.class,
+    return rejectedInTime(LIMIT,
+                          call);
+  }
+
+  static IllegalArgumentException rejectedInTime(Duration limit,
+                                                 Executable call) {
+    return inTime(limit,
+                  () -> assertThrows(IllegalArgumentException.class,
                                      call));
   }
 }

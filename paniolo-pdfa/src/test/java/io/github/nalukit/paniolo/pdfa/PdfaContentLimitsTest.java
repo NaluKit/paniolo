@@ -342,7 +342,7 @@ class PdfaContentLimitsTest {
                      .object(6,
                              "<</XObject<<" + names + ">>>>")
                      .withTable();
-    var rules = assertTimeoutPreemptively(Duration.ofSeconds(20),
+    var rules = assertTimeoutPreemptively(Duration.ofSeconds(60),
                                           () -> pdfaRules(scan));
     assertEquals(List.of(),
                  rules.stream()

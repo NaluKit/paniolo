@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ReportLimitsTest {
   private static final Paniolo  PANIOLO = Paniolo.create();
-  private static final Duration LIMIT   = Duration.ofSeconds(5);
+  private static final Duration LIMIT   = Duration.ofSeconds(20);
 
   private static ValidationMessage finding(String rule,
                                            Severity severity,

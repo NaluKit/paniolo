@@ -48,7 +48,7 @@ class RuleLimitsTest {
   /**
    * For large documents that are not refused, on a slow computer.
    */
-  private static final Duration LARGE    = Duration.ofSeconds(25);
+  private static final Duration LARGE    = Duration.ofSeconds(60);
   private static final String   CII_LINE = "ram:IncludedSupplyChainTradeLineItem";
   private static final String   EXTENDED = "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended";
 

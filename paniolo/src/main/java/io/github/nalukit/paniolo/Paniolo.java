@@ -839,7 +839,7 @@ public final class Paniolo
    */
   private static String customizationId(Reader xml) {
     try {
-      var reader = XmlDocuments.streamReader(xml);
+      var reader = XmlDocuments.searchReader(xml);
       try {
         int depth = 0;
         while (reader.hasNext()) {
@@ -857,7 +857,7 @@ public final class Paniolo
         reader.close();
       }
     } catch (XMLStreamException e) {
-      // Malformed XML is reported by the validation itself.
+      // Malformed XML and too many elements are reported by the validation itself.
       return null;
     }
     return null;
@@ -868,7 +868,7 @@ public final class Paniolo
    */
   private static String guideline(Reader xml) {
     try {
-      var reader = XmlDocuments.streamReader(xml);
+      var reader = XmlDocuments.searchReader(xml);
       try {
         boolean guideline = false;
         while (reader.hasNext()) {
@@ -889,7 +889,7 @@ public final class Paniolo
         reader.close();
       }
     } catch (XMLStreamException e) {
-      // Malformed XML is reported by the validation itself.
+      // Malformed XML and too many elements are reported by the validation itself.
       return null;
     }
     return null;
@@ -1035,7 +1035,7 @@ public final class Paniolo
     String seller = null;
     String buyer  = null;
     try {
-      var reader = XmlDocuments.streamReader(xml);
+      var reader = XmlDocuments.searchReader(xml);
       try {
         var path = new ArrayDeque<String>();
         while (reader.hasNext()) {
@@ -1061,7 +1061,7 @@ public final class Paniolo
         reader.close();
       }
     } catch (XMLStreamException e) {
-      // Malformed XML is reported by the validation itself.
+      // Malformed XML and too many elements are reported by the validation itself.
       return false;
     }
     return "FR".equals(seller) && "FR".equals(buyer);

@@ -26,13 +26,16 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.xml.sax.InputSource;
 import tools.jackson.databind.ObjectMapper;
 
+import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -403,6 +406,48 @@ class PrintableOutputTest {
                      .anyMatch(message -> message.get("message")
                                                  .asString()
                                                  .contains("\u001b\u007f\u009b")));
+  }
+
+  @Test
+  void reportsAreWrittenForEveryDocument()
+      throws Exception {
+    String file = file(with(cii,
+                            "ram:GrandTotalAmount",
+                            "&#27;[31mred"));
+    var xml = run("validate",
+                  "-f",
+                  "xml",
+                  file);
+    assertEquals(1,
+                 xml.exitCode(),
+                 xml.err());
+    assertTrue(DocumentBuilderFactory.newInstance()
+                                     .newDocumentBuilder()
+                                     .parse(new InputSource(new StringReader(xml.out())))
+                                     .getDocumentElement()
+                                     .getTextContent()
+                                     .contains("'\\u001B[31mred'"),
+               xml.out());
+    for (String[] args : List.of(new String[] { "validate",
+                                                "-f",
+                                                "pdf",
+                                                "-o",
+                                                dir.resolve("report.pdf")
+                                                   .toString(),
+                                                file },
+                                 new String[] { "visualize",
+                                                "--validate",
+                                                "-o",
+                                                dir.resolve("page.html")
+                                                   .toString(),
+                                                file })) {
+      var result = run(args);
+      assertEquals("visualize".equals(args[0]) ?
+                   0 :
+                   1,
+                   result.exitCode(),
+                   result.err());
+    }
   }
 
   @Test

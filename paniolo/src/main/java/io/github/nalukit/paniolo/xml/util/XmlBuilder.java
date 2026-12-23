@@ -59,6 +59,38 @@ public final class XmlBuilder {
   }
 
   /**
+   * Replaces the characters that XML 1.0 cannot contain by their Unicode escapes, for texts that only
+   * describe a document. XML 1.1 and other sources may have such characters.
+   *
+   * @param text the text, or null
+   * @return a text for {@link #element} and {@link #attribute}, or null
+   */
+  public static String withoutForbidden(String text) {
+    if (text == null || isAllowed(text)) {
+      return text;
+    }
+    var result = new StringBuilder(text.length() + 16);
+    text.codePoints()
+        .forEach(c -> {
+          if (isAllowed(c)) {
+            result.appendCodePoint(c);
+          } else {
+            result.append("\\u%04X".formatted(c));
+          }
+        });
+    return result.toString();
+  }
+
+  private static boolean isAllowed(String text) {
+    return text.codePoints()
+               .allMatch(XmlBuilder::isAllowed);
+  }
+
+  private static boolean isAllowed(int c) {
+    return c == 9 || c == 10 || c == 13 || c >= 32 && c <= 0xD7FF || c >= 0xE000 && c <= 0xFFFD || c >= 0x10000 && c <= 0x10FFFF;
+  }
+
+  /**
    * Opens a child element of the current element; it becomes the current element.
    *
    * @param name prefixed element name
@@ -131,8 +163,7 @@ public final class XmlBuilder {
     String text = value instanceof BigDecimal d ?
                   d.toPlainString() :
                   value.toString();
-    if (text.codePoints()
-            .anyMatch(c -> !(c == 9 || c == 10 || c == 13 || c >= 32 && c <= 0xD7FF || c >= 0xE000 && c <= 0xFFFD || c >= 0x10000 && c <= 0x10FFFF))) {
+    if (!isAllowed(text)) {
       throw new IllegalArgumentException("Text contains a character forbidden in XML 1.0");
     }
     start(name);

@@ -31,6 +31,7 @@ import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
+import javax.xml.stream.util.StreamReaderDelegate;
 import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -142,6 +143,36 @@ public final class XmlDocuments {
       throws XMLStreamException {
     return streamFactory().createXMLStreamReader(java.util.Objects.requireNonNull(input,
                                                                                   "input"));
+  }
+
+  /**
+   * Like {@link #streamReader(Reader)}, for a search that reads to the end of a document which does not
+   * contain what is searched. The reader refuses more than {@link #maxNodes()} elements and
+   * attributes, as {@link #parse(InputStream)} does, so the search takes no longer than the refusal.
+   *
+   * @param input the XML document
+   * @return the reader; {@link XMLStreamReader#next()} throws an {@link XMLStreamException} beyond the
+   * limit
+   * @throws XMLStreamException if the reader cannot be created
+   */
+  public static XMLStreamReader searchReader(Reader input)
+      throws XMLStreamException {
+    int limit = maxNodes();
+    return new StreamReaderDelegate(streamReader(input)) {
+      private long count;
+
+      @Override
+      public int next()
+          throws XMLStreamException {
+        int event = super.next();
+        count += nodes(this,
+                       event);
+        if (count > limit) {
+          throw new XMLStreamException(tooManyNodes(limit));
+        }
+        return event;
+      }
+    };
   }
 
   private static XMLInputFactory streamFactory() {
@@ -268,15 +299,10 @@ public final class XmlDocuments {
       var reader = source.open();
       try {
         while (reader.hasNext()) {
-          switch (reader.next()) {
-            case XMLStreamConstants.START_ELEMENT -> count += 1 + reader.getAttributeCount() + reader.getNamespaceCount();
-            case XMLStreamConstants.COMMENT, XMLStreamConstants.PROCESSING_INSTRUCTION -> count++;
-            default -> {
-              // texts lie between the others
-            }
-          }
+          count += nodes(reader,
+                         reader.next());
           if (count > limit) {
-            throw new LimitExceededException("the XML has more than " + limit + " elements and attributes, a sixteenth of the bytes allowed (system property " + MAX_BYTES_PROPERTY + ")",
+            throw new LimitExceededException(tooManyNodes(limit),
                                              null);
           }
         }
@@ -286,6 +312,22 @@ public final class XmlDocuments {
     } catch (XMLStreamException e) {
       // The parser reports what is wrong with the document.
     }
+  }
+
+  /**
+   * The nodes of an event that {@link #maxNodes()} counts. Texts lie between the others and do not count.
+   */
+  private static int nodes(XMLStreamReader reader,
+                           int event) {
+    return switch (event) {
+      case XMLStreamConstants.START_ELEMENT -> 1 + reader.getAttributeCount() + reader.getNamespaceCount();
+      case XMLStreamConstants.COMMENT, XMLStreamConstants.PROCESSING_INSTRUCTION -> 1;
+      default -> 0;
+    };
+  }
+
+  private static String tooManyNodes(int limit) {
+    return "the XML has more than " + limit + " elements and attributes, a sixteenth of the bytes allowed (system property " + MAX_BYTES_PROPERTY + ")";
   }
 
   /**

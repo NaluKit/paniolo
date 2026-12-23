@@ -26,10 +26,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.xml.sax.SAXException;
 
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.StringReader;
 import java.nio.charset.Charset;
+import java.time.Duration;
 import java.util.List;
 
 import static io.github.nalukit.paniolo.LimitSamples.PANIOLO;
@@ -46,7 +49,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * XML that is passed directly has the same size limit as XML embedded in a PDF.
  */
 class XmlSizeLimitsTest {
-  private static final String CII = LimitSamples.invoice(InvoiceSyntax.CII);
+  private static final String   CII   = LimitSamples.invoice(InvoiceSyntax.CII);
+  /**
+   * For documents of the maximum size, on a slow computer.
+   */
+  private static final Duration LARGE = Duration.ofSeconds(10);
 
   /**
    * Control: the unchanged document is valid. It also compiles the rules before time is measured.
@@ -127,7 +134,8 @@ class XmlSizeLimitsTest {
     assertEquals(20 * 1024 * 1024,
                  Paniolo.maxXmlBytes());
     byte[] more = bytes(ofSize(Paniolo.maxXmlBytes() + 1));
-    assertReason(rejectedInTime(() -> PANIOLO.read(more)).getMessage(),
+    assertReason(rejectedInTime(LARGE,
+                                () -> PANIOLO.read(more)).getMessage(),
                  Paniolo.maxXmlBytes());
     byte[] most = bytes(ofSize(Paniolo.maxXmlBytes()));
     assertDoesNotThrow(() -> PANIOLO.read(most));
@@ -192,9 +200,11 @@ class XmlSizeLimitsTest {
       byte[] xml = bytes(elements("",
                                   element,
                                   Paniolo.maxXmlBytes()));
-      assertTooManyElements(rejectedInTime(() -> PANIOLO.read(xml)).getMessage(),
+      assertTooManyElements(rejectedInTime(LARGE,
+                                           () -> PANIOLO.read(xml)).getMessage(),
                             Paniolo.maxXmlBytes() / 16);
-      var result = inTime(() -> PANIOLO.validate(xml));
+      var result = inTime(LARGE,
+                          () -> PANIOLO.validate(xml));
       assertFalse(result.isValid());
       assertTooManyElements(result.messages()
                                   .get(0)
@@ -204,8 +214,74 @@ class XmlSizeLimitsTest {
     String text = elements("",
                            "<a/>",
                            Paniolo.maxXmlBytes());
-    assertTooManyElements(rejectedInTime(() -> PANIOLO.read(text)).getMessage(),
+    assertTooManyElements(rejectedInTime(LARGE,
+                                         () -> PANIOLO.read(text)).getMessage(),
                           Paniolo.maxXmlBytes() / 16);
+  }
+
+  /**
+   * The search for BT-24 ends with the limit, too, if the document has none.
+   */
+  @Test
+  void manyElementsAreRefusedForUbl() {
+    String root = "<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\">";
+    byte[] xml  = bytes(root + "<a/>".repeat((Paniolo.maxXmlBytes() - 100) / 4) + "</Invoice>");
+    assertTooManyElements(rejectedInTime(LARGE,
+                                         () -> PANIOLO.read(xml)).getMessage(),
+                          Paniolo.maxXmlBytes() / 16);
+    var result = inTime(LARGE,
+                        () -> PANIOLO.validate(xml));
+    assertFalse(result.isValid());
+    assertTooManyElements(result.messages()
+                                .get(0)
+                                .message(),
+                          Paniolo.maxXmlBytes() / 16);
+  }
+
+  /**
+   * Counts instead of measuring the time, which depends on the machine.
+   */
+  @Test
+  void aSearchReadsNoFurtherThanTheLimitForElements()
+      throws XMLStreamException {
+    int limit = 16_000;
+    System.setProperty(Paniolo.MAX_XML_BYTES,
+                       "" + limit);
+    int most = limit / 16;
+    for (String element : List.of("<a/>",
+                                  "<!---->",
+                                  "<?a?>")) {
+      assertEquals(most,
+                   nodesRead("<a>" + element.repeat(most - 1) + "</a>"));
+      assertEquals(most,
+                   nodesRead("<a>" + element.repeat(10 * most) + "</a>"));
+    }
+    // An element with three attributes counts four.
+    assertEquals(most / 4,
+                 nodesRead("<a>" + "<a b='' c='' d=''/>".repeat(most) + "</a>"));
+  }
+
+  /**
+   * Number of elements, comments, and processing instructions until the end or the limit.
+   */
+  private static int nodesRead(String xml)
+      throws XMLStreamException {
+    var reader = XmlDocuments.searchReader(new StringReader(xml));
+    int count  = 0;
+    while (reader.hasNext()) {
+      int event;
+      try {
+        event = reader.next();
+      } catch (XMLStreamException e) {
+        assertTooManyElements(e.getMessage(),
+                              XmlDocuments.maxNodes());
+        return count;
+      }
+      if (event == XMLStreamConstants.START_ELEMENT || event == XMLStreamConstants.COMMENT || event == XMLStreamConstants.PROCESSING_INSTRUCTION) {
+        count++;
+      }
+    }
+    return count;
   }
 
   /**

@@ -210,7 +210,8 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
    *
    * <p>{@code created} is the time the report is written, {@code duration} the time the validation
    * took; it is left out if not measured. Collected {@link #statistics() statistics} follow the
-   * summary as element {@code statistics}.
+   * summary as element {@code statistics}. A character of the document that XML 1.0 cannot contain is
+   * written as Unicode escape.
    *
    * @return the XML report
    */
@@ -230,7 +231,7 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
        .element("profile",
                 profileName == null || profileName.isBlank() ?
                 "-" :
-                profileName)
+                XmlBuilder.withoutForbidden(profileName))
        .start("summary")
        .attribute("valid",
                   isValid())
@@ -263,18 +264,18 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
                     message.message()
                            .isBlank() ?
                     "-" :
-                    message.message(),
+                    XmlBuilder.withoutForbidden(message.message()),
                     "severity",
                     message.severity()
                            .name(),
                     "rule",
-                    message.ruleId(),
+                    XmlBuilder.withoutForbidden(message.ruleId()),
                     "location",
                     message.location() == null ||
                     message.location()
                            .isBlank() ?
                     null :
-                    message.location());
+                    XmlBuilder.withoutForbidden(message.location()));
       }
       xml.end();
     });
@@ -286,7 +287,7 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
     for (var schematron : statistics.schematron()) {
       xml.start("schematron")
          .attribute("stylesheet",
-                    schematron.stylesheet())
+                    XmlBuilder.withoutForbidden(schematron.stylesheet()))
          .attribute("activePatterns",
                     schematron.activePatterns())
          .attribute("firedRules",

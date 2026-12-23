@@ -54,9 +54,13 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- `Paniolo.validate(...)` checks the size of a document earlier.
 - `Paniolo.validate(byte[])` reports a PDF whose invoice file states no `AFRelationship` as
   `FX-AF-RELATIONSHIP`, and one whose invoice file cannot be read as `FX-NOT-READABLE`, instead of
   ending with an exception.
+- `ValidationResult.toXml()`, `validate -f xml`, and `visualize --validate` write the report also for
+  documents in XML 1.1 whose findings contain characters that XML 1.0 does not have. They are written as
+  Unicode escapes.
 - A UBL credit note whose payment terms end with a due date that is no day of the calendar can be read.
   The text stays in the payment terms, and the due date is empty.
 - The PDF labelled the credit note type codes 81, 83, 296, 308, 420, 458 and 532 as an invoice: in

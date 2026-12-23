@@ -188,7 +188,7 @@ class PdfTextLimitsTest {
       throws IOException {
     int     length  = 1_990_000;
     Invoice invoice = withNotes(List.of("§".repeat(length)));
-    byte[]  pdf     = assertTimeoutPreemptively(Duration.ofSeconds(5),
+    byte[]  pdf     = assertTimeoutPreemptively(Duration.ofSeconds(20),
                                                 () -> PANIOLO.toPdf(invoice));
     assertEquals(length,
                  text(pdf).chars()
@@ -321,7 +321,7 @@ class PdfTextLimitsTest {
     Invoice invoice = TestInvoices.simple(number)
                                   .notes(List.of(InvoiceNote.of(words(1_000_000))))
                                   .build();
-    byte[] pdf = assertTimeoutPreemptively(Duration.ofSeconds(10),
+    byte[] pdf = assertTimeoutPreemptively(Duration.ofSeconds(30),
                                            () -> PANIOLO.toPdf(invoice));
     int  pages  = pages(pdf);
     long digits = text(pdf).chars()

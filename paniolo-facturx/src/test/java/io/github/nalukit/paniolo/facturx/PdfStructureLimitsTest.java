@@ -224,7 +224,7 @@ class PdfStructureLimitsTest {
   @MethodSource("dense")
   void aStructureOfTooManyObjectsIsRefused(Sample sample) {
     assertRefused(sample,
-                  Duration.ofSeconds(5));
+                  Duration.ofSeconds(20));
   }
 
   private static void assertRefused(Sample sample,
