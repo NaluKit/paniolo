@@ -44,6 +44,12 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- The PDF labelled the credit note type codes 81, 83, 296, 308, 420, 458 and 532 as an invoice: in
+  French with the title "Facture" and "N° de facture", in German with "Rechnungsnummer" and
+  "Rechnungsdatum", in English with "Invoice no.". They now get the credit note labels (French title:
+  "Avoir"). The same applied to the debit note type codes 80, 84 and 527, which now get the debit note
+  labels (French title: "Note de débit"). Only the display changes; code 81 is still written as a UBL
+  `Invoice` (issue #77).
 - The SBOMs (`*-cyclonedx.json`) of the CLI and of the PDF/A module named `BSD-4-Clause` for
   `net.java.dev.stax-utils:stax-utils:20070216`. The POM of the library only says "BSD", which the SBOM
   plugin resolved to the wrong identifier. The classes and the shipped text
