@@ -757,7 +757,8 @@ All details in the example are fictitious.
 - Document type: `.typeCode(...)` accepts every code permitted by EN 16931 (`InvoiceTypeCode` contains
   exactly these 62 codes), e.g. `CODE_381` credit note or `CODE_384` corrective invoice. UBL writes the
   credit note codes (`isCreditNote()`: 381, 261, 396, ...) as `CreditNote`; code 81 is valid in both
-  documents and is written as `Invoice`. The PDF titles the codes 262, 396, 502 and 503 as a credit note. XRechnung permits only
+  documents and is written as `Invoice`. The PDF labels all these codes, including 81, as a credit note
+  and the codes 80, 84, 383 and 527 (`isDebitNote()`) as a debit note. XRechnung permits only
   326, 380, 381, 384, 389, 875, 876, and 877 (`isXrechnungAllowed()`); validation reports others.
 - Allowances and charges:
   `.addAdjustment(DocumentAdjustment.createAllowance().amount(new BigDecimal("10")).reason("Rabatt").tax(tax).build())`.

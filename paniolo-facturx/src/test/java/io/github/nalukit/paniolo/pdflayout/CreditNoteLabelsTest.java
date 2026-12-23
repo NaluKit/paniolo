@@ -17,21 +17,55 @@
  */
 package io.github.nalukit.paniolo.pdflayout;
 
+import io.github.nalukit.paniolo.Paniolo;
+import io.github.nalukit.paniolo.config.PdfLayout;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
+import io.github.nalukit.paniolo.xml.ubl.UblInvoiceWriter;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.util.Arrays;
 import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Every credit note type code the layout supports has its own title and number label in each language,
- * so it is never shown as an invoice.
+ * Every credit note and debit note type code has its own title and number label in each language, so it
+ * is never shown as an invoice.
  */
 class CreditNoteLabelsTest {
 
-  private static final String[] CREDIT_NOTES = {"261", "262", "381", "396", "502", "503"};
+  /**
+   * The type codes of the UBL CreditNote document. Code 81 is also valid in the Invoice document, but
+   * is a credit note by its meaning.
+   */
+  private static final String[] CREDIT_NOTES = {"81", "83", "261", "262", "296", "308", "381", "396", "420", "458", "502", "503", "532"};
+
+  private static String text(byte[] pdf)
+      throws IOException {
+    try (var document = Loader.loadPDF(pdf)) {
+      return new PDFTextStripper().getText(document)
+                                  .replace('\u00a0', ' ')
+                                  .replace('\u202f', ' ');
+    }
+  }
+
+  @Test
+  void coversEveryCreditNoteCodeOfTheModel() {
+    Set<String> expected = new TreeSet<>(Set.of("81"));
+    Arrays.stream(InvoiceTypeCode.values())
+          .filter(InvoiceTypeCode::isCreditNote)
+          .map(InvoiceTypeCode::getCode)
+          .forEach(expected::add);
+    assertEquals(expected, new TreeSet<>(Set.of(CREDIT_NOTES)));
+  }
 
   @Test
   void creditNotesAreNotTitledAsInvoice() {
@@ -57,6 +91,77 @@ class CreditNoteLabelsTest {
     for (String code : CREDIT_NOTES) {
       String title = fr.title(InvoiceTypeCode.of(code));
       assertEquals(true, title.startsWith("Avoir"), code + ": " + title);
+    }
+  }
+
+  @Test
+  void germanCreditNotesHaveACreditNoteDate() {
+    Texts de = new Texts(Locale.GERMAN);
+    for (String code : CREDIT_NOTES) {
+      assertEquals("Gutschriftsdatum", de.label(de.typedKey("issueDate", InvoiceTypeCode.of(code))), code);
+    }
+  }
+
+  @Test
+  void ublCreditNotesAreRenderedAsCreditNote()
+      throws IOException {
+    Paniolo paniolo = Paniolo.create();
+    // Written with code 381 and changed in the XML: the writer states code 81 as an Invoice.
+    String xml = new UblInvoiceWriter().toXml(TestInvoices.simple("G-1")
+                                                          .typeCode(InvoiceTypeCode.CODE_381)
+                                                          .build());
+    String typeCode = "CreditNoteTypeCode>381<";
+    assertTrue(xml.contains(typeCode), xml);
+    for (String code : CREDIT_NOTES) {
+      var invoice = paniolo.read(xml.replace(typeCode, "CreditNoteTypeCode>" + code + "<"));
+      assertEquals(code, invoice.typeCode().getCode());
+
+      String french = text(paniolo.toPdf(invoice, PdfLayout.of(Locale.FRENCH)));
+      assertTrue(french.contains("Avoir"), code + ":\n" + french);
+      assertTrue(french.contains("N° d'avoir G-1"), code + ":\n" + french);
+      assertFalse(french.contains("Facture G-1"), code + ":\n" + french);
+      assertFalse(french.contains("N° de facture"), code + ":\n" + french);
+
+      String german = text(paniolo.toPdf(invoice, PdfLayout.of(Locale.GERMAN)));
+      assertTrue(german.contains("Gutschriftsnummer G-1"), code + ":\n" + german);
+      assertFalse(german.contains("Rechnungsnummer"), code + ":\n" + german);
+      assertFalse(german.contains("Rechnungsdatum"), code + ":\n" + german);
+
+      String english = text(paniolo.toPdf(invoice, PdfLayout.of(Locale.ENGLISH)));
+      assertTrue(english.contains("Credit note no. G-1"), code + ":\n" + english);
+      assertFalse(english.contains("Invoice no."), code + ":\n" + english);
+    }
+  }
+
+  @Test
+  void debitNotesAreRenderedAsDebitNote()
+      throws IOException {
+    Paniolo paniolo = Paniolo.create();
+    var debitNotes = Arrays.stream(InvoiceTypeCode.values())
+                           .filter(InvoiceTypeCode::isDebitNote)
+                           .toList();
+    assertFalse(debitNotes.isEmpty());
+    for (InvoiceTypeCode type : debitNotes) {
+      var invoice = paniolo.read(new UblInvoiceWriter().toXml(TestInvoices.simple("B-1")
+                                                                          .typeCode(type)
+                                                                          .build()));
+      assertEquals(type, invoice.typeCode());
+      String code = type.getCode();
+
+      String french = text(paniolo.toPdf(invoice, PdfLayout.of(Locale.FRENCH)));
+      assertEquals("Note de débit", new Texts(Locale.FRENCH).title(type), code);
+      assertTrue(french.contains("N° de note de débit B-1"), code + ":\n" + french);
+      assertFalse(french.contains("N° de facture"), code + ":\n" + french);
+
+      String german = text(paniolo.toPdf(invoice, PdfLayout.of(Locale.GERMAN)));
+      assertTrue(german.contains("Belastungsnummer B-1"), code + ":\n" + german);
+      assertTrue(german.contains("Belastungsdatum"), code + ":\n" + german);
+      assertFalse(german.contains("Rechnungsnummer"), code + ":\n" + german);
+      assertFalse(german.contains("Rechnungsdatum"), code + ":\n" + german);
+
+      String english = text(paniolo.toPdf(invoice, PdfLayout.of(Locale.ENGLISH)));
+      assertTrue(english.contains("Debit note no. B-1"), code + ":\n" + english);
+      assertFalse(english.contains("Invoice no."), code + ":\n" + english);
     }
   }
 }
