@@ -136,7 +136,7 @@ public final class OrderXReader {
                                     Order order) {
     Document copy;
     try {
-      copy = XmlDocuments.parse(new StringReader(new OrderXWriter().toXml(order)));
+      copy = XmlDocuments.parseTrusted(new OrderXWriter().toXml(order));
     } catch (IOException | SAXException e) {
       throw new IllegalStateException("Cannot compare the order with the document",
                                       e);
@@ -389,8 +389,8 @@ public final class OrderXReader {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (SAXException e) {
-      throw new IllegalArgumentException("Order XML is not well-formed",
-                                         e);
+      throw XmlDocuments.rejected("Order XML",
+                                  e);
     }
   }
 
@@ -408,8 +408,8 @@ public final class OrderXReader {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (SAXException e) {
-      throw new IllegalArgumentException("Order XML is not well-formed",
-                                         e);
+      throw XmlDocuments.rejected("Order XML",
+                                  e);
     }
   }
 

@@ -23,6 +23,8 @@ import io.github.nalukit.paniolo.model.common.InvoiceLine;
 import io.github.nalukit.paniolo.model.common.InvoicePeriod;
 import io.github.nalukit.paniolo.model.common.TaxCategory;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -47,6 +49,20 @@ class ValidationScalingTest {
    * 3.9 (UBL) as it is, 11.0 (CII) and 6.7 (UBL) without sharing the paths of the Schematron rules.
    */
   private static final double LIMIT = 5.5;
+
+  /**
+   * 20,000 lines in CII are larger than the default limit of 20 MiB.
+   */
+  @BeforeAll
+  static void raiseTheSizeLimit() {
+    System.setProperty(Paniolo.MAX_XML_BYTES,
+                       Integer.toString(100 * 1024 * 1024));
+  }
+
+  @AfterAll
+  static void restoreTheSizeLimit() {
+    System.clearProperty(Paniolo.MAX_XML_BYTES);
+  }
 
   @Test
   @Timeout(600)

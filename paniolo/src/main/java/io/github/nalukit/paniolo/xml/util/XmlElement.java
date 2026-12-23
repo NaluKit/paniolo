@@ -47,6 +47,24 @@ public final class XmlElement {
    */
   private static final Pattern XML_WHITE_SPACE = Pattern.compile("[ \\t\\r\\n]");
 
+  /**
+   * Longest text of a decimal. It is far above any amount, quantity, or rate of a document, and it
+   * keeps the time to parse and calculate a value independent of the document.
+   */
+  static final int MAX_DECIMAL_LENGTH = 64;
+
+  /**
+   * The lexical form of {@code xs:decimal}: ASCII digits, an optional sign, and an optional point; no
+   * exponent.
+   */
+  private static final Pattern DECIMAL = Pattern.compile("[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)");
+
+  /**
+   * Most characters of a value and of a location that a message about a decimal quotes.
+   */
+  private static final int MAX_QUOTED_VALUE    = 80;
+  private static final int MAX_QUOTED_LOCATION = 250;
+
   private final Element             element;
   private final Map<String, String> namespaces;
 
@@ -275,25 +293,46 @@ public final class XmlElement {
   /**
    * Decimal of the text of this element, or null for blank text. EN 16931 decimals use a point as
    * decimal separator and no thousands separators or units; anything else is rejected, never
-   * guessed.
+   * guessed. As in {@code xs:decimal}, an exponent is not allowed. The text may have up to 64
+   * characters.
    *
    * @return the decimal, or null
-   * @throws IllegalArgumentException if the text is not a decimal; the message names the text and
-   *                                  the {@link #location() location} of the element
+   * @throws IllegalArgumentException if the text is not a decimal or is too long; the message names
+   *                                  the text and the {@link #location() location} of the element,
+   *                                  both shortened if they are long
    */
   public BigDecimal decimal() {
     String text = text();
     if (text == null) {
       return null;
     }
-    try {
-      return new BigDecimal(text);
-    } catch (NumberFormatException e) {
-      throw new IllegalArgumentException("Invalid decimal \"" + text + "\" at " + location() + ": " + (text.contains(",") ?
-                                                                                                       "a comma is no decimal separator, a point is" :
-                                                                                                       "only digits, an optional sign, and a point as decimal separator are allowed"),
-                                         e);
+    // The length comes first: matching and parsing cost time that grows with it.
+    if (text.length() > MAX_DECIMAL_LENGTH) {
+      throw invalidDecimal(text,
+                           text.length() + " characters, at most " + MAX_DECIMAL_LENGTH + " are allowed");
     }
+    if (!DECIMAL.matcher(text)
+                .matches()) {
+      throw invalidDecimal(text,
+                           text.contains(",") ?
+                           "a comma is no decimal separator, a point is" :
+                           "only digits, an optional sign, and a point as decimal separator are allowed");
+    }
+    return new BigDecimal(text);
+  }
+
+  private IllegalArgumentException invalidDecimal(String text,
+                                                  String reason) {
+    String value = text.length() <= MAX_QUOTED_VALUE ?
+                   text :
+                   text.substring(0,
+                                  MAX_QUOTED_VALUE) + "...";
+    // The end of a location tells more than its start.
+    String location = location();
+    if (location.length() > MAX_QUOTED_LOCATION) {
+      location = "..." + location.substring(location.length() - MAX_QUOTED_LOCATION);
+    }
+    return new IllegalArgumentException("Invalid decimal \"" + value + "\" at " + location + ": " + reason);
   }
 
   /**

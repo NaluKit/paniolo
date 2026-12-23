@@ -33,7 +33,8 @@ import java.util.regex.Pattern;
  * Finds content of a document that another document lacks, e.g. what a reader did not carry into
  * its model: the original is compared with the document written again from the model. Elements
  * and attributes are compared by their local-name path and normalized value, counting repeated
- * occurrences; numbers compare by value, whitespace is collapsed. Attributes whose value follows
+ * occurrences; numbers of up to 64 characters compare by value, longer ones and all other content as
+ * text with collapsed whitespace. Attributes whose value follows
  * from other content ({@code currencyID}, {@code format}) are ignored.
  */
 public final class ContentComparison {
@@ -41,12 +42,18 @@ public final class ContentComparison {
   private static final Set<String> IGNORED = Set.of("currencyID",
                                                     "format");
 
+  /**
+   * Most characters of an entry that is returned.
+   */
+  private static final int         MAX_ENTRY = 500;
+
   private ContentComparison() {
   }
 
   /**
    * Returns the paths and values of the original that the copy does not contain, at most
-   * {@code limit} entries, e.g. {@code SpecifiedTradeProduct/BrandName = Marke}.
+   * {@code limit} entries, e.g. {@code SpecifiedTradeProduct/BrandName = Marke}. Long entries are
+   * shortened.
    *
    * @param original the original document
    * @param copy     the document written again from the model
@@ -63,7 +70,12 @@ public final class ContentComparison {
       int lost = entry.getValue() - actual.getOrDefault(entry.getKey(),
                                                         0);
       if (lost > 0 && result.size() < limit) {
-        result.add(entry.getKey());
+        result.add(entry.getKey()
+                        .length() <= MAX_ENTRY ?
+                   entry.getKey() :
+                   entry.getKey()
+                        .substring(0,
+                                   MAX_ENTRY) + "...");
       }
     }
     return result;
@@ -133,7 +145,8 @@ public final class ContentComparison {
     String text = value.strip()
                        .replaceAll("\\s+",
                                    " ");
-    return NUMBER.matcher(text)
+    return text.length() <= XmlElement.MAX_DECIMAL_LENGTH &&
+           NUMBER.matcher(text)
                  .matches() ?
            new BigDecimal(text).stripTrailingZeros()
                                .toPlainString() :

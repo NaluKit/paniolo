@@ -31,6 +31,7 @@ import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.filter.FilterFactory;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentCatalog;
@@ -91,9 +92,10 @@ public final class PdfBoxFacturXSupport
   private static final COSName       AF            = COSName.getPDFName("AF");
   private static final COSName       RELATIONSHIP  = COSName.getPDFName("AFRelationship");
   /**
-   * Embedded invoice XML larger than this is rejected when reading.
+   * XMP metadata larger than this is not read. The limit of the embedded XML is
+   * {@link XmlDocuments#maxBytes()}.
    */
-  private static final int           MAX_XML       = 20 * 1024 * 1024;
+  private static final int           MAX_XMP       = 20 * 1024 * 1024;
   /**
    * Embedded attachments larger than this are rejected when reading.
    */
@@ -115,6 +117,13 @@ public final class PdfBoxFacturXSupport
                                                              "xrechnung.xml",
                                                              "zugferd-invoice.xml",
                                                              "ZUGFeRD-invoice.xml");
+  /**
+   * Local names of the root elements of invoices: CII, ZUGFeRD 1.0, and UBL.
+   */
+  private static final java.util.Set<String> INVOICE_ROOTS = java.util.Set.of("CrossIndustryInvoice",
+                                                                              "CrossIndustryDocument",
+                                                                              "Invoice",
+                                                                              "CreditNote");
 
   /**
    * Creates the implementation; {@link java.util.ServiceLoader} calls it.
@@ -223,8 +232,9 @@ public final class PdfBoxFacturXSupport
     var names = catalog.getNames();
     if (names != null && names.getEmbeddedFiles() != null) {
       Map<String, PDComplexFileSpecification> files = new java.util.TreeMap<>(embeddedFiles(names.getEmbeddedFiles()));
-      files.keySet()
-           .removeIf(INVOICE_NAMES::contains);
+      files.entrySet()
+           .removeIf(entry -> invoiceName(entry.getKey(),
+                                          entry.getValue()) != null);
       var tree = new PDEmbeddedFilesNameTreeNode();
       tree.setNames(files);
       names.setEmbeddedFiles(tree);
@@ -234,7 +244,8 @@ public final class PdfBoxFacturXSupport
                                  .getCOSArray(AF);
     if (associated != null) {
       for (int i = associated.size() - 1; i >= 0; i--) {
-        if (associated.getObject(i) instanceof COSDictionary dictionary && INVOICE_NAMES.contains(fileName(new PDComplexFileSpecification(dictionary)))) {
+        if (associated.getObject(i) instanceof COSDictionary dictionary && invoiceName(null,
+                                                                                           new PDComplexFileSpecification(dictionary)) != null) {
           associated.remove(i);
         }
       }
@@ -256,21 +267,80 @@ public final class PdfBoxFacturXSupport
   }
 
   /**
-   * Embedded invoice files by name, from the associated files and the name tree.
+   * Embedded invoice files by name, from the associated files and the name tree; of several files
+   * with the same name the first.
    */
   private static Map<String, PDComplexFileSpecification> invoiceFiles(PDDocumentCatalog catalog)
       throws IOException {
-    var                                     all      = allFiles(catalog);
+    var                                     all      = invoiceSpecifications(catalog);
     Map<String, PDComplexFileSpecification> invoices = new LinkedHashMap<>();
     for (String name : INVOICE_NAMES) {
-      all.forEach((fileName, file) -> {
-        if (name.equals(fileName)) {
-          invoices.put(fileName,
-                       file);
+      for (var entry : all) {
+        if (name.equals(entry.getKey())) {
+          invoices.putIfAbsent(name,
+                               entry.getValue());
         }
-      });
+      }
     }
     return invoices;
+  }
+
+  /**
+   * Every embedded file specification that carries the name of an invoice file, with that name. A
+   * specification has up to three names: its key in the name tree, {@code /UF} and {@code /F}. Other
+   * software may go by any of them, so one is enough. The same specification appears once.
+   */
+  private static List<Map.Entry<String, PDComplexFileSpecification>> invoiceSpecifications(PDDocumentCatalog catalog)
+      throws IOException {
+    var names = new java.util.IdentityHashMap<COSDictionary, String>();
+    var files = new java.util.ArrayList<PDComplexFileSpecification>();
+    COSArray associated = catalog.getCOSObject()
+                                 .getCOSArray(AF);
+    if (associated != null) {
+      for (int i = 0; i < associated.size(); i++) {
+        if (associated.getObject(i) instanceof COSDictionary dictionary) {
+          var    file = new PDComplexFileSpecification(dictionary);
+          String name = invoiceName(null,
+                                    file);
+          if (name != null && names.putIfAbsent(dictionary,
+                                                name) == null) {
+            files.add(file);
+          }
+        }
+      }
+    }
+    if (catalog.getNames() != null) {
+      for (var entry : embeddedFilePairs(catalog.getNames()
+                                                .getEmbeddedFiles())) {
+        String name = invoiceName(entry.getKey(),
+                                  entry.getValue());
+        if (name != null && names.putIfAbsent(entry.getValue()
+                                                   .getCOSObject(),
+                                              name) == null) {
+          files.add(entry.getValue());
+        }
+      }
+    }
+    var result = new java.util.ArrayList<Map.Entry<String, PDComplexFileSpecification>>();
+    for (var file : files) {
+      result.add(Map.entry(names.get(file.getCOSObject()),
+                           file));
+    }
+    return result;
+  }
+
+  /**
+   * The invoice file name a specification carries as key of the name tree, as {@code /UF} or as
+   * {@code /F}, in this order, or null.
+   */
+  private static String invoiceName(String key,
+                                    PDComplexFileSpecification file) {
+    return java.util.stream.Stream.of(key,
+                                      file.getFileUnicode(),
+                                      file.getFile())
+                                  .filter(name -> name != null && INVOICE_NAMES.contains(name))
+                                  .findFirst()
+                                  .orElse(null);
   }
 
   /**
@@ -361,9 +431,19 @@ public final class PdfBoxFacturXSupport
       return;
     }
     path.add(identity);
-    if (node.getNames() != null) {
-      result.addAll(node.getNames()
-                        .entrySet());
+    // Not getNames(): its map keeps only the last of several entries with the same key.
+    COSArray names = node.getCOSObject()
+                         .getCOSArray(COSName.NAMES);
+    if (names != null) {
+      for (int i = 0; i + 1 < names.size(); i += 2) {
+        if (!(names.getObject(i) instanceof COSString key)) {
+          throw new IOException("The name tree of the embedded files has an entry without a name");
+        }
+        if (names.getObject(i + 1) instanceof COSDictionary dictionary) {
+          result.add(Map.entry(key.getString(),
+                               new PDComplexFileSpecification(dictionary)));
+        }
+      }
     }
     if (node.getKids() != null) {
       for (var kid : node.getKids()) {
@@ -378,25 +458,64 @@ public final class PdfBoxFacturXSupport
   }
 
   /**
-   * The invoice file names that two different file specifications carry with different content.
+   * The names of the embedded files that are different invoices, or an empty set if there is only
+   * one. Copies with the same content are one invoice, whatever they are called. A file that is
+   * readable but no invoice does not count: no software reads amounts from it. A file that cannot be
+   * read counts, because nothing is known about it.
+   */
+  private static java.util.Set<String> differentInvoices(PDDocumentCatalog catalog)
+      throws IOException {
+    var     names     = new java.util.TreeSet<String>();
+    byte[]  first     = null;
+    boolean different = false;
+    for (var file : invoiceContents(catalog)) {
+      byte[] content = contentOrNull(file);
+      if (content != null && !mayBeInvoice(content)) {
+        continue;
+      }
+      if (names.isEmpty()) {
+        first = content;
+      } else if (first == null || !java.util.Arrays.equals(first,
+                                                           content)) {
+        different = true;
+      }
+      names.add(file.name());
+    }
+    return different ?
+           names :
+           java.util.Set.of();
+  }
+
+  /**
+   * False only if the root element is readable and is none of an invoice; its namespace is not
+   * looked at, because other software may ignore it.
+   */
+  private static boolean mayBeInvoice(byte[] xml) {
+    var root = XmlDocuments.rootName(new ByteArrayInputStream(xml));
+    return root == null || INVOICE_ROOTS.contains(root.getLocalPart());
+  }
+
+  /**
+   * The invoice file names that stand for different content.
    */
   private static java.util.Set<String> conflictingInvoiceFiles(PDDocumentCatalog catalog)
       throws IOException {
-    var byName = new LinkedHashMap<String, List<PDComplexFileSpecification>>();
-    for (var entry : fileSpecifications(catalog)) {
-      if (INVOICE_NAMES.contains(entry.getKey())) {
-        byName.computeIfAbsent(entry.getKey(),
-                               name -> new java.util.ArrayList<>())
-              .add(entry.getValue());
-      }
+    var byName = new LinkedHashMap<String, List<InvoiceContent>>();
+    for (var file : invoiceContents(catalog)) {
+      byName.computeIfAbsent(file.name(),
+                             name -> new java.util.ArrayList<>())
+            .add(file);
     }
     var conflicts = new java.util.TreeSet<String>();
     for (var entry : byName.entrySet()) {
-      var     specifications = entry.getValue();
-      byte[]  first          = contentOrNull(specifications.get(0));
-      for (int i = 1; i < specifications.size(); i++) {
+      var files = entry.getValue();
+      if (files.size() == 1) {
+        continue;
+      }
+      byte[] first = contentOrNull(files.get(0));
+      for (int i = 1; i < files.size() && !conflicts.contains(entry.getKey()); i++) {
         if (first == null || !java.util.Arrays.equals(first,
-                                            contentOrNull(specifications.get(i)))) {
+                                                      contentOrNull(files.get(i)))) {
           conflicts.add(entry.getKey());
         }
       }
@@ -404,11 +523,51 @@ public final class PdfBoxFacturXSupport
     return conflicts;
   }
 
-  private static byte[] contentOrNull(PDComplexFileSpecification file)
+  /**
+   * The embedded streams of all invoice files. A specification may hold one stream for {@code /UF}
+   * and another one for {@code /F}; software may read either. A stream that several specifications
+   * share appears once, so it is decoded once.
+   */
+  private static List<InvoiceContent> invoiceContents(PDDocumentCatalog catalog)
       throws IOException {
+    var result = new java.util.ArrayList<InvoiceContent>();
+    var seen   = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<COSBase, Boolean>());
+    for (var entry : invoiceSpecifications(catalog)) {
+      var     file  = entry.getValue();
+      boolean empty = true;
+      for (var embedded : new PDEmbeddedFile[] { file.getEmbeddedFileUnicode(),
+                                                 file.getEmbeddedFile() }) {
+        if (embedded == null) {
+          continue;
+        }
+        empty = false;
+        if (seen.add(embedded.getCOSObject())) {
+          result.add(new InvoiceContent(entry.getKey(),
+                                        embedded));
+        }
+      }
+      if (empty) {
+        result.add(new InvoiceContent(entry.getKey(),
+                                      null));
+      }
+    }
+    return result;
+  }
+
+  /**
+   * The decoded content of an invoice file, or null if it has none or cannot be decoded within the
+   * limit.
+   */
+  private static byte[] contentOrNull(InvoiceContent file) {
+    if (file.embedded() == null) {
+      return null;
+    }
     try {
-      return read(file);
-    } catch (IllegalArgumentException e) {
+      return decode(file.embedded()
+                        .getCOSObject(),
+                    XmlDocuments.maxBytes(),
+                    "Embedded file " + file.name() + " exceeds " + XmlDocuments.maxBytes() + " bytes");
+    } catch (IllegalArgumentException | IOException e) {
       return null;
     }
   }
@@ -432,7 +591,7 @@ public final class PdfBoxFacturXSupport
   private static byte[] read(PDComplexFileSpecification file)
       throws IOException {
     return read(file,
-                MAX_XML);
+                XmlDocuments.maxBytes());
   }
 
   private static byte[] read(PDComplexFileSpecification file,
@@ -696,8 +855,8 @@ public final class PdfBoxFacturXSupport
     try {
       // Metadata of more than an invoice XML is no XMP; it counts as missing.
       return XmlDocuments.parse(new ByteArrayInputStream(decode(metadata.getCOSObject(),
-                                                                MAX_XML,
-                                                                "XMP metadata exceeds " + MAX_XML + " bytes")));
+                                                                MAX_XMP,
+                                                                "XMP metadata exceeds " + MAX_XMP + " bytes")));
     } catch (IOException | SAXException | IllegalArgumentException e) {
       LOGGER.log(System.Logger.Level.DEBUG,
                  "Cannot parse XMP metadata",
@@ -1564,7 +1723,8 @@ public final class PdfBoxFacturXSupport
         String name = entry.getKey()
                            .replaceAll(".*[/\\\\]",
                                        "");
-        if (name.isBlank() || PdfAttachment.INVOICE_FILE_NAMES.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+        if (name.isBlank() || PdfAttachment.INVOICE_FILE_NAMES.contains(name.toLowerCase(java.util.Locale.ROOT)) || invoiceName(entry.getKey(),
+                                                                                                                                 entry.getValue()) != null) {
           continue;
         }
         if (result.size() >= maxCount) {
@@ -1629,8 +1789,8 @@ public final class PdfBoxFacturXSupport
           continue;
         }
         try (InputStream input = new ByteArrayInputStream(decode(embedded.getCOSObject(),
-                                                                 MAX_XML,
-                                                                 "Embedded invoice exceeds " + MAX_XML + " bytes"))) {
+                                                                 XmlDocuments.maxBytes(),
+                                                                 "Embedded invoice exceeds " + XmlDocuments.maxBytes() + " bytes"))) {
           T answer = probe.apply(input);
           if (answer != null) {
             return answer;
@@ -1665,6 +1825,22 @@ public final class PdfBoxFacturXSupport
 
   @Override
   public EmbeddedInvoice extract(byte[] pdf) {
+    return extract(pdf,
+                   true);
+  }
+
+  @Override
+  public EmbeddedInvoice extractForValidation(byte[] pdf) {
+    return extract(pdf,
+                   false);
+  }
+
+  /**
+   * Extracts the selected invoice; with {@code onlyOne} a PDF with several different invoices is
+   * rejected, because other software might read another one than Paniolo.
+   */
+  private static EmbeddedInvoice extract(byte[] pdf,
+                                         boolean onlyOne) {
     Objects.requireNonNull(pdf,
                            "pdf");
     try (PDDocument document = load(pdf)) {
@@ -1673,6 +1849,15 @@ public final class PdfBoxFacturXSupport
       var               files   = invoiceFiles(catalog);
       if (files.isEmpty()) {
         throw new IllegalArgumentException(noInvoice(catalog));
+      }
+      if (onlyOne) {
+        var different = differentInvoices(catalog);
+        if (!different.isEmpty()) {
+          throw new IllegalArgumentException("The PDF contains several different invoices (" +
+                                             String.join(", ",
+                                                         different) +
+                                             "); it is ambiguous which one applies");
+        }
       }
       // The same generation and file as the container check.
       Selection selection = select(xmp,
@@ -1881,6 +2066,12 @@ public final class PdfBoxFacturXSupport
    * and the embedded invoice file that is checked or extracted.
    */
   private record Selection(HybridGeneration generation, List<HybridGeneration> declared, String name, PDComplexFileSpecification file) {
+  }
+
+  /**
+   * One embedded stream of an invoice file; {@code embedded} is null if the file has no content.
+   */
+  private record InvoiceContent(String name, PDEmbeddedFile embedded) {
   }
 
   /**

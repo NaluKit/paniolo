@@ -1,0 +1,178 @@
+/*
+ * Copyright © 2026 Frank Hossfeld
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.nalukit.paniolo;
+
+import io.github.nalukit.paniolo.config.InvoiceSyntax;
+import io.github.nalukit.paniolo.xml.ReadMode;
+import io.github.nalukit.paniolo.validation.ValidationResult;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+
+import static io.github.nalukit.paniolo.LimitSamples.PANIOLO;
+import static io.github.nalukit.paniolo.LimitSamples.bytes;
+import static io.github.nalukit.paniolo.LimitSamples.inTime;
+import static io.github.nalukit.paniolo.LimitSamples.rejectedInTime;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * XML that is passed directly has the same size limit as XML embedded in a PDF.
+ */
+class XmlSizeLimitsTest {
+  private static final String CII = LimitSamples.invoice(InvoiceSyntax.CII);
+
+  /**
+   * Control: the unchanged document is valid. It also compiles the rules before time is measured.
+   */
+  @BeforeAll
+  static void theUnchangedDocumentIsValid() {
+    assertTrue(PANIOLO.validate(CII)
+                      .isValid());
+    PANIOLO.read(CII);
+  }
+
+  @AfterEach
+  void restoreTheDefault() {
+    System.clearProperty(Paniolo.MAX_XML_BYTES);
+  }
+
+  /**
+   * The document with a comment that brings it to the size in UTF-8.
+   */
+  private static String ofSize(int size) {
+    int    end  = CII.lastIndexOf("</");
+    int    fill = size - bytes(CII).length - "<!---->".length();
+    return CII.substring(0,
+                         end) + "<!--" + "\u00e4".repeat(fill / 2) + "x".repeat(fill % 2) + "-->" + CII.substring(end);
+  }
+
+  private static void assertReason(String message,
+                                   int limit) {
+    assertTrue(message.contains("larger than " + limit + " bytes") && message.contains("paniolo.xml.maxBytes"),
+               message);
+  }
+
+  private static void assertInvalid(ValidationResult result,
+                                    int limit) {
+    assertFalse(result.isValid());
+    assertReason(result.messages()
+                       .get(0)
+                       .message(),
+                 limit);
+  }
+
+  @Test
+  void theLimitIsInclusiveForEveryKindOfInput() {
+    int limit = 100_000;
+    System.setProperty(Paniolo.MAX_XML_BYTES,
+                       "" + limit);
+    String most = ofSize(limit);
+    assertEquals(limit,
+                 bytes(most).length);
+    assertDoesNotThrow(() -> PANIOLO.read(most));
+    assertDoesNotThrow(() -> PANIOLO.read(bytes(most)));
+    assertDoesNotThrow(() -> PANIOLO.read(new ByteArrayInputStream(bytes(most))));
+    assertTrue(PANIOLO.validate(most)
+                      .isValid());
+    assertTrue(PANIOLO.validate(new ByteArrayInputStream(bytes(most)))
+                      .isValid());
+
+    String more = ofSize(limit + 1);
+    assertReason(rejectedInTime(() -> PANIOLO.read(more)).getMessage(),
+                 limit);
+    assertReason(rejectedInTime(() -> PANIOLO.read(bytes(more))).getMessage(),
+                 limit);
+    assertReason(rejectedInTime(() -> PANIOLO.read(new ByteArrayInputStream(bytes(more)))).getMessage(),
+                 limit);
+    assertReason(rejectedInTime(() -> PANIOLO.importInvoice(bytes(more),
+                                                            ReadMode.LENIENT)).getMessage(),
+                 limit);
+    assertInvalid(inTime(() -> PANIOLO.validate(more)),
+                  limit);
+    assertInvalid(inTime(() -> PANIOLO.validate(bytes(more))),
+                  limit);
+    assertInvalid(inTime(() -> PANIOLO.validate(new ByteArrayInputStream(bytes(more)))),
+                  limit);
+  }
+
+  @Test
+  void theDefaultIsTheLimitOfEmbeddedXml() {
+    assertEquals(20 * 1024 * 1024,
+                 Paniolo.maxXmlBytes());
+    byte[] more = bytes(ofSize(Paniolo.maxXmlBytes() + 1));
+    assertReason(rejectedInTime(() -> PANIOLO.read(more)).getMessage(),
+                 Paniolo.maxXmlBytes());
+    byte[] most = bytes(ofSize(Paniolo.maxXmlBytes()));
+    assertDoesNotThrow(() -> PANIOLO.read(most));
+  }
+
+  /**
+   * A stream without end: a comment that is never closed.
+   */
+  private static final class Endless
+      extends InputStream {
+    private final byte[] start = bytes(CII.substring(0,
+                                                     CII.lastIndexOf("</")) + "<!--");
+    private       long   read;
+
+    @Override
+    public int read() {
+      return read < start.length ?
+             start[(int) read++] & 0xFF :
+             next();
+    }
+
+    private int next() {
+      read++;
+      return 'x';
+    }
+  }
+
+  @Test
+  void aStreamWithoutEndIsNotReadBeyondTheLimit() {
+    int limit = 100_000;
+    System.setProperty(Paniolo.MAX_XML_BYTES,
+                       "" + limit);
+    var read = new Endless();
+    assertReason(rejectedInTime(() -> PANIOLO.read(read)).getMessage(),
+                 limit);
+    assertEquals(limit + 1,
+                 read.read);
+    var validated = new Endless();
+    assertInvalid(inTime(() -> PANIOLO.validate(validated)),
+                  limit);
+    assertEquals(limit + 1,
+                 validated.read);
+  }
+
+  @Test
+  void aWrongLimitIsReported() {
+    System.setProperty(Paniolo.MAX_XML_BYTES,
+                       "20 MB");
+    assertTrue(assertThrows(IllegalArgumentException.class,
+                            Paniolo::maxXmlBytes).getMessage()
+                                                 .contains(Paniolo.MAX_XML_BYTES));
+  }
+}

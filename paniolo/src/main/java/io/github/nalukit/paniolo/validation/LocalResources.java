@@ -66,7 +66,7 @@ final class LocalResources {
                             .toString(),
                         null);
     try (var input = Files.newInputStream(safe)) {
-      return new DOMSource(XmlDocuments.parse(input),
+      return new DOMSource(XmlDocuments.parseTrusted(input),
                            safe.toUri()
                                .toString());
     }

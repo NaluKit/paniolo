@@ -177,7 +177,7 @@ public final class DespatchAdviceReader {
                                     DespatchAdvice advice) {
     Document copy;
     try {
-      copy = XmlDocuments.parse(new StringReader(new DespatchAdviceWriter().toXml(advice)));
+      copy = XmlDocuments.parseTrusted(new DespatchAdviceWriter().toXml(advice));
     } catch (IOException | SAXException e) {
       throw new IllegalStateException("Cannot compare the despatch advice with the document",
                                       e);
@@ -206,8 +206,8 @@ public final class DespatchAdviceReader {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (SAXException e) {
-      throw new IllegalArgumentException("Despatch advice XML is not well-formed",
-                                         e);
+      throw XmlDocuments.rejected("Despatch advice XML",
+                                  e);
     }
   }
 
@@ -225,8 +225,8 @@ public final class DespatchAdviceReader {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (SAXException e) {
-      throw new IllegalArgumentException("Despatch advice XML is not well-formed",
-                                         e);
+      throw XmlDocuments.rejected("Despatch advice XML",
+                                  e);
     }
   }
 

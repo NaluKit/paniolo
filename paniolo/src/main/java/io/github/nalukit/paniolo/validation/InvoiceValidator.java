@@ -237,7 +237,10 @@ public final class InvoiceValidator {
   }
 
   private static String location(SAXParseException e) {
-    return "line " + e.getLineNumber() + ", column " + e.getColumnNumber();
+    // Without a position, e.g. when the XML is too large.
+    return e.getLineNumber() < 0 ?
+           "" :
+           "line " + e.getLineNumber() + ", column " + e.getColumnNumber();
   }
 
   /**

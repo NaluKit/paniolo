@@ -436,7 +436,7 @@ public record ValidationProfile(String name, Path resourceRoot, Path schema, Lis
    */
   public static List<XrechnungSpecification> xrechnungSpecifications(Path bundle) {
     try (var input = Files.newInputStream(scenariosXml(bundle))) {
-      var    document       = XmlDocuments.parse(input);
+      var    document       = XmlDocuments.parseTrusted(input);
       var    specifications = new ArrayList<XrechnungSpecification>();
       var    scenarios      = document.getElementsByTagNameNS(SCENARIOS_NS,
                                                               "scenario");
@@ -505,7 +505,7 @@ public record ValidationProfile(String name, Path resourceRoot, Path schema, Lis
                                                .toUri()
                                                .toString());
       try (var input = Files.newInputStream(scenarios)) {
-        var    document = XmlDocuments.parse(input);
+        var    document = XmlDocuments.parseTrusted(input);
         String ns       = "http://www.xoev.de/de/validator/framework/1/scenarios";
         var scenariosList = document.getElementsByTagNameNS(ns,
                                                             "scenario");

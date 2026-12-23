@@ -69,7 +69,6 @@ import io.github.nalukit.paniolo.xml.util.SpecificationGenerations;
 import io.github.nalukit.paniolo.xml.util.XmlDocuments;
 
 import javax.xml.namespace.QName;
-import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -88,6 +87,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HexFormat;
@@ -242,6 +242,32 @@ import java.util.function.Supplier;
  * each instance compiles them for itself and holds them softly, so the JVM may reclaim them under
  * heap pressure. To share them, share the instance.
  *
+ * <h2>Limits for received documents</h2>
+ *
+ * <p>Received documents may come from anyone, so reading, importing and validating them has limits:
+ * <ul>
+ *   <li><b>Size:</b> XML may have at most {@link #maxXmlBytes()} bytes, by default
+ *       {@value #DEFAULT_MAX_XML_BYTES} (20 MiB), whether it is passed as byte array, string (counted
+ *       in UTF-8) or stream or is embedded in a PDF. Attachments inside the XML count. The system
+ *       property {@value #MAX_XML_BYTES} changes the limit, e.g.
+ *       {@code -Dpaniolo.xml.maxBytes=52428800} for 50 MiB; it is read for every document. A stream of
+ *       XML is not read beyond the limit. A PDF itself is not limited and is read completely.</li>
+ *   <li><b>Nesting:</b> elements may be nested at most 256 levels deep.</li>
+ *   <li><b>Numbers:</b> a decimal may have at most 64 characters and, as in {@code xs:decimal}, no
+ *       exponent.</li>
+ *   <li><b>One invoice per PDF:</b> a PDF with several different invoices is not read, because other
+ *       software might read another one; {@link #validate(byte[])} reports
+ *       {@code FX-MULTIPLE-INVOICES}.</li>
+ * </ul>
+ *
+ * <p>Methods that return the model or the XML throw an {@link IllegalArgumentException} that names
+ * the limit; the validation methods report size and nesting as {@code FATAL} finding
+ * {@code XML-PARSE}.
+ *
+ * <p><b>Paniolo sets no time limit.</b> The time to validate grows with the size of the document and
+ * the number of its findings. A caller that needs an upper bound has to set it, e.g. by running the
+ * call in an executor with a timeout, and can lower the size limit.
+ *
  * <h2>Errors</h2>
  *
  * <p>All methods follow the same conventions, so they are not repeated in every method:
@@ -273,6 +299,19 @@ public final class Paniolo
    * Default of {@link #VALIDATOR_COMPILATION_LIMIT}.
    */
   public static final  int                                  DEFAULT_VALIDATOR_COMPILATION_LIMIT = 1;
+  /**
+   * System property with the largest XML of a received document in bytes; default
+   * {@value #DEFAULT_MAX_XML_BYTES}. It is read for every document.
+   */
+  public static final  String                               MAX_XML_BYTES                       = XmlDocuments.MAX_BYTES_PROPERTY;
+  /**
+   * Default of {@link #MAX_XML_BYTES}: 20 MiB.
+   */
+  public static final  int                                  DEFAULT_MAX_XML_BYTES               = XmlDocuments.DEFAULT_MAX_BYTES;
+  /**
+   * The PDF header may follow up to 1024 bytes of leading garbage.
+   */
+  private static final int                                  PDF_HEADER_RANGE                    = 1024 + 5;
   private static final String                               UBL                   ="urn:oasis:names:specification:ubl:schema:xsd:";
   private static final String                               CII                   = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
   private static final String                               RAM                   = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
@@ -406,7 +445,7 @@ public final class Paniolo
   public static boolean isPdf(byte[] content) {
     // The PDF header may follow up to 1024 bytes of leading garbage.
     int limit = Math.min(content.length,
-                         1024 + 5);
+                         PDF_HEADER_RANGE);
     for (int i = 0; i + 5 <= limit; i++) {
       if (content[i] == '%' && content[i + 1] == 'P' && content[i + 2] == 'D' && content[i + 3] == 'F' && content[i + 4] == '-') {
         return true;
@@ -471,11 +510,31 @@ public final class Paniolo
     return null;
   }
 
+  /**
+   * The content of a stream. Of XML, at most one byte more than {@link #maxXmlBytes()} is read, so
+   * that the parser reports the limit like for a byte array; a PDF is read completely.
+   */
   private static byte[] readAll(InputStream input) {
+    Objects.requireNonNull(input,
+                           "input");
     try {
-      return Objects.requireNonNull(input,
-                                    "input")
-                    .readAllBytes();
+      byte[] start = input.readNBytes(PDF_HEADER_RANGE);
+      if (start.length < PDF_HEADER_RANGE) {
+        return start;
+      }
+      byte[] rest = isPdf(start) ?
+                    input.readAllBytes() :
+                    input.readNBytes(Math.max(0,
+                                              Math.min(maxXmlBytes(),
+                                                       Integer.MAX_VALUE - 16) + 1 - start.length));
+      byte[] content = Arrays.copyOf(start,
+                                     start.length + rest.length);
+      System.arraycopy(rest,
+                       0,
+                       content,
+                       start.length,
+                       rest.length);
+      return content;
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -683,13 +742,8 @@ public final class Paniolo
 
   private static String decodedXml(byte[] xml) {
     java.nio.charset.Charset charset = StandardCharsets.UTF_8;
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     try {
-      var reader = factory.createXMLStreamReader(new ByteArrayInputStream(xml));
+      var reader = XmlDocuments.streamReader(new ByteArrayInputStream(xml));
       try {
         if (reader.getEncoding() != null) {
           charset = java.nio.charset.Charset.forName(reader.getEncoding());
@@ -700,7 +754,11 @@ public final class Paniolo
     } catch (XMLStreamException | java.nio.charset.UnsupportedCharsetException | java.nio.charset.IllegalCharsetNameException e) {
       charset = StandardCharsets.UTF_8;
     }
+    // XML beyond the limit is rejected by the validation itself and need not be decoded.
     String text = new String(xml,
+                             0,
+                             Math.min(xml.length,
+                                      maxXmlBytes()),
                              charset);
     // A byte order mark would reach the XML parser as content before the prolog.
     return text.startsWith("\uFEFF") ?
@@ -712,13 +770,8 @@ public final class Paniolo
    * Reads the UBL customization identifier (BT-24), a direct child of the root element, or null.
    */
   private static String customizationId(Reader xml) {
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     try {
-      var reader = factory.createXMLStreamReader(xml);
+      var reader = XmlDocuments.streamReader(xml);
       try {
         int depth = 0;
         while (reader.hasNext()) {
@@ -746,13 +799,8 @@ public final class Paniolo
    * Reads the specification identifier (BT-24) from the document context, or null.
    */
   private static String guideline(Reader xml) {
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     try {
-      var reader = factory.createXMLStreamReader(xml);
+      var reader = XmlDocuments.streamReader(xml);
       try {
         boolean guideline = false;
         while (reader.hasNext()) {
@@ -855,13 +903,8 @@ public final class Paniolo
   }
 
   private static ValidationProfile.Syntax detectRoot(byte[] xml) {
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     try {
-      var reader = factory.createXMLStreamReader(new ByteArrayInputStream(xml));
+      var reader = XmlDocuments.streamReader(new ByteArrayInputStream(xml));
       try {
         while (reader.hasNext()) {
           if (reader.next() == XMLStreamConstants.START_ELEMENT) {
@@ -921,15 +964,10 @@ public final class Paniolo
    * (BT-40, BT-55), which makes the French rules BR-FR (flux 2) apply.
    */
   private static boolean isFrenchDomestic(Reader xml) {
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     String seller = null;
     String buyer  = null;
     try {
-      var reader = factory.createXMLStreamReader(xml);
+      var reader = XmlDocuments.streamReader(xml);
       try {
         var path = new ArrayDeque<String>();
         while (reader.hasNext()) {
@@ -1012,7 +1050,8 @@ public final class Paniolo
     boolean embedded = messages.stream()
                                .noneMatch(message -> "FX-NO-INVOICE".equals(message.ruleId()) || "FX-NOT-PDF".equals(message.ruleId()) || "FX-NO-CONTENT".equals(message.ruleId()));
     if (embedded) {
-      var invoice = support.extract(pdf);
+      // Several invoices are reported above; the selected one is checked nevertheless.
+      var invoice = support.extractForValidation(pdf);
       var xml     = invoice.xml();
       if (isZugferd1(xml)) {
         messages.add(zugferd1Outdated("/Root/Names/EmbeddedFiles/" + invoice.fileName(),
@@ -1262,7 +1301,8 @@ public final class Paniolo
    *       that are not UTF-8.</li>
    *   <li>PDF &ndash; the embedded invoice XML ({@code factur-x.xml}, {@code zugferd-invoice.xml},
    *       {@code xrechnung.xml}, ...) is extracted and read. Requires {@code paniolo-facturx}.
-   *       Further attachments are ignored; get them with {@link #attachments(byte[])}.</li>
+   *       Further attachments are ignored; get them with {@link #attachments(byte[])}. A PDF with
+   *       several different invoices is rejected.</li>
    * </ul>
    *
    * <p>The document is read in {@link ReadMode#STRICT}; see {@link #read(byte[], ReadMode)}.
@@ -1318,8 +1358,8 @@ public final class Paniolo
    * Reads an invoice from a stream of XML or a Factur-X / ZUGFeRD PDF; the format is detected from
    * the content.
    *
-   * <p>The stream is read completely into memory and then handled like {@link #read(byte[])}. The
-   * stream is <em>not</em> closed; the caller keeps ownership:
+   * <p>The stream is read into memory, XML only up to {@link #maxXmlBytes()}, and then handled like
+   * {@link #read(byte[])}. The stream is <em>not</em> closed; the caller keeps ownership:
    *
    * <pre>{@code
    * try (InputStream in = Files.newInputStream(path)) {
@@ -1343,8 +1383,8 @@ public final class Paniolo
   /**
    * Reads an invoice from a stream of XML or a Factur-X / ZUGFeRD PDF in the given mode.
    *
-   * <p>The stream is read completely and handled like {@link #read(byte[], ReadMode)}; see
-   * {@link #read(String, ReadMode)} for the modes. The stream is <em>not</em> closed.
+   * <p>The stream is read, XML only up to {@link #maxXmlBytes()}, and handled like
+   * {@link #read(byte[], ReadMode)}; see {@link #read(String, ReadMode)} for the modes. The stream is <em>not</em> closed.
    *
    * @param xml  the stream with the invoice XML or PDF; must not be {@code null}
    * @param mode how deviating amounts are treated; must not be {@code null}
@@ -1864,8 +1904,8 @@ public final class Paniolo
   /**
    * Validates invoice XML or a Factur-X / ZUGFeRD PDF read from a stream.
    *
-   * <p>The stream is read completely into memory and handled like {@link #validate(byte[])}. The
-   * stream is <em>not</em> closed; the caller keeps ownership:
+   * <p>The stream is read into memory, XML only up to {@link #maxXmlBytes()}, and handled like
+   * {@link #validate(byte[])}. The stream is <em>not</em> closed; the caller keeps ownership:
    *
    * <pre>{@code
    * try (InputStream in = request.getInputStream()) {
@@ -3622,7 +3662,7 @@ public final class Paniolo
     byte[] xml = document;
     if (isPdf(document)) {
       try {
-        xml = facturX().extract(document)
+        xml = facturX().extractForValidation(document)
                        .xml();
       } catch (IllegalArgumentException | IllegalStateException | UnsupportedOperationException | UncheckedIOException e) {
         return result;
@@ -3963,6 +4003,17 @@ public final class Paniolo
    */
   public static int validatorCompilationLimit() {
     return SHARED_VALIDATORS.compilationLimit();
+  }
+
+  /**
+   * The largest XML of a received document in bytes; see the section on limits in the class
+   * documentation and {@link #MAX_XML_BYTES}.
+   *
+   * @return the limit in bytes, inclusive
+   * @throws IllegalArgumentException if the system property is not a positive integer
+   */
+  public static int maxXmlBytes() {
+    return XmlDocuments.maxBytes();
   }
 
   /**

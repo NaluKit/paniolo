@@ -90,6 +90,14 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
+- **Reading documents follows the specifications more strictly.** Amounts and quantities must have the
+  form of `xs:decimal`, and a PDF must contain exactly one unambiguous invoice. The class documentation
+  of `Paniolo` describes the supported documents.
+- **The maximum size of an XML document is configurable.** The default is 20 MiB; the system property
+  `paniolo.xml.maxBytes` (`Paniolo.MAX_XML_BYTES`) changes it, and `Paniolo.maxXmlBytes()` returns the
+  value in effect. Set a higher value to process larger invoices.
+- The SPI `FacturXSupport` has the new default method `extractForValidation`; existing implementations
+  need no change.
 - **`paniolo-mustang` is built and tested against Mustangproject 2.27.0** (before: 2.26.0). The
   getters that 2.27.0 added and the adapter already mapped by reflection (`getAccountingReference`,
   `getTaxPointDate`, `getIndustryAssignedID`, `getProprietaryID`) are now part of the known release
