@@ -274,12 +274,12 @@ public enum InvoiceTypeCode {
   CODE_527("527"),
 
   /**
-   * Forwarder's credit note
+   * Forwarder's credit note
    */
   CODE_532("532"),
 
   /**
-   * Forwarder's invoice discrepancy report
+   * Forwarder's invoice discrepancy report
    */
   CODE_553("553"),
 

@@ -25,6 +25,7 @@ import io.github.nalukit.paniolo.model.common.value.DutyTaxFeeCategory;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
 import io.github.nalukit.paniolo.model.common.value.PaymentMeansCode;
 import io.github.nalukit.paniolo.model.common.value.TextSubjectQualifier;
+import io.github.nalukit.paniolo.model.common.value.UnitCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -72,6 +73,12 @@ class LocalizedEnumsTest {
                      Arguments.of(InvoiceTypeCode.CODE_381,
                                   "Credit note",
                                   "Gutschrift"),
+                     Arguments.of(InvoiceTypeCode.CODE_532,
+                                  "Forwarder's credit note",
+                                  "Gutschrift des Spediteurs"),
+                     Arguments.of(InvoiceTypeCode.CODE_553,
+                                  "Forwarder's invoice discrepancy report",
+                                  "Abweichungsbericht des Spediteurs zur Rechnung"),
                      Arguments.of(PaymentMeansCode.CODE_58,
                                   "SEPA credit transfer",
                                   "SEPA-Überweisung"),
@@ -129,6 +136,29 @@ class LocalizedEnumsTest {
                                            key)
                            .isBlank(),
                     key);
+      }
+    }
+  }
+
+  static Stream<Class<? extends Enum<?>>> bundleTypes() {
+    return Stream.concat(enumTypes(),
+                         Stream.of(UnitCode.class));
+  }
+
+  @ParameterizedTest
+  @MethodSource("bundleTypes")
+  void noBundleContainsControlCharacters(Class<? extends Enum<?>> type)
+      throws IOException {
+    for (String localeSuffix : new String[] { "",
+                                              "_de" }) {
+      Properties bundle = properties(type,
+                                     localeSuffix);
+      assertFalse(bundle.isEmpty());
+      for (String key : bundle.stringPropertyNames()) {
+        assertFalse(bundle.getProperty(key)
+                          .chars()
+                          .anyMatch(Character::isISOControl),
+                    type.getSimpleName() + localeSuffix + ": " + key);
       }
     }
   }
