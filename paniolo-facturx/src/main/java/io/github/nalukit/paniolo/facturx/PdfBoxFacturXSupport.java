@@ -25,7 +25,6 @@ import io.github.nalukit.paniolo.model.order.OrderTypeCode;
 import io.github.nalukit.paniolo.model.order.OrderXProfile;
 import io.github.nalukit.paniolo.spi.FacturXSupport;
 import io.github.nalukit.paniolo.xml.util.XmlDocuments;
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
@@ -134,7 +133,7 @@ public final class PdfBoxFacturXSupport
   private static PDDocument load(byte[] pdf)
       throws IOException {
     try {
-      return Loader.loadPDF(pdf);
+      return LimitedPdfParser.load(pdf);
     } catch (InvalidPasswordException e) {
       throw new IllegalArgumentException("Password protected PDF documents are not supported",
                                          e);
@@ -370,9 +369,13 @@ public final class PdfBoxFacturXSupport
       for (int i = 0; i < associated.size(); i++) {
         // getObject dereferences indirect references, which /AF entries usually are.
         if (associated.getObject(i) instanceof COSDictionary dictionary && seen.add(dictionary)) {
-          var file = new PDComplexFileSpecification(dictionary);
-          result.add(Map.entry(fileName(file),
-                               file));
+          var    file = new PDComplexFileSpecification(dictionary);
+          String name = fileName(file);
+          // Without a name it is no usable attachment.
+          if (name != null) {
+            result.add(Map.entry(name,
+                                 file));
+          }
         }
       }
     }
@@ -698,6 +701,45 @@ public final class PdfBoxFacturXSupport
   }
 
   /**
+   * Counts the bytes up to a limit and passes them on, if another stage needs them.
+   */
+  private static final class CountingOutput extends OutputStream {
+    private final long         limit;
+    private final OutputStream next;
+    private       long         count;
+
+    CountingOutput(long limit,
+                   OutputStream next) {
+      this.limit = limit;
+      this.next  = next;
+    }
+
+    @Override
+    public void write(int b)
+        throws IOException {
+      write(new byte[]{(byte) b},
+            0,
+            1);
+    }
+
+    @Override
+    public void write(byte[] b,
+                      int off,
+                      int len)
+        throws IOException {
+      count += len;
+      if (count > limit) {
+        throw new LimitExceeded();
+      }
+      if (next != null) {
+        next.write(b,
+                   off,
+                   len);
+      }
+    }
+  }
+
+  /**
    * Largest row of a predictor that is accepted: PDFBox allocates two buffers of one row each when
    * the predictor starts, before it writes a byte to the bounded output, so the row has to be
    * limited beforehand. Rows of embedded files are small; 8 MiB is far above any usual one. The
@@ -760,9 +802,9 @@ public final class PdfBoxFacturXSupport
     long row = ((long) columns * colors * bits + 7) / 8;
     if (row > Math.min(limit,
                        MAX_PREDICTOR_ROW)) {
-      throw new IllegalArgumentException(row > limit ?
-                                         tooLarge :
-                                         "A predictor row of a stream has " + row + " bytes, more than " + MAX_PREDICTOR_ROW);
+      throw new StreamTooLargeException(row > limit ?
+                                        tooLarge :
+                                        "A predictor row of a stream has " + row + " bytes, more than " + MAX_PREDICTOR_ROW);
     }
     return parameters;
   }
@@ -781,9 +823,9 @@ public final class PdfBoxFacturXSupport
    *                                  if the stream uses a filter that is not decoded or a predictor
    *                                  that is not valid or too large
    */
-  private static byte[] decode(COSStream stream,
-                               int limit,
-                               String tooLarge)
+  static byte[] decode(COSStream stream,
+                       int limit,
+                       String tooLarge)
       throws IOException {
     List<COSName> names = new java.util.ArrayList<>();
     COSBase declared = stream.getFilters();
@@ -814,7 +856,7 @@ public final class PdfBoxFacturXSupport
       data = raw.readAllBytes();
     }
     if (filters.isEmpty() && data.length > limit) {
-      throw new IllegalArgumentException(tooLarge);
+      throw new StreamTooLargeException(tooLarge);
     }
     try {
       int index = 0;
@@ -837,9 +879,105 @@ public final class PdfBoxFacturXSupport
         data = out.toByteArray();
       }
     } catch (LimitExceeded e) {
-      throw new IllegalArgumentException(tooLarge);
+      throw new StreamTooLargeException(tooLarge);
     }
     return data;
+  }
+
+  /**
+   * The number of bytes a stream expands to, at most {@code limit}; the content is not kept. Unlike
+   * {@link #decode}, a filter that is listed twice is applied twice, because other software does so,
+   * and a damaged stream counts with what can be decoded of it. Filters of images are not applied.
+   *
+   * @throws StreamTooLargeException with {@code tooLarge} if the stream expands to more than the limit
+   *                                 or an intermediate result or a predictor row is too large
+   */
+  static long expandedSize(COSStream stream,
+                           long limit,
+                           String tooLarge) {
+    List<COSName> names    = new java.util.ArrayList<>();
+    COSBase       declared = stream.getFilters();
+    if (declared instanceof COSName name) {
+      names.add(name);
+    } else if (declared instanceof COSArray array) {
+      for (int i = 0; i < array.size(); i++) {
+        if (array.getObject(i) instanceof COSName name) {
+          names.add(name);
+        }
+      }
+    }
+    byte[] data;
+    try (InputStream raw = stream.createRawInputStream()) {
+      data = raw.readAllBytes();
+    } catch (IOException e) {
+      return 0;
+    }
+    long size = data.length;
+    for (int i = 0; i < names.size() && DECODABLE_FILTERS.contains(names.get(i)
+                                                                        .getName()); i++) {
+      boolean last  = i == names.size() - 1;
+      var     kept  = new BoundedOutput(last ?
+                                        0 :
+                                        Math.max(LimitedPdfParser.MAX_STRUCTURE_STREAM,
+                                                 data.length));
+      var     out   = new CountingOutput(limit,
+                                         last ?
+                                         null :
+                                         kept);
+      var     stage = new COSDictionary();
+      stage.setItem(COSName.FILTER,
+                    names.get(i));
+      stage.setItem(COSName.DECODE_PARMS,
+                    usableParameters(parametersOf(stream,
+                                                  i),
+                                     tooLarge));
+      try {
+        FilterFactory.INSTANCE.getFilter(names.get(i))
+                              .decode(new ByteArrayInputStream(data),
+                                      out,
+                                      stage,
+                                      0);
+      } catch (LimitExceeded e) {
+        throw new StreamTooLargeException(tooLarge);
+      } catch (IOException | RuntimeException e) {
+        LOGGER.log(System.Logger.Level.DEBUG,
+                   "A stream is damaged; its readable part counts",
+                   e);
+      }
+      size = Math.max(size,
+                      out.count);
+      data = last ?
+             data :
+             kept.toByteArray();
+    }
+    if (size > limit) {
+      throw new StreamTooLargeException(tooLarge);
+    }
+    return size;
+  }
+
+  /**
+   * The parameters without a predictor whose values are not valid; it cannot be applied.
+   */
+  private static COSDictionary usableParameters(COSDictionary parameters,
+                                                String tooLarge) {
+    if (parameters.getInt(COSName.PREDICTOR) <= 1) {
+      return parameters;
+    }
+    long colors  = Math.min(parameters.getInt(COSName.COLORS,
+                                              1),
+                            32);
+    long bits    = parameters.getInt(COSName.BITS_PER_COMPONENT,
+                                     8);
+    long columns = parameters.getInt(COSName.COLUMNS,
+                                     1);
+    if (colors < 1 || columns < 1 || bits < 1 || bits > 32) {
+      return new COSDictionary();
+    }
+    if ((columns * colors * bits + 7) / 8 > MAX_PREDICTOR_ROW) {
+      throw new StreamTooLargeException(tooLarge);
+    }
+    return parameters;
   }
 
   private static PDEmbeddedFile embeddedFile(PDComplexFileSpecification file) {
@@ -1654,6 +1792,28 @@ public final class PdfBoxFacturXSupport
     } catch (IOException e) {
       throw new UncheckedIOException("Cannot create Factur-X document",
                                      e);
+    }
+  }
+
+  @Override
+  public List<io.github.nalukit.paniolo.validation.ValidationMessage> checkBeforePdfa(byte[] pdf) {
+    Objects.requireNonNull(pdf,
+                           "pdf");
+    try {
+      LimitedPdfParser.checkAllStreams(pdf);
+      return List.of();
+    } catch (InvalidPasswordException e) {
+      return List.of(new io.github.nalukit.paniolo.validation.ValidationMessage("PDFA-ENCRYPTED",
+                                                                                io.github.nalukit.paniolo.validation.Severity.FATAL,
+                                                                                "Encrypted documents cannot be PDF/A",
+                                                                                "/Encrypt",
+                                                                                io.github.nalukit.paniolo.validation.ValidationMessage.Stage.PDF_A));
+    } catch (IllegalArgumentException | IOException e) {
+      return List.of(new io.github.nalukit.paniolo.validation.ValidationMessage("PDFA-PARSE",
+                                                                                io.github.nalukit.paniolo.validation.Severity.FATAL,
+                                                                                "The PDF cannot be parsed: " + e.getMessage(),
+                                                                                "",
+                                                                                io.github.nalukit.paniolo.validation.ValidationMessage.Stage.PDF_A));
     }
   }
 

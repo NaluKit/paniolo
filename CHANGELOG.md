@@ -101,13 +101,24 @@ reference in `docs/api/<version>.md`.
 ### Changed
 
 - **Reading documents follows the specifications more strictly.** Amounts and quantities must have the
-  form of `xs:decimal`, and a PDF must contain exactly one unambiguous invoice. The class documentation
-  of `Paniolo` describes the supported documents.
+  form of `xs:decimal`, and a PDF must contain exactly one unambiguous invoice. This also applies to
+  older PDFs that contain the invoice in two formats, as ZUGFeRD 1.0 and as Factur-X (for example some
+  written by Mustangproject 1.5 and 1.6): reading them ends with an `IllegalArgumentException`. The
+  class documentation of `Paniolo` describes the supported documents.
 - **The maximum size of an XML document is configurable.** The default is 20 MiB; the system property
   `paniolo.xml.maxBytes` (`Paniolo.MAX_XML_BYTES`) changes it, and `Paniolo.maxXmlBytes()` returns the
   value in effect. Set a higher value to process larger invoices.
-- The SPI `FacturXSupport` has the new default method `extractForValidation`; existing implementations
-  need no change.
+- **The length of the texts in a visual document is configurable.** `toPdf` and the methods based on it
+  render documents whose texts have at most 2,000,000 characters together, about 300 pages, and reject
+  longer ones with an `IllegalArgumentException` instead of shortening them. The system property
+  `paniolo.pdf.maxTextLength` (`Paniolo.MAX_PDF_TEXT_LENGTH`) changes the limit, and
+  `Paniolo.maxPdfTextLength()` returns the value in effect. The details of the sender must fit into the
+  page footer. Reading and validating are not affected.
+- The validation has the new finding ids `PANIOLO-NUMBER-LENGTH` and `PDFA-MEMORY`; the class
+  documentation of `Paniolo` describes them.
+- The PDF layout wraps very long words faster; the lines stay the same.
+- The SPI `FacturXSupport` has the new default methods `extractForValidation` and `checkBeforePdfa`;
+  existing implementations need no change.
 - **`paniolo-mustang` is built and tested against Mustangproject 2.27.0** (before: 2.26.0). The
   getters that 2.27.0 added and the adapter already mapped by reflection (`getAccountingReference`,
   `getTaxPointDate`, `getIndustryAssignedID`, `getProprietaryID`) are now part of the known release

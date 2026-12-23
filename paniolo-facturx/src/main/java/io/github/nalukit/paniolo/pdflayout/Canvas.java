@@ -664,23 +664,48 @@ final class Canvas {
     /**
      * The length of the longest prefix of a word that fits the width, at least one character and at
      * most one less than the word. The prefix width only grows with its length, so the length is
-     * found by doubling and halving; a long word without a break is measured about n log n
-     * characters in all, not n squared. A surrogate pair is not split.
+     * found from a guess, such as the length of the previous line, in steps that double, and then by
+     * halving. A surrogate pair is not split.
      */
     private int fit(String word,
-                    float width) {
-      int hi = word.length() - 1;
-      int lo = 1;
+                    float width,
+                    int guess) {
+      int lo    = 1;
+      int hi    = Math.max(1,
+                           word.length() - 1);
       int probe = Math.min(hi,
-                           32);
-      while (probe < hi && width(word.substring(0,
-                                                probe)) <= width) {
+                           guess);
+      int step  = 1;
+      if (width(word.substring(0,
+                               probe)) <= width) {
         lo = probe;
-        probe = Math.min(hi,
-                         probe * 2);
+        while (lo < hi) {
+          probe = Math.min(hi,
+                           lo + step);
+          if (width(word.substring(0,
+                                   probe)) > width) {
+            hi = probe - 1;
+            break;
+          }
+          lo = probe;
+          step *= 2;
+        }
+      } else {
+        hi = Math.max(1,
+                      probe - 1);
+        while (lo < hi) {
+          probe = Math.max(1,
+                           hi - step);
+          if (width(word.substring(0,
+                                   probe)) <= width) {
+            lo = probe;
+            break;
+          }
+          hi = Math.max(1,
+                        probe - 1);
+          step *= 2;
+        }
       }
-      hi = Math.max(lo,
-                    probe);
       while (lo < hi) {
         int mid = (lo + hi + 1) >>> 1;
         if (width(word.substring(0,
@@ -695,6 +720,24 @@ final class Canvas {
       }
       return Math.max(1,
                       lo);
+    }
+
+    /**
+     * Most characters of a word that are measured at once; far more than fit in a line.
+     */
+    private static final int WINDOW = 4096;
+
+    /**
+     * Whether the text from {@code start} fits the width. The width only grows with the length, so a
+     * longer text is decided by its beginning.
+     */
+    private boolean fits(String text,
+                         int start,
+                         float width) {
+      return width(text.substring(start,
+                                  Math.min(text.length(),
+                                           start + WINDOW))) <= width &&
+             (text.length() - start <= WINDOW || width(text.substring(start)) <= width);
     }
 
     /**
@@ -721,15 +764,28 @@ final class Canvas {
           String candidate = line.isEmpty() ?
                              word :
                              line + " " + word;
-          if (width(candidate) <= width) {
+          if (fits(candidate,
+                   0,
+                   width)) {
             line.setLength(0);
             line.append(candidate);
           } else if (line.isEmpty()) {
-            int cut = fit(word,
-                          width);
-            lines.add(word.substring(0,
-                                     cut));
-            words.push(word.substring(cut));
+            // The rest of the word is not copied for every line, only a window of it.
+            int from = 0;
+            int cut  = 32;
+            do {
+              cut = fit(word.substring(from,
+                                       Math.min(word.length(),
+                                                from + WINDOW)),
+                        width,
+                        cut);
+              lines.add(word.substring(from,
+                                       from + cut));
+              from += cut;
+            } while (word.length() - from > WINDOW || !fits(word,
+                                                            from,
+                                                            width));
+            words.push(word.substring(from));
           } else {
             lines.add(line.toString());
             line.setLength(0);

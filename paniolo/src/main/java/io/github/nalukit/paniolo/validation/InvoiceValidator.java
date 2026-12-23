@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.validation;
 
 import io.github.nalukit.paniolo.xml.util.XmlDocuments;
+import io.github.nalukit.paniolo.xml.util.XmlElement;
 import net.sf.saxon.Configuration;
 import net.sf.saxon.TransformerFactoryImpl;
 import net.sf.saxon.lib.Feature;
@@ -26,6 +27,7 @@ import net.sf.saxon.trans.XPathException;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
+import org.w3c.dom.Text;
 import org.w3c.dom.ls.DOMImplementationLS;
 import org.xml.sax.Attributes;
 import org.xml.sax.ErrorHandler;
@@ -67,6 +69,17 @@ import java.util.Map;
 public final class InvoiceValidator {
   private static final System.Logger       LOGGER = System.getLogger(InvoiceValidator.class.getName());
   private static final String              SVRL   = "http://purl.oclc.org/dsdl/svrl";
+  /**
+   * Ends of the names of all elements with a number in the packaged schemas of UBL, CII, ZUGFeRD 1.0
+   * and Order-X.
+   */
+  private static final List<String>        NUMBER_FIELDS = List.of("Amount",
+                                                                   "Quantity",
+                                                                   "Percent",
+                                                                   "Rate",
+                                                                   "Measure",
+                                                                   "Numeric",
+                                                                   "IndexValue");
   private final        ValidationProfile   profile;
   private final        Schema              schema;
   private final        List<Templates>     rules;
@@ -283,6 +296,53 @@ public final class InvoiceValidator {
     return check(source).withDuration(Duration.ofNanos(System.nanoTime() - start));
   }
 
+  /**
+   * The first element with a number of more than {@link XmlElement#MAX_DECIMAL_LENGTH} characters, or
+   * null. The schema accepts numbers of any length, but the time to calculate with them grows with the
+   * square of their length. Elements with other content are left to the schema.
+   */
+  private static Element longNumber(Document document) {
+    Node node = document.getDocumentElement();
+    while (node != null) {
+      if (node instanceof Element element && isNumberField(element.getLocalName()) && hasLongNumber(element)) {
+        return element;
+      }
+      Node next = node.getFirstChild();
+      while (next == null && node != null) {
+        next = node.getNextSibling();
+        node = node.getParentNode();
+      }
+      node = next;
+    }
+    return null;
+  }
+
+  private static boolean isNumberField(String name) {
+    return name != null && NUMBER_FIELDS.stream()
+                                        .anyMatch(name::endsWith);
+  }
+
+  private static boolean hasLongNumber(Element element) {
+    int length = 0;
+    for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+      if (child instanceof Element) {
+        return false;
+      }
+      if (child instanceof Text) {
+        String text = child.getNodeValue();
+        for (int i = 0; i < text.length(); i++) {
+          char c = text.charAt(i);
+          if (c >= '0' && c <= '9' || c == '.' || c == '+' || c == '-') {
+            length++;
+          } else if (!Character.isWhitespace(c)) {
+            return false;
+          }
+        }
+      }
+    }
+    return length > XmlElement.MAX_DECIMAL_LENGTH;
+  }
+
   private ValidationResult check(InvoiceSource source) {
     var            messages = new ArrayList<ValidationMessage>();
     final Document document;
@@ -302,6 +362,16 @@ public final class InvoiceValidator {
     } catch (IOException e) {
       throw new ValidationException("Cannot read invoice XML",
                                     e);
+    }
+    Element number = longNumber(document);
+    if (number != null) {
+      messages.add(new ValidationMessage("PANIOLO-NUMBER-LENGTH",
+                                         Severity.FATAL,
+                                         "The number in " + number.getNodeName() + " has more than " + XmlElement.MAX_DECIMAL_LENGTH + " characters",
+                                         XmlElement.location(number),
+                                         ValidationMessage.Stage.XML));
+      return result(messages,
+                    List.of());
     }
     if (schema != null) {
       var validator = schema.newValidator();

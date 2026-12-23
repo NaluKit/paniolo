@@ -51,7 +51,7 @@ public final class XmlElement {
    * Longest text of a decimal. It is far above any amount, quantity, or rate of a document, and it
    * keeps the time to parse and calculate a value independent of the document.
    */
-  static final int MAX_DECIMAL_LENGTH = 64;
+  public static final int MAX_DECIMAL_LENGTH = 64;
 
   /**
    * The lexical form of {@code xs:decimal}: ASCII digits, an optional sign, and an optional point; no
@@ -343,6 +343,16 @@ public final class XmlElement {
    * @return the location
    */
   public String location() {
+    return location(element);
+  }
+
+  /**
+   * The location of an element in its document, see {@link #location()}.
+   *
+   * @param element the element
+   * @return the location
+   */
+  public static String location(Element element) {
     var steps = new ArrayList<String>();
     for (Node node = element; node instanceof Element current; node = node.getParentNode()) {
       int position = 0;

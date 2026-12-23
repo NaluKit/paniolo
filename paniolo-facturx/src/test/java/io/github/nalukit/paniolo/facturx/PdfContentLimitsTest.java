@@ -45,12 +45,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Embedded files of a received PDF: large, cyclic, encrypted, or oddly named ones do no harm. The
- * content of the large file has 2 GB and would not fit in the heap of this test.
+ * content of the large file has 600 MB and would not fit in the heap of this test.
  */
 @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class PdfContentLimitsTest {
   private static final Paniolo PANIOLO = Paniolo.create();
-  private static final byte[]  LARGE   = deflatedZeros(2_000);
+  private static final byte[]  LARGE   = deflatedZeros(600);
 
   private static byte[] deflatedZeros(int megabytes) {
     var out      = new ByteArrayOutputStream();

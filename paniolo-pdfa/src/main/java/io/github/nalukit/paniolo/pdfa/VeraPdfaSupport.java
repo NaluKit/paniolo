@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.pdfa;
 
 import io.github.nalukit.paniolo.config.PdfaScriptCache;
+import io.github.nalukit.paniolo.spi.FacturXSupport;
 import io.github.nalukit.paniolo.spi.PdfaSupport;
 import io.github.nalukit.paniolo.validation.PdfaStatistics;
 import io.github.nalukit.paniolo.validation.Severity;
@@ -26,6 +27,7 @@ import io.github.nalukit.paniolo.validation.ValidationResult;
 import io.github.nalukit.paniolo.validation.ValidationStatistics;
 import org.verapdf.core.EncryptedPdfException;
 import org.verapdf.core.ModelParsingException;
+import org.verapdf.exceptions.LoopedException;
 import org.verapdf.gf.foundry.VeraGreenfieldFoundryProvider;
 import org.verapdf.pdfa.Foundries;
 import org.verapdf.pdfa.flavours.PDFAFlavour;
@@ -38,6 +40,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.ServiceLoader;
 import java.util.function.Consumer;
 
 /**
@@ -52,6 +56,11 @@ import java.util.function.Consumer;
  * {@link #releaseThreadCaches()} at any time; both act on the calling thread only. They also clear
  * the rules compiled by other veraPDF validations on the same thread, which compile them again
  * when needed.
+ *
+ * <p>The parser of veraPDF has no limits for what the streams of a PDF expand to. If
+ * {@code paniolo-facturx} is present, which {@code Paniolo.validate} needs for a PDF anyway, it checks
+ * the PDF first ({@link FacturXSupport#checkBeforePdfa(byte[])}); veraPDF does not run on a PDF it
+ * refuses.
  */
 public final class VeraPdfaSupport
     implements PdfaSupport {
@@ -87,6 +96,15 @@ public final class VeraPdfaSupport
     JavaScriptEvaluator.clearScripts();
   }
 
+  /**
+   * Looks up the check that runs before veraPDF once, on first use.
+   */
+  private static final class FacturXHolder {
+    private static final Optional<FacturXSupport> SUPPORT = ServiceLoader.load(FacturXSupport.class,
+                                                                               VeraPdfaSupport.class.getClassLoader())
+                                                                         .findFirst();
+  }
+
   private static PDFAFlavour declaredFlavour(byte[] pdf)
       throws Exception {
     try (var parser = Foundries.defaultInstance()
@@ -97,6 +115,32 @@ public final class VeraPdfaSupport
              PDFAFlavour.NO_FLAVOUR :
              flavours.get(0);
     }
+  }
+
+  /**
+   * The finding for a document that veraPDF could not check because of its content, or empty if the
+   * check failed for another reason. veraPDF reads nested objects, page contents and metadata
+   * recursively, and it keeps an object for every operator of a page: a document within the limits can
+   * still need more memory than the JVM has. veraPDF partly wraps these errors in exceptions.
+   */
+  private static Optional<ValidationMessage> exhausted(Throwable failure) {
+    int depth = 0;
+    for (Throwable cause = failure; cause != null && depth < 20; cause = cause.getCause()) {
+      if (cause instanceof StackOverflowError || cause instanceof LoopedException) {
+        return Optional.of(message("PDFA-PARSE",
+                                   Severity.FATAL,
+                                   "The PDF cannot be parsed: its content is nested too deeply",
+                                   ""));
+      }
+      if (cause instanceof OutOfMemoryError) {
+        return Optional.of(message("PDFA-MEMORY",
+                                   Severity.FATAL,
+                                   "The PDF/A conformance could not be checked: the check needs more memory than is available",
+                                   ""));
+      }
+      depth++;
+    }
+    return Optional.empty();
   }
 
   /**
@@ -200,6 +244,17 @@ public final class VeraPdfaSupport
     long           start    = System.nanoTime();
     var            findings = new ArrayList<ValidationMessage>();
     PdfaStatistics checked  = null;
+    var refused = FacturXHolder.SUPPORT.map(support -> support.checkBeforePdfa(pdf))
+                                       .orElse(List.of());
+    if (!refused.isEmpty()) {
+      return new ValidationResult("PDF/A",
+                                  refused,
+                                  null,
+                                  statistics ?
+                                  new ValidationStatistics(List.of(),
+                                                           List.of()) :
+                                  null);
+    }
     try {
       PDFAFlavour declared = declaredFlavour(pdf);
       PDFAFlavour flavour  = declared;
@@ -244,9 +299,9 @@ public final class VeraPdfaSupport
                            Severity.FATAL,
                            "The PDF cannot be parsed: " + e.getMessage(),
                            ""));
-    } catch (Exception e) {
-      throw new IllegalStateException("PDF/A validation failed",
-                                      e);
+    } catch (Exception | StackOverflowError | OutOfMemoryError e) {
+      findings.add(exhausted(e).orElseThrow(() -> new IllegalStateException("PDF/A validation failed",
+                                                                            e)));
     }
     LOGGER.log(System.Logger.Level.DEBUG,
                "PDF/A validation finished with {0} findings in {1} ms",

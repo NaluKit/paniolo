@@ -252,18 +252,36 @@ import java.util.function.Supplier;
  *       in UTF-8) or stream or is embedded in a PDF. Attachments inside the XML count. The system
  *       property {@value #MAX_XML_BYTES} changes the limit, e.g.
  *       {@code -Dpaniolo.xml.maxBytes=52428800} for 50 MiB; it is read for every document. A stream of
- *       XML is not read beyond the limit. A PDF itself is not limited and is read completely.</li>
+ *       XML is not read beyond the limit. The file size of a PDF is not limited and it is read
+ *       completely.</li>
+ *   <li><b>Structure of a PDF:</b> its object and cross-reference streams may have at most 32 MiB
+ *       when decoded, 16 MiB each, and 3 million elements. Before the PDF/A check, all contents
+ *       together except images may have at most 512 MiB.</li>
  *   <li><b>Nesting:</b> elements may be nested at most 256 levels deep.</li>
  *   <li><b>Numbers:</b> a decimal may have at most 64 characters and, as in {@code xs:decimal}, no
- *       exponent.</li>
+ *       exponent. {@link #validate(byte[])} reports a longer one as {@code FATAL} finding
+ *       {@code PANIOLO-NUMBER-LENGTH} and does not run the rules.</li>
  *   <li><b>One invoice per PDF:</b> a PDF with several different invoices is not read, because other
  *       software might read another one; {@link #validate(byte[])} reports
  *       {@code FX-MULTIPLE-INVOICES}.</li>
+ *   <li><b>Texts of a visual document:</b> the methods that render an invoice, order, quotation, or
+ *       despatch advice as PDF, such as {@link #toPdf(Invoice)}, accept texts of at most
+ *       {@link #maxPdfTextLength()} characters together, by default
+ *       {@value #DEFAULT_MAX_PDF_TEXT_LENGTH}. All texts of the document count, such as notes, payment
+ *       terms, names, descriptions, and identifiers, but not the content of attachments. The system
+ *       property {@value #MAX_PDF_TEXT_LENGTH} changes the limit; it is read for every document. The
+ *       details of the sender must also fit into the footer of a page, with at least a quarter of the
+ *       page left for the content. A longer document is not shortened but rejected; reading,
+ *       importing, and validating it is not affected.</li>
  * </ul>
  *
  * <p>Methods that return the model or the XML throw an {@link IllegalArgumentException} that names
  * the limit; the validation methods report size and nesting as {@code FATAL} finding
  * {@code XML-PARSE}.
+ *
+ * <p>The PDF/A check of a PDF within these limits can need several hundred megabytes of heap. If the
+ * memory is not sufficient, the validation reports the {@code FATAL} finding {@code PDFA-MEMORY}; the
+ * conformance is unknown then.
  *
  * <p><b>Paniolo sets no time limit.</b> The time to validate grows with the size of the document and
  * the number of its findings. A caller that needs an upper bound has to set it, e.g. by running the
@@ -309,6 +327,15 @@ public final class Paniolo
    * Default of {@link #MAX_XML_BYTES}: 20 MiB.
    */
   public static final  int                                  DEFAULT_MAX_XML_BYTES               = XmlDocuments.DEFAULT_MAX_BYTES;
+  /**
+   * System property with the most characters that all texts of a document may have together to be
+   * rendered as PDF; default {@value #DEFAULT_MAX_PDF_TEXT_LENGTH}. It is read for every document.
+   */
+  public static final  String                               MAX_PDF_TEXT_LENGTH                 = "paniolo.pdf.maxTextLength";
+  /**
+   * Default of {@link #MAX_PDF_TEXT_LENGTH}, about 300 pages of text.
+   */
+  public static final  int                                  DEFAULT_MAX_PDF_TEXT_LENGTH         = 2_000_000;
   /**
    * The PDF header may follow up to 1024 bytes of leading garbage.
    */
@@ -2415,7 +2442,9 @@ public final class Paniolo
    * @param invoice the invoice; must not be {@code null}
    * @param layout  language, logo, fonts, colors, and PDF profile; must not be {@code null}
    * @return the PDF document: PDF/A-3b by default, otherwise as the profile of the layout says
-   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded
+   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded, or
+   *                                  if the texts are longer than {@link #maxPdfTextLength()} or do
+   *                                  not fit into the footer
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toPdf(Invoice invoice,
@@ -2794,7 +2823,9 @@ public final class Paniolo
    * @param layout language, logo, fonts, colors, and PDF profile; must not be {@code null}
    * @return the PDF document without embedded XML: PDF/A-3b by default, otherwise as the profile of
    *     the layout says
-   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded
+   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded, or
+   *                                  if the texts are longer than {@link #maxPdfTextLength()} or do
+   *                                  not fit into the footer
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toPdf(Order order,
@@ -2835,7 +2866,9 @@ public final class Paniolo
    * @param quotation the quotation; must not be {@code null}
    * @param layout    language, logo, fonts, colors, and PDF profile; must not be {@code null}
    * @return the PDF document: PDF/A-3b by default, otherwise as the profile of the layout says
-   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded
+   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded, or
+   *                                  if the texts are longer than {@link #maxPdfTextLength()} or do
+   *                                  not fit into the footer
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toPdf(Quotation quotation,
@@ -3205,7 +3238,9 @@ public final class Paniolo
    * @param layout language, logo, fonts, colors, and PDF profile; must not be {@code null}
    * @return the PDF document without embedded XML: PDF/A-3b by default, otherwise as the profile of
    *     the layout says
-   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded
+   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded, or
+   *                                  if the texts are longer than {@link #maxPdfTextLength()} or do
+   *                                  not fit into the footer
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toPdf(DespatchAdvice advice,
@@ -4022,6 +4057,18 @@ public final class Paniolo
    */
   public static int maxXmlBytes() {
     return XmlDocuments.maxBytes();
+  }
+
+  /**
+   * The most characters that all texts of a document may have together to be rendered as PDF; see the
+   * section on limits in the class documentation and {@link #MAX_PDF_TEXT_LENGTH}.
+   *
+   * @return the limit in characters ({@link String#length()}), inclusive
+   * @throws IllegalArgumentException if the system property is not a positive integer
+   */
+  public static int maxPdfTextLength() {
+    return positiveProperty(MAX_PDF_TEXT_LENGTH,
+                            DEFAULT_MAX_PDF_TEXT_LENGTH);
   }
 
   /**

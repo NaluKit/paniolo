@@ -79,7 +79,7 @@ class QuotationLayoutTest {
                       .build();
   }
 
-  private static Quotation quotation() {
+  static Quotation quotation() {
     return Quotation.create()
                     .number("ANG-2026-007")
                     .issueDate(LocalDate.of(2026,

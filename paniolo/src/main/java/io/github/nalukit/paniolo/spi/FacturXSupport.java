@@ -200,6 +200,19 @@ public interface FacturXSupport {
   }
 
   /**
+   * Checks whether the PDF can be given to a PDF/A check: it has to be readable, and its contents,
+   * except images, must not expand beyond a fixed size. The PDF/A implementation reads the PDF with a
+   * parser of its own that has no such limits. The default finds nothing.
+   *
+   * @param pdf the PDF document
+   * @return the fatal finding of stage {@code PDF_A} that says why the PDF/A check cannot run, or an
+   *         empty list if it can
+   */
+  default List<ValidationMessage> checkBeforePdfa(byte[] pdf) {
+    return List.of();
+  }
+
+  /**
    * Hands the embedded invoice XML as stream to {@code probe}, as a cheap check whether a PDF is a
    * hybrid invoice. Implementations should neither read the XMP metadata nor buffer the XML, so the
    * probe can stop after the first elements; the default extracts the whole invoice.
