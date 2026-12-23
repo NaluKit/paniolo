@@ -50,6 +50,11 @@ reference in `docs/api/<version>.md`.
   "Avoir"). The same applied to the debit note type codes 80, 84 and 527, which now get the debit note
   labels (French title: "Note de débit"). Only the display changes; code 81 is still written as a UBL
   `Invoice` (issue #77).
+- The English descriptions of the type codes 532 ("Forwarder's credit note") and 553 ("Forwarder's
+  invoice discrepancy report") contained the control characters U+0080 and U+0099 after the
+  apostrophe. `InvoiceTypeCode.getDescription()` and `toString()` returned them, the title in the
+  metadata of the English PDF contained them and the title on the page showed spaces instead. They are
+  removed, and a test checks all localized descriptions for control characters (issue #79).
 - The SBOMs (`*-cyclonedx.json`) of the CLI and of the PDF/A module named `BSD-4-Clause` for
   `net.java.dev.stax-utils:stax-utils:20070216`. The POM of the library only says "BSD", which the SBOM
   plugin resolved to the wrong identifier. The classes and the shipped text
