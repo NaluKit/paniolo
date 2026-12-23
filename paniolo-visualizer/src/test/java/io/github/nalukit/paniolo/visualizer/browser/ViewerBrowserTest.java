@@ -145,6 +145,9 @@ class ViewerBrowserTest {
                            } else if (path.startsWith("/budget/")) {
                              body = budgetPdf(path.substring(8));
                              type = "application/pdf";
+                           } else if (path.startsWith("/work/")) {
+                             body = work(path.substring(6));
+                             type = "application/octet-stream";
                            } else if (path.startsWith("/enc/")) {
                              body = encoded(path.substring(5));
                              type = "application/octet-stream";
@@ -681,6 +684,84 @@ class ViewerBrowserTest {
     }
     text.accept("trailer\n<< /Root 1 0 R >>\n%%EOF\n");
     return out.toByteArray();
+  }
+
+  /**
+   * A document of an unusual structure or extent.
+   */
+  private static byte[] work(String kind) throws IOException {
+    String objects = switch (kind) {
+      // a negative length
+      case "length" -> {
+        String first  = "1 0 obj\n<</Length 1>>\nstream\nx";
+        String second = "\nendstream\nendobj\n2 0 obj\n<</Length -LEN>>\nstream\n";
+        yield first + second.replace("LEN",
+                                     String.valueOf(second.length() - 1)) + "y\nendstream\nendobj\n";
+      }
+      case "digits" -> "1".repeat(1_000_000);
+      case "integers" -> "1 0 obj\n<</Length 3 0 R>>\nstream\nx\nendstream\nendobj\n" + "1".repeat(1_000_000);
+      case "trailers" -> "trailer ".repeat(200_000);
+      case "strings" -> "1 0 obj (".repeat(100_000);
+      case "count" -> objectStream("1000000000000",
+                                   "9 0 ",
+                                   "null");
+      case "offsets" -> {
+        var numbers = new StringBuilder();
+        for (int i = 10; i < 50_010; i++) {
+          numbers.append(i)
+                 .append(" 0 ");
+        }
+        yield objectStream("50000",
+                           numbers.toString(),
+                           "(" + "x".repeat(500_000) + ")");
+      }
+      default -> null;
+    };
+    if (kind.equals("hex")) {
+      // no trailer, because its end would end the first text as well
+      return ("%PDF-1.7\n" + "1 0 obj <".repeat(100_000)).getBytes(StandardCharsets.ISO_8859_1);
+    }
+    if (objects != null) {
+      return ("%PDF-1.7\n" + objects + "\ntrailer\n<</Root 1 0 R>>\n%%EOF\n").getBytes(StandardCharsets.ISO_8859_1);
+    }
+    if (kind.startsWith("number")) {
+      String number = switch (kind) {
+        case "number-fraction" -> "1." + "0".repeat(300_000) + "1";
+        case "number-integer" -> "9".repeat(300_000);
+        // the longest number that is still formatted
+        default -> "1" + "0".repeat(59) + ".55";
+      };
+      return new String(resource("/samples/invoice-ubl.xml"),
+                        StandardCharsets.UTF_8).replaceFirst("(<cbc:PayableAmount[^>]*>)[^<]*",
+                                                             "$1" + number)
+                                               .getBytes(StandardCharsets.UTF_8);
+    }
+    // a chain of lines, each below the one before it
+    int    levels = Integer.parseInt(kind.substring(6));
+    String xml    = subLines();
+    int    start  = xml.indexOf("<ram:IncludedSupplyChainTradeLineItem>");
+    int    end    = xml.indexOf("</ram:IncludedSupplyChainTradeLineItem>") + "</ram:IncludedSupplyChainTradeLineItem>".length();
+    int    rest   = xml.lastIndexOf("</ram:IncludedSupplyChainTradeLineItem>") + "</ram:IncludedSupplyChainTradeLineItem>".length();
+    String line   = xml.substring(start,
+                                  end);
+    var    lines  = new StringBuilder();
+    for (int i = 1; i <= levels; i++) {
+      lines.append(line.replaceFirst("<ram:LineID>[^<]*</ram:LineID>",
+                                     "<ram:LineID>L" + i + "</ram:LineID>" + (i == 1 ?
+                                                                              "" :
+                                                                              "<ram:ParentLineID>L" + (i - 1) + "</ram:ParentLineID>")));
+    }
+    return (xml.substring(0,
+                          start) + lines + xml.substring(rest)).getBytes(StandardCharsets.UTF_8);
+  }
+
+  private static String objectStream(String count,
+                                     String numbers,
+                                     String content) {
+    byte[] data = zlib((numbers + content).getBytes(StandardCharsets.ISO_8859_1));
+    return "1 0 obj\n<</Type/ObjStm/N " + count + "/First " + numbers.length() + "/Filter/FlateDecode/Length " + data.length +
+           ">>\nstream\n" + new String(data,
+                                      StandardCharsets.ISO_8859_1) + "\nendstream\nendobj\n";
   }
 
   private static byte[] bad(String kind) {
@@ -1251,6 +1332,61 @@ class ViewerBrowserTest {
                  loadBudget("objstm/1000"));
     assertEquals("error:pdfTooLarge",
                  loadBudget("objstm/1001"));
+    assertNoProblems();
+  }
+
+  @Test
+  void documentsOfAnUnusualStructureAreReadQuickly() {
+    var expected = new java.util.TreeMap<>(Map.of("length",
+                                                  "error:pdfNoXml",
+                                                  "digits",
+                                                  "error:pdfNoXml",
+                                                  "integers",
+                                                  "error:pdfNoXml",
+                                                  "trailers",
+                                                  "error:pdfNoXml",
+                                                  "strings",
+                                                  "error:pdfTooLarge",
+                                                  "hex",
+                                                  "error:pdfTooLarge",
+                                                  "count",
+                                                  "error:pdfNoXml",
+                                                  "offsets",
+                                                  "error:pdfTooLarge"));
+    expected.putAll(Map.of("number-fraction",
+                           "ok",
+                           "number-integer",
+                           "ok",
+                           "lines-5000",
+                           "error:lineHierarchy"));
+    expected.forEach((kind, result) -> {
+      long start = System.nanoTime();
+      assertEquals(result,
+                   page.evaluate("url => window.loadUrl(url)",
+                                 base + "/work/" + kind),
+                   kind);
+      long millis = (System.nanoTime() - start) / 1_000_000;
+      assertTrue(millis < 5_000,
+                 kind + ": " + millis + " ms");
+    });
+    assertNoProblems();
+  }
+
+  @Test
+  void longNumbersAndDeepLinesWithinTheLimitsAreShown() {
+    assertEquals("ok",
+                 page.evaluate("url => window.loadUrl(url)",
+                               base + "/work/number-longest"));
+    assertTrue(viewerText().replaceAll("[^0-9,]",
+                                       "")
+                           .contains("1" + "0".repeat(59) + ",55"),
+               viewerText());
+    assertEquals("ok",
+                 page.evaluate("url => window.loadUrl(url)",
+                               base + "/work/lines-100"));
+    assertEquals("error:lineHierarchy",
+                 page.evaluate("url => window.loadUrl(url)",
+                               base + "/work/lines-101"));
     assertNoProblems();
   }
 

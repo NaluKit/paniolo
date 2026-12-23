@@ -261,7 +261,9 @@ import java.util.function.Supplier;
  *       128 MiB more. The XMP metadata may have at most 64 MiB, 20,000 elements and attributes in one
  *       stream, and 100,000 in all. The contents of a page may have at most 2 million elements, i.e.
  *       operators, operands, and characters, and those of all pages 50 million; contents that several
- *       pages or forms use count each time.</li>
+ *       pages or forms use count each time. The programs and character maps of the fonts and the
+ *       references between the objects of a PDF are measured as well, also in PDFs that are embedded
+ *       in PDF/A-1 and PDF/A-2 documents; the finding is {@code PDFA-PARSE}.</li>
  *   <li><b>Nesting:</b> elements may be nested at most 256 levels deep.</li>
  *   <li><b>Numbers:</b> a decimal may have at most 64 characters and, as in {@code xs:decimal}, no
  *       exponent. {@link #validate(byte[])} reports a longer one as {@code FATAL} finding
@@ -281,6 +283,9 @@ import java.util.function.Supplier;
  *   <li><b>Findings:</b> the validation ends after 1,000 findings of the XML schema with the
  *       {@code FATAL} finding {@code PANIOLO-FINDINGS}. A report as PDF shows at most 1,000 findings,
  *       chosen by severity, shortens very long ones, and says so.</li>
+ *   <li><b>Rules:</b> if a rule cannot be evaluated for the values of a document, for example because
+ *       an amount is stated twice, the validation reports the {@code FATAL} finding
+ *       {@code PANIOLO-RULES}.</li>
  *   <li><b>Texts of a visual document:</b> the methods that render an invoice, order, quotation, or
  *       despatch advice as PDF, such as {@link #toPdf(Invoice)}, accept texts of at most
  *       {@link #maxPdfTextLength()} characters together, by default

@@ -199,7 +199,8 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
 - Encrypted PDFs are not read. PDF streams with filters other than `FlateDecode` are skipped.
 - Reading a PDF inflates at most 64 MiB per stream and 256 MiB per document, counted over all
   streams and all stages of a filter chain and checked while inflating. A PDF over a limit is not
-  read in part; it ends with the error code `pdfTooLarge`. The limits are the exported object
+  read in part; it ends with the error code `pdfTooLarge`, as does a damaged PDF whose objects would
+  have to be read again and again. The limits are the exported object
   `pdfLimits` of the module (`streamBytes`, `documentBytes`, in bytes) and can be changed before a
   document is loaded:
 
@@ -208,6 +209,8 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
 
   pdfLimits.documentBytes = 512 * 1024 * 1024;
   ```
+- Lines may have up to 100 levels of parents (`lineHierarchy` otherwise). Numbers of more than 64
+  characters are shown as they are in the document, without the format of the language.
 - The component shows the data; it does not validate. Validate with the `Paniolo` facade (or
   `paniolo validate -f xml`) and pass the report.
 - No PDF rendering of the visualization (Mustang uses Apache FOP for that); print to PDF with the

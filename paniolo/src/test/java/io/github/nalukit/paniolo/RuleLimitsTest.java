@@ -351,6 +351,32 @@ class RuleLimitsTest {
   }
 
   @Test
+  void manyElementsOfZugferd1AreCheckedByAllRules() {
+    String xml    = LimitSamples.zugferd1();
+    var    before = LimitSamples.PANIOLO.validate(xml);
+    String line   = "ram:IncludedSupplyChainTradeLineItem";
+    int    start  = xml.indexOf("<" + line + ">");
+    int    end    = xml.indexOf("</" + line + ">") + line.length() + 3;
+    String many   = xml.substring(0,
+                                  end) + xml.substring(start,
+                                                       end)
+                                            .repeat(2_000) + xml.substring(end);
+    var    limit  = Duration.ofSeconds(10);
+    var    result = validated(limit,
+                              many);
+    assertEquals(before.isValid(),
+                 result.isValid(),
+                 () -> result.messages()
+                             .toString());
+    // an element that is not used in the last line is found there
+    int  last  = many.lastIndexOf("</" + line + ">");
+    var  other = validated(limit,
+                           many.substring(0,
+                                          last) + "<ram:SpecifiedMarketplace><ram:Name>x</ram:Name></ram:SpecifiedMarketplace>" + many.substring(last));
+    assertFalse(other.isValid());
+  }
+
+  @Test
   void theSchemaCheckEndsAfterManyFindings() {
     String xml    = LimitSamples.invoice(InvoiceSyntax.CII);
     int    end    = xml.indexOf("<" + CII_LINE + ">");

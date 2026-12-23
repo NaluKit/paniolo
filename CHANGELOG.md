@@ -58,6 +58,8 @@ reference in `docs/api/<version>.md`.
 - `Paniolo.validate(byte[])` reports a PDF whose invoice file states no `AFRelationship` as
   `FX-AF-RELATIONSHIP`, and one whose invoice file cannot be read as `FX-NOT-READABLE`, instead of
   ending with an exception.
+- `Paniolo.validate(...)` reports a document for whose values the rules cannot be evaluated, for example
+  because an amount is stated twice, as `PANIOLO-RULES` instead of ending with an exception.
 - `ValidationResult.toXml()`, `validate -f xml`, and `visualize --validate` write the report also for
   documents in XML 1.1 whose findings contain characters that XML 1.0 does not have. They are written as
   Unicode escapes.
@@ -130,9 +132,16 @@ reference in `docs/api/<version>.md`.
 - **The number of findings is limited.** The check against the XML schema ends after 1,000 findings,
   and `toReportPdf` shows at most 1,000 findings, chosen by severity. The result and the report say so.
 - The validation has the new finding ids `PANIOLO-NUMBER-LENGTH`, `PANIOLO-VAT-BREAKDOWNS`,
-  `PANIOLO-LINE-DEPTH`, `PANIOLO-FINDINGS`, `PDFA-MEMORY`, and `FX-NOT-READABLE`; the class
+  `PANIOLO-LINE-DEPTH`, `PANIOLO-FINDINGS`, `PANIOLO-RULES`, `PDFA-MEMORY`, and `FX-NOT-READABLE`; the class
   documentation of `Paniolo` and the README of `paniolo-facturx` describe them.
+- The PDF/A check covers the fonts and the structure of a PDF, and PDFs embedded in PDF/A-1 and PDF/A-2
+  documents, before the rules run. Documents of an unusual extent are reported as `PDFA-PARSE`.
+- The viewer (`paniolo-visualizer`) reads damaged PDFs faster and names more documents of an unusual
+  extent: a hierarchy of more than 100 levels of lines ends with `lineHierarchy`. Numbers of more than
+  64 characters are shown as they are in the document.
 - Invoices of the profile EXTENDED with many sub-lines are validated faster; the findings stay the same.
+- ZUGFeRD 1.0 invoices are validated much faster, in particular those with many lines; the findings stay
+  the same.
 - The CLI shows control characters in its text output as Unicode escapes. Other characters, documents, and
   the content of JSON stay the same.
 - The PDF layout wraps very long words faster; the lines stay the same.

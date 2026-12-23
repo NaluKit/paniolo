@@ -57,8 +57,8 @@ import java.util.Map;
 /**
  * Reusable, thread-safe XSD and Schematron validator for the XML documents supported by a
  * {@link ValidationProfile}. Compiles the profile's artifacts at construction, once per instance.
- * Malformed or invalid documents produce findings; configuration and execution failures throw
- * {@link ValidationException}. Compiled Schematron XSLT is supported; raw {@code .sch} sources
+ * Malformed or invalid documents produce findings, as do documents for whose values the rules cannot
+ * be evaluated; configuration and other execution failures throw {@link ValidationException}. Compiled Schematron XSLT is supported; raw {@code .sch} sources
  * must be compiled by their publisher or toolchain.
  *
  * <p>The schema, if present, runs first, up to 1,000 findings. Schema errors prevent Schematron
@@ -85,6 +85,16 @@ public final class InvoiceValidator {
    * After this many findings of the schema the check of a document ends.
    */
   static final         int                 MAX_SCHEMA_FINDINGS = 1_000;
+  /**
+   * Beginnings of the codes of XPath errors that depend on the values of the document: types and
+   * numbers of items, casts, arithmetic, dates, and arguments of functions.
+   */
+  private static final List<String>        CONTENT_ERRORS = List.of("XPTY0004",
+                                                                    "FORG",
+                                                                    "FOAR",
+                                                                    "FOCA",
+                                                                    "FODT");
+  private static final int                 MAX_ERROR_LENGTH = 300;
   private final        ValidationProfile   profile;
   private final        Schema              schema;
   private final        List<Templates>     rules;
@@ -196,6 +206,7 @@ public final class InvoiceValidator {
                    ruleStatistics);
         SchematronExpressions.simplify(root);
         SchematronHoisting.hoist(root);
+        SchematronContexts.select(root);
         compiled.add(factory.newTemplates(source));
         names.add(stylesheet.getFileName()
                             .toString());
@@ -253,6 +264,27 @@ public final class InvoiceValidator {
       element.getParentNode()
              .removeChild(element);
     }
+  }
+
+  /**
+   * Whether the rules failed because of the values of the document: an element that the schema allows
+   * more than once but a rule expects once, or a value a rule cannot calculate with.
+   */
+  private static boolean isCausedByContent(Exception e) {
+    if (!(e instanceof XPathException failure) || failure.getErrorCodeQName() == null) {
+      return false;
+    }
+    String code = failure.getErrorCodeQName()
+                         .getLocalPart();
+    return CONTENT_ERRORS.stream()
+                         .anyMatch(code::startsWith);
+  }
+
+  private static String shortened(String text) {
+    return text == null || text.length() <= MAX_ERROR_LENGTH ?
+           text :
+           text.substring(0,
+                          MAX_ERROR_LENGTH) + "...";
   }
 
   private static String location(SAXParseException e) {
@@ -495,8 +527,15 @@ public final class InvoiceValidator {
                                              ValidationMessage.Stage.SCHEMATRON));
         }
       } catch (Exception e) {
-        throw new ValidationException("Schematron execution failed for " + profile.name(),
-                                      e);
+        if (!isCausedByContent(e)) {
+          throw new ValidationException("Schematron execution failed for " + profile.name(),
+                                        e);
+        }
+        messages.add(new ValidationMessage("PANIOLO-RULES",
+                                           Severity.FATAL,
+                                           "The rules " + ruleNames.get(index) + " cannot be evaluated for this document: " + shortened(e.getMessage()),
+                                           "",
+                                           ValidationMessage.Stage.SCHEMATRON));
       }
     }
     return result(messages,

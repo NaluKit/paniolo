@@ -258,6 +258,38 @@ class InvoiceValidatorTest {
   }
 
   @Test
+  void rulesThatCannotBeEvaluatedForTheValuesOfADocumentAreAFinding()
+      throws Exception {
+    Files.writeString(directory.resolve("invoice.xsd"),
+                      """
+                      <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+                        <xs:element name="Invoice"><xs:complexType><xs:sequence>
+                          <xs:element name="ID" type="xs:string" maxOccurs="unbounded"/>
+                        </xs:sequence></xs:complexType></xs:element>
+                      </xs:schema>
+                      """);
+    for (String test : List.of("normalize-space(/Invoice/ID)",
+                               "xs:decimal(/Invoice/ID[last()]) + 1")) {
+      stylesheet("<svrl:schematron-output><xsl:value-of select='" + test + "' xmlns:xs='http://www.w3.org/2001/XMLSchema'/></svrl:schematron-output>");
+      var validator = new InvoiceValidator(profile);
+      assertTrue(validator.validate("<Invoice><ID>1</ID></Invoice>")
+                          .isValid());
+      var result = validator.validate("<Invoice><ID>1</ID><ID>" + "x".repeat(10_000) + "</ID></Invoice>");
+      assertFalse(result.isValid());
+      var finding = result.messages()
+                          .getFirst();
+      assertEquals("PANIOLO-RULES",
+                   finding.ruleId());
+      assertEquals(Severity.FATAL,
+                   finding.severity());
+      assertTrue(finding.message()
+                        .contains("rules.xsl") && finding.message()
+                                                         .length() < 500,
+                 finding::message);
+    }
+  }
+
+  @Test
   void rejectsNonSvrlResults()
       throws Exception {
     stylesheet("<anything/>");

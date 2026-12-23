@@ -36,7 +36,8 @@ to the container (`HYBRID`) and XML findings; without it the PDF/A stage contain
 - Each failed veraPDF rule becomes one finding, e.g. `PDFA-3B-6.2.4.3-2`
   (flavour, ISO 19005 clause, test number); repeated failures are counted in the message.
 - Encrypted and unreadable documents raise `PDFA-ENCRYPTED` and `PDFA-PARSE`. If the memory is not
-  sufficient for the check, it raises `PDFA-MEMORY`.
+  sufficient for the check, it raises `PDFA-MEMORY`. Documents whose fonts, character maps or
+  references between objects are far more extensive than usual raise `PDFA-PARSE` as well.
 - With `Paniolo.builder().ruleStatistics(true)` the result also carries a `PdfaStatistics`: the
   flavour checked, the veraPDF profile, compliance, the number of checks, and how often each rule
   failed (the SPI method `PdfaSupport.check(pdf, statistics)`).
