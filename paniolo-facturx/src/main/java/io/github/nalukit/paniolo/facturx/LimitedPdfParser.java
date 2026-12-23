@@ -32,6 +32,7 @@ import org.apache.pdfbox.pdfparser.PDFParser;
 import org.apache.pdfbox.pdmodel.PDDocument;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -67,6 +68,35 @@ final class LimitedPdfParser
    * excepted.
    */
   static final long MAX_ALL_STREAMS      = 512L * 1024 * 1024;
+  /**
+   * Most decoded bytes of streams that are used again, such as a font program of several fonts; the
+   * first use of a stream does not count. Contents of pages have limits of their own, see
+   * {@link PageContents}.
+   */
+  static final long MAX_SHARED_STREAMS   = 128L * 1024 * 1024;
+  /**
+   * Most decoded bytes of all metadata streams together; a stream counts for each reference to it.
+   */
+  static final long MAX_METADATA         = 64L * 1024 * 1024;
+  /**
+   * Most elements and attributes of one metadata stream. The PDF/A check compares them with each
+   * other. The measured invoices have at most 150 elements.
+   */
+  static final int  MAX_METADATA_ITEMS   = 20_000;
+  /**
+   * Most elements and attributes of all metadata streams together.
+   */
+  static final int  MAX_ALL_METADATA     = 100_000;
+  /**
+   * Bytes of the file that may be read while the streams are located, in addition to
+   * {@link #MAX_READ_FACTOR} times its size.
+   */
+  static final long MAX_READ             = 64L * 1024 * 1024;
+  /**
+   * How often the file may be read while the streams are located. A stream is passed over once for
+   * each time its object is parsed, usually once or twice.
+   */
+  static final int  MAX_READ_FACTOR      = 8;
 
   /**
    * PDFBox keeps every name it reads in a static map for the life of the JVM. After this many names
@@ -76,7 +106,21 @@ final class LimitedPdfParser
   private static final int        MAX_KEPT_NAMES = 1_000_000;
   private static final AtomicLong KEPT_NAMES     = new AtomicLong();
 
-  private boolean quiet;
+  private static final COSName      EXTENDS = COSName.getPDFName("Extends");
+  /**
+   * Entries whose stream is read as what the entry says, whatever the stream says about itself.
+   */
+  private static final Set<COSName> READ    = Set.of(COSName.METADATA,
+                                                     COSName.FONT_FILE,
+                                                     COSName.FONT_FILE2,
+                                                     COSName.FONT_FILE3,
+                                                     COSName.TO_UNICODE,
+                                                     COSName.CID_TO_GID_MAP,
+                                                     COSName.DEST_OUTPUT_PROFILE);
+
+  private final long    readLimit;
+  private       long    readLeft;
+  private       boolean quiet;
 
   private LimitedPdfParser(byte[] pdf)
       throws IOException {
@@ -88,6 +132,8 @@ final class LimitedPdfParser
     document = new LimitedDocument(this,
                                    count(pdf,
                                          (byte) '/'));
+    readLimit = MAX_READ + (long) MAX_READ_FACTOR * pdf.length;
+    readLeft = readLimit;
   }
 
   /**
@@ -99,6 +145,25 @@ final class LimitedPdfParser
   static PDDocument load(byte[] pdf)
       throws IOException {
     return new LimitedPdfParser(pdf).parse();
+  }
+
+  /**
+   * Reads a stream within the limit for all of them. The end of a stream without a valid length is
+   * searched for, up to the end of the file.
+   */
+  @Override
+  protected COSStream parseCOSStream(COSDictionary dictionary)
+      throws IOException {
+    long start = source.getPosition();
+    try {
+      return super.parseCOSStream(dictionary);
+    } finally {
+      readLeft -= Math.max(0,
+                           source.getPosition() - start);
+      if (readLeft < 0) {
+        throw new StreamTooLargeException("The streams of the PDF cannot be located within " + readLimit + " bytes read");
+      }
+    }
   }
 
   /**
@@ -147,16 +212,95 @@ final class LimitedPdfParser
         objects.add(object);
       }
     }
+    checkMetadata(cos,
+                  objects);
     Set<COSBase> images = images(cos,
                                  objects);
-    long left = MAX_ALL_STREAMS;
+    String tooLarge = "The contents of the PDF expand to more than " + MAX_ALL_STREAMS + " bytes";
+    var pages    = new PageContents(MAX_ALL_STREAMS,
+                                    tooLarge);
+    var contents = pages.check(cos.getTrailer());
+    var uses     = new IdentityHashMap<COSBase, Integer>();
+    Visitor counter = (holder, key, value) -> {
+      if (value instanceof COSStream stream && isRead(stream,
+                                                      key) && !EXTENDS.equals(key) && !pages.refers(holder,
+                                                                                                    key)) {
+        uses.merge(value,
+                   1,
+                   Integer::sum);
+      }
+    };
+    visit(cos.getTrailer(),
+          counter);
+    objects.forEach(object -> visit(object,
+                                    counter));
+    long left   = MAX_ALL_STREAMS;
+    long shared = MAX_SHARED_STREAMS;
     for (COSBase object : objects) {
       if (object instanceof COSStream stream && !images.contains(stream)) {
-        left -= PdfBoxFacturXSupport.expandedSize(stream,
-                                                  left,
-                                                  "The contents of the PDF expand to more than " + MAX_ALL_STREAMS + " bytes");
+        Long counted = contents.get(stream);
+        long size    = counted != null ?
+                       counted :
+                       PdfBoxFacturXSupport.expandedSize(stream,
+                                                         left,
+                                                         tooLarge,
+                                                         null);
+        left -= size;
+        if (left < 0) {
+          throw new StreamTooLargeException(tooLarge);
+        }
+        shared -= size * Math.max(0,
+                                  uses.getOrDefault(stream,
+                                                    0) - 1);
+        if (shared < 0) {
+          throw new StreamTooLargeException("The streams that the PDF uses repeatedly expand to more than " + MAX_SHARED_STREAMS + " bytes");
+        }
       }
     }
+  }
+
+  private static void checkMetadata(COSDocument document,
+                                    Iterable<COSBase> objects) {
+    var uses = new IdentityHashMap<COSStream, Integer>();
+    Visitor counter = (holder, key, value) -> {
+      if (COSName.METADATA.equals(key) && value instanceof COSStream stream) {
+        uses.merge(stream,
+                   1,
+                   Integer::sum);
+      }
+    };
+    visit(document.getTrailer(),
+          counter);
+    objects.forEach(object -> visit(object,
+                                    counter));
+    String tooLarge = "The metadata of the PDF expand to more than " + MAX_METADATA + " bytes";
+    long   left     = MAX_METADATA;
+    long   items    = 0;
+    for (var use : uses.entrySet()) {
+      var  content = new MetadataItems();
+      long size    = PdfBoxFacturXSupport.expandedSize(use.getKey(),
+                                                       left,
+                                                       tooLarge,
+                                                       content);
+      left -= size * use.getValue();
+      if (left < 0) {
+        throw new StreamTooLargeException(tooLarge);
+      }
+      items += content.count() * use.getValue();
+      if (content.count() > MAX_METADATA_ITEMS || items > MAX_ALL_METADATA) {
+        throw new StreamTooLargeException("The metadata of the PDF have more than " + (content.count() > MAX_METADATA_ITEMS ?
+                                                                                       MAX_METADATA_ITEMS :
+                                                                                       MAX_ALL_METADATA) + " elements and attributes");
+      }
+    }
+  }
+
+  /**
+   * False for an image, which the check does not expand.
+   */
+  private static boolean isRead(COSStream stream,
+                                COSName key) {
+    return key == null || READ.contains(key) || !COSName.IMAGE.equals(stream.getCOSName(COSName.SUBTYPE));
   }
 
   /**
@@ -254,6 +398,49 @@ final class LimitedPdfParser
       open.add(value);
     }
   }
+
+  /**
+   * Counts the characters that begin a tag or the value of an attribute, in the encodings that XMP
+   * may have and in EBCDIC.
+   */
+  private static final class MetadataItems
+      extends OutputStream {
+    private long    count;
+    private long    ebcdic;
+    private boolean started;
+    private boolean isEbcdic;
+
+    @Override
+    public void write(int value) {
+      int c = value & 0xFF;
+      if (!started) {
+        started  = true;
+        isEbcdic = c == 0x4C;
+      }
+      if (c == '<' || c == '=') {
+        count++;
+      } else if (c == 0x4C || c == 0x7E) {
+        ebcdic++;
+      }
+    }
+
+    @Override
+    public void write(byte[] content,
+                      int offset,
+                      int length) {
+      for (int i = offset; i < offset + length; i++) {
+        write(content[i]);
+      }
+    }
+
+    long count() {
+      return isEbcdic ?
+             ebcdic :
+             count;
+    }
+  }
+
+
 
   private interface Visitor {
     void entry(COSBase holder,

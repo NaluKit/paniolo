@@ -54,6 +54,9 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- `Paniolo.validate(byte[])` reports a PDF whose invoice file states no `AFRelationship` as
+  `FX-AF-RELATIONSHIP`, and one whose invoice file cannot be read as `FX-NOT-READABLE`, instead of
+  ending with an exception.
 - The PDF labelled the credit note type codes 81, 83, 296, 308, 420, 458 and 532 as an invoice: in
   French with the title "Facture" and "N° de facture", in German with "Rechnungsnummer" and
   "Rechnungsdatum", in English with "Invoice no.". They now get the credit note labels (French title:
@@ -114,8 +117,16 @@ reference in `docs/api/<version>.md`.
   `paniolo.pdf.maxTextLength` (`Paniolo.MAX_PDF_TEXT_LENGTH`) changes the limit, and
   `Paniolo.maxPdfTextLength()` returns the value in effect. The details of the sender must fit into the
   page footer. Reading and validating are not affected.
-- The validation has the new finding ids `PANIOLO-NUMBER-LENGTH` and `PDFA-MEMORY`; the class
-  documentation of `Paniolo` describes them.
+- **Documents of an unusual size are reported in more cases.** The class documentation of `Paniolo`
+  lists the supported sizes, all far above those of usual invoices. The number of VAT breakdowns can be
+  configured with the system properties `paniolo.validation.maxVatBreakdowns` and
+  `paniolo.validation.maxVatComparisons` (`Paniolo.MAX_VAT_BREAKDOWNS`, `Paniolo.MAX_VAT_COMPARISONS`).
+- **The number of findings is limited.** The check against the XML schema ends after 1,000 findings,
+  and `toReportPdf` shows at most 1,000 findings, chosen by severity. The result and the report say so.
+- The validation has the new finding ids `PANIOLO-NUMBER-LENGTH`, `PANIOLO-VAT-BREAKDOWNS`,
+  `PANIOLO-LINE-DEPTH`, `PANIOLO-FINDINGS`, `PDFA-MEMORY`, and `FX-NOT-READABLE`; the class
+  documentation of `Paniolo` and the README of `paniolo-facturx` describe them.
+- Invoices of the profile EXTENDED with many sub-lines are validated faster; the findings stay the same.
 - The PDF layout wraps very long words faster; the lines stay the same.
 - The SPI `FacturXSupport` has the new default methods `extractForValidation` and `checkBeforePdfa`;
   existing implementations need no change.

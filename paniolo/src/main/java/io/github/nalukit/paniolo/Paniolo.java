@@ -253,17 +253,34 @@ import java.util.function.Supplier;
  *       property {@value #MAX_XML_BYTES} changes the limit, e.g.
  *       {@code -Dpaniolo.xml.maxBytes=52428800} for 50 MiB; it is read for every document. A stream of
  *       XML is not read beyond the limit. The file size of a PDF is not limited and it is read
- *       completely.</li>
+ *       completely. XML may have one element, attribute, comment, or processing instruction for each
+ *       16 of the bytes allowed, by default 1.3 million; invoices have about 25 in 1,024 bytes.</li>
  *   <li><b>Structure of a PDF:</b> its object and cross-reference streams may have at most 32 MiB
  *       when decoded, 16 MiB each, and 3 million elements. Before the PDF/A check, all contents
- *       together except images may have at most 512 MiB.</li>
+ *       together except images may have at most 512 MiB, and those that are used again at most
+ *       128 MiB more. The XMP metadata may have at most 64 MiB, 20,000 elements and attributes in one
+ *       stream, and 100,000 in all. The contents of a page may have at most 2 million elements, i.e.
+ *       operators, operands, and characters, and those of all pages 50 million; contents that several
+ *       pages or forms use count each time.</li>
  *   <li><b>Nesting:</b> elements may be nested at most 256 levels deep.</li>
  *   <li><b>Numbers:</b> a decimal may have at most 64 characters and, as in {@code xs:decimal}, no
  *       exponent. {@link #validate(byte[])} reports a longer one as {@code FATAL} finding
  *       {@code PANIOLO-NUMBER-LENGTH} and does not run the rules.</li>
  *   <li><b>One invoice per PDF:</b> a PDF with several different invoices is not read, because other
  *       software might read another one; {@link #validate(byte[])} reports
- *       {@code FX-MULTIPLE-INVOICES}.</li>
+ *       {@code FX-MULTIPLE-INVOICES}. Up to 10 files with the name of an invoice are compared, if they
+ *       have at most three times {@link #maxXmlBytes()} together; a PDF with more is refused.</li>
+ *   <li><b>VAT breakdowns:</b> a document to validate may have at most
+ *       {@value #DEFAULT_MAX_VAT_BREAKDOWNS} (system property {@value #MAX_VAT_BREAKDOWNS}). With more
+ *       than 10, their number multiplied by the number of lines, allowances, and charges may be at
+ *       most {@value #DEFAULT_MAX_VAT_COMPARISONS} (system property {@value #MAX_VAT_COMPARISONS}).
+ *       Otherwise {@link #validate(byte[])} reports the {@code FATAL} finding
+ *       {@code PANIOLO-VAT-BREAKDOWNS} and does not run the rules.</li>
+ *   <li><b>Sub-lines:</b> lines of the profile EXTENDED may be nested at most 100 levels deep by their
+ *       parent lines; the finding is {@code PANIOLO-LINE-DEPTH}. The number of lines is not limited.</li>
+ *   <li><b>Findings:</b> the validation ends after 1,000 findings of the XML schema with the
+ *       {@code FATAL} finding {@code PANIOLO-FINDINGS}. A report as PDF shows at most 1,000 findings,
+ *       chosen by severity, shortens very long ones, and says so.</li>
  *   <li><b>Texts of a visual document:</b> the methods that render an invoice, order, quotation, or
  *       despatch advice as PDF, such as {@link #toPdf(Invoice)}, accept texts of at most
  *       {@link #maxPdfTextLength()} characters together, by default
@@ -337,6 +354,25 @@ public final class Paniolo
    */
   public static final  int                                  DEFAULT_MAX_PDF_TEXT_LENGTH         = 2_000_000;
   /**
+   * System property with the most VAT breakdowns of a document to validate; default
+   * {@value #DEFAULT_MAX_VAT_BREAKDOWNS}. It is read for every document.
+   */
+  public static final  String                               MAX_VAT_BREAKDOWNS                  = "paniolo.validation.maxVatBreakdowns";
+  /**
+   * Default of {@link #MAX_VAT_BREAKDOWNS}. Real invoices have up to about five.
+   */
+  public static final  int                                  DEFAULT_MAX_VAT_BREAKDOWNS          = 200;
+  /**
+   * System property with the largest number of VAT breakdowns multiplied by the number of lines,
+   * allowances, and charges of a document to validate; default {@value #DEFAULT_MAX_VAT_COMPARISONS}.
+   * It applies to documents with more than 10 breakdowns and is read for every document.
+   */
+  public static final  String                               MAX_VAT_COMPARISONS                 = "paniolo.validation.maxVatComparisons";
+  /**
+   * Default of {@link #MAX_VAT_COMPARISONS}, e.g. 40 breakdowns and 5,000 lines.
+   */
+  public static final  int                                  DEFAULT_MAX_VAT_COMPARISONS         = 200_000;
+  /**
    * The PDF header may follow up to 1024 bytes of leading garbage.
    */
   private static final int                                  PDF_HEADER_RANGE                    = 1024 + 5;
@@ -382,11 +418,11 @@ public final class Paniolo
    * {@link #VALIDATOR_CACHE_CAPACITY} and {@link #VALIDATOR_COMPILATION_LIMIT}.
    */
   private static final SharedCache<SharedValidatorKey, InvoiceValidator> SHARED_VALIDATORS =
-      new SharedCache<>(positiveProperty(Paniolo.VALIDATOR_CACHE_CAPACITY,
-                                         defaultValidatorCacheCapacity(Runtime.getRuntime()
-                                                                              .maxMemory())),
-                        positiveProperty(Paniolo.VALIDATOR_COMPILATION_LIMIT,
-                                         Paniolo.DEFAULT_VALIDATOR_COMPILATION_LIMIT));
+      new SharedCache<>(XmlDocuments.positiveProperty(Paniolo.VALIDATOR_CACHE_CAPACITY,
+                                                      defaultValidatorCacheCapacity(Runtime.getRuntime()
+                                                                                           .maxMemory())),
+                        XmlDocuments.positiveProperty(Paniolo.VALIDATOR_COMPILATION_LIMIT,
+                                                      Paniolo.DEFAULT_VALIDATOR_COMPILATION_LIMIT));
 
   private Paniolo(Supplier<Path> rules,
                   Supplier<List<XrechnungSpecification>> xrechnungSpecifications,
@@ -1080,11 +1116,18 @@ public final class Paniolo
     String               name          = "Factur-X";
     ValidationStatistics xmlStatistics = null;
     boolean embedded = messages.stream()
-                               .noneMatch(message -> "FX-NO-INVOICE".equals(message.ruleId()) || "FX-NOT-PDF".equals(message.ruleId()) || "FX-NO-CONTENT".equals(message.ruleId()));
-    if (embedded) {
-      // Several invoices are reported above; the selected one is checked nevertheless.
-      var invoice = support.extractForValidation(pdf);
-      var xml     = invoice.xml();
+                               .noneMatch(message -> "FX-NO-INVOICE".equals(message.ruleId()) ||
+                                                     "FX-NOT-PDF".equals(message.ruleId()) ||
+                                                     "FX-NO-CONTENT".equals(message.ruleId()) ||
+                                                     "FX-MULTIPLE-INVOICES".equals(message.ruleId()) && message.severity() == Severity.FATAL);
+    // Several invoices are reported above; the selected one is checked nevertheless, unless there are too many.
+    var invoice = embedded ?
+                  invoiceForValidation(support,
+                                       pdf,
+                                       messages) :
+                  null;
+    if (invoice != null) {
+      var xml = invoice.xml();
       if (isZugferd1(xml)) {
         messages.add(zugferd1Outdated("/Root/Names/EmbeddedFiles/" + invoice.fileName(),
                                       ValidationMessage.Stage.HYBRID));
@@ -1124,6 +1167,24 @@ public final class Paniolo
                                     messages)
                            .withStatistics(ValidationStatistics.merge(pdfa.statistics(),
                                                                       xmlStatistics));
+  }
+
+  /**
+   * The embedded invoice, or null if it cannot be read; the reason is then added to the messages.
+   */
+  private static FacturXSupport.EmbeddedInvoice invoiceForValidation(FacturXSupport support,
+                                                                     byte[] pdf,
+                                                                     List<ValidationMessage> messages) {
+    try {
+      return support.extractForValidation(pdf);
+    } catch (IllegalArgumentException e) {
+      messages.add(new ValidationMessage("FX-NOT-READABLE",
+                                         Severity.FATAL,
+                                         "The embedded invoice cannot be read: " + e.getMessage(),
+                                         "/Root/Names/EmbeddedFiles",
+                                         ValidationMessage.Stage.HYBRID));
+      return null;
+    }
   }
 
   /**
@@ -4067,8 +4128,8 @@ public final class Paniolo
    * @throws IllegalArgumentException if the system property is not a positive integer
    */
   public static int maxPdfTextLength() {
-    return positiveProperty(MAX_PDF_TEXT_LENGTH,
-                            DEFAULT_MAX_PDF_TEXT_LENGTH);
+    return XmlDocuments.positiveProperty(MAX_PDF_TEXT_LENGTH,
+                                         DEFAULT_MAX_PDF_TEXT_LENGTH);
   }
 
   /**
@@ -4081,23 +4142,6 @@ public final class Paniolo
     return (int) Math.clamp(maxMemory / (64L * 1024 * 1024),
                             4,
                             32);
-  }
-
-  private static int positiveProperty(String name,
-                                      int defaultValue) {
-    var value = System.getProperty(name);
-    if (value == null || value.isBlank()) {
-      return defaultValue;
-    }
-    try {
-      int parsed = Integer.parseInt(value.trim());
-      if (parsed > 0) {
-        return parsed;
-      }
-    } catch (NumberFormatException ignored) {
-      // reported below
-    }
-    throw new IllegalArgumentException("System property " + name + " must be a positive integer: " + value);
   }
 
   /**

@@ -61,8 +61,9 @@ import java.util.Map;
  * {@link ValidationException}. Compiled Schematron XSLT is supported; raw {@code .sch} sources
  * must be compiled by their publisher or toolchain.
  *
- * <p>The schema, if present, runs first. Schema errors prevent Schematron execution; otherwise all
- * configured stylesheets run in order, even if an earlier stylesheet reports errors.
+ * <p>The schema, if present, runs first, up to 1,000 findings. Schema errors prevent Schematron
+ * execution; otherwise all configured stylesheets run in order, even if an earlier stylesheet reports
+ * errors.
  * Created with {@link #InvoiceValidator(ValidationProfile, boolean)} and {@code true}, every result
  * also carries {@link ValidationStatistics}; its stylesheet list is empty if none ran.
  */
@@ -80,6 +81,10 @@ public final class InvoiceValidator {
                                                                    "Measure",
                                                                    "Numeric",
                                                                    "IndexValue");
+  /**
+   * After this many findings of the schema the check of a document ends.
+   */
+  static final         int                 MAX_SCHEMA_FINDINGS = 1_000;
   private final        ValidationProfile   profile;
   private final        Schema              schema;
   private final        List<Templates>     rules;
@@ -189,6 +194,7 @@ public final class InvoiceValidator {
         }
         streamline(root,
                    ruleStatistics);
+        SchematronExpressions.simplify(root);
         SchematronHoisting.hoist(root);
         compiled.add(factory.newTemplates(source));
         names.add(stylesheet.getFileName()
@@ -302,17 +308,12 @@ public final class InvoiceValidator {
    * square of their length. Elements with other content are left to the schema.
    */
   private static Element longNumber(Document document) {
-    Node node = document.getDocumentElement();
-    while (node != null) {
+    Node root = document.getDocumentElement();
+    for (Node node = root; node != null; node = DocumentLimits.next(node,
+                                                                    root)) {
       if (node instanceof Element element && isNumberField(element.getLocalName()) && hasLongNumber(element)) {
         return element;
       }
-      Node next = node.getFirstChild();
-      while (next == null && node != null) {
-        next = node.getNextSibling();
-        node = node.getParentNode();
-      }
-      node = next;
     }
     return null;
   }
@@ -373,29 +374,47 @@ public final class InvoiceValidator {
       return result(messages,
                     List.of());
     }
+    var exceeded = DocumentLimits.check(document);
+    if (exceeded != null) {
+      messages.add(exceeded);
+      return result(messages,
+                    List.of());
+    }
     if (schema != null) {
       var validator = schema.newValidator();
       validator.setErrorHandler(new ErrorHandler() {
         @Override
-        public void warning(SAXParseException e) {
+        public void warning(SAXParseException e)
+            throws SAXException {
           add(e,
               Severity.WARNING);
         }
 
         @Override
-        public void error(SAXParseException e) {
+        public void error(SAXParseException e)
+            throws SAXException {
           add(e,
               Severity.ERROR);
         }
 
         @Override
-        public void fatalError(SAXParseException e) {
+        public void fatalError(SAXParseException e)
+            throws SAXException {
           add(e,
               Severity.FATAL);
         }
 
         private void add(SAXParseException e,
-                         Severity severity) {
+                         Severity severity)
+            throws SAXException {
+          if (messages.size() == MAX_SCHEMA_FINDINGS) {
+            messages.add(new ValidationMessage("PANIOLO-FINDINGS",
+                                               Severity.FATAL,
+                                               "The document has more than " + MAX_SCHEMA_FINDINGS + " findings of the schema; the check ended and further findings are not listed",
+                                               "",
+                                               ValidationMessage.Stage.XSD));
+            throw new SAXException("More than " + MAX_SCHEMA_FINDINGS + " findings");
+          }
           messages.add(new ValidationMessage("XSD",
                                              severity,
                                              e.getMessage(),

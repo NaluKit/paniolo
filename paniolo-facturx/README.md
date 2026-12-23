@@ -595,7 +595,8 @@ stage `HYBRID`:
 | Rule                                                 | Severity        | Check                                                                                  |
 |------------------------------------------------------|-----------------|----------------------------------------------------------------------------------------|
 | `FX-NO-INVOICE`, `FX-NO-CONTENT`, `FX-NOT-PDF`       | fatal           | an invoice XML is embedded and readable                                                |
-| `FX-MULTIPLE-INVOICES`                               | error           | exactly one invoice XML (also not two differing files of one name)                                                              |
+| `FX-NOT-READABLE`                                    | fatal           | the embedded invoice can be read, e.g. is not too large; added by `Paniolo.validate(pdf)` |
+| `FX-MULTIPLE-INVOICES`                               | error / fatal   | exactly one invoice XML (also not two differing files of one name); fatal if there are too many to compare |
 | `FX-NOT-ASSOCIATED`                                  | error           | the file is referenced from the catalog's `/AF` array                                  |
 | `FX-AF-RELATIONSHIP`                                 | error           | `AFRelationship` is Alternative, Data or Source                                        |
 | `FX-AF-RELATIONSHIP-DE`                              | warning         | Germany: Alternative (Data for MINIMUM and BASIC WL)                                   |

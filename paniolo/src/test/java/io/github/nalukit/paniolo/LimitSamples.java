@@ -81,6 +81,22 @@ final class LimitSamples {
   }
 
   /**
+   * The UBL document with other payment terms, before the totals.
+   */
+  static String withUblTerms(String xml,
+                             String terms) {
+    String without = xml.replaceFirst("(?s)<cac:PaymentTerms>.*?</cac:PaymentTerms>\\s*",
+                                      "");
+    int    total   = without.indexOf("<cac:TaxTotal>");
+    int    change  = without.indexOf("<cac:AllowanceCharge>");
+    int    end     = change > 0 && change < total ?
+                     change :
+                     total;
+    return without.substring(0,
+                             end) + "<cac:PaymentTerms><cbc:Note>" + terms + "</cbc:Note></cac:PaymentTerms>" + without.substring(end);
+  }
+
+  /**
    * The document with nested elements at the end of the root element.
    */
   static String nested(String xml,

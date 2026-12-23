@@ -20,12 +20,17 @@ package io.github.nalukit.paniolo;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.xml.ReadMode;
 import io.github.nalukit.paniolo.validation.ValidationResult;
+import io.github.nalukit.paniolo.xml.util.XmlDocuments;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.xml.sax.SAXException;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.io.StringReader;
+import java.nio.charset.Charset;
+import java.util.List;
 
 import static io.github.nalukit.paniolo.LimitSamples.PANIOLO;
 import static io.github.nalukit.paniolo.LimitSamples.bytes;
@@ -165,6 +170,94 @@ class XmlSizeLimitsTest {
                   limit);
     assertEquals(limit + 1,
                  validated.read);
+  }
+
+  /**
+   * An invoice of the smallest elements, up to the size.
+   */
+  private static String elements(String declaration,
+                                 String element,
+                                 int size) {
+    String root = "<rsm:CrossIndustryInvoice xmlns:rsm=\"urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100\">";
+    String end  = "</rsm:CrossIndustryInvoice>";
+    return declaration + root + element.repeat((size - declaration.length() - root.length() - end.length()) / element.length()) + end;
+  }
+
+  @Test
+  void manyElementsAreRefused() {
+    for (String element : List.of("<a/>",
+                                  "<!---->",
+                                  "<?a?>",
+                                  "<a b='' c='' d='' e='' f='' g='' h=''/>")) {
+      byte[] xml = bytes(elements("",
+                                  element,
+                                  Paniolo.maxXmlBytes()));
+      assertTooManyElements(rejectedInTime(() -> PANIOLO.read(xml)).getMessage(),
+                            Paniolo.maxXmlBytes() / 16);
+      var result = inTime(() -> PANIOLO.validate(xml));
+      assertFalse(result.isValid());
+      assertTooManyElements(result.messages()
+                                  .get(0)
+                                  .message(),
+                            Paniolo.maxXmlBytes() / 16);
+    }
+    String text = elements("",
+                           "<a/>",
+                           Paniolo.maxXmlBytes());
+    assertTooManyElements(rejectedInTime(() -> PANIOLO.read(text)).getMessage(),
+                          Paniolo.maxXmlBytes() / 16);
+  }
+
+  /**
+   * The elements count, not the bytes that look like one.
+   */
+  @Test
+  void elementsCountInEveryEncoding() {
+    int limit = 160_000;
+    System.setProperty(Paniolo.MAX_XML_BYTES,
+                       "" + limit);
+    for (String encoding : List.of("UTF-8",
+                                   "UTF-16",
+                                   "UTF-16LE",
+                                   "IBM037")) {
+      if (!Charset.isSupported(encoding)) {
+        continue;
+      }
+      String declaration = "<?xml version=\"1.0\" encoding=\"" + encoding + "\"?>";
+      int    room        = encoding.startsWith("UTF-16") ?
+                           limit / 2 - 10 :
+                           limit;
+      byte[] many        = elements(declaration,
+                                    "<a/>",
+                                    room).getBytes(Charset.forName(encoding));
+      assertTooManyElements(rejectedInTime(() -> PANIOLO.read(many)).getMessage(),
+                            limit / 16);
+      // The character U+3C3C has two bytes that are "<" in UTF-8.
+      byte[] few = elements(declaration,
+                            "<a>\u3c3c\u3c3c\u3c3c</a>".repeat(9) + "\u3c3c".repeat(200),
+                            limit / 3).getBytes(Charset.forName(encoding));
+      assertFalse(rejectedInTime(() -> PANIOLO.read(few)).getMessage()
+                                                         .contains("elements and attributes"));
+    }
+  }
+
+  @Test
+  void theLimitForElementsIsInclusiveAndGrowsWithTheSize() {
+    for (int limit : List.of(16_000,
+                             1_600_000)) {
+      System.setProperty(Paniolo.MAX_XML_BYTES,
+                         "" + limit);
+      assertDoesNotThrow(() -> XmlDocuments.parse(new StringReader("<a>" + "<a/>".repeat(limit / 16 - 1) + "</a>")));
+      assertTooManyElements(assertThrows(SAXException.class,
+                                         () -> XmlDocuments.parse(new StringReader("<a>" + "<a/>".repeat(limit / 16) + "</a>"))).getMessage(),
+                            limit / 16);
+    }
+  }
+
+  private static void assertTooManyElements(String message,
+                                            int limit) {
+    assertTrue(message.contains("more than " + limit + " elements") && message.contains("paniolo.xml.maxBytes"),
+               message);
   }
 
   @Test

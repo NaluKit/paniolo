@@ -275,6 +275,42 @@ class PdfStructureLimitsTest {
                  () -> PANIOLO.read(pdf));
   }
 
+  /**
+   * The end of these streams is searched for up to the end of the file.
+   */
+  @Test
+  void aPdfWithManyStreamsWithoutEndIsRefused() {
+    var pdf = new StringBuilder("%PDF-1.7\n");
+    for (int number = 1; number <= 130_000; number++) {
+      pdf.append(number)
+         .append(" 0 obj\n<<>>\nstream\n");
+    }
+    byte[] content = pdf.toString()
+                        .getBytes(StandardCharsets.ISO_8859_1);
+    var limit = Duration.ofSeconds(3);
+    assertFalse(assertTimeoutPreemptively(limit,
+                                          () -> PANIOLO.isEInvoice(content)));
+    assertTimeoutPreemptively(limit,
+                              () -> assertThrows(IllegalArgumentException.class,
+                                                 () -> PANIOLO.extractXml(content)));
+    assertFalse(assertTimeoutPreemptively(limit,
+                                          () -> PANIOLO.validate(content))
+                    .isValid());
+  }
+
+  /**
+   * Control: a damaged file whose streams have a wrong length is repaired.
+   */
+  @Test
+  void aPdfWithoutTheLengthsOfItsStreamsIsRead() {
+    byte[] pdf = new String(invoice(true).bytes(),
+                            StandardCharsets.ISO_8859_1).replaceAll("/Length \\d+",
+                                                                    "/Length 1")
+                                                        .getBytes(StandardCharsets.ISO_8859_1);
+    assertArrayEquals(XML,
+                      PANIOLO.extractXml(pdf));
+  }
+
   @Test
   void aFileSpecificationWithoutNameIsIgnored() {
     byte[] pdf = new RawPdf().object(1,

@@ -90,8 +90,11 @@ public final class UblInvoiceReader
                                                                          UBL + "CommonAggregateComponents-2");
   private static final Pattern             NOTE_SUBJECT         = Pattern.compile("#([A-Z0-9]{1,3})#(.*)",
                                                                                   Pattern.DOTALL);
-  private static final Pattern             CREDIT_NOTE_DUE_DATE = Pattern.compile("(.*?)\\s*Due date: (\\d{4}-\\d{2}-\\d{2})",
-                                                                                  Pattern.DOTALL);
+  /**
+   * The due date at the end of the payment terms of a credit note; it always has the same length.
+   */
+  private static final Pattern             CREDIT_NOTE_DUE_DATE = Pattern.compile("Due date: (\\d{4}-\\d{2}-\\d{2})");
+  private static final int                 DUE_DATE_LENGTH      = "Due date: 2026-01-31".length();
 
   /**
    * Creates a reader; it has no state.
@@ -162,23 +165,37 @@ public final class UblInvoiceReader
                                    ReadContext readContext) {
     builder.cashDiscounts(parsed.discounts());
     String terms = parsed.text();
-    // The writer expresses a credit note due date as a suffix of the payment terms.
-    var matcher = terms == null || !credit ?
-                  null :
-                  CREDIT_NOTE_DUE_DATE.matcher(terms);
     LocalDate textDue = null;
-    if (matcher != null && matcher.matches()) {
-      textDue = LocalDate.parse(matcher.group(2));
-      terms = matcher.group(1)
-                     .isBlank() ?
-              null :
-              matcher.group(1);
+    // The writer expresses a credit note due date as a suffix of the payment terms.
+    if (credit && terms != null && terms.length() >= DUE_DATE_LENGTH) {
+      int end     = terms.length() - DUE_DATE_LENGTH;
+      var matcher = CREDIT_NOTE_DUE_DATE.matcher(terms)
+                                        .region(end,
+                                                terms.length());
+      if (matcher.matches()) {
+        textDue = LocalDate.parse(matcher.group(1));
+        while (end > 0 && isWhiteSpace(terms.charAt(end - 1))) {
+          end--;
+        }
+        terms = terms.substring(0,
+                                end);
+        if (terms.isBlank()) {
+          terms = null;
+        }
+      }
     }
     builder.paymentTerms(terms);
     dueDate(builder,
             root,
             textDue,
             readContext);
+  }
+
+  /**
+   * The white space of a regular expression, without the other spaces of Unicode.
+   */
+  private static boolean isWhiteSpace(char c) {
+    return c == ' ' || c >= '\t' && c <= '\r';
   }
 
   /**

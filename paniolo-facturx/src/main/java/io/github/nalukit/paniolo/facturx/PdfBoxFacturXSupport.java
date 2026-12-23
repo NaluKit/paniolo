@@ -100,6 +100,14 @@ public final class PdfBoxFacturXSupport
    */
   private static final int           MAX_FILE      = 100 * 1024 * 1024;
   /**
+   * Most embedded streams with the name of an invoice; a valid document has one.
+   */
+  static final         int           MAX_INVOICE_FILES    = 10;
+  /**
+   * Most decoded bytes of these streams together, as a multiple of the limit for one invoice.
+   */
+  static final         int           MAX_INVOICE_CONTENTS = 3;
+  /**
    * Most attachments {@link #attachments(byte[])} returns for one PDF; more are rejected.
    */
   static final int                   MAX_ATTACHMENTS      = 1_000;
@@ -471,8 +479,9 @@ public final class PdfBoxFacturXSupport
     var     names     = new java.util.TreeSet<String>();
     byte[]  first     = null;
     boolean different = false;
+    var     contents  = new InvoiceContents();
     for (var file : invoiceContents(catalog)) {
-      byte[] content = contentOrNull(file);
+      byte[] content = contents.read(file);
       if (content != null && !mayBeInvoice(content)) {
         continue;
       }
@@ -510,15 +519,16 @@ public final class PdfBoxFacturXSupport
             .add(file);
     }
     var conflicts = new java.util.TreeSet<String>();
+    var contents  = new InvoiceContents();
     for (var entry : byName.entrySet()) {
       var files = entry.getValue();
       if (files.size() == 1) {
         continue;
       }
-      byte[] first = contentOrNull(files.get(0));
+      byte[] first = contents.read(files.get(0));
       for (int i = 1; i < files.size() && !conflicts.contains(entry.getKey()); i++) {
         if (first == null || !java.util.Arrays.equals(first,
-                                                      contentOrNull(files.get(i)))) {
+                                                      contents.read(files.get(i)))) {
           conflicts.add(entry.getKey());
         }
       }
@@ -530,6 +540,8 @@ public final class PdfBoxFacturXSupport
    * The embedded streams of all invoice files. A specification may hold one stream for {@code /UF}
    * and another one for {@code /F}; software may read either. A stream that several specifications
    * share appears once, so it is decoded once.
+   *
+   * @throws TooManyInvoicesException if there are more than {@link #MAX_INVOICE_FILES}
    */
   private static List<InvoiceContent> invoiceContents(PDDocumentCatalog catalog)
       throws IOException {
@@ -553,25 +565,63 @@ public final class PdfBoxFacturXSupport
         result.add(new InvoiceContent(entry.getKey(),
                                       null));
       }
+      if (result.size() > MAX_INVOICE_FILES) {
+        throw new TooManyInvoicesException("The PDF has more than " + MAX_INVOICE_FILES + " files with the name of an invoice");
+      }
     }
     return result;
   }
 
   /**
-   * The decoded content of an invoice file, or null if it has none or cannot be decoded within the
-   * limit.
+   * Decodes the invoice files of a document to compare them, up to {@link #MAX_INVOICE_CONTENTS} times
+   * the size of the largest invoice together.
    */
-  private static byte[] contentOrNull(InvoiceContent file) {
-    if (file.embedded() == null) {
-      return null;
+  private static final class InvoiceContents {
+    private final int  limit = XmlDocuments.maxBytes();
+    private       long left  = (long) MAX_INVOICE_CONTENTS * limit;
+
+    /**
+     * The decoded content of an invoice file, or null if it has none or cannot be decoded within the
+     * limit for one file.
+     *
+     * @throws TooManyInvoicesException if the files are too large together
+     */
+    byte[] read(InvoiceContent file) {
+      if (file.embedded() == null) {
+        return null;
+      }
+      int allowed = (int) Math.min(limit,
+                                   left);
+      try {
+        byte[] content = decode(file.embedded()
+                                    .getCOSObject(),
+                                allowed,
+                                "Embedded file " + file.name() + " exceeds " + allowed + " bytes");
+        left -= content.length;
+        return content;
+      } catch (StreamTooLargeException e) {
+        if (allowed < limit) {
+          throw new TooManyInvoicesException("The files of the PDF with the name of an invoice exceed " + (long) MAX_INVOICE_CONTENTS * limit + " bytes together");
+        }
+        left -= allowed;
+        return null;
+      } catch (IllegalArgumentException | IOException e) {
+        return null;
+      }
     }
-    try {
-      return decode(file.embedded()
-                        .getCOSObject(),
-                    XmlDocuments.maxBytes(),
-                    "Embedded file " + file.name() + " exceeds " + XmlDocuments.maxBytes() + " bytes");
-    } catch (IllegalArgumentException | IOException e) {
-      return null;
+  }
+
+
+
+  /**
+   * More files with the name of an invoice than are compared.
+   */
+  private static final class TooManyInvoicesException
+      extends IllegalArgumentException {
+    private static final long serialVersionUID = 1L;
+
+    TooManyInvoicesException(String message) {
+      super(message);
     }
   }
 
@@ -885,7 +935,8 @@ public final class PdfBoxFacturXSupport
   }
 
   /**
-   * The number of bytes a stream expands to, at most {@code limit}; the content is not kept. Unlike
+   * The number of bytes a stream expands to, at most {@code limit}; the content is not kept but passed
+   * on to {@code content}, if that is not null. Unlike
    * {@link #decode}, a filter that is listed twice is applied twice, because other software does so,
    * and a damaged stream counts with what can be decoded of it. Filters of images are not applied.
    *
@@ -894,7 +945,8 @@ public final class PdfBoxFacturXSupport
    */
   static long expandedSize(COSStream stream,
                            long limit,
-                           String tooLarge) {
+                           String tooLarge,
+                           OutputStream content) {
     List<COSName> names    = new java.util.ArrayList<>();
     COSBase       declared = stream.getFilters();
     if (declared instanceof COSName name) {
@@ -912,6 +964,13 @@ public final class PdfBoxFacturXSupport
     } catch (IOException e) {
       return 0;
     }
+    if (names.isEmpty() && content != null) {
+      try {
+        content.write(data);
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
     long size = data.length;
     for (int i = 0; i < names.size() && DECODABLE_FILTERS.contains(names.get(i)
                                                                         .getName()); i++) {
@@ -922,7 +981,7 @@ public final class PdfBoxFacturXSupport
                                                  data.length));
       var     out   = new CountingOutput(limit,
                                          last ?
-                                         null :
+                                         content :
                                          kept);
       var     stage = new COSDictionary();
       stage.setItem(COSName.FILTER,
@@ -939,6 +998,8 @@ public final class PdfBoxFacturXSupport
                                       0);
       } catch (LimitExceeded e) {
         throw new StreamTooLargeException(tooLarge);
+      } catch (StreamTooLargeException e) {
+        throw e;
       } catch (IOException | RuntimeException e) {
         LOGGER.log(System.Logger.Level.DEBUG,
                    "A stream is damaged; its readable part counts",
@@ -1300,14 +1361,16 @@ public final class PdfBoxFacturXSupport
     }
     String relationship = file.getCOSObject()
                               .getNameAsString(RELATIONSHIP);
-    if (!List.of("Alternative",
-                 "Data",
-                 "Source")
-             .contains(relationship)) {
+    if (relationship == null || !List.of("Alternative",
+                                         "Data",
+                                         "Source")
+                                     .contains(relationship)) {
       finding(findings,
               "FX-AF-RELATIONSHIP",
               io.github.nalukit.paniolo.validation.Severity.ERROR,
-              "AFRelationship of " + name + " must be Alternative, Data or Source, but is " + relationship,
+              "AFRelationship of " + name + " must be Alternative, Data or Source, but is " + (relationship == null ?
+                                                                                                      "missing" :
+                                                                                                      relationship),
               "/Root/AF/AFRelationship");
     }
     PDEmbeddedFile embedded = file.getEmbeddedFileUnicode() != null ?
@@ -1880,9 +1943,9 @@ public final class PdfBoxFacturXSupport
       long remaining = maxBytes;
       for (var entry : allFiles(document.getDocumentCatalog()).entrySet()) {
         // Files of other producers may use paths, other cases, or no valid MIME type.
-        String name = entry.getKey()
-                           .replaceAll(".*[/\\\\]",
-                                       "");
+        String path = entry.getKey();
+        String name = path.substring(Math.max(path.lastIndexOf('/'),
+                                              path.lastIndexOf('\\')) + 1);
         if (name.isBlank() || PdfAttachment.INVOICE_FILE_NAMES.contains(name.toLowerCase(java.util.Locale.ROOT)) || invoiceName(entry.getKey(),
                                                                                                                                  entry.getValue()) != null) {
           continue;
@@ -2095,6 +2158,12 @@ public final class PdfBoxFacturXSupport
       checkXmp(findings,
                xmp,
                selection);
+    } catch (TooManyInvoicesException e) {
+      finding(findings,
+              "FX-MULTIPLE-INVOICES",
+              io.github.nalukit.paniolo.validation.Severity.FATAL,
+              e.getMessage() + "; only one invoice XML may be embedded",
+              "/Root/Names/EmbeddedFiles");
     } catch (IllegalArgumentException e) {
       finding(findings,
               "FX-NOT-PDF",

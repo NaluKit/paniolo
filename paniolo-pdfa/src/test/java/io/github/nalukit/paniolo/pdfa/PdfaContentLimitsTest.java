@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -105,9 +106,12 @@ class PdfaContentLimitsTest {
   }
 
   private static byte[] metadata(String more) {
+    return metadataText(more).getBytes(StandardCharsets.UTF_8);
+  }
+
+  private static String metadataText(String more) {
     return METADATA.replace("@",
-                            more)
-                   .getBytes(StandardCharsets.UTF_8);
+                            more);
   }
 
   private static byte[] contents(String page,
@@ -173,6 +177,54 @@ class PdfaContentLimitsTest {
                                                            .withTable()));
   }
 
+  static List<Sample> full() {
+    return List.of(new Sample("a page with 8 MB of operators",
+                              () -> page("/Contents 5 0 R",
+                                         "/Metadata 4 0 R").stream(5,
+                                                                   FLATE,
+                                                                   repeated("q Q ",
+                                                                            8))
+                                                           .withTable()),
+                   new Sample("a page with 8 MB of numbers",
+                              () -> page("/Contents 5 0 R",
+                                         "/Metadata 4 0 R").stream(5,
+                                                                   FLATE,
+                                                                   repeated("1 ",
+                                                                            8))
+                                                           .withTable()));
+  }
+
+  static List<Sample> metadata() {
+    String list = metadataText("<pdfaid:x><rdf:Bag>" + "<rdf:li>a</rdf:li>".repeat(300_000) + "</rdf:Bag></pdfaid:x>");
+    return List.of(new Sample("metadata with a long list",
+                              () -> metadata(list,
+                                             StandardCharsets.UTF_8)),
+                   new Sample("the same in UTF-16",
+                              () -> metadata("\uFEFF" + list,
+                                             StandardCharsets.UTF_16BE)),
+                   new Sample("metadata of many objects",
+                              () -> {
+                                var kids = page("",
+                                                "/Metadata 5 0 R").stream(5,
+                                                                          "/Type/Metadata/Subtype/XML" + FLATE,
+                                                                          deflated(metadata("<pdfaid:x><rdf:Bag>" + "<rdf:li>a</rdf:li>".repeat(5_000) + "</rdf:Bag></pdfaid:x>")));
+                                for (int object = 10; object < 30; object++) {
+                                  kids.object(object,
+                                              "<</Metadata 5 0 R>>");
+                                }
+                                return kids.withTable();
+                              }));
+  }
+
+  private static byte[] metadata(String text,
+                                 java.nio.charset.Charset encoding) {
+    return page("",
+                "/Metadata 5 0 R").stream(5,
+                                          "/Type/Metadata/Subtype/XML" + FLATE,
+                                          deflated(text.getBytes(encoding)))
+                                  .withTable();
+  }
+
   static List<Sample> nested() {
     int levels = 200_000;
     return List.of(new Sample("an array",
@@ -195,6 +247,8 @@ class PdfaContentLimitsTest {
 
   @ParameterizedTest
   @MethodSource({ "large",
+                  "full",
+                  "metadata",
                   "nested" })
   void aPdfThatCannotBeCheckedIsInvalid(Sample sample) {
     byte[] pdf    = sample.pdf()
@@ -234,24 +288,31 @@ class PdfaContentLimitsTest {
   }
 
   /**
-   * Contents within the limit can still need more memory than there is, because veraPDF keeps an
+   * Contents within the limit can still need more memory than is left, because veraPDF keeps an
    * object for each operator.
    */
   @Test
   void aCheckWithoutEnoughMemoryIsReported() {
-    assumeTrue(Runtime.getRuntime()
-                      .maxMemory() <= 1L << 30,
+    var runtime = Runtime.getRuntime();
+    assumeTrue(runtime.maxMemory() <= 1L << 30,
                "needs the small heap of the limit tests");
     byte[] pdf = page("/Contents 5 0 R",
                       "/Metadata 4 0 R").stream(5,
                                                 FLATE,
                                                 repeated("q Q ",
-                                                         100))
+                                                         3))
                                         .withTable();
+    assertFalse(pdfaRules(pdf).contains("PDFA-MEMORY"));
+    System.gc();
+    var used = new ArrayList<byte[]>();
+    while (runtime.maxMemory() - runtime.totalMemory() + runtime.freeMemory() > 60L << 20) {
+      used.add(new byte[1 << 20]);
+    }
     var rules = assertTimeoutPreemptively(Duration.ofSeconds(20),
                                           () -> pdfaRules(pdf));
     assertTrue(rules.contains("PDFA-MEMORY"),
-               rules::toString);
+               () -> rules + " with " + used.size() + " MB in use");
+    used.clear();
     assertTheValidInvoicePasses();
   }
 

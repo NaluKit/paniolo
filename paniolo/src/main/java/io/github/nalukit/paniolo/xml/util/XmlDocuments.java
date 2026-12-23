@@ -31,8 +31,8 @@ import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
+import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
-import java.io.FilterReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
@@ -55,6 +55,10 @@ public final class XmlDocuments {
    * lines adds one.
    */
   public static final  int    MAX_DEPTH          = 256;
+  /**
+   * Characters of the shortest element, comment, or attribute.
+   */
+  private static final int    SHORTEST_NODE      = 4;
   /**
    * The limit of the JDK parsers, 0 for none, and the code of their message when it is exceeded; the
    * text of the message depends on the language.
@@ -168,8 +172,9 @@ public final class XmlDocuments {
 
   /**
    * Parses the XML of a received document without closing the caller's stream. The XML may have at
-   * most {@link #maxBytes()} bytes and {@value #MAX_DEPTH} levels of elements; nothing is read from
-   * the stream beyond the byte that exceeds the limit.
+   * most {@link #maxBytes()} bytes, {@link #maxNodes()} elements and attributes, and
+   * {@value #MAX_DEPTH} levels of elements; nothing is read from the stream beyond the byte that
+   * exceeds the limit.
    *
    * @param input the XML document
    * @return the namespace-aware document
@@ -179,11 +184,17 @@ public final class XmlDocuments {
    */
   public static Document parse(InputStream input)
       throws IOException, SAXException {
-    var budget = new Budget(maxBytes());
-    return parse(new InputSource(new BoundedInputStream(java.util.Objects.requireNonNull(input,
-                                                                                         "input"),
-                                                        budget)),
-                 budget,
+    int    limit   = maxBytes();
+    byte[] content = java.util.Objects.requireNonNull(input,
+                                                      "input")
+                                      .readNBytes((int) Math.min(limit + 1L,
+                                                                 Integer.MAX_VALUE));
+    if (content.length > limit) {
+      throw tooLarge(limit);
+    }
+    checkNodes(content.length,
+               () -> streamReader(new ByteArrayInputStream(content)));
+    return parse(new InputSource(new ByteArrayInputStream(content)),
                  MAX_DEPTH);
   }
 
@@ -200,12 +211,81 @@ public final class XmlDocuments {
    */
   public static Document parse(Reader input)
       throws IOException, SAXException {
-    var budget = new Budget(maxBytes());
-    return parse(new InputSource(new BoundedReader(java.util.Objects.requireNonNull(input,
-                                                                                    "input"),
-                                                   budget)),
-                 budget,
+    java.util.Objects.requireNonNull(input,
+                                     "input");
+    int    limit   = maxBytes();
+    long   size    = 0;
+    var    content = new StringBuilder();
+    char[] buffer  = new char[8192];
+    for (int count = input.read(buffer); count >= 0; count = input.read(buffer)) {
+      for (int i = 0; i < count; i++) {
+        size += bytes(buffer[i]);
+      }
+      if (size > limit) {
+        throw tooLarge(limit);
+      }
+      content.append(buffer,
+                     0,
+                     count);
+    }
+    String xml = content.toString();
+    checkNodes(xml.length(),
+               () -> streamReader(new StringReader(xml)));
+    return parse(new InputSource(new StringReader(xml)),
                  MAX_DEPTH);
+  }
+
+  /**
+   * Length in UTF-8; each half of a surrogate pair counts two of the four bytes.
+   */
+  private static int bytes(char character) {
+    return character < 0x80 ?
+           1 :
+           character < 0x800 || Character.isSurrogate(character) ?
+           2 :
+           3;
+  }
+
+  private static LimitExceededException tooLarge(int limit) {
+    return new LimitExceededException("the XML is larger than " + limit + " bytes (system property " + MAX_BYTES_PROPERTY + ")",
+                                      null);
+  }
+
+  /**
+   * Refuses a document with more than {@link #maxNodes()} elements and attributes before a tree is
+   * built, whose size depends on their number more than on the size of the XML. A document that is too
+   * small to have so many is not looked at, which is every document of a usual size.
+   */
+  private static void checkNodes(int length,
+                                 ReaderSource source)
+      throws LimitExceededException {
+    int limit = maxNodes();
+    if (length / SHORTEST_NODE <= limit) {
+      return;
+    }
+    long count = 0;
+    try {
+      var reader = source.open();
+      try {
+        while (reader.hasNext()) {
+          switch (reader.next()) {
+            case XMLStreamConstants.START_ELEMENT -> count += 1 + reader.getAttributeCount() + reader.getNamespaceCount();
+            case XMLStreamConstants.COMMENT, XMLStreamConstants.PROCESSING_INSTRUCTION -> count++;
+            default -> {
+              // texts lie between the others
+            }
+          }
+          if (count > limit) {
+            throw new LimitExceededException("the XML has more than " + limit + " elements and attributes, a sixteenth of the bytes allowed (system property " + MAX_BYTES_PROPERTY + ")",
+                                             null);
+          }
+        }
+      } finally {
+        reader.close();
+      }
+    } catch (XMLStreamException e) {
+      // The parser reports what is wrong with the document.
+    }
   }
 
   /**
@@ -225,7 +305,6 @@ public final class XmlDocuments {
                    public void close() {
                    }
                  }),
-                 null,
                  0);
   }
 
@@ -240,7 +319,6 @@ public final class XmlDocuments {
   public static Document parseTrusted(String xml)
       throws IOException, SAXException {
     return parse(new InputSource(new StringReader(xml)),
-                 null,
                  0);
   }
 
@@ -268,9 +346,36 @@ public final class XmlDocuments {
    * @throws IllegalArgumentException if the property is not a positive integer
    */
   public static int maxBytes() {
-    String value = System.getProperty(MAX_BYTES_PROPERTY);
+    return positiveProperty(MAX_BYTES_PROPERTY,
+                            DEFAULT_MAX_BYTES);
+  }
+
+  /**
+   * The most elements and attributes of a received document, comments and processing instructions
+   * included: one for each 16 of the bytes allowed, at least 1,000. Invoices have about 25 in 1,024
+   * bytes, this allows 64.
+   *
+   * @return the limit, inclusive
+   * @throws IllegalArgumentException if the property for the bytes is not a positive integer
+   */
+  public static int maxNodes() {
+    return Math.max(1_000,
+                    maxBytes() / 16);
+  }
+
+  /**
+   * The value of a system property that is a positive integer.
+   *
+   * @param name         the name of the property
+   * @param defaultValue the value if the property is not set
+   * @return the value
+   * @throws IllegalArgumentException if the property is set to something else
+   */
+  public static int positiveProperty(String name,
+                                     int defaultValue) {
+    String value = System.getProperty(name);
     if (value == null || value.isBlank()) {
-      return DEFAULT_MAX_BYTES;
+      return defaultValue;
     }
     try {
       int parsed = Integer.parseInt(value.trim());
@@ -280,11 +385,10 @@ public final class XmlDocuments {
     } catch (NumberFormatException ignored) {
       // reported below
     }
-    throw new IllegalArgumentException("System property " + MAX_BYTES_PROPERTY + " must be a positive integer: " + value);
+    throw new IllegalArgumentException("System property " + name + " must be a positive integer: " + value);
   }
 
   private static Document parse(InputSource input,
-                                Budget budget,
                                 int maxDepth)
       throws IOException, SAXException {
     try {
@@ -309,10 +413,6 @@ public final class XmlDocuments {
       });
       return builder.parse(input);
     } catch (IOException | SAXException e) {
-      if (budget != null && budget.exceeded) {
-        throw new LimitExceededException("the XML is larger than " + budget.limit + " bytes (system property " + MAX_BYTES_PROPERTY + ")",
-                                         null);
-      }
       if (e instanceof SAXParseException p && p.getMessage() != null && p.getMessage()
                                                                          .contains(DEPTH_EXCEEDED)) {
         throw new LimitExceededException("the nesting depth of the XML exceeds " + maxDepth + " levels",
@@ -326,8 +426,8 @@ public final class XmlDocuments {
   }
 
   /**
-   * The XML of a received document is larger or nested deeper than allowed. The message names the
-   * limit.
+   * The XML of a received document is larger, has more elements, or is nested deeper than allowed. The
+   * message names the limit.
    */
   public static final class LimitExceededException
       extends SAXParseException {
@@ -347,153 +447,9 @@ public final class XmlDocuments {
     }
   }
 
-  /**
-   * What may still be read of a document. The parser may wrap the exception of the input, so the
-   * budget remembers that it was exceeded.
-   */
-  private static final class Budget {
-    private final int limit;
-    private       int left;
-    private boolean   exceeded;
-
-    private Budget(int limit) {
-      this.limit = limit;
-      this.left  = limit;
-    }
-
-    private void take(int count)
-        throws IOException {
-      if (count > left) {
-        exceeded = true;
-        throw new IOException("The XML is larger than " + limit + " bytes");
-      }
-      left -= count;
-    }
-
-    /**
-     * Most units to request: one more than allowed, to tell the end of the input from more content.
-     */
-    private int request(int length) {
-      return left < length ?
-             left + 1 :
-             length;
-    }
-  }
-
-  private static final class BoundedInputStream
-      extends FilterInputStream {
-    private final Budget budget;
-
-    private BoundedInputStream(InputStream input,
-                               Budget budget) {
-      super(input);
-      this.budget = budget;
-    }
-
-    @Override
-    public int read()
-        throws IOException {
-      int value = in.read();
-      if (value >= 0) {
-        budget.take(1);
-      }
-      return value;
-    }
-
-    @Override
-    public int read(byte[] buffer,
-                    int offset,
-                    int length)
-        throws IOException {
-      int count = in.read(buffer,
-                          offset,
-                          budget.request(length));
-      if (count > 0) {
-        budget.take(count);
-      }
-      return count;
-    }
-
-    @Override
-    public long skip(long count)
-        throws IOException {
-      return count > 0 && read() >= 0 ?
-             1 :
-             0;
-    }
-
-    @Override
-    public boolean markSupported() {
-      return false;
-    }
-
-    @Override
-    public void close() {
-      // The caller owns the stream.
-    }
-  }
-
-  private static final class BoundedReader
-      extends FilterReader {
-    private final Budget budget;
-
-    private BoundedReader(Reader input,
-                          Budget budget) {
-      super(input);
-      this.budget = budget;
-    }
-
-    /**
-     * Length in UTF-8; each half of a surrogate pair counts two of the four bytes.
-     */
-    private static int bytes(int character) {
-      return character < 0x80 ?
-             1 :
-             character < 0x800 || Character.isSurrogate((char) character) ?
-             2 :
-             3;
-    }
-
-    @Override
-    public int read()
-        throws IOException {
-      int value = in.read();
-      if (value >= 0) {
-        budget.take(bytes(value));
-      }
-      return value;
-    }
-
-    @Override
-    public int read(char[] buffer,
-                    int offset,
-                    int length)
-        throws IOException {
-      int count = in.read(buffer,
-                          offset,
-                          budget.request(length));
-      for (int i = 0; i < count; i++) {
-        budget.take(bytes(buffer[offset + i]));
-      }
-      return count;
-    }
-
-    @Override
-    public long skip(long count)
-        throws IOException {
-      return count > 0 && read() >= 0 ?
-             1 :
-             0;
-    }
-
-    @Override
-    public boolean markSupported() {
-      return false;
-    }
-
-    @Override
-    public void close() {
-      // The caller owns the reader.
-    }
+  @FunctionalInterface
+  private interface ReaderSource {
+    XMLStreamReader open()
+        throws XMLStreamException;
   }
 }

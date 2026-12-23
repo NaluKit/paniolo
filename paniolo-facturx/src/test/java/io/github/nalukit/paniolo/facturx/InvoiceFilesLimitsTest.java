@@ -22,6 +22,8 @@ import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.config.PdfAttachment;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
+import io.github.nalukit.paniolo.validation.Severity;
+import io.github.nalukit.paniolo.validation.ValidationMessage;
 import io.github.nalukit.paniolo.xml.ReadMode;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
@@ -33,10 +35,12 @@ import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecifica
 import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -44,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -63,6 +68,9 @@ class InvoiceFilesLimitsTest {
                                                                         .number("R-2")
                                                                         .build(),
                                                          InvoiceSyntax.CII);
+
+  private static final Duration LIMIT       = Duration.ofSeconds(3);
+  private static final String   ALTERNATIVE = "/AFRelationship/Alternative";
 
   /**
    * One listed file: key of the name tree (null for none), names in the specification, contents for
@@ -348,5 +356,140 @@ class InvoiceFilesLimitsTest {
                                                                 XML,
                                                                 FacturXProfile.EN16931);
     assertRead(replaced);
+  }
+
+  /**
+   * A PDF that lists files with the name of an invoice, each with contents of its own.
+   */
+  private static byte[] files(int count,
+                              String relationship,
+                              String filter,
+                              byte[] content) {
+    var names = new StringBuilder();
+    var pdf   = new RawPdf().object(2,
+                                    "<</Type/Pages/Kids[3 0 R]/Count 1>>")
+                            .object(3,
+                                    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]>>");
+    for (int i = 0; i < count; i++) {
+      int file = 10 + 2 * i;
+      names.append("(factur-x.xml)")
+           .append(file)
+           .append(" 0 R ");
+      pdf.object(file,
+                 "<</Type/Filespec/F(factur-x.xml)/UF(factur-x.xml)" + relationship + "/EF<</F " + (file + 1) + " 0 R>>>>")
+         .stream(file + 1,
+                 "/Type/EmbeddedFile/Subtype/text#2Fxml" + filter,
+                 content);
+    }
+    return pdf.object(1,
+                      "<</Type/Catalog/Pages 2 0 R/AF[10 0 R]/Names<</EmbeddedFiles<</Names[" + names + "]>>>>>>")
+              .withTable();
+  }
+
+  private static ValidationMessage finding(byte[] pdf,
+                                           String rule) {
+    var result = assertTimeoutPreemptively(LIMIT,
+                                           () -> PANIOLO.validate(pdf));
+    assertFalse(result.isValid());
+    return result.messages()
+                 .stream()
+                 .filter(message -> rule.equals(message.ruleId()))
+                 .findFirst()
+                 .orElseThrow(() -> new AssertionError(result.messages()
+                                                             .toString()));
+  }
+
+  private static void assertTooMany(byte[] pdf,
+                                    String reason) {
+    for (Executable call : List.<Executable>of(() -> PANIOLO.extractXml(pdf),
+                                               () -> PANIOLO.read(pdf),
+                                               () -> PANIOLO.importInvoice(pdf,
+                                                                           ReadMode.LENIENT))) {
+      var refused = assertTimeoutPreemptively(LIMIT,
+                                              () -> assertThrows(IllegalArgumentException.class,
+                                                                 call));
+      assertTrue(refused.getMessage()
+                        .contains(reason),
+                 refused::getMessage);
+    }
+    var finding = finding(pdf,
+                          "FX-MULTIPLE-INVOICES");
+    assertEquals(Severity.FATAL,
+                 finding.severity());
+    assertTrue(finding.message()
+                      .contains(reason),
+               finding::message);
+    assertTimeoutPreemptively(LIMIT,
+                              () -> PANIOLO.isEInvoice(pdf));
+  }
+
+  @Test
+  void manyInvoiceFilesAreRefused() {
+    byte[] large = RawPdf.deflated(RawPdf.repeated(" ",
+                                                   19));
+    for (int count : List.of(11,
+                             200,
+                             2_000)) {
+      assertTooMany(files(count,
+                          ALTERNATIVE,
+                          "/Filter[/FlateDecode/FlateDecode]",
+                          large),
+                    "more than 10 files");
+    }
+  }
+
+  @Test
+  void largeInvoiceFilesAreRefusedTogether() {
+    assertTooMany(files(10,
+                        ALTERNATIVE,
+                        RawPdf.FLATE,
+                        RawPdf.repeated(" ",
+                                        19)),
+                  "exceed " + 3L * Paniolo.maxXmlBytes() + " bytes together");
+  }
+
+  @Test
+  void tenCopiesOfAnInvoiceAreRead() {
+    assertRead(files(10,
+                     ALTERNATIVE,
+                     RawPdf.FLATE,
+                     RawPdf.deflated(XML)));
+  }
+
+  @Test
+  void aMissingRelationshipIsReported() {
+    var finding = finding(files(1,
+                                "",
+                                RawPdf.FLATE,
+                                RawPdf.deflated(XML)),
+                          "FX-AF-RELATIONSHIP");
+    assertEquals(Severity.ERROR,
+                 finding.severity());
+    assertTrue(finding.message()
+                      .endsWith("but is missing"),
+               finding::message);
+  }
+
+  @Test
+  void aTooLargeInvoiceIsReported() {
+    byte[] large = RawPdf.repeated(" ",
+                                   600);
+    for (int count : List.of(1,
+                             10)) {
+      byte[] pdf     = files(count,
+                             ALTERNATIVE,
+                             RawPdf.FLATE,
+                             large);
+      var    finding = finding(pdf,
+                               "FX-NOT-READABLE");
+      assertEquals(Severity.FATAL,
+                   finding.severity());
+      assertTrue(finding.message()
+                        .contains("exceeds " + Paniolo.maxXmlBytes() + " bytes"),
+                 finding::message);
+      assertTimeoutPreemptively(LIMIT,
+                                () -> assertThrows(IllegalArgumentException.class,
+                                                   () -> PANIOLO.extractXml(pdf)));
+    }
   }
 }

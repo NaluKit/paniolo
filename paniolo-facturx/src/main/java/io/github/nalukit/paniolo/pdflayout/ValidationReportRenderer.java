@@ -38,7 +38,9 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +78,20 @@ final class ValidationReportRenderer
   private static final float BAR = 2.6f;
   private static final float PAD_X = 3 * MM;
   private static final float PAD_Y = 2.2f * MM;
+
+  /**
+   * Most findings that are shown, the most severe ones first.
+   */
+  static final int MAX_FINDINGS = 1_000;
+  /**
+   * Most characters of a message or a location; the rest is cut off.
+   */
+  static final int MAX_FINDING_TEXT = 4_000;
+  /**
+   * Characters of messages and locations after which no further finding is shown.
+   */
+  static final int MAX_FINDINGS_TEXT = 500_000;
+  private static final String CUT = " […]";
 
   private final Report report;
 
@@ -213,8 +229,9 @@ final class ValidationReportRenderer
 
     stages();
     statistics();
-    findings();
-    notes(List.of(t.label("report.note")));
+    notes(List.of(t.label(findings() ?
+                          "report.note" :
+                          "report.note.limited")));
   }
 
   /**
@@ -427,9 +444,12 @@ final class ValidationReportRenderer
 
   /**
    * Every finding as a block, grouped by stage in the order the stages first occur, like the XML
-   * report; numbered through the whole report.
+   * report; numbered through the whole report. Beyond {@link #MAX_FINDINGS} or
+   * {@link #MAX_FINDINGS_TEXT} the less severe findings are left out, and a text says so.
+   *
+   * @return whether all findings are shown completely
    */
-  private void findings() {
+  private boolean findings() {
     var result = report.result();
     section("report.findings");
     if (result.messages()
@@ -438,7 +458,17 @@ final class ValidationReportRenderer
               t.label("report.none"),
               0);
       canvas.space(4 * MM);
-      return;
+      return true;
+    }
+    var     shown    = shown(result.messages());
+    boolean complete = shown.size() == result.messages()
+                                             .size() && shown.stream()
+                                                             .noneMatch(message -> isCut(message.message()) || isCut(message.location()));
+    if (!complete) {
+      notes(List.of(t.label("report.limited",
+                            shown.size(),
+                            result.messages()
+                                  .size())));
     }
     Map<Stage, List<ValidationMessage>> byStage = new LinkedHashMap<>();
     for (var message : result.messages()) {
@@ -448,8 +478,14 @@ final class ValidationReportRenderer
     }
     int number = 0;
     for (var entry : byStage.entrySet()) {
-      var messages = entry.getValue();
-      int state    = state(messages);
+      int state = state(entry.getValue());
+      var messages = entry.getValue()
+                          .stream()
+                          .filter(shown::contains)
+                          .toList();
+      if (messages.isEmpty()) {
+        continue;
+      }
       canvas.ensure(bodyBold.leading() + 30 * MM);
       canvas.space(2 * MM + bodyBold.leading());
       float baseline = canvas.y + bodyBold.descent();
@@ -478,6 +514,42 @@ final class ValidationReportRenderer
         canvas.space(2 * MM);
       }
     }
+    return complete;
+  }
+
+  /**
+   * The findings to show, by identity because equal findings can occur several times.
+   */
+  private static Set<ValidationMessage> shown(List<ValidationMessage> messages) {
+    Set<ValidationMessage> shown = Collections.newSetFromMap(new IdentityHashMap<>());
+    long                   text  = 0;
+    for (var severity : SEVERITIES) {
+      for (var message : messages) {
+        if (message.severity() != severity) {
+          continue;
+        }
+        if (shown.size() == MAX_FINDINGS || text > MAX_FINDINGS_TEXT) {
+          return shown;
+        }
+        shown.add(message);
+        text += cut(message.message()).length() + cut(message.location()).length();
+      }
+    }
+    return shown;
+  }
+
+  private static boolean isCut(String text) {
+    return text != null && text.length() > MAX_FINDING_TEXT;
+  }
+
+  private static String cut(String text) {
+    if (text == null) {
+      return "";
+    }
+    return isCut(text) ?
+           text.substring(0,
+                          MAX_FINDING_TEXT) + CUT :
+           text;
   }
 
   private void finding(int number,
@@ -499,13 +571,13 @@ final class ValidationReportRenderer
          small.color(TEXT));
     rows(lines,
          t.label("report.message"),
-         message.message(),
+         cut(message.message()),
          body);
     if (message.location() != null && !message.location()
                                               .isBlank()) {
       rows(lines,
            t.label("report.position"),
-           message.location(),
+           cut(message.location()),
            small);
     }
     block(lines,
