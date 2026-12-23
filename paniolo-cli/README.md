@@ -131,11 +131,12 @@ case-insensitive (`--profile en16931`).
   checks and the failures per rule. Text shows them as `statistics ...` lines below the file,
   JSON as object `statistics`, XML as element `statistics`. Slower; meant for audits.
 - **Size of files**: XML may have at most 20 MiB, like in the library; the system property
-  `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, or an attachment,
-  may have at most 512 MiB (`paniolo.cli.maxFileBytes`). Both are set in bytes, e.g.
+  `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, an attachment, or
+  the list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). Both are set in bytes, e.g.
   `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML. Files and standard input are not
   read beyond the limit. `validate` reports larger XML as `invalid` with the finding `XML-PARSE`;
-  otherwise a larger file is a processing error with exit code `3`.
+  a larger list of `--expectations` is wrong usage with exit code `2`, and any other larger file a
+  processing error with exit code `3`.
 - **Logging**: only errors are logged; `--verbose` logs details and prints stack traces.
 
 ## Exit codes

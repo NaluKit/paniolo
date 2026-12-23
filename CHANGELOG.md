@@ -144,7 +144,7 @@ reference in `docs/api/<version>.md`.
   the same.
 - **The CLI reads files up to a configurable size.** Files and standard input are read up to the limit
   only: XML up to `paniolo.xml.maxBytes` (20 MiB), every other file up to the new system property
-  `paniolo.cli.maxFileBytes` (512 MiB). `visualize` and `embed-xml` report larger XML with exit code `3`
+  `paniolo.cli.maxFileBytes` (512 MiB), including the list of `--expectations`. `visualize` and `embed-xml` report larger XML with exit code `3`
   and write no file. `inventory` reads XML with the same reader settings as the library.
 - The CLI shows control characters in its text output as Unicode escapes. Other characters, documents, and
   the content of JSON stay the same.

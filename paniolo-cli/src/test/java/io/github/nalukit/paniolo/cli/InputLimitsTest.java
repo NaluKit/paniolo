@@ -164,6 +164,45 @@ class InputLimitsTest {
   }
 
   @Test
+  void expectationsAreReadUpToTheLimitOfFiles()
+      throws IOException {
+    limit(Io.MAX_FILE_BYTES);
+    Path   document = Files.writeString(dir.resolve("unknown.xml"),
+                                        "<Order xmlns=\"urn:example\"/>");
+    Path   list     = dir.resolve("expected.txt");
+    String line     = "invalid unknown.xml\n";
+    String[] arguments = { "--unknown-documents", "REPORT_INVALID", "validate", document.toString(), "--expectations", list.toString() };
+
+    Files.writeString(list,
+                      line + "#".repeat(LIMIT - line.length()));
+    var complete = run(InputStream.nullInputStream(),
+                       arguments);
+    assertEquals(PanioloCli.EXIT_OK,
+                 complete.exitCode(),
+                 complete.toString());
+
+    Files.writeString(list,
+                      line + "#".repeat(LIMIT - line.length() + 1));
+    var tooLarge = run(InputStream.nullInputStream(),
+                       arguments);
+    assertEquals(2,
+                 tooLarge.exitCode(),
+                 tooLarge.toString());
+    assertTrue(tooLarge.err()
+                       .contains("Cannot read --expectations") && tooLarge.err()
+                                                                          .contains(Io.MAX_FILE_BYTES),
+               tooLarge.toString());
+
+    Files.write(list,
+                new byte[] { (byte) 0xFF });
+    var notUtf8 = run(InputStream.nullInputStream(),
+                      arguments);
+    assertEquals(2,
+                 notUtf8.exitCode(),
+                 notUtf8.toString());
+  }
+
+  @Test
   void aTooLargeFileDoesNotStopTheOthers()
       throws IOException {
     limit(Io.MAX_FILE_BYTES);

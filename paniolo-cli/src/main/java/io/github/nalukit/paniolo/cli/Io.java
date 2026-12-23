@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -154,6 +155,24 @@ final class Io {
   byte[] readDocument(Path path) {
     return read(path,
                 true);
+  }
+
+  /**
+   * Reads a text file in UTF-8; {@code -} is no standard input here. The limit is that of
+   * {@link #read(Path)}.
+   *
+   * @throws IOException              if the file cannot be read or is not UTF-8
+   * @throws IllegalArgumentException if the file is larger than {@link #MAX_FILE_BYTES}
+   */
+  static String readText(Path path)
+      throws IOException {
+    try (InputStream input = Files.newInputStream(path)) {
+      return StandardCharsets.UTF_8.newDecoder()
+                                   .decode(ByteBuffer.wrap(read(path,
+                                                                input,
+                                                                false)))
+                                   .toString();
+    }
   }
 
   /**

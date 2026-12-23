@@ -33,8 +33,6 @@ import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -442,9 +440,8 @@ final class ReportOptions {
                             .getParent();
     String text;
     try {
-      text = Files.readString(expectations,
-                              StandardCharsets.UTF_8);
-    } catch (IOException e) {
+      text = Io.readText(expectations);
+    } catch (IOException | IllegalArgumentException e) {
       throw new ParameterException(spec.commandLine(),
                                    "Cannot read --expectations " + expectations + ": " + e.getMessage());
     }
