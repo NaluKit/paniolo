@@ -130,10 +130,10 @@ final class InventoryCommand
         unread++;
         spec.commandLine()
             .getErr()
-            .println("paniolo: " + (error.contains(input.path()
-                                                     .toString()) ?
-                                    error :
-                                    input.path() + ": " + error));
+            .println("paniolo: " + Printable.message(error.contains(input.path()
+                                                                         .toString()) ?
+                                                     error :
+                                                     input.path() + ": " + error));
         if (!summaryOnly) {
           if (format == Format.json) {
             ObjectNode node = JSON.createObjectNode();
@@ -142,12 +142,12 @@ final class InventoryCommand
                           .toString());
             node.put("error",
                      error);
-            report.append(node)
+            report.append(Printable.json(node.toString()))
                   .append('\n');
           } else {
-            report.append(input.path())
+            report.append(Printable.value(input.path()))
                   .append(": error (")
-                  .append(error)
+                  .append(Printable.message(error))
                   .append(")\n");
           }
         }
@@ -207,7 +207,7 @@ final class InventoryCommand
         node.put("notValidated",
                  skipped);
       }
-      report.append(node)
+      report.append(Printable.json(node.toString()))
             .append('\n');
     } else {
       report.append("Summary: ")
@@ -546,7 +546,7 @@ final class InventoryCommand
       if (!first) {
         report.append(", ");
       }
-      report.append(count.getKey())
+      report.append(Printable.value(count.getKey()))
             .append(' ')
             .append(count.getValue());
       first = false;
@@ -557,25 +557,25 @@ final class InventoryCommand
   private void text(StringBuilder report,
                     Path file,
                     Entry entry) {
-    report.append(file)
+    report.append(Printable.value(file))
           .append(": ")
           .append(entry.format());
     if (entry.profile() != null) {
       report.append(", ")
-            .append(entry.profile());
+            .append(Printable.value(entry.profile()));
     }
     if (entry.specification() != null) {
       report.append(" (")
-            .append(entry.specification())
+            .append(Printable.value(entry.specification()))
             .append(')');
     }
     if (entry.typeCode() != null) {
       report.append(", type ")
-            .append(entry.typeCode());
+            .append(Printable.value(entry.typeCode()));
     }
     if (entry.producerDetails() != null) {
       report.append(", producer ")
-            .append(entry.producerDetails());
+            .append(Printable.value(entry.producerDetails()));
     }
     if (validate) {
       report.append(entry.valid() == null ?
@@ -586,7 +586,7 @@ final class InventoryCommand
     }
     if (entry.note() != null) {
       report.append(", ")
-            .append(entry.note());
+            .append(Printable.value(entry.note()));
     }
     report.append('\n');
   }
@@ -618,7 +618,7 @@ final class InventoryCommand
       node.put("note",
                entry.note());
     }
-    return node.toString();
+    return Printable.json(node.toString());
   }
 
   private static String message(Throwable exception) {

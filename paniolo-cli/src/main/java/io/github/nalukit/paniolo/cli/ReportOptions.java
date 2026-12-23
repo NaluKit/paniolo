@@ -126,7 +126,7 @@ final class ReportOptions {
              false);
     node.put("error",
              error);
-    return node.toString();
+    return Printable.json(node.toString());
   }
 
   private static String json(Path file,
@@ -221,7 +221,7 @@ final class ReportOptions {
                   message.location());
       }
     }
-    return node.toString();
+    return Printable.json(node.toString());
   }
 
   /**
@@ -415,13 +415,13 @@ final class ReportOptions {
                      String error) {
     spec.commandLine()
         .getErr()
-        .println("paniolo: " + (error.contains(file.toString()) ?
-                                error :
-                                file + ": " + error));
+        .println("paniolo: " + Printable.message(error.contains(file.toString()) ?
+                                                 error :
+                                                 file + ": " + error));
     switch (format) {
-      case text -> report.append(file)
+      case text -> report.append(Printable.value(file))
                          .append(": error (")
-                         .append(error)
+                         .append(Printable.message(error))
                          .append(")\n");
       case json -> report.append(json(file,
                                       error))
@@ -499,15 +499,15 @@ final class ReportOptions {
                     AcceptanceDecision decision,
                     Expectation expectation,
                     Boolean asExpected) {
-    report.append(file)
+    report.append(Printable.value(file))
           .append(": ")
           .append(result.isValid() ?
                   "valid" :
                   "invalid");
     if (decision.rejectedByPolicy()) {
       report.append(", rejected by policy: ")
-            .append(String.join(", ",
-                                decision.blockingRules()));
+            .append(Printable.value(String.join(", ",
+                                                decision.blockingRules())));
     }
     if (expectation != null) {
       report.append(asExpected ?
@@ -516,7 +516,7 @@ final class ReportOptions {
     }
     report
           .append(" (")
-          .append(result.profileName())
+          .append(Printable.value(result.profileName()))
           .append(", ")
           .append(result.count(Severity.FATAL) + result.count(Severity.ERROR))
           .append(" errors, ")
@@ -533,7 +533,7 @@ final class ReportOptions {
       for (var stylesheet : result.statistics()
                                   .schematron()) {
         report.append("  statistics ")
-              .append(stylesheet.stylesheet())
+              .append(Printable.value(stylesheet.stylesheet()))
               .append(": ")
               .append(stylesheet.activePatterns())
               .append(" patterns, ")
@@ -547,7 +547,7 @@ final class ReportOptions {
       for (var check : result.statistics()
                              .pdfa()) {
         report.append("  statistics PDF/A-")
-              .append(check.flavour())
+              .append(Printable.value(check.flavour()))
               .append(": ")
               .append(check.checks())
               .append(" checks, ")
@@ -565,7 +565,7 @@ final class ReportOptions {
             report.append(first ?
                           "" :
                           ", ")
-                  .append(rule.getKey())
+                  .append(Printable.value(rule.getKey()))
                   .append(" x")
                   .append(rule.getValue());
             first = false;
@@ -585,14 +585,14 @@ final class ReportOptions {
             .append(" [")
             .append(message.stage())
             .append("] ")
-            .append(message.ruleId())
+            .append(Printable.value(message.ruleId()))
             .append(": ")
-            .append(message.message());
+            .append(Printable.message(message.message()));
       if (message.location() != null &&
           !message.location()
                   .isBlank()) {
         report.append("\n    at ")
-              .append(message.location());
+              .append(Printable.value(message.location()));
       }
       report.append('\n');
     }

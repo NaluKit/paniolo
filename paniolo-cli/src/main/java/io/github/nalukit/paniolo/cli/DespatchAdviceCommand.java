@@ -42,12 +42,12 @@ final class DespatchAdviceCommand {
                         "--output" }, paramLabel = "FILE", description = "JSON file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "UBL or CIDA XML, or PDF; - for standard input.") Path file) {
     cli.io()
-       .write(output,
-              cli.json()
-                 .toPrettyJson(cli.paniolo()
-                                  .readDespatchAdvice(cli.io()
-                                                         .read(file),
-                                                      ignoreUnsupported)));
+       .writeJson(output,
+                  cli.json()
+                     .toPrettyJson(cli.paniolo()
+                                      .readDespatchAdvice(cli.io()
+                                                             .read(file),
+                                                          ignoreUnsupported)));
     return PanioloCli.EXIT_OK;
   }
 

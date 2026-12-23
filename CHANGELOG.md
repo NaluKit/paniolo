@@ -129,6 +129,8 @@ reference in `docs/api/<version>.md`.
   `PANIOLO-LINE-DEPTH`, `PANIOLO-FINDINGS`, `PDFA-MEMORY`, and `FX-NOT-READABLE`; the class
   documentation of `Paniolo` and the README of `paniolo-facturx` describe them.
 - Invoices of the profile EXTENDED with many sub-lines are validated faster; the findings stay the same.
+- The CLI shows control characters in its text output as Unicode escapes. Other characters, documents, and
+  the content of JSON stay the same.
 - The PDF layout wraps very long words faster; the lines stay the same.
 - The SPI `FacturXSupport` has the new default methods `extractForValidation` and `checkBeforePdfa`;
   existing implementations need no change.

@@ -55,6 +55,7 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 /**
  * Command line interface of Paniolo: offers the methods of the {@link Paniolo} facade as commands,
@@ -178,12 +179,22 @@ public final class PanioloCli {
                })
                .setExecutionExceptionHandler((exception, command, parseResult) -> {
                  if (cli.verbose) {
-                   exception.printStackTrace(err);
+                   err.print(Printable.stackTrace(exception));
                  }
                  command.getErr()
-                        .println("paniolo: " + message(exception));
+                        .println("paniolo: " + Printable.message(message(exception)));
                  return EXIT_ERROR;
                });
+    var parameterErrors = commandLine.getParameterExceptionHandler();
+    commandLine.setParameterExceptionHandler((exception, arguments) -> {
+      // An argument may be the name of a file of somebody else.
+      String message = Printable.message(message(exception));
+      return parameterErrors.handleParseException(message.equals(message(exception)) ?
+                                                  exception :
+                                                  new CommandLine.ParameterException(exception.getCommandLine(),
+                                                                                     message),
+                                                  arguments);
+    });
     int exitCode = commandLine.execute(args);
     outWriter.flush();
     out.flush();
@@ -263,16 +274,16 @@ public final class PanioloCli {
                   warning.code() +
                   (warning.lineId() == null ?
                    "" :
-                   " (line " + warning.lineId() + ")") +
+                   " (line " + Printable.value(warning.lineId()) + ")") +
                   ": " +
-                  warning.message());
+                  Printable.message(warning.message()));
     }
     for (AmountDeviation deviation : result.deviations()) {
       err.println("deviation " +
                   deviation.businessTerm() +
                   (deviation.lineId() == null ?
                    "" :
-                   " (line " + deviation.lineId() + ")") +
+                   " (line " + Printable.value(deviation.lineId()) + ")") +
                   ": document states " +
                   deviation.stated()
                            .toPlainString() +
@@ -287,8 +298,8 @@ public final class PanioloCli {
       err.println("The invoice states other amounts than the document; nothing was written (--fail-on-deviation).");
       return EXIT_INVALID;
     }
-    io.write(output,
-             json.toPrettyJson(result.invoice()));
+    io.writeJson(output,
+                 json.toPrettyJson(result.invoice()));
     return EXIT_OK;
   }
 
@@ -358,13 +369,13 @@ public final class PanioloCli {
                          .name()
                          .toLowerCase(Locale.ROOT) +
                   " " +
-                  message.ruleId() +
+                  Printable.value(message.ruleId()) +
                   (message.location() == null || message.location()
                                                         .isEmpty() ?
                    "" :
-                   " at " + message.location()) +
+                   " at " + Printable.value(message.location())) +
                   ": " +
-                  message.message());
+                  Printable.message(message.message()));
     }
     io.write(output,
              result.pdf());
@@ -419,9 +430,9 @@ public final class PanioloCli {
     var list = new StringBuilder();
     for (int index = 0; index < attachments.size(); index++) {
       PdfAttachment attachment = attachments.get(index);
-      list.append(attachment.fileName())
+      list.append(Printable.value(attachment.fileName()))
           .append('\t')
-          .append(attachment.mimeType())
+          .append(Printable.value(attachment.mimeType()))
           .append('\t')
           .append(attachment.relationship()
                             .getPdfName())
@@ -429,7 +440,7 @@ public final class PanioloCli {
           .append(attachment.content().length);
       if (directory != null) {
         list.append('\t')
-            .append(targets.get(index));
+            .append(Printable.value(targets.get(index)));
         io.writeFile(directory.resolve(targets.get(index)),
                      attachment.content(),
                      overwrite);
@@ -447,8 +458,8 @@ public final class PanioloCli {
   int producer(
       @Parameters(paramLabel = "FILE", description = "PDF; - for standard input.") Path file) {
     io.write(null,
-             paniolo().producer(io.read(file))
-                      .describe());
+             Printable.value(paniolo().producer(io.read(file))
+                                      .describe()));
     return EXIT_OK;
   }
 
@@ -582,6 +593,10 @@ public final class PanioloCli {
     root.setLevel(level);
     for (var handler : root.getHandlers()) {
       handler.setLevel(level);
+      if (handler.getFormatter() != null && handler.getFormatter()
+                                                   .getClass() == SimpleFormatter.class) {
+        handler.setFormatter(new Printable.LogFormatter());
+      }
     }
   }
 

@@ -248,6 +248,15 @@ final class Io {
   }
 
   /**
+   * Writes JSON like {@link #write(Path, String)}.
+   */
+  void writeJson(Path path,
+                 String json) {
+    write(path,
+          Printable.json(json));
+  }
+
+  /**
    * Reads files to embed into a PDF; the MIME type is guessed from the file name.
    */
   List<PdfAttachment> attachments(List<Path> files) {
