@@ -139,6 +139,7 @@ Paniolo paniolo = Paniolo.builder()
 | `orderXRules`         | The Order-X 1.0 rules of FNFE-MPE and FeRD packaged in `paniolo-rules`              |
 | `despatchAdviceRules` | `validateDespatchAdvice` checks the UBL schema only, information `PEPPOL-RULES-NOT-CHECKED` |
 | `calculationCheck`    | Official rules only; with it, amounts are recalculated (stage `CALCULATION`, warnings only) |
+| `en16931Check`        | Factur-X BASIC and EN 16931: rules of the profile only; with it, the rules of EN 16931 as well; see [EN 16931 check](docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well) |
 | `ruleStatistics`      | `ValidationResult.statistics()` is null; with it, fired rules and PDF/A checks are counted |
 | `pdfaScriptCache` | `REUSE`: veraPDF's compiled rules stay cached per validating thread; `CLEAR_AFTER_CHECK` releases them after each check; see [`paniolo-pdfa`](../paniolo-pdfa/README.md#compiled-rules-per-thread) |
 | `unknownDocuments`    | `THROW`: undetectable documents raise `IllegalArgumentException`; `REPORT_INVALID` (Mustang compatible) returns an invalid result |

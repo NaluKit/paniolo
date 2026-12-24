@@ -67,6 +67,10 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   net prices are calculated with Mustang's `LineCalculator` and `TransactionCalculator`, so Paniolo
   writes the same amounts as Mustang. Line net amounts and totals are calculated by the Paniolo
   model; a stated `getLineTotalAmount()` must agree.
+- **Products without VAT rate as in Mustang's export.** Category Z, which Mustang gives a product
+  without rate, gets the rate 0. In any other category, a GROUP or INFORMATION line has no VAT of its
+  own, which only the target profile EXTENDED allows; an exemption reason of such a line is reported.
+  Any other line without rate is rejected with an `IllegalArgumentException`.
 - **Payment terms as in Mustang's export.** The first entry of `getExtendedPaymentTerms` is
   `getPaymentTerms`: its description and due date become BT-20 and BT-9 and win over
   `getPaymentTermDescription` and `getDueDate`, whose differing values are reported. The first
@@ -122,6 +126,7 @@ and handles newer versions explicitly:
 - checks that lost values are reported and refused by `toInvoice`, that EXTENDED content is kept
   for the EXTENDED target, and that `FIELDS` documents every getter of the export interfaces.
 
+`MissingVatRateTest` checks lines without VAT rate against Mustang's own EXTENDED export,
 `PaymentTermsTest` checks the payment terms against Mustang's own EXTENDED export,
 `NewerMustangVersionTest` reproduces newer Mustang versions with sub-interfaces (mapped newer
 getters, an unknown getter with value is reported), and `MustangLatestTest` checks the newer data

@@ -91,6 +91,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -212,11 +213,12 @@ import java.util.function.Supplier;
  * <h2>Optional checks</h2>
  *
  * <p>The {@link Builder} switches on behavior that is off by default: an additional recalculation
- * of invoice amounts ({@link Builder#calculationCheck(boolean)}), execution statistics of the rules
- * for audits ({@link Builder#ruleStatistics(boolean)}), and a compatibility mode that reports
- * documents of unknown type as invalid instead of throwing
- * ({@link Builder#unknownDocuments(UnknownDocumentHandling)}). None of them changes the official
- * validity of a supported document.
+ * of invoice amounts ({@link Builder#calculationCheck(boolean)}), the rules of EN 16931 in addition
+ * to those of the Factur-X profiles BASIC and EN 16931 ({@link Builder#en16931Check(boolean)}),
+ * execution statistics of the rules for audits ({@link Builder#ruleStatistics(boolean)}), and a
+ * compatibility mode that reports documents of unknown type as invalid instead of throwing
+ * ({@link Builder#unknownDocuments(UnknownDocumentHandling)}). Only the check against EN 16931 can
+ * make a supported document invalid that is valid without it.
  *
  * <h2>Compiled rules</h2>
  *
@@ -380,6 +382,11 @@ public final class Paniolo
    * {@link UnknownDocumentHandling#REPORT_INVALID}.
    */
   static final         String                               UNKNOWN_DOCUMENT      = "Unknown document";
+  /**
+   * End of the profile name of a result that contains the findings of
+   * {@link Builder#en16931Check(boolean)}.
+   */
+  private static final String                               EN16931_CHECK_NAME    = " + EN 16931";
   private final        Supplier<Path>                       rules;
   private final        Supplier<List<XrechnungSpecification>> xrechnungSpecificationsSource;
   private volatile     List<XrechnungSpecification>         xrechnungSpecifications;
@@ -388,6 +395,7 @@ public final class Paniolo
   private final        Supplier<Path>                       orderXRules;
   private final        Path                                 despatchAdviceRules;
   private final        boolean                              calculationCheck;
+  private final        boolean                              en16931Check;
   private final        boolean                              ruleStatistics;
   private final        UnknownDocumentHandling              unknownDocuments;
   private final        PdfaScriptCache                      pdfaScriptCache;
@@ -421,6 +429,7 @@ public final class Paniolo
                   Supplier<Path> orderXRules,
                   Path despatchAdviceRules,
                   boolean calculationCheck,
+                  boolean en16931Check,
                   boolean ruleStatistics,
                   UnknownDocumentHandling unknownDocuments,
                   PdfaScriptCache pdfaScriptCache,
@@ -441,6 +450,7 @@ public final class Paniolo
     this.orderXRules         = orderXRules;
     this.despatchAdviceRules = despatchAdviceRules;
     this.calculationCheck    = calculationCheck;
+    this.en16931Check        = en16931Check;
     this.ruleStatistics      = ruleStatistics;
     this.unknownDocuments    = unknownDocuments;
     this.pdfaScriptCache     = pdfaScriptCache;
@@ -2022,7 +2032,8 @@ public final class Paniolo
    * packaged in {@code paniolo-rules} (FeRD release ZUGFeRD 2.6.0 / Factur-X 1.10.0), or the
    * release configured with {@link Builder#facturXVersion(FacturXVersion)} or
    * {@link Builder#facturXRules(Path)}. Profile XRECHNUNG is always checked
-   * against EN 16931 and XRechnung.
+   * against EN 16931 and XRechnung. With {@link Builder#en16931Check(boolean)} the profiles BASIC and
+   * EN 16931 are checked against the rules of EN 16931 as well.
    *
    * <p>The Factur-X schemas describe CII only. UBL XML with a Factur-X profile is checked against
    * EN 16931: MINIMUM and BASIC WL are not checked (warning {@code FX-RULES-REQUIRED}, because
@@ -2417,6 +2428,9 @@ public final class Paniolo
                    profile.contains("Order-X") ?
                    orderXRelease :
                    xrechnungRelease;
+    if (profile.endsWith(EN16931_CHECK_NAME)) {
+      rules += "; EN 16931 rules of " + xrechnungRelease;
+    }
     if (calculationCheck) {
       rules += "; Paniolo calculation check";
     }
@@ -3960,10 +3974,14 @@ public final class Paniolo
     // The Factur-X schemas describe CII only; UBL falls back to EN 16931.
     if (type == ValidationProfile.Syntax.CII) {
       String level = profile.getRulesLevel();
-      return validation.apply(compiled(new FacturXKey(level,
-                                                      facturXVersion),
-                                       () -> newValidator(ValidationProfile.facturX(facturXRules.get(),
-                                                                                            level))));
+      var    result = validation.apply(compiled(new FacturXKey(level,
+                                                               facturXVersion),
+                                                () -> newValidator(ValidationProfile.facturX(facturXRules.get(),
+                                                                                             level))));
+      return en16931Check && (profile == FacturXProfile.BASIC || profile == FacturXProfile.EN16931) ?
+             en16931Checked(result,
+                            validation) :
+             result;
     }
     String rules = "the Factur-X rules describe CII only";
     if (!profile.hasLines()) {
@@ -3987,6 +4005,51 @@ public final class Paniolo
                                        "",
                                        ValidationMessage.Stage.SCHEMATRON));
     return result.withMessages(messages);
+  }
+
+  /**
+   * Adds the findings of the EN 16931 rules to the result of a Factur-X profile that is a subset of
+   * EN 16931; see {@link Builder#en16931Check(boolean)}. The findings of the profile stay as they
+   * are. A rule both rule sets contain is reported once, unless EN 16931 rates it more severely
+   * (ERROR and FATAL count the same). A document that does not match the schema of the profile is
+   * not checked further.
+   */
+  private ValidationResult en16931Checked(ValidationResult profile,
+                                          Function<InvoiceValidator, ValidationResult> validation) {
+    if (profile.messages()
+               .stream()
+               .anyMatch(message -> message.stage() != ValidationMessage.Stage.SCHEMATRON && invalidates(message.severity()))) {
+      return profile;
+    }
+    var reported = new HashMap<String, Severity>();
+    for (var message : profile.messages()) {
+      if (message.ruleId() != null) {
+        reported.merge(message.ruleId(),
+                       message.severity(),
+                       (first, second) -> first.compareTo(second) >= 0 ?
+                                          first :
+                                          second);
+      }
+    }
+    var en16931  = validation.apply(validator(ValidationProfile.Syntax.CII,
+                                              ValidatorMode.EN16931));
+    var messages = new ArrayList<>(profile.messages());
+    for (var message : en16931.messages()) {
+      var known = message.ruleId() == null ?
+                  null :
+                  reported.get(message.ruleId());
+      if (known == null || !invalidates(known) && known.compareTo(message.severity()) < 0) {
+        messages.add(message);
+      }
+    }
+    return ValidationResult.combine(profile.profileName() + EN16931_CHECK_NAME,
+                                    messages)
+                           .withStatistics(ValidationStatistics.merge(profile.statistics(),
+                                                                      en16931.statistics()));
+  }
+
+  private static boolean invalidates(Severity severity) {
+    return severity == Severity.ERROR || severity == Severity.FATAL;
   }
 
   /**
@@ -4310,6 +4373,7 @@ public final class Paniolo
     private Path orderXRules;
     private Path    despatchAdviceRules;
     private boolean calculationCheck;
+    private boolean en16931Check;
     private boolean ruleStatistics;
     private UnknownDocumentHandling unknownDocuments = UnknownDocumentHandling.THROW;
     private PdfaScriptCache         pdfaScriptCache  = PdfaScriptCache.REUSE;
@@ -4429,6 +4493,40 @@ public final class Paniolo
      */
     public Builder calculationCheck(boolean enabled) {
       this.calculationCheck = enabled;
+      return this;
+    }
+
+    /**
+     * Checks CII of the Factur-X / ZUGFeRD profiles BASIC and EN 16931 against the rules of
+     * EN 16931 as well, in addition to the official rules of the profile, which rate some violations
+     * of EN 16931 as warnings or do not report them. This concerns PDFs, standalone BASIC XML, and
+     * {@link Paniolo#validate(byte[], FacturXProfile)}.
+     *
+     * <pre>{@code
+     * Paniolo paniolo = Paniolo.builder()
+     *                          .en16931Check(true)
+     *                          .build();
+     * // currencyID at a price: warning FX-SCH-R-001746 of Factur-X 1.10.0 and FATAL CII-DT-031
+     * ValidationResult result = paniolo.validate(xml, FacturXProfile.BASIC);
+     * }</pre>
+     *
+     * <p>The findings of the profile keep their severity. Those of EN 16931 follow in the stage
+     * {@link ValidationMessage.Stage#SCHEMATRON} with their own severity, so an {@code ERROR} or
+     * {@code FATAL} makes the document invalid ({@link ValidationResult#isValid()}). A rule that the
+     * profile already reports is not repeated, unless EN 16931 rates it more severely. The
+     * rules are those of the KoSIT bundle ({@link #rules(Path)}) without the XRechnung rules, for
+     * every {@link FacturXVersion}; the profile name of the result ends with {@code + EN 16931}.
+     *
+     * <p>Not affected: MINIMUM and BASIC WL, which are no EN 16931 invoices, EXTENDED and
+     * EXTENDED-CTC-FR, whose content goes beyond EN 16931, and documents that are checked against
+     * EN 16931 anyway, i.e. XRechnung, UBL, and standalone XML that states plain EN 16931. Off by
+     * default.
+     *
+     * @param enabled whether BASIC and EN 16931 are checked against the rules of EN 16931 as well
+     * @return this builder
+     */
+    public Builder en16931Check(boolean enabled) {
+      this.en16931Check = enabled;
       return this;
     }
 
@@ -4658,6 +4756,7 @@ public final class Paniolo
                          () -> configuredOrderX,
                          despatchAdviceRules,
                          calculationCheck,
+                         en16931Check,
                          ruleStatistics,
                          unknownDocuments,
                          pdfaScriptCache,

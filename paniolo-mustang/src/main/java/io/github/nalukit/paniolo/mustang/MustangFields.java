@@ -343,7 +343,7 @@ final class MustangFields {
       new FieldMapping("IZUGFeRDExportableProduct.getVATPercent",
                        FieldMapping.Status.MAPPED,
                        "BT-152 TaxCategory.rate",
-                       "none for category O"),
+                       "none for category O; a missing rate is 0 for category Z, as in Mustang's export; in any other category only a GROUP or INFORMATION line of EXTENDED may omit it and then has no VAT"),
       new FieldMapping("IZUGFeRDExportableProduct.getTaxCategoryCode",
                        FieldMapping.Status.MAPPED,
                        "BT-151 TaxCategory.code",

@@ -8,6 +8,14 @@ reference in `docs/api/<version>.md`.
 
 ### Added
 
+- **EN 16931 rules for the Factur-X profiles BASIC and EN 16931.**
+  `Paniolo.builder().en16931Check(true)` and the CLI option `--en16931-check` check CII of these
+  profiles against the rules of EN 16931 in addition to those of the profile: in PDFs, as standalone
+  BASIC XML, and with `validate(bytes, facturXProfile)`. Factur-X 1.10.0 rates some violations of
+  EN 16931 as warnings, for example `currencyID` at a price (`FX-SCH-R-001746`), which EN 16931
+  rejects (`CII-DT-031`). The findings of the profile stay as they are, those of EN 16931 are added
+  with their own severity, and a rule of both is reported once. MINIMUM, BASIC WL and EXTENDED are not
+  affected. Off by default; results do not change without it.
 - **The Factur-X / ZUGFeRD release to write and validate for.**
   `Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5)` and the CLI option
   `--facturx-version ZUGFERD_2_5` select ZUGFeRD 2.5.2 / Factur-X 1.09.2 for receivers that still
@@ -108,6 +116,13 @@ reference in `docs/api/<version>.md`.
   readable as one (not on its own line, not of the BR-DE-18 form) stays in the text and is reported
   as `MappingLoss` with the line, as is a list entry whose text (`getAsXRechnung`) states no cash
   discount.
+- **`paniolo-mustang` maps products without VAT rate.** `map()` and `toInvoice()` ended with
+  `NullPointerException: tax rate` for a Mustang product without VAT rate, for example one created
+  with `new Product(name, description, unit)`. The adapter now follows Mustang's export: category Z,
+  which Mustang gives such a product, gets the rate 0 in every profile, and a GROUP or INFORMATION
+  line of the target profile EXTENDED with another category has no VAT of its own. An exemption reason
+  of such a line is reported as `MappingLoss`. Any other line without rate is rejected with an
+  `IllegalArgumentException` that names the line and the category.
 
 ### Changed
 

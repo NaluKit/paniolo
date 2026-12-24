@@ -117,6 +117,8 @@ public final class PanioloCli {
   Path despatchAdviceRules;
   @Option(names = "--calculation-check", scope = ScopeType.INHERIT, description = "Recalculate the amounts of validated invoices and report PANIOLO-CALC findings in the stage CALCULATION; they are warnings and do not change the validity.")
   boolean calculationCheck;
+  @Option(names = "--en16931-check", scope = ScopeType.INHERIT, description = "Check CII of the Factur-X profiles BASIC and EN 16931, also in PDFs, against the rules of EN 16931 as well; their errors make the invoice invalid.")
+  boolean en16931Check;
   @Option(names = "--rule-statistics", scope = ScopeType.INHERIT, description = "Add execution statistics to validation reports: per Schematron stylesheet the active patterns, fired rules, failed asserts, and successful reports, per PDF/A check the checks and failures per rule. Slower; for audits and diagnosis.")
   boolean ruleStatistics;
   @Option(names = "--unknown-documents", paramLabel = "MODE", defaultValue = "THROW", scope = ScopeType.INHERIT, description = "Documents whose type validate cannot detect (malformed XML, unsupported root element): ${COMPLETION-CANDIDATES}. THROW (default) reports them as processing error (exit code 3); REPORT_INVALID, the Mustang compatible mode, as invalid with a FATAL finding XML-PARSE or PANIOLO-UNKNOWN-DOCUMENT (exit code 1).")
@@ -558,6 +560,7 @@ public final class PanioloCli {
         builder.despatchAdviceRules(despatchAdviceRules);
       }
       paniolo = builder.calculationCheck(calculationCheck)
+                       .en16931Check(en16931Check)
                        .ruleStatistics(ruleStatistics)
                        .unknownDocuments(unknownDocuments)
                        .build();

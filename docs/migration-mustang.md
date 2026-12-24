@@ -272,7 +272,7 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `Product.getName` | mapped | BT-153 InvoiceLine.name |  |
 | `Product.getDescription` | mapped | BT-154 InvoiceLine.description |  |
 | `Product.getUnit` | mapped | BT-130 InvoiceLine.unitCode | UN/ECE Rec 20 code |
-| `Product.getVATPercent` | mapped | BT-152 TaxCategory.rate | no rate for category O |
+| `Product.getVATPercent` | mapped | BT-152 TaxCategory.rate | no rate for category O; without rate the category is Z, whose rate is 0 |
 | `Product.getTaxCategoryCode` | mapped | BT-151 TaxCategory.code | DutyTaxFeeCategory.of(code) |
 | `Product.getTaxExemptionReason` | mapped | BT-120 TaxCategory.exemptionReason |  |
 | `Product.getTaxExemptionReasonCode` | mapped | BT-121 TaxCategory.exemptionReasonCode |  |

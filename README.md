@@ -84,7 +84,8 @@ Beyond the formats, Paniolo:
 - **reads leniently** on request: documents from other software whose amounts the model does not
   reproduce are read with a warning per deviation instead of being rejected;
 - **checks more than the rules** on request: the optional [calculation check](#optional-calculation-check)
-  recalculates the amounts, [rule statistics](#optional-rule-statistics) document how many rules
+  recalculates the amounts, the [EN 16931 check](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well)
+  applies the rules of EN 16931 to the Factur-X profiles BASIC and EN 16931, [rule statistics](#optional-rule-statistics) document how many rules
   ran for an audit, and a compatibility mode reports [unknown documents](#receive-and-process-an-invoice)
   as invalid instead of throwing;
 - **migrates from Mustang**: the optional module [`paniolo-mustang`](paniolo-mustang/README.md) maps
@@ -597,8 +598,8 @@ paniolo validate corpus/negative -r --expect invalid --summary      # regression
 paniolo inventory archive -r --summary-only                         # formats, profiles, producers
 ```
 
-The global options `--calculation-check`, `--rule-statistics`, and `--unknown-documents` switch on
-the optional behavior of the [configuration](#configuration). See the
+The global options `--calculation-check`, `--en16931-check`, `--rule-statistics`, and
+`--unknown-documents` switch on the optional behavior of the [configuration](#configuration). See the
 [module README](paniolo-cli/README.md) for all commands, report formats, and exit codes.
 
 ### Configuration
@@ -627,6 +628,7 @@ Paniolo paniolo = Paniolo.builder()
 | `orderXRules(packageDirectory)`  | Another Order-X release in `validateOrder`; the Schematron must be compiled to SVRL                      | The packaged Order-X 1.0 rules from `paniolo-rules`                         |
 | `despatchAdviceRules(xsltFile)`  | `validateDespatchAdvice` also runs the compiled Peppol BIS Despatch Advice Schematron                    | UBL schema only, information `PEPPOL-RULES-NOT-CHECKED`                             |
 | `calculationCheck(true)`         | Invoice validations also recalculate the amounts (stage `CALCULATION`, warnings only)                    | Official rules only                                                                 |
+| `en16931Check(true)`             | CII of the Factur-X profiles BASIC and EN 16931 is also checked against the rules of EN 16931, whose errors make it invalid; see [EN 16931 check](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well) | Rules of the profile only |
 | `ruleStatistics(true)`           | Results carry `statistics()`: fired rules per Schematron stylesheet, PDF/A checks; slower, for audits    | `statistics()` is null                                                              |
 | `pdfaScriptCache(CLEAR_AFTER_CHECK)` | The PDF/A check releases the rules veraPDF compiled for the validating thread after every check; see [`paniolo-pdfa`](paniolo-pdfa/README.md#compiled-rules-per-thread) | `REUSE`: kept per thread for later checks; `Paniolo.releasePdfaScriptCache()` releases them on demand |
 | `unknownDocuments(REPORT_INVALID)` | Undetectable documents give an invalid result (`XML-PARSE`, `PANIOLO-UNKNOWN-DOCUMENT`), as in Mustang | `IllegalArgumentException` (`THROW`)                                                |
@@ -1501,7 +1503,9 @@ so the release is always chosen explicitly); FeRD publishes their technical arti
 License 2.0
 ([Terms of use](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)).
 The profile is taken from the XMP metadata or BT-24, also in the ZUGFeRD 2.0 form; profile
-XRECHNUNG is checked against EN 16931 and XRechnung. To use another release, extract it and
+XRECHNUNG is checked against EN 16931 and XRechnung. `Paniolo.builder().en16931Check(true)` checks
+BASIC and EN 16931 [against the rules of EN 16931 as well](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well).
+To use another release, extract it and
 configure it with `Paniolo.builder().facturXRules(path)`; see the
 [module README](paniolo-facturx/README.md#factur-x-profile-rules).
 

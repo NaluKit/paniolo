@@ -181,7 +181,8 @@ public final class MustangInvoiceAdapter {
    * @param transaction the Mustang invoice; must not be {@code null}
    * @return the invoice and the losses
    * @throws IllegalArgumentException if the Mustang invoice violates a check of the Paniolo model,
-   *                                  e.g. a missing invoice number, or an unknown code
+   *                                  e.g. a missing invoice number, a missing VAT rate, or an
+   *                                  unknown code
    */
   public MustangMapping map(IExportableTransaction transaction) {
     Objects.requireNonNull(transaction,
@@ -668,10 +669,9 @@ public final class MustangInvoiceAdapter {
                                          UnitCode.of(product.getUnit()))
                                .netUnitPrice(price(calculated.getPrice()))
                                .priceBaseQuantity(basis)
-                               .tax(tax(product.getTaxCategoryCode(),
-                                        product.getVATPercent(),
-                                        product.getTaxExemptionReason(),
-                                        product.getTaxExemptionReasonCode()))
+                               .tax(lineTax(item,
+                                            product,
+                                            name))
                                .sellerItemId(product.getSellerAssignedID())
                                .buyerItemId(product.getBuyerAssignedID())
                                .orderLineReference(orderLine(item))
@@ -1037,20 +1037,23 @@ public final class MustangInvoiceAdapter {
     private void hierarchy(IZUGFeRDExportableItem item,
                            LineExtension.Builder lineExtension,
                            String name) {
-      String     code    = item.getLineStatusReasonCode();
-      LineSubtype subtype = code == null ?
-                           null :
-                           LineSubtype.valueOf(code);
-      if (subtype == null && !item.isCalculationRelevant()) {
-        subtype = LineSubtype.INFORMATION;
-      }
-      LineSubtype result = subtype;
+      LineSubtype result = subtype(item);
       onlyExtended("IZUGFeRDExportableItem.getParentLineID",
                    firstOf(item.getParentLineID(),
                            result),
                    "the line hierarchy of " + name + " (XRechnung sub-lines are nested lines instead)",
                    () -> lineExtension.parentLineId(item.getParentLineID())
                                       .subtype(result));
+    }
+
+    private static LineSubtype subtype(IZUGFeRDExportableItem item) {
+      String code = item.getLineStatusReasonCode();
+      if (code != null) {
+        return LineSubtype.valueOf(code);
+      }
+      return item.isCalculationRelevant() ?
+             null :
+             LineSubtype.INFORMATION;
     }
 
     private String orderLine(IZUGFeRDExportableItem item) {
@@ -1833,6 +1836,43 @@ public final class MustangInvoiceAdapter {
              "the conversion rate " + rate.toPlainString() + " from " + t.getCurrency() + " to " + t.getTaxCurrency(),
              "EN 16931 has no date of the conversion rate; it needs the profile EXTENDED");
       }
+    }
+
+    /**
+     * The VAT of a line as Mustang exports it. A product without rate is written with rate 0 in
+     * category Z, the category Mustang gives a product without rate, and without VAT in every other
+     * category. EXTENDED allows that for a subtotal (GROUP) or information line only; any other line
+     * needs its rate, which is not guessed.
+     */
+    private TaxCategory lineTax(IZUGFeRDExportableItem item,
+                                IZUGFeRDExportableProduct product,
+                                String name) {
+      String     code = product.getTaxCategoryCode();
+      BigDecimal rate = product.getVATPercent();
+      if (rate == null && DutyTaxFeeCategory.Z.getCode()
+                                              .equals(code)) {
+        rate = BigDecimal.ZERO;
+      }
+      if (rate == null && !DutyTaxFeeCategory.O.getCode()
+                                               .equals(code)) {
+        var subtype = subtype(item);
+        if (!extended || subtype == null || subtype.counts()) {
+          throw new IllegalArgumentException("The VAT rate (BT-152) of " + name + " is missing for the VAT category " + (code == null ?
+                                                                                                                         "S" :
+                                                                                                                         code) + "; only a GROUP or INFORMATION line of the profile EXTENDED may omit it");
+        }
+        lost("IZUGFeRDExportableProduct.getTaxExemptionReason",
+             product.getTaxExemptionReason(),
+             "the VAT exemption reason of " + name + " needs a VAT rate");
+        lost("IZUGFeRDExportableProduct.getTaxExemptionReasonCode",
+             product.getTaxExemptionReasonCode(),
+             "the VAT exemption reason code of " + name + " needs a VAT rate");
+        return null;
+      }
+      return tax(code,
+                 rate,
+                 product.getTaxExemptionReason(),
+                 product.getTaxExemptionReasonCode());
     }
 
     private static TaxCategory tax(String code,

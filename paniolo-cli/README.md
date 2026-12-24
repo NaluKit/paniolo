@@ -120,6 +120,10 @@ case-insensitive (`--profile en16931`).
   (`Paniolo.Builder.calculationCheck(true)`) to `validate` and `visualize --validate`; its
   `PANIOLO-CALC-` findings are warnings or information and do not change validity. They can change
   the exit code when `--fail-on-warnings` or `--reject-rule` rejects them.
+- **EN 16931 check**: `--en16931-check` checks CII of the Factur-X profiles BASIC and EN 16931, also in
+  PDFs, against the rules of EN 16931 as well (`Paniolo.Builder.en16931Check(true)`); their errors make
+  the invoice invalid (exit code `1`). See
+  [EN 16931 check](../paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well).
 - **Unknown documents**: `--unknown-documents THROW|REPORT_INVALID` selects what `validate` does with
   a document whose type it cannot detect (`Paniolo.Builder.unknownDocuments`). `THROW` (default)
   lists it as `error` with exit code `3`; `REPORT_INVALID`, the Mustang compatible mode, as

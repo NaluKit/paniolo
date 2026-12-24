@@ -108,6 +108,46 @@ var overridden = new ValidationProfile(profile.name(), profile.resourceRoot(), p
                                        profile.documents());
 ```
 
+### Check BASIC and EN 16931 against EN 16931 as well
+
+BASIC and EN 16931 are subsets of EN 16931, but the rules of the profile and those of EN 16931 do not
+agree on every document. Factur-X 1.10.0 rates content that the profile does not use as a warning,
+which EN 16931 may reject:
+
+```xml
+<ram:ChargeAmount currencyID="EUR">100.00</ram:ChargeAmount>   <!-- net price, BT-146 -->
+```
+
+| Check of this document                           | Finding                               | `isValid()` |
+|--------------------------------------------------|---------------------------------------|-------------|
+| Factur-X 1.10.0 (default)                        | `FX-SCH-R-001746`, warning            | true        |
+| Factur-X 1.09.2 (`FacturXVersion.ZUGFERD_2_5`)   | `SCHEMATRON-REPORT`, error            | false       |
+| Factur-X 1.10.0 with `en16931Check(true)`        | the warning and `CII-DT-031`, fatal   | false       |
+
+If your receivers check against EN 16931, switch on the additional check, in the CLI with
+`--en16931-check`:
+
+```java
+Paniolo paniolo = Paniolo.builder().en16931Check(true).build();   // off by default
+ValidationResult result = paniolo.validate(pdf);
+```
+
+- It applies to CII of the profiles BASIC and EN 16931: in PDFs, as standalone BASIC XML, and with
+  `validate(bytes, facturXProfile)`. Standalone XML that states plain EN 16931 is checked against
+  EN 16931 anyway, so without this option the same XML can be valid in a PDF and invalid on its own.
+- The findings of the profile come first and keep their severity. Those of EN 16931 follow in the stage
+  `SCHEMATRON` with their own severity. A rule that the profile already reports is not repeated, unless
+  EN 16931 rates it more severely (`ERROR` and `FATAL` count the same).
+- The profile name of the result ends with `+ EN 16931`. A document that does not match the schema of
+  the profile is not checked further.
+- MINIMUM, BASIC WL, EXTENDED and EXTENDED-CTC-FR are not affected: the first two are no EN 16931
+  invoices, the others go beyond EN 16931. The XRechnung rules are not applied.
+- The rules are those of the KoSIT bundle, independent of the `FacturXVersion`. They need one more
+  compiled validator and one more run per document.
+
+An `AcceptancePolicy` with `rejectOnWarnings()` is no substitute: it rejects every warning, also of
+content that EN 16931 allows, and does not find violations that the rules of the profile do not report.
+
 ### Factur-X 1.10.0 (ZUGFeRD 2.6)
 
 FeRD released ZUGFeRD 2.6.0 / Factur-X 1.10.0 on 8 December 2026; it takes effect on 4 January 2027.

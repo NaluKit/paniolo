@@ -911,6 +911,34 @@ class PanioloCliTest {
   }
 
   @Test
+  void checksFacturXAgainstEn16931OnRequest()
+      throws IOException {
+    Path xml = copy("calculation-line-net-amount.xml");
+    Files.writeString(xml,
+                      Files.readString(xml)
+                           .replaceFirst("(<ram:NetPriceProductTradePrice>\\s*<ram:ChargeAmount)>",
+                                         "$1 currencyID=\"EUR\">"));
+    var plain = run("validate",
+                    xml.toString(),
+                    "--profile",
+                    "en16931");
+    assertEquals(PanioloCli.EXIT_OK,
+                 plain.exitCode(),
+                 plain.out());
+    var checked = run("validate",
+                      xml.toString(),
+                      "--profile",
+                      "en16931",
+                      "--en16931-check");
+    assertEquals(PanioloCli.EXIT_INVALID,
+                 checked.exitCode(),
+                 checked.out());
+    assertTrue(checked.out()
+                      .contains("CII-DT-031"),
+               checked.out());
+  }
+
+  @Test
   void writesReadsAndValidatesOrders() {
     var xml = run("order",
                   "to-xml",
