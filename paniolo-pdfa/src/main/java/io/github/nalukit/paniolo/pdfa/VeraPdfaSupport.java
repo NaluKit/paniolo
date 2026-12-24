@@ -61,9 +61,9 @@ import java.util.function.Consumer;
  * the rules compiled by other veraPDF validations on the same thread, which compile them again
  * when needed.
  *
- * <p>If {@code paniolo-facturx} is present, which {@code Paniolo.validate} needs for a PDF anyway, its
- * limits for a PDF, such as the size of the decoded streams, apply here as well: it checks the PDF
- * first ({@link FacturXSupport#checkBeforePdfa(byte[])}), and veraPDF runs within these limits only.
+ * <p>If {@code paniolo-facturx} is present, which {@code Paniolo.validate} needs for a PDF anyway, it
+ * looks at the PDF first ({@link FacturXSupport#checkBeforePdfa(byte[])}), and veraPDF runs only for a
+ * document of a supported extent.
  *
  * <p>{@link DocumentWork} measures the fonts, the character maps and the references between the objects
  * of a document before the check. Documents of an unusual extent get the finding {@code PDFA-PARSE}.
@@ -191,9 +191,8 @@ public final class VeraPdfaSupport
 
   /**
    * The finding for a document that veraPDF could not check because of its content, or empty if the
-   * check failed for another reason. veraPDF reads nested objects, page contents and metadata
-   * recursively, and it keeps an object for every operator of a page: a document within the limits can
-   * still need more memory than the JVM has. veraPDF partly wraps these errors in exceptions.
+   * check failed for another reason. The memory for a large document may not be sufficient; veraPDF
+   * partly wraps these errors in exceptions.
    */
   private static Optional<ValidationMessage> exhausted(Throwable failure) {
     int depth = 0;

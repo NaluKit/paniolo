@@ -200,9 +200,8 @@ public interface FacturXSupport {
   }
 
   /**
-   * Checks whether the PDF can be given to a PDF/A check: it has to be readable, and its contents,
-   * except images, must not expand beyond a fixed size. The PDF/A implementation reads the PDF with a
-   * parser of its own that has no such limits. The default finds nothing.
+   * Checks whether the PDF can be given to a PDF/A check: it has to be readable, and its contents
+   * must have a supported extent. The default finds nothing.
    *
    * @param pdf the PDF document
    * @return the fatal finding of stage {@code PDF_A} that says why the PDF/A check cannot run, or an

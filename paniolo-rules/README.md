@@ -58,9 +58,8 @@ var validator = new InvoiceValidator(
 | `legacyVersion(version)`       | Full XRechnung version of that release, e.g. `2.3.1` for `2.3`                                                  |
 
 The archive is stored unchanged in the JAR. Its SHA-256 is verified when the module is
-built and again on every extraction; archive entries cannot escape the target directory.
-Protect a persistent directory against modification by others, because rules are executed
-as trusted stylesheets.
+built and again on every extraction. Give only the application write access to a persistent
+directory, because its files are the rules that run.
 
 `bundle()` is synchronized: concurrent callers in one class loader get the same directory,
 extracted once. `bundle(Path)` can be called from several processes for the same directory;
@@ -165,8 +164,8 @@ with their original names and folders, for example
 `3_Factur-X_1.09.2_EN16931/_XSLT_EN16931/FACTUR-X_EN16931.xslt`. Specifications, samples, Excel
 files, logos, and the CII D22B schemas of the package are not included. `SHA256SUMS` in the archive
 lists the checksum of each file as published. The SHA-256 of the archive is verified on every
-extraction; archive entries cannot escape the target directory. Protect a persistent directory
-against modification by others, because rules are executed as trusted stylesheets.
+extraction. Give only the application write access to a persistent directory, because its files are
+the rules that run.
 
 `bundle()` is synchronized: concurrent callers in one class loader get the same directory,
 extracted once. `bundle(Path)` can be called from several processes for the same directory;

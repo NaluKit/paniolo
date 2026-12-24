@@ -91,8 +91,8 @@ abstract class DocumentRenderer {
   static final int FOLD_MARK = 0x8A8F96;
 
   /**
-   * The least height between the top margin and the footer, a quarter of the page: a footer that
-   * leaves less would spread the content over many pages, one that leaves nothing over endless ones.
+   * The least height between the top margin and the footer, a quarter of the page, so that the
+   * footer leaves enough room for the content.
    */
   private static final float MIN_CONTENT_HEIGHT = PAGE.getHeight() / 4;
   /**

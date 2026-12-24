@@ -133,15 +133,9 @@ List<PdfAttachment> attachments = paniolo.attachments(facturX);   // all files e
   supplementary file; the invoice XML keeps its own copy.
 - `attachments(pdf)` also returns files of other producers: names lose any path, invalid MIME types
   become `application/octet-stream`, a missing relationship becomes `UNSPECIFIED`.
-- `attachments(pdf)` rejects a PDF with more than 1,000 attachments, with a file larger than
-  100 MiB, or with more than 256 MiB of content together (`IllegalArgumentException`; exit code `3`
-  in the CLI). The files are counted by the bytes actually read, not by the sizes the PDF declares,
-  and attachments that share one embedded stream each count in full. The limits apply while the
-  content is decoded, filter stage by filter stage, so a small, highly compressed PDF cannot expand
-  into memory first. Only the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength are decoded; a
-  file with another filter is refused. A predictor (TIFF 2, PNG 10 to 15) is accepted with rows of
-  up to 8 MiB; other predictor parameters are refused. Embedded invoice XML over 20 MiB is
-  rejected; XMP metadata over 20 MiB counts as missing.
+- `attachments(pdf)` reads up to 1,000 attachments of up to 100 MiB each and 256 MiB together,
+  measured by their decoded content, with the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength.
+  Other PDFs are rejected with an `IllegalArgumentException` (exit code `3` in the CLI).
 
 ## What is read
 
@@ -151,8 +145,15 @@ in the `/AF` array and the `EmbeddedFiles` name tree, preferring the name declar
 The profile comes from `ConformanceLevel` of that generation, otherwise from the file
 name `xrechnung.xml` or the specification identifier (BT-24) of the invoice, including the
 ZUGFeRD 2.0 identifiers such as `urn:zugferd.de:2p0:basic`. ZUGFeRD 1.0 (`ZUGFeRD-invoice.xml`) is
-read and can be migrated, see below. Embedded XML
-larger than 20 MB is rejected. MINIMUM and BASIC WL documents are read into invoices without
+read and can be migrated, see below. The embedded XML may have up to 20 MiB; the system property
+`paniolo.xml.maxBytes` changes this
+([document sizes](../README.md#document-sizes-and-system-properties)).
+
+A PDF must contain exactly one unambiguous invoice. Several files with the same content are one
+invoice. A PDF with different invoices is not read, also an older one that contains the invoice as
+ZUGFeRD 1.0 and as Factur-X; `validate(pdf)` reports it as `FX-MULTIPLE-INVOICES`.
+
+MINIMUM and BASIC WL documents are read into invoices without
 lines whose `statedTotals()` carry the totals and the VAT breakdown.
 
 ## ZUGFeRD 1.0
@@ -380,6 +381,9 @@ Invoice lines carry their EXTENDED information in `InvoiceLine.extended()` (`Lin
 | despatch advice, receiving advice, delivery note, preceding invoice of the line                            | `…ReferencedDocument`, with optional line of the referenced document                                                                                |
 | stated VAT amount and amount with VAT of the line (`taxTotal`, `grossTotal`)                               | line `TaxTotalAmount`, `GrandTotalAmount` of `SpecifiedTradeSettlementLineMonetarySummation`                                                        |
 | several allowances and charges on the gross price with reason (`priceAdjustments`, `GrossPriceAdjustment`) | `AppliedTradeAllowanceCharge` of `GrossPriceProductTradePrice`                                                                                      |
+| effective net price with base quantity (`effectiveNetUnitPrice`, Factur-X 1.10.0)                          | `EffectiveNetProductTradePrice`                                                                                                                     |
+| prices including VAT (`grossUnitPriceInclVat`, `netUnitPriceInclVat`, `GrossPriceAdjustment.amountInclVat`, Factur-X 1.10.0) | tax group with the type `VAT` of the gross and net price and of their allowances and charges                                     |
+| old and new gross and net prices (`priceVariants`, `PriceVariant`, `PriceType`, Factur-X 1.10.0)           | further price groups with the price type code `AAL` or `AAK`                                                                                         |
 | content and subject code of the line note, further typed references, type of the line accounting reference | `IncludedNote/ContentCode`, `SubjectCode`, line `AdditionalReferencedDocument`, `ReceivableSpecifiedTradeAccountingAccount/TypeCode`                |
 
 Only regular lines (no subtype or `DETAIL`) count in the totals and the VAT breakdown (BR-FXEXT-CO-10); subtotal (`GROUP`) and
@@ -404,8 +408,14 @@ writing writes them again. A single allowance without reason stays the plain BT-
 lenient reading recalculates the net price of a line (`READ-LINE-NET-PRICE`), its parts no longer
 add up and are dropped. Percentages and base amounts of these allowances are not supported.
 
-Not supported: VAT included in prices and descriptions of line periods, and sequence numbers and
-base quantities of line allowances and charges (the Factur-X rules do not allow them).
+The prices including VAT and the old and new prices are for information: the applied prices without
+VAT stay those of the line. Only the schema of Factur-X 1.10.0 knows them, so writing them with
+`FacturXVersion.ZUGFERD_2_5` is rejected. FeRD and the BMF letter do not release prices including VAT
+for domestic invoices in Germany; validation reports the warning `PANIOLO-PRICE-INCL-VAT-DE`. See
+[Factur-X 1.10.0](../paniolo/docs/validation.md#factur-x-1100-zugferd-26).
+
+Not supported: descriptions of line periods, and sequence numbers and base quantities of line
+allowances and charges (the Factur-X rules do not allow them).
 
 UBL rejects EXTENDED information in `Invoice.extended()` or in any line. CII accepts it only
 for EXTENDED and for the supported subset of EXTENDED-CTC-FR described below.
@@ -530,7 +540,7 @@ to a profile, also for ZUGFeRD 2.0 and all XRechnung versions.
 Every Factur-X profile is checked against the official Factur-X schema and Schematron. They are
 packaged in [`paniolo-rules`](../paniolo-rules/README.md), which `paniolo` brings
 along: the FeRD release ZUGFeRD 2.6.0 / Factur-X 1.10.0 as default and ZUGFeRD 2.5.2 /
-Factur-X 1.09.2 as a selectable release (`FacturXRules.zugferd25()`, see the
+Factur-X 1.09.2 as a selectable release (`facturXVersion(FacturXVersion.ZUGFERD_2_5)`, see the
 [validation guide](../paniolo/docs/validation.md#factur-x-1100-zugferd-26)). FeRD publishes their
 technical artifacts under the Apache License 2.0
 ([Terms of use](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)).
@@ -595,8 +605,8 @@ stage `HYBRID`:
 | Rule                                                 | Severity        | Check                                                                                  |
 |------------------------------------------------------|-----------------|----------------------------------------------------------------------------------------|
 | `FX-NO-INVOICE`, `FX-NO-CONTENT`, `FX-NOT-PDF`       | fatal           | an invoice XML is embedded and readable                                                |
-| `FX-NOT-READABLE`                                    | fatal           | the embedded invoice can be read, e.g. is not too large; added by `Paniolo.validate(pdf)` |
-| `FX-MULTIPLE-INVOICES`                               | error / fatal   | exactly one invoice XML (also not two differing files of one name); fatal if there are too many to compare |
+| `FX-NOT-READABLE`                                    | fatal           | the embedded invoice can be read; added by `Paniolo.validate(pdf)` |
+| `FX-MULTIPLE-INVOICES`                               | error / fatal   | exactly one invoice XML (also not two differing files of one name); fatal if they cannot be compared |
 | `FX-NOT-ASSOCIATED`                                  | error           | the file is referenced from the catalog's `/AF` array                                  |
 | `FX-AF-RELATIONSHIP`                                 | error           | `AFRelationship` is Alternative, Data or Source                                        |
 | `FX-AF-RELATIONSHIP-DE`                              | warning         | Germany: Alternative (Data for MINIMUM and BASIC WL)                                   |

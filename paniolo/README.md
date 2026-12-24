@@ -107,7 +107,7 @@ examples, in the Javadoc of [`Paniolo`](src/main/java/io/github/nalukit/paniolo/
 | `isEInvoice`, `probe` | Quick e-invoice recognition for XML or PDF; false or an empty optional for unsuitable content, MINIMUM, BASIC WL, or ZUGFeRD 1.0; does not validate |
 | `toFacturX`, `extractXml`, `attachments`, `producer`                                                                                                                  | Create a Factur-X / ZUGFeRD PDF from your PDF/A or with a rendered page, get its XML, further files, or producing software; needs `paniolo-facturx`                   |
 | `embedXml`                                                                                                                                                            | Embed existing CII XML byte for byte into your PDF/A and validate the result; needs `paniolo-facturx`                                                                 |
-| `toPdf`                                                                                                                                                               | Render the visual PDF/A-3b document of an invoice, order, or despatch advice without XML; needs `paniolo-facturx`                                                  |
+| `toPdf`                                                                                                                                                               | Render the visual PDF/A-3b document of an invoice, order, quotation, or despatch advice without XML; needs `paniolo-facturx`                                                  |
 | `toReportPdf`                                                                                                                                                         | Render a validation report as PDF/A-3b; needs `paniolo-facturx`                                                                                                    |
 | `migrateZugferd1`                                                                                                                                                     | Migrate ZUGFeRD 1.0 XML or PDF to Factur-X / ZUGFeRD 2                                                                                                                |
 | `toOrderX`, `toOrderXBytes`, `toOrderXPdf`, `readOrder`, `validateOrder`                                                                                              | Order-X documents; see [Order-X](../paniolo-facturx/README.md#order-x)                                                                                                |
@@ -150,9 +150,16 @@ Paniolo paniolo = Paniolo.builder()
 - **Lazy validation setup**: rules are extracted and each profile compiled on the first
   validation of that document type; later validations reuse it. `warmUp()` compiles the
   XRechnung rules for UBL and CII at start-up instead. Reading and writing compile nothing.
-  Compiled validators are held softly: when the heap runs short, the JVM reclaims those not in use
-  and they are compiled again on their next use (0.4 to 4 seconds); results do not change. See
+  The validators of the packaged rules are shared by all instances of a class loader, up to a
+  capacity that follows the heap; those of rules configured with the builder belong to their
+  instance. A validator that was dropped because the heap ran short is compiled again on its next
+  use (0.1 to 4 seconds); results do not change. See
   [memory and heap sizing](../README.md#memory-and-heap-sizing).
+- **Document sizes**: XML may have up to 20 MiB, a rendered document up to 2,000,000 characters of
+  text. The system properties `paniolo.xml.maxBytes` and `paniolo.pdf.maxTextLength` change this;
+  see [document sizes and system properties](../README.md#document-sizes-and-system-properties).
+- **Numbers and PDFs**: amounts and quantities must have the form of `xs:decimal`, and a PDF must
+  contain exactly one unambiguous invoice.
 - **Detection**: the root element's namespace and name decide between UBL Invoice, UBL
   CreditNote, CII, and ZUGFeRD 1.0; the specification identifier (BT-24) selects the rules (XRechnung of the stated version,
   XRechnung extension, Factur-X profile; ZUGFeRD 1.0 has its own
@@ -174,7 +181,8 @@ Paniolo paniolo = Paniolo.builder()
 - **Errors**: `null` arguments raise `NullPointerException`, unprocessable content
   `IllegalArgumentException` with the reason; business rule violations are findings in the
   `ValidationResult`, never exceptions.
-- **Streams** passed to `read` and `validate` are read completely and stay open.
+- **Streams** passed to `read` and `validate` are read into memory, XML up to the size above, and
+  stay open.
 
 The writers, readers, and the validator can also be used without the facade; see
 [XML interfaces](docs/xml.md), [UBL](docs/ubl.md), [CII](docs/cii.md), and

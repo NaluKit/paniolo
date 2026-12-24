@@ -59,8 +59,7 @@ final class LimitedPdfParser
   static final long MAX_STRUCTURE_TOTAL  = 32L * 1024 * 1024;
   /**
    * Most entries of cross-reference streams, and arrays, dictionaries, strings, names and real
-   * numbers of object streams, together. A few bytes of them become an object of up to a hundred bytes, so the
-   * size alone does not limit the memory. The measured invoices have at most 770,000.
+   * numbers of object streams, together. The measured invoices have at most 770,000.
    */
   static final int  MAX_STRUCTURE_ITEMS  = 3_000_000;
   /**
@@ -167,8 +166,7 @@ final class LimitedPdfParser
   }
 
   /**
-   * While all objects are read, a damaged one counts as missing. PDFBox would log each of them with a
-   * stack trace, and a small file can name a million.
+   * While all objects are read, a damaged one counts as missing and is not logged.
    */
   @Override
   public COSBase dereferenceCOSObject(COSObject object)
@@ -186,8 +184,7 @@ final class LimitedPdfParser
   /**
    * Refuses a document whose streams expand to more than {@link #MAX_ALL_STREAMS} together, because a
    * PDF/A check reads them. Images do not count: scans are large, and the check does not expand them.
-   * A stream is an image only if it says so and the document uses it nowhere but as an image; page
-   * contents or metadata that say they are an image do count.
+   * A stream is an image only if it says so and the document uses it nowhere but as an image.
    *
    * @throws StreamTooLargeException if the document exceeds the limit
    * @throws IOException             if the document cannot be read
@@ -306,7 +303,7 @@ final class LimitedPdfParser
   /**
    * The streams that are images and are used as images only: as entry of an {@code XObject} resource
    * dictionary or as mask of an image. A resource dictionary counts only if nothing else refers to
-   * it, otherwise a page could be its own resource dictionary and its contents an image.
+   * it.
    */
   private static Set<COSBase> images(COSDocument document,
                                      Iterable<COSBase> objects) {

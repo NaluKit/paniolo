@@ -193,6 +193,10 @@ reference in `docs/api/<version>.md`.
   unchanged inputs: 72 JMH measurement JVMs, 36 load JVMs, both corpus heaps and both large
   invoices. Dated CSVs, release/SNAPSHOT history and the native API correctness controls accompany
   the results. The 58.29 MiB invoice is valid in 20.324 s with Paniolo.
+- Documentation: the README has the new section "Document sizes and system properties", and the
+  validation guide lists the finding identifiers of Paniolo. The READMEs, the guides and the JavaDoc
+  describe the Factur-X / ZUGFeRD version, the prices of Factur-X 1.10.0, the PDFs that can be read,
+  and how compiled rules are kept, and are shorter in several places.
 - The workflow that deletes old workflow runs now also runs once a month (on the 1st) instead of only when
   started by hand. It deletes the completed runs older than 30 days and keeps the 6 newest of them for
   each workflow. Release assets are not affected.
@@ -438,8 +442,8 @@ adds `ValidationProfile.withoutSeverityOverrides()` and attests the SBOMs of a r
 
 ## [1.1.0] - 2026-11-27
 
-Reads the structured due date of UBL documents, holds compiled validators softly to avoid
-`OutOfMemoryError` at small heaps, and adds a performance comparison and a heap sizing guide. See the
+Reads the structured due date of UBL documents, holds compiled validators softly so
+that small heaps are sufficient, and adds a performance comparison and a heap sizing guide. See the
 [API reference for 1.1.0](docs/api/1.1.0.md).
 
 ### Added
@@ -448,16 +452,15 @@ Reads the structured due date of UBL documents, holds compiled validators softly
   1.0.1 for reference) and Mustangproject 2.26.0 with raw data, linked from the README and the feature comparison; it is also part of the
   web-site.
 - README section [memory and heap sizing](README.md#memory-and-heap-sizing): what the compiled rules
-  cost, the `OutOfMemoryError` of 1.0.1 and earlier at small heaps, and a recommended configuration.
+  cost, and a recommended configuration.
 
 ### Fixed
 
 - Compiled validators are held softly. Each validation profile (for example ZUGFeRD 1, the XRechnung
-  scenarios or a Factur-X level) is compiled on first use and occupies 15 to 140 MiB; an instance
-  that had validated documents of many different profiles kept all of them and could run out of a
-  512 MiB heap with an `OutOfMemoryError` while compiling the next one. Under heap pressure the JVM now
-  reclaims validators that are not in use, and they are compiled again on their next use, which takes
-  0.4 to 4 seconds. Results do not change. Reuse one `Paniolo` instance and size the heap for the
+  scenarios or a Factur-X level) is compiled on first use and occupies 15 to 140 MiB; before, an
+  instance kept all of them, which needed a larger heap for many different profiles. When the heap
+  runs short, the JVM now reclaims validators that are not in use, and they are compiled again on
+  their next use, which takes 0.4 to 4 seconds. Results do not change. Reuse one `Paniolo` instance and size the heap for the
   profiles you use.
 - The UBL reader ignored the structured due date `PaymentTerms/PaymentDueDate` of invoices and
   credit notes: a valid document (the official rule `UBL-CR-463` only warns) was imported with
@@ -469,7 +472,7 @@ Reads the structured due date of UBL documents, holds compiled validators softly
 
 ## [1.0.1] - 2026-11-26
 
-Patch release: stricter and more transparent reading of stated amounts, limits for PDF streams and
+Patch release: stricter and more transparent reading of stated amounts, documented sizes for PDF
 attachments, and corrections in the UBL, CII and ZUGFeRD 1.0 readers. See the
 [API reference for 1.0.1](docs/api/1.0.1.md).
 
@@ -578,33 +581,17 @@ attachments, and corrections in the UBL, CII and ZUGFeRD 1.0 readers. See the
   Amounts and totals of such edge cases can change by one cent. The check of a stated line amount
   against quantity x price is unchanged. New: `ModelChecks.lineNetAmount` and
   `LineAdjustment.netEffect`.
-- The PDF reader of the visualizer limits the bytes that Flate streams inflate to: 64 MiB per
-  stream and 256 MiB per document, counted over all streams and all stages of a filter chain and
-  checked while inflating. A PDF over a limit ends with the new error code `pdfTooLarge` (message in
-  German, English and French); it is no longer read in part, and a skipped object stream or embedded
-  file no longer hides it. The limits are the exported object `pdfLimits` of the module and can be
-  changed before a document is loaded.
-- `Paniolo.attachments(byte[])` and the CLI command `attachments` now limit the attachments of one
-  PDF in total: at most 1,000 files and 256 MiB of content together, counted by the bytes actually
-  read, in addition to the existing limit of 100 MiB per file. A PDF over a limit is rejected with
-  an `IllegalArgumentException` (exit code 3 in the CLI); several file specifications that share one
-  embedded stream each count in full. PDFs with more or larger attachments, which were read before,
-  are now rejected.
-- Embedded files and the XMP metadata of a PDF are decoded with the limit applied while decoding,
-  filter stage by filter stage, so a small PDF with a highly compressed stream can no longer expand
-  into the heap before the limit is checked (the decoding of PDFBox expanded the whole stream first;
-  a PDF of 1 MiB with 1 GiB of content ended in an `OutOfMemoryError`). Only the filters Flate, LZW,
-  ASCII85, ASCIIHex, and RunLength are decoded; a file with another filter is refused. A filter that
-  is listed twice is applied once, as PDFBox does. XMP metadata over 20 MiB counts as missing.
-  PDFBox itself still expands object streams while a PDF is loaded; that is not limited here.
-- The predictor of an embedded file (`/DecodeParms` with `Predictor`) is checked before decoding:
-  PDFBox allocates two buffers of one row (`Columns` x `Colors` x `BitsPerComponent`) before it
-  writes a byte, so a small PDF with `Columns` 2000000000 ended in an `OutOfMemoryError` although
-  the output was limited. Accepted are the predictors 2 and 10 to 15, `Columns` of 1 or more,
-  `Colors` of 1 to 32, `BitsPerComponent` of 1, 2, 4, 8, or 16, and a row of up to 8 MiB that also
-  fits in the limit of the stage; the row length is calculated without integer overflow. Other
-  values are refused; a predictor of 1 or less is ignored as in PDFBox. The parameters are taken
-  per stage like PDFBox does (including a filter listed twice) and passed to the decoder as checked.
+- The visualizer reads PDFs with up to 64 MiB of decoded content per stream and 256 MiB per document.
+  A larger PDF ends with the new error code `pdfTooLarge` (message in German, English and French) and
+  is not read in part. The exported object `pdfLimits` of the module changes the sizes before a
+  document is loaded.
+- `Paniolo.attachments(byte[])` and the CLI command `attachments` read up to 1,000 attachments of one
+  PDF and 256 MiB of content together, in addition to the existing size of 100 MiB per file. PDFs
+  with more or larger attachments, which were read before, are now rejected with an
+  `IllegalArgumentException` (exit code 3 in the CLI).
+- Embedded files are read with the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength and their
+  usual parameters; a file with another filter or other parameters is rejected. A filter that is listed twice is applied
+  once, as PDFBox does. XMP metadata over 20 MiB counts as missing.
 
 ## [1.0.0] - 2026-11-18
 
@@ -834,7 +821,7 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
   manifest.
 - Browser test of the visualizer: `ViewerBrowserTest` (Playwright, profile `browser-tests`, CI job
   `visualizer-browser`) runs the parser and the web component with UBL, CII, and PDF documents,
-  sub-lines, attachments, validation report, language switch, untrusted text, and error display.
+  sub-lines, attachments, validation report, language switch, and error display.
 
 - Release evidence for audits: every module is published with its SBOM in CycloneDX format
   (`<module>-<version>-cyclonedx.json`); the build is reproducible (fixed archive timestamp, set
@@ -967,8 +954,7 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
   (`https:`, `mailto:`), protocol-relative links, and anchors stay unchanged
   (`scripts/release/test-release-notes.sh`).
 
-- A name tree of embedded files that refers to itself or is deeper than 32 levels is refused with a
-  message instead of ending in a `StackOverflowError`: `attachments` throws an
+- PDFs whose list of embedded files cannot be read are reported with a message: `attachments` throws an
   `IllegalArgumentException`, `probe` answers empty, and `validate` reports the damaged container.
 - The visualizer shows dates that do not exist (30 February, hour 25) and years before 1000 as written
   in the document instead of shifting them, reads the CII date-time format 204 with seconds, and keeps

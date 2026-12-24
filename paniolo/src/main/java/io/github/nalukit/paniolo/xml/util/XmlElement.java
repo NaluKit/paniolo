@@ -48,8 +48,7 @@ public final class XmlElement {
   private static final Pattern XML_WHITE_SPACE = Pattern.compile("[ \\t\\r\\n]");
 
   /**
-   * Longest text of a decimal. It is far above any amount, quantity, or rate of a document, and it
-   * keeps the time to parse and calculate a value independent of the document.
+   * Longest text of a decimal, far above any amount, quantity, or rate of a document.
    */
   public static final int MAX_DECIMAL_LENGTH = 64;
 

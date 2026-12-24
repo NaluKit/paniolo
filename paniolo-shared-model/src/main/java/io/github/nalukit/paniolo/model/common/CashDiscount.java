@@ -129,7 +129,7 @@ public record CashDiscount(int days, BigDecimal percent, BigDecimal baseAmount) 
     for (String line : paymentTerms.split("\\r?\\n")) {
       var matcher = LINE.matcher(line.strip());
       if (matcher.matches()) {
-        // Before the values are parsed: the time for that grows with the number of digits.
+        // Checked before the values are parsed.
         String tooLong = tooLong(matcher.group(2),
                                  matcher.group(3));
         if (tooLong != null) {

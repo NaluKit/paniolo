@@ -32,7 +32,8 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * Local XSD and compiled Schematron XSLT artifacts. Treat these as trusted application code.
+ * Local XSD and compiled Schematron XSLT artifacts. They are part of the application: use
+ * those of the official publishers or your own.
  * Paths and their imports must stay inside resourceRoot. No resources are downloaded at runtime.
  *
  * @param schema                XSD, or null for a profile with Schematron only

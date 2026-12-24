@@ -41,6 +41,7 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
   [validating](#validating-xml), [Factur-X / ZUGFeRD](#factur-x--zugferd),
   [validating Factur-X](#validating-factur-x--zugferd),
   [localized texts](#localized-enum-texts), [thread safety](#thread-safety-and-multi-user-use),
+  [document sizes](#document-sizes-and-system-properties),
   [memory and heap sizing](#memory-and-heap-sizing), [logging](#logging), [building](#building-and-testing), [releases and security](#releases-and-security),
   [license](#license), [the name](#the-name)
 
@@ -91,7 +92,7 @@ Beyond the formats, Paniolo:
   [migration guide](docs/migration-mustang.md) describes the explicit mapping; the
   [feature comparison](Comparsion.md), the [library comparison matrix](https://www.nalukit.org/content/paniolo/library-comparison.html)
   (with the capabilities Paniolo deliberately leaves out) and the measured [performance comparison](docs/performance-comparison.md)
-  with Mustangproject 2.26.0 help to decide;
+  with Mustangproject 2.27.0 help to decide;
 - **handles PDF attachments** (time sheets, delivery notes) and tells which software produced a PDF;
 - **renders** the visual pages of invoices, orders, quotations, and delivery notes as PDF/A-3b by default with
   [`paniolo-facturx`](paniolo-facturx/docs/pdf-layout.md), so `toFacturX(invoice, profile)`,
@@ -101,6 +102,9 @@ Beyond the formats, Paniolo:
   `<paniolo-viewer>` of [`paniolo-visualizer`](paniolo-visualizer/README.md), which takes the
   document as bytes (XML or PDF) and can be embedded in any web application;
 - **localizes** all code lists (units, countries, payment means, ...) in English and German;
+- **follows the Factur-X / ZUGFeRD releases**: ZUGFeRD 2.6 / Factur-X 1.10.0 by default, and
+  ZUGFeRD 2.5 / Factur-X 1.09.2 for receivers that still check against the older rules, for writing
+  and validating (`facturXVersion`, CLI `--facturx-version`);
 - has **no mutable global state** and no logging dependency, and needs no network access at runtime.
 
 ## Scope
@@ -116,7 +120,8 @@ Supported:
   payment terms (also instalments with description and due date only), logistics service charges,
   advance payments, financial adjustments, document and party details, sequence numbers and base
   quantities of document allowances and charges, the split of the VAT taxable amounts, sub-lines,
-  line VAT and gross amounts, several allowances and charges on the gross price, product details,
+  line VAT and gross amounts, several allowances and charges on the gross price, the effective net
+  price, prices including VAT, and old and new prices of Factur-X 1.10.0, product details,
   line references, and insurance tax (`AAM`) next to VAT; see
   [insurance tax](paniolo-facturx/README.md#insurance-tax-aam).
 - French profile EXTENDED-CTC-FR of the e-invoicing reform (XP Z12-012): writing with the EXTENDED
@@ -166,8 +171,8 @@ Not included:
 - Writing new ZUGFeRD 1.0 documents. ZUGFeRD 1.0 is read, validated, and migrated to
   ZUGFeRD 2 / Factur-X (see [migrate ZUGFeRD 1.0](#migrate-zugferd-10)), but not written, because it
   does not meet EN 16931 and is no longer accepted as an electronic invoice.
-- VAT included in prices, descriptions of line periods, and sequence numbers and base quantities
-  of line allowances and charges in EXTENDED, which the Factur-X rules do not allow.
+- Descriptions of line periods, and sequence numbers and base quantities of line allowances and
+  charges in EXTENDED, which the Factur-X rules do not allow.
 - Sub invoice lines and third party payments of the XRechnung extension in CII and in UBL
   CreditNote (KoSIT defines them for UBL Invoice only), and payment penalty terms in the XRechnung text form (`#VERZUG#`).
 - Exact reading of deviating amounts: by default, line net amounts must follow quantity x net
@@ -380,6 +385,11 @@ if (result.isValid()) {
   `paniolo-facturx`. They exclude MINIMUM, BASIC WL, and ZUGFeRD 1.0 and return false or empty
   for unsuitable content. They inspect only the start of the XML, so a positive result is not
   proof of well-formedness or validity; call `validate` next.
+- **One invoice per PDF.** A PDF must contain exactly one unambiguous invoice. One with several
+  different invoices, for example some older PDFs with ZUGFeRD 1.0 and Factur-X next to each other,
+  is not read; `validate` reports `FX-MULTIPLE-INVOICES`.
+- **Large documents.** XML may have up to 20 MiB by default; see
+  [document sizes and system properties](#document-sizes-and-system-properties) to change this.
 - **Every input as a finding.** `validate(bytes, ValidationProfile.Syntax.UBL_INVOICE)` reports even
   malformed XML as a `FATAL` finding instead of an exception, e.g. for upload endpoints.
 - **Unknown documents.** By default, the detecting `validate` methods throw an
@@ -624,7 +634,8 @@ Paniolo paniolo = Paniolo.builder()
 The paths of `facturXRules`, `extendedCtcFrRules`, `orderXRules`, and `despatchAdviceRules` are
 checked when they are set, so a wrong path fails at start-up. The KoSIT bundle of `rules` is
 loaded on the first validation; call `warmUp()` to find a wrong bundle at start-up as well.
-Paniolo never downloads rules at runtime.
+Paniolo never downloads rules at runtime. Settings for the whole JVM, such as the largest XML, are
+[system properties](#document-sizes-and-system-properties).
 
 ### Method reference
 
@@ -895,8 +906,11 @@ Invoice fromCii = new CiiInvoiceReader().fromBytes(ciiBytes);
 ```
 
 `fromXml(String)`, `fromBytes(byte[])` and `fromStream(InputStream)` are available; streams
-stay open. Parsing rejects DTDs and external entities. The UBL reader accepts `Invoice`
-and `CreditNote`.
+stay open. Documents with a document type declaration (DTD), which no invoice syntax uses, are not
+accepted. The UBL reader accepts `Invoice` and `CreditNote`.
+
+Amounts, quantities, and rates must have the form of `xs:decimal`: digits with an optional sign and
+decimal point, no exponent, no thousands separators, and up to 64 characters.
 
 Readers map the elements the model supports. Depending on the content, unsupported values are
 reported as warnings, rejected, or ignored; a successful read alone does not prove lossless import. Because the model
@@ -1217,11 +1231,14 @@ Custom rules can be configured using
 are lookup files such as code lists that the stylesheets read with `document()`. **Raw `.sch`
 files are not compiled directly**; use the Schematron XSLTs supplied by the rule publisher.
 
-Invoice XML is parsed with DTDs, external entities, and XInclude disabled.
-Rule bundles are treated as trusted application code. Local XSD and XSLT imports are
-restricted to the bundle directory; network requests and external document access during
-transformation are blocked, except for the lookup documents declared in the profile.
-Paniolo does not download rules at runtime.
+A rule bundle is part of your application: use the bundles of the official publishers or your own.
+All files of a bundle, including imported XSD and XSLT files and the lookup documents declared in
+the profile, are in its directory. Paniolo needs no network access for validation and does not
+download rules at runtime.
+
+If the rules cannot be evaluated for the values of a document, for example because an amount is
+stated twice, the result has the `FATAL` finding `PANIOLO-RULES`; see
+[finding identifiers of Paniolo](paniolo/docs/validation.md#finding-identifiers-of-paniolo).
 
 ### Optional calculation check
 
@@ -1515,11 +1532,36 @@ Each `XrechnungRules.bundle()` call site in a separately deployed class loader e
 own copy and registers a shutdown hook; with frequent hot redeploys prefer
 `XrechnungRules.bundle(Path)` with a fixed directory.
 
+## Document sizes and system properties
+
+The defaults are far above the sizes of usual invoices, orders, and despatch advices. Change them
+with system properties if you process larger documents, e.g. `-Dpaniolo.xml.maxBytes=52428800` for
+XML of up to 50 MiB:
+
+| System property                           | Default               | Meaning                                                                                                  |
+|-------------------------------------------|-----------------------|----------------------------------------------------------------------------------------------------------|
+| `paniolo.xml.maxBytes`                    | 20971520 (20 MiB)     | Largest XML in bytes, standalone or in a PDF, attachments inside the XML included; `Paniolo.maxXmlBytes()` |
+| `paniolo.pdf.maxTextLength`               | 2000000               | Most characters of all texts of a rendered document, about 300 pages; `Paniolo.maxPdfTextLength()`       |
+| `paniolo.validation.maxVatBreakdowns`     | 200                   | Most VAT breakdowns of a document to validate                                                            |
+| `paniolo.validation.maxVatComparisons`    | 200000                | With more than 10 VAT breakdowns: most breakdowns multiplied by lines, allowances, and charges           |
+| `paniolo.validatorCache.capacity`         | by heap, 4 to 32      | Compiled rule sets that are kept; see [memory and heap sizing](#memory-and-heap-sizing)                  |
+| `paniolo.validatorCache.compilationLimit` | 1                     | Rule sets that are compiled at the same time                                                             |
+| `paniolo.cli.maxFileBytes`                | 536870912 (512 MiB)   | Largest file other than XML that the [command line](paniolo-cli/README.md) reads                         |
+
+The properties of the cache are read once, when `Paniolo` is loaded, the others for every document.
+Reading and rendering reject a larger document with an `IllegalArgumentException` that names the
+value; `validate` reports it as a finding. Nothing is shortened silently. The number of invoice lines
+is not limited. The class documentation of
+[`Paniolo`](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java) describes the supported
+documents in detail.
+
+The time to validate grows with the size of the document and the number of its findings; Paniolo sets
+no time limit. An application with a time budget runs the call in an executor with a timeout.
+
 ## Memory and heap sizing
 
 Paniolo is fast and allocates little per document, but it needs a **fixed amount of heap for the
-compiled validation rules**. This is independent of the size of your invoices. It is the one place
-where a too small heap does not slow Paniolo down gradually, but stops it, so read this section
+compiled validation rules**. This is independent of the size of your invoices, so read this section
 before you run Paniolo in a container with a small memory limit.
 
 ### What uses the memory
@@ -1548,57 +1590,29 @@ document and release it at once. Validating one document allocates a few MiB for
 its report, and only the first use of a rule set allocates around 170 MiB during compilation
 (about 1 GiB for ZUGFeRD 1.0), most of which is garbage immediately afterwards.
 
-### The problem in 1.0.1 and earlier
+### How compiled rules are kept
 
-Up to and including 1.0.1, a `Paniolo` instance kept every rule set it had compiled **for its whole
-lifetime** and had no upper bound. In a long-running process that validates many different kinds of
-documents, the compiled rules accumulate until the heap is full, and the next compilation fails:
+The compiled *packaged* rules are shared by all `Paniolo` instances of a class loader: each rule
+set is compiled once and held once, whichever instance needs it. Rule sets beyond the capacity
+described below are dropped when the heap runs short, and compiled again on their next use. Results
+do not change; the price is a one-time delay for that call, typically 0.1 to 1 second and up to 4
+seconds for ZUGFeRD 1.0. Measured with Paniolo 1.1.0 on a corpus of 2,074 XML files that uses nearly every rule set Paniolo knows (about
+585 MiB when all are held):
 
-```text
-java.lang.OutOfMemoryError: Java heap space
-    at net.sf.saxon.style.PrincipalStylesheetModule.registerImplicitModes(...)
-    at net.sf.saxon.s9api.XsltCompiler.compile(...)
-    at io.github.nalukit.paniolo.validation.InvoiceValidator.<init>(...)
-    at io.github.nalukit.paniolo.Paniolo.validate(...)
-```
+| Heap    | One instance, whole corpus                                  |
+|---------|-------------------------------------------------------------|
+| 4 GiB   | 18.1 s                                                      |
+| 512 MiB | 22 s, same verdicts as with 4 GiB                           |
+| 256 MiB | 63 s (rule sets compiled again and again)                   |
 
-The document that triggers the error is **not special**: the same document validates without a
-problem in a fresh JVM, and any document that uses an already compiled rule set keeps working.
-The error appears at the moment the heap is full and a new rule set is needed.
-
-This was observed with Paniolo 1.0.1 in the first run of the [performance comparison](docs/performance-comparison.md)
-(repeated with 1.1.0 and 1.3.0, see there) with a 512 MiB heap: the corpus of 2,074 XML files uses nearly every rule set Paniolo knows (about 585 MiB when
-all are held), and six unremarkable documents ran out of memory when they needed a rule set that
-did not fit any more. Eight separate `Paniolo` instances at 512 MiB failed during warm-up, because
-every instance compiled and held its own copy of the rules at the same time.
-
-**Since 1.1.0** compiled rule sets are held through soft references. When
-the heap runs short, the JVM drops rule sets that are not in use right now, and Paniolo compiles
-them again when they are needed the next time. Results do not change; the price is a one-time
-delay of up to 4 seconds for that call (typically 0.1 to 1 second). Re-measured on the same corpus with one instance:
-
-| Heap    | Paniolo 1.0.1                            | Paniolo with soft rule cache                |
-|---------|------------------------------------------|---------------------------------------------|
-| 4 GiB   | no error, 17.5 s                         | no error, 18.1 s                            |
-| 512 MiB | `OutOfMemoryError` for 20 documents      | no error, 22 s, same verdicts as with 4 GiB |
-| 256 MiB | not measured                             | no error, 63 s (rule sets compiled again and again) |
-
-This is a safety net, not a way to save memory. With a heap that is too small, Paniolo works, but
-spends its time compiling rules instead of validating. Size the heap so that the rule sets you use
-**fit** and the net is never needed.
-
-**Since 1.3.0** the compiled *packaged* rules are shared by all `Paniolo` instances of a
-class loader. With 1.2.0, eight separately built instances at 512 MiB held 40 copies of the five
-rule sets of a mixed load, the JVM kept reclaiming them, and the instances spent nearly all their
-time compiling the same rules again (about 80 validations per second instead of more than 3,500).
-Now each rule set is compiled once and held once, whichever instance needs it:
+Size the heap so that the rule sets you use **fit**; with a heap that is too small, Paniolo works,
+but spends its time compiling rules instead of validating.
 
 - **What is shared:** only validators of the packaged rules, and only if they are equal in
   everything that affects compilation and results: document type, rule set, XRechnung version and
   scenario, severity mode and `ruleStatistics`. Invoices, documents and reports are never shared.
   Rules configured with `rules(Path)`, `facturXRules(Path)`, `extendedCtcFrRules(Path)`,
-  `orderXRules(Path)` or `despatchAdviceRules(Path)` stay with their instance and are held softly
-  as before.
+  `orderXRules(Path)` or `despatchAdviceRules(Path)` stay with their instance and are held softly.
 - **Capacity:** the shared validators are held strongly up to a capacity of one validator per
   64 MiB of maximum heap, at least 4 and at most 32 (8 at 512 MiB); a compiled validator of the
   packaged rules retains about 20 MiB. Beyond the capacity the validator used least recently is
@@ -1612,11 +1626,6 @@ Now each rule set is compiled once and held once, whichever instance needs it:
   `Paniolo.validatorCompilationLimit()` returns the value in effect.
 
 Both properties are read once, when `Paniolo` is loaded.
-
-| 8 workers, 512 MiB, 24 mixed documents, 20 s | 1.2.0     | with shared rules |
-|----------------------------------------------|-----------|-------------------|
-| eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
-| one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
 
 The [performance comparison](docs/performance-comparison.md) with Paniolo 1.6.0 and Mustangproject
 2.27.0 (11 December 2026) repeats both libraries on the same inputs. Eight separate Paniolo instances
@@ -1662,7 +1671,7 @@ thread for normal invoices) and for the JVM itself. In a corpus run with a 4 GiB
 data after validating 986 UBL documents was 219 MiB, after UBL and CII 442 MiB, and after all
 documents including ZUGFeRD 1.0 586 MiB.
 
-**4. Limit what is accepted when memory is limited.** Every kind of document you validate adds a
+**4. Choose the formats when memory is limited.** Every kind of document you validate adds a
 rule set. A service that only needs current XRechnung should reject everything else before it
 reaches Paniolo (for example by the customization ID, BT-24) instead of validating it. Run
 ZUGFeRD 1.0 validation and migration (`migrate-zugferd1` of the [command line](#command-line))
@@ -1691,7 +1700,9 @@ JAVA_TOOL_OPTIONS=-Xms1536m -Xmx1536m -XX:+ExitOnOutOfMemoryError
   `-XX:SoftRefLRUPolicyMSPerMB` (default 1000).
 - The optional PDF/A check keeps compiled veraPDF rules per thread; see
   [`paniolo-pdfa`](paniolo-pdfa/README.md#compiled-rules-per-thread) and
-  `pdfaScriptCache(CLEAR_AFTER_CHECK)` if many threads validate PDFs.
+  `pdfaScriptCache(CLEAR_AFTER_CHECK)` if many threads validate PDFs. The check of a large PDF can
+  need several hundred megabytes; if the memory is not sufficient, the result has the finding
+  `PDFA-MEMORY`.
 
 **6. Check the result.** Start the application with garbage collection logging and validate a
 representative sample of your own documents, in the formats you accept:
@@ -1707,8 +1718,7 @@ representative sample of your own documents, in the formats you accept:
   `Compiled validation profile ...` names the rule set and its duration) means that rule sets are
   compiled again and again: the heap is too small, or too many different document types reach one
   instance.
-- An `OutOfMemoryError` in a build before the soft cache, or one that remains with the soft
-  cache, with the stack trace above: raise the heap or reduce the formats as in point 4.
+- If the JVM reports that the heap is not sufficient, raise it or reduce the formats as in point 4.
 
 Measured figures and the setup (hardware, corpus, JVM flags) are in the
 [performance comparison](docs/performance-comparison.md).

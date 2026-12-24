@@ -62,6 +62,11 @@ EXTENDED-CTC-FR uses the same model; the writer rejects the EXTENDED content it 
 and writer and reader carry the multi-vendor invoices with sub-invoices; see
 [EXTENDED-CTC-FR](../../paniolo-facturx/README.md#profile-extended-ctc-fr).
 
+`new CiiInvoiceWriter()` writes EXTENDED documents for ZUGFeRD 2.6 / Factur-X 1.10.0, and
+`new CiiInvoiceWriter(FacturXVersion.ZUGFERD_2_5)` for ZUGFeRD 2.5 / Factur-X 1.09.2; the facade
+selects the release with `facturXVersion`. See
+[what differs](validation.md#write-and-validate-for-zugferd-25).
+
 `ZugferdV1InvoiceReader` reads ZUGFeRD 1.0 (`rsm:CrossIndustryDocument`) into the same model, with
 the profile mapped to Factur-X (BASIC, COMFORT to EN 16931, EXTENDED); writing it with
 `CiiInvoiceWriter` migrates the document. See

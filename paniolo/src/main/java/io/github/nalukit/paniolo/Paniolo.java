@@ -114,10 +114,9 @@ import java.util.function.Supplier;
  *
  * <p>Create one instance and share it across your application. Instances are immutable and
  * thread-safe; the expensive part, compiling the XML schemas and Schematron rules, happens lazily on
- * the first validation of each document type and is cached afterwards. The compiled validators are
- * held softly: under heap pressure the JVM may reclaim those not in use, and they are compiled again
- * on their next use (see the section on memory and heap sizing in the README). Reading and writing
- * never compile anything and are cheap from the first call.
+ * the first validation of each document type and is cached afterwards; see
+ * <em>Compiled rules</em> below and the section on memory and heap sizing in the README. Reading and
+ * writing never compile anything and are cheap from the first call.
  *
  * <pre>{@code
  * Paniolo paniolo = Paniolo.create();                        // official XRechnung rules, packaged
@@ -243,71 +242,56 @@ import java.util.function.Supplier;
  * each instance compiles them for itself and holds them softly, so the JVM may reclaim them under
  * heap pressure. To share them, share the instance.
  *
- * <h2>Limits for received documents</h2>
+ * <h2>Document sizes and settings</h2>
  *
- * <p>Received documents may come from anyone, so reading, importing and validating them has limits:
+ * <p>The defaults are far above the sizes of usual invoices, orders, and despatch advices. System
+ * properties change some of them, as stated below; they are read for every document.
  * <ul>
- *   <li><b>Size:</b> XML may have at most {@link #maxXmlBytes()} bytes, by default
- *       {@value #DEFAULT_MAX_XML_BYTES} (20 MiB), whether it is passed as byte array, string (counted
- *       in UTF-8) or stream or is embedded in a PDF. Attachments inside the XML count. The system
- *       property {@value #MAX_XML_BYTES} changes the limit, e.g.
- *       {@code -Dpaniolo.xml.maxBytes=52428800} for 50 MiB; it is read for every document. A stream of
- *       XML is not read beyond the limit. The file size of a PDF is not limited and it is read
- *       completely. XML may have one element, attribute, comment, or processing instruction for each
- *       16 of the bytes allowed, by default 1.3 million; invoices have about 25 in 1,024 bytes.</li>
- *   <li><b>Structure of a PDF:</b> its object and cross-reference streams may have at most 32 MiB
- *       when decoded, 16 MiB each, and 3 million elements. Before the PDF/A check, all contents
- *       together except images may have at most 512 MiB, and those that are used again at most
- *       128 MiB more. The XMP metadata may have at most 64 MiB, 20,000 elements and attributes in one
- *       stream, and 100,000 in all. The contents of a page may have at most 2 million elements, i.e.
- *       operators, operands, and characters, and those of all pages 50 million; contents that several
- *       pages or forms use count each time. The programs and character maps of the fonts and the
- *       references between the objects of a PDF are measured as well, also in PDFs that are embedded
- *       in PDF/A-1 and PDF/A-2 documents; the finding is {@code PDFA-PARSE}.</li>
- *   <li><b>Nesting:</b> elements may be nested at most 256 levels deep.</li>
- *   <li><b>Numbers:</b> a decimal may have at most 64 characters and, as in {@code xs:decimal}, no
- *       exponent. {@link #validate(byte[])} reports a longer one as {@code FATAL} finding
- *       {@code PANIOLO-NUMBER-LENGTH} and does not run the rules.</li>
- *   <li><b>One invoice per PDF:</b> a PDF with several different invoices is not read, because other
- *       software might read another one; {@link #validate(byte[])} reports
- *       {@code FX-MULTIPLE-INVOICES}. Up to 10 files with the name of an invoice are compared, if they
- *       have at most three times {@link #maxXmlBytes()} together; a PDF with more is refused.</li>
- *   <li><b>VAT breakdowns:</b> a document to validate may have at most
- *       {@value #DEFAULT_MAX_VAT_BREAKDOWNS} (system property {@value #MAX_VAT_BREAKDOWNS}). With more
- *       than 10, their number multiplied by the number of lines, allowances, and charges may be at
- *       most {@value #DEFAULT_MAX_VAT_COMPARISONS} (system property {@value #MAX_VAT_COMPARISONS}).
+ *   <li><b>XML:</b> up to {@link #maxXmlBytes()} bytes, by default {@value #DEFAULT_MAX_XML_BYTES}
+ *       (20 MiB), for a byte array, a string (counted in UTF-8), a stream, and the XML in a PDF.
+ *       Attachments inside the XML count. The system property {@value #MAX_XML_BYTES} changes the
+ *       value, e.g. {@code -Dpaniolo.xml.maxBytes=52428800} for 50 MiB. Elements may be nested up to
+ *       256 levels deep. The setting does not apply to the file size of a PDF.</li>
+ *   <li><b>Numbers:</b> amounts and quantities have the form of {@code xs:decimal}, i.e. no exponent,
+ *       and up to 64 characters. {@link #validate(byte[])} reports a longer one as {@code FATAL}
+ *       finding {@code PANIOLO-NUMBER-LENGTH}.</li>
+ *   <li><b>VAT breakdowns:</b> up to {@value #DEFAULT_MAX_VAT_BREAKDOWNS} in a document to validate
+ *       (system property {@value #MAX_VAT_BREAKDOWNS}). With more than 10, their number multiplied by
+ *       the number of lines, allowances, and charges may be up to
+ *       {@value #DEFAULT_MAX_VAT_COMPARISONS} (system property {@value #MAX_VAT_COMPARISONS}).
  *       Otherwise {@link #validate(byte[])} reports the {@code FATAL} finding
- *       {@code PANIOLO-VAT-BREAKDOWNS} and does not run the rules.</li>
- *   <li><b>Sub-lines:</b> lines of the profile EXTENDED may be nested at most 100 levels deep by their
- *       parent lines; the finding is {@code PANIOLO-LINE-DEPTH}. The number of lines is not limited.</li>
+ *       {@code PANIOLO-VAT-BREAKDOWNS}.</li>
+ *   <li><b>Lines:</b> any number. Sub-lines of the profile EXTENDED may be nested up to 100 levels
+ *       deep; the finding is {@code PANIOLO-LINE-DEPTH}.</li>
+ *   <li><b>PDF:</b> a PDF contains exactly one invoice. If it contains several different ones, it is not
+ *       read, and {@link #validate(byte[])} reports {@code FX-MULTIPLE-INVOICES}. Reading and the PDF/A
+ *       check support PDFs with the extent of business documents; a PDF whose structure, contents,
+ *       fonts, or metadata are far more extensive is rejected or reported as {@code PDFA-PARSE}.</li>
  *   <li><b>Findings:</b> the validation ends after 1,000 findings of the XML schema with the
  *       {@code FATAL} finding {@code PANIOLO-FINDINGS}. A report as PDF shows at most 1,000 findings,
  *       chosen by severity, shortens very long ones, and says so.</li>
- *   <li><b>Rules:</b> if a rule cannot be evaluated for the values of a document, for example because
+ *   <li><b>Rules:</b> if the rules cannot be evaluated for the values of a document, for example because
  *       an amount is stated twice, the validation reports the {@code FATAL} finding
  *       {@code PANIOLO-RULES}.</li>
  *   <li><b>Texts of a visual document:</b> the methods that render an invoice, order, quotation, or
- *       despatch advice as PDF, such as {@link #toPdf(Invoice)}, accept texts of at most
+ *       despatch advice as PDF, such as {@link #toPdf(Invoice)}, accept texts of up to
  *       {@link #maxPdfTextLength()} characters together, by default
- *       {@value #DEFAULT_MAX_PDF_TEXT_LENGTH}. All texts of the document count, such as notes, payment
- *       terms, names, descriptions, and identifiers, but not the content of attachments. The system
- *       property {@value #MAX_PDF_TEXT_LENGTH} changes the limit; it is read for every document. The
- *       details of the sender must also fit into the footer of a page, with at least a quarter of the
- *       page left for the content. A longer document is not shortened but rejected; reading,
- *       importing, and validating it is not affected.</li>
+ *       {@value #DEFAULT_MAX_PDF_TEXT_LENGTH}, about 300 pages. All texts of the document count, such as
+ *       notes, payment terms, names, and descriptions, but not the content of attachments. The system
+ *       property {@value #MAX_PDF_TEXT_LENGTH} changes the value. The details of the sender must fit
+ *       into the page footer. A longer document is not shortened but rejected; reading, importing, and
+ *       validating it is not affected.</li>
  * </ul>
  *
- * <p>Methods that return the model or the XML throw an {@link IllegalArgumentException} that names
- * the limit; the validation methods report size and nesting as {@code FATAL} finding
- * {@code XML-PARSE}.
+ * <p>For a document beyond these values, methods that return the model, the XML, or a PDF throw an
+ * {@link IllegalArgumentException} that names the value; the validation methods report the finding
+ * named above, or {@code XML-PARSE} for the size and nesting of the XML.
  *
- * <p>The PDF/A check of a PDF within these limits can need several hundred megabytes of heap. If the
- * memory is not sufficient, the validation reports the {@code FATAL} finding {@code PDFA-MEMORY}; the
- * conformance is unknown then.
- *
- * <p><b>Paniolo sets no time limit.</b> The time to validate grows with the size of the document and
- * the number of its findings. A caller that needs an upper bound has to set it, e.g. by running the
- * call in an executor with a timeout, and can lower the size limit.
+ * <p>The PDF/A check of a large PDF can need several hundred megabytes of heap. If the memory is not
+ * sufficient, the validation reports the {@code FATAL} finding {@code PDFA-MEMORY}; the conformance is
+ * unknown then. The time to validate grows with the size of the document and the number of its
+ * findings, and Paniolo sets no time limit. An application with a time budget runs the call in an
+ * executor with a timeout.
  *
  * <h2>Errors</h2>
  *
@@ -616,14 +600,14 @@ public final class Paniolo
   /**
    * Creates an instance with the default configuration: validation against the official KoSIT
    * XRechnung rules (current and older versions) and the official Factur-X / ZUGFeRD rules (incl.
-   * ZUGFeRD 1.0), both packaged in {@code paniolo-rules},
-   * no Order-X or Peppol Despatch Advice rules.
+   * ZUGFeRD 1.0), the French EXTENDED-CTC-FR rules and the Order-X rules, all packaged in
+   * {@code paniolo-rules}. The Peppol Despatch Advice rules are not packaged; see
+   * {@link Builder#despatchAdviceRules(Path)}. CII is written and validated for ZUGFeRD 2.6 /
+   * Factur-X 1.10.0; {@link Builder#facturXVersion(FacturXVersion)} selects the previous release.
    *
    * <p>This is the right choice for most applications. Creating the instance is cheap; the packaged
    * rules are extracted and compiled only when the first validation needs them. Create the instance
-   * once and reuse it, e.g. as a singleton or a Spring bean, so the compiled validators are reused
-   * (the JVM may reclaim validators that are not in use when the heap runs short; they are compiled
-   * again on their next use):
+   * once and reuse it, e.g. as a singleton or a Spring bean:
    *
    * <pre>{@code
    * private static final Paniolo PANIOLO = Paniolo.create();
@@ -2639,19 +2623,14 @@ public final class Paniolo
    * {@link io.github.nalukit.paniolo.config.AfRelationship relationship} and description as stated in
    * the PDF.
    *
-   * <p>The files are read into memory and counted by the bytes actually read, not by the sizes the
-   * PDF declares. A PDF is rejected if it has more than 1,000 attachments, if one file exceeds
-   * 100 MiB, or if the contents together exceed 256 MiB; the limits are inclusive. Every returned
-   * file counts, also if several attachments share one embedded stream. The limits apply while the
-   * content is decoded, filter stage by filter stage, so a small PDF cannot expand into memory first.
-   * Only the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength are decoded; a file with another
-   * filter is refused. A predictor (TIFF 2, PNG 10 to 15) is accepted with rows of up to 8 MiB that
-   * also fit in the limit; invalid or larger predictor parameters are refused.
+   * <p>The files are read into memory. A PDF may have up to 1,000 attachments of up to 100 MiB each
+   * and 256 MiB together, measured by their decoded content. The filters Flate, LZW, ASCII85,
+   * ASCIIHex, and RunLength are supported, which are those usual for attachments.
    *
    * @param pdf the PDF document; must not be {@code null}
    * @return the attachments in document order; empty if there are none
-   * @throws IllegalArgumentException if the content is not a readable PDF, or if the PDF exceeds
-   *                                  the limits above
+   * @throws IllegalArgumentException if the content is not a readable PDF, or if the attachments
+   *                                  are larger or use another filter than stated above
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public List<PdfAttachment> attachments(byte[] pdf) {
@@ -4115,7 +4094,7 @@ public final class Paniolo
   }
 
   /**
-   * The largest XML of a received document in bytes; see the section on limits in the class
+   * The largest XML of a received document in bytes; see the section on document sizes in the class
    * documentation and {@link #MAX_XML_BYTES}.
    *
    * @return the limit in bytes, inclusive
@@ -4127,7 +4106,7 @@ public final class Paniolo
 
   /**
    * The most characters that all texts of a document may have together to be rendered as PDF; see the
-   * section on limits in the class documentation and {@link #MAX_PDF_TEXT_LENGTH}.
+   * section on document sizes in the class documentation and {@link #MAX_PDF_TEXT_LENGTH}.
    *
    * @return the limit in characters ({@link String#length()}), inclusive
    * @throws IllegalArgumentException if the system property is not a positive integer

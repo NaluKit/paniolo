@@ -336,8 +336,7 @@ public final class InvoiceValidator {
 
   /**
    * The first element with a number of more than {@link XmlElement#MAX_DECIMAL_LENGTH} characters, or
-   * null. The schema accepts numbers of any length, but the time to calculate with them grows with the
-   * square of their length. Elements with other content are left to the schema.
+   * null. The schema accepts numbers of any length. Elements with other content are left to the schema.
    */
   private static Element longNumber(Document document) {
     Node root = document.getDocumentElement();

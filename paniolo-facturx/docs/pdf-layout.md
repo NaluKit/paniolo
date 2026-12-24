@@ -192,8 +192,9 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   buyer reference (Leitweg-ID), purchase order, delivery note number (the despatch advice
   reference, BT-16; "Lieferschein", "Delivery note", "Bon de livraison"), customer number, the
   buyer's VAT ID.
-- **Title** based on the invoice type (invoice, credit note, corrected invoice, partial invoice,
-  final invoice, ...) and the notes of the invoice.
+- **Title** based on the invoice type (invoice, credit note, debit note, corrected invoice, partial
+  invoice, final invoice, ...) and the notes of the invoice. The labels of number and date follow the
+  type for all credit note and debit note codes.
 - **Lines**: position, name, description, item numbers, attributes, period, order line, list price
   and price discount, line allowances and charges, note; quantity, unit, unit price with the base
   quantity, VAT rate, and net amount. Sub-lines are indented below their parent. Rows are kept
@@ -430,6 +431,7 @@ metadata, and the document information.
 |----------------------------------------------------------------------|------------------------------------------|
 | `toFacturX`, `toOrderXPdf`, `toDespatchAdvicePdf` with `PREVIEW` or `PREVIEW_2_0` | `IllegalArgumentException`   |
 | the same methods with a watermark                                    | `IllegalArgumentException`               |
+| texts longer than `paniolo.pdf.maxTextLength`, or sender details that do not fit into the footer | `IllegalArgumentException` |
 | `PdfLayout` without profile (`null`)                                 | `NullPointerException`                   |
 | `--pdf-profile` with another value on the command line               | usage error that lists the values        |
 
@@ -465,3 +467,9 @@ rejected with an `IllegalArgumentException` that names the restriction.
 - No PDF/A-3a (tagged PDF), no PDF/A-2 and PDF/A-4, and no right-to-left scripts.
 - The layout is fixed apart from logo, fonts, accent color, footer, fold marks, and language. For a fully own
   design, render your PDF/A yourself and use `toFacturX(invoice, pdf, profile)`.
+- The texts of a document may have up to 2,000,000 characters together, about 300 pages; the system
+  property `paniolo.pdf.maxTextLength` changes this. The details of the sender must fit into the page
+  footer. A longer document is rejected with an `IllegalArgumentException`, not shortened; reading and
+  validating it is not affected.
+- A validation report shows up to 1,000 findings, the most severe ones first, and shortens very long
+  messages; it says so. The XML report contains all findings of the result.

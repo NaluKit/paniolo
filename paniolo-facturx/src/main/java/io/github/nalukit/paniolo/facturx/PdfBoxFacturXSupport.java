@@ -401,8 +401,7 @@ public final class PdfBoxFacturXSupport
 
   /**
    * Deepest name tree of embedded files that is followed. Name trees are balanced and a tree of
-   * 32 levels holds far more files than a PDF can; a deeper one is a damaged or hostile document and
-   * would exhaust the stack.
+   * 32 levels holds far more files than a PDF can; a deeper one belongs to a damaged document.
    */
   private static final int MAX_NAME_TREE_DEPTH = 32;
 
@@ -1923,9 +1922,8 @@ public final class PdfBoxFacturXSupport
 
   /**
    * Reads the attachments within a budget. Every attachment is decoded with the remaining budget as
-   * its limit, filter stage by filter stage, and decoding stops at the first byte beyond it. No
-   * decoder produces more than the budget, so a small PDF cannot expand into the heap before the
-   * check. A predictor allocates two row buffers before it writes a byte; its parameters are checked
+   * its limit, filter stage by filter stage, and decoding stops at the first byte beyond it. A
+   * predictor allocates two row buffers before it writes a byte; its parameters are checked
    * first, and a row has to fit in the limit and in {@link #MAX_PREDICTOR_ROW}. At most the budget
    * plus the buffer of one stage and, with a predictor, two rows are held for the attachment.
    *
@@ -2060,7 +2058,7 @@ public final class PdfBoxFacturXSupport
 
   /**
    * Extracts the selected invoice; with {@code onlyOne} a PDF with several different invoices is
-   * rejected, because other software might read another one than Paniolo.
+   * rejected, because it does not say which one applies.
    */
   private static EmbeddedInvoice extract(byte[] pdf,
                                          boolean onlyOne) {

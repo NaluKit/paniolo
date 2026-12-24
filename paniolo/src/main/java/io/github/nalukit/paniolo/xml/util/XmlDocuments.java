@@ -40,7 +40,7 @@ import java.io.Reader;
 import java.io.StringReader;
 
 /**
- * Namespace-aware XML parsing without DTDs, external entities or XInclude.
+ * Namespace-aware parsing of XML documents; a document with a DTD is not accepted.
  */
 public final class XmlDocuments {
   /**
@@ -92,8 +92,8 @@ public final class XmlDocuments {
   }
 
   /**
-   * Returns the name of the root element without reading the rest of the document. DTDs and
-   * external entities are not processed; the caller's stream is not closed.
+   * Returns the name of the root element without reading the rest of the document. A
+   * DTD is not processed; the caller's stream is not closed.
    *
    * @param input the XML document
    * @return the qualified name of the root element, or {@code null} if the XML is malformed before
@@ -118,7 +118,7 @@ public final class XmlDocuments {
   }
 
   /**
-   * Creates a namespace-aware StAX reader that processes neither DTDs nor external entities, for
+   * Creates a namespace-aware StAX reader that does not process a DTD, for
    * reading only the start of a document. It refuses more than {@value #MAX_DEPTH} levels of elements.
    * Closing the reader does not close the caller's stream.
    *

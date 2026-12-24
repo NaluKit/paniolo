@@ -268,6 +268,28 @@ execution statistics. Each finding has:
 - A stage: `XML`, `XSD`, or `SCHEMATRON`; results of the facade for PDFs also contain `PDF_A`
   and `HYBRID`, and with the calculation check `CALCULATION`.
 
+#### Finding identifiers of Paniolo
+
+Most findings carry the identifier of the official rule. Paniolo adds identifiers of its own where no
+official rule applies:
+
+| Identifier                    | Severity | Meaning                                                                                      |
+|-------------------------------|----------|----------------------------------------------------------------------------------------------|
+| `XML-PARSE`                   | fatal    | The XML is not well-formed, is larger than `paniolo.xml.maxBytes`, or has more than 256 levels |
+| `PANIOLO-UNKNOWN-DOCUMENT`    | fatal    | The root element is not supported (with `UnknownDocumentHandling.REPORT_INVALID`)             |
+| `PANIOLO-NUMBER-LENGTH`       | fatal    | A number has more than 64 characters                                                          |
+| `PANIOLO-VAT-BREAKDOWNS`      | fatal    | The document has more VAT breakdowns than configured                                          |
+| `PANIOLO-LINE-DEPTH`          | fatal    | Sub-lines are nested more than 100 levels deep                                                |
+| `PANIOLO-FINDINGS`            | fatal    | The check against the schema ended after 1,000 findings                                       |
+| `PANIOLO-RULES`               | fatal    | The rules cannot be evaluated for the values of the document, e.g. an amount is stated twice  |
+| `PANIOLO-PRICE-INCL-VAT-DE`   | warning  | A seller in Germany states a price including VAT (Factur-X 1.10.0)                            |
+| `PANIOLO-CALC-*`              | warning, information | [Calculation check](../../README.md#optional-calculation-check)                   |
+| `PDFA-*`                      | various  | [PDF/A check](../../paniolo-pdfa/README.md#behavior)                                          |
+| `FX-*`                        | various  | [Container checks](../../paniolo-facturx/README.md#container-checks)                          |
+
+The sizes are described in
+[document sizes and system properties](../../README.md#document-sizes-and-system-properties).
+
 The facade does not check documents of EN 16931:2026 (e.g. XRechnung 4.0), whose official rules
 are not published yet: their result is invalid with the single `ERROR` finding
 `EN16931-2026-NOT-SUPPORTED` of stage `SCHEMATRON`.
@@ -322,6 +344,8 @@ statistics `statistics()` is null.
 - Findings are grouped by `stage` in the order the stages reported them; stages without findings
   are left out. `rule` and `location` are missing where the finding has none, a blank text is
   written as `-`.
+- Characters that XML 1.0 does not have, which a document in XML 1.1 may contain, are written as
+  Unicode escapes.
 
 The report is described by the XSD `validation-report-1.xsd` in the jar; load it with
 `ValidationResult.class.getResource(ValidationResult.REPORT_SCHEMA)`.
@@ -344,7 +368,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-var root = Path.of("/absolute/path/to/trusted-rules");
+var root = Path.of("/absolute/path/to/rules");
 var profile = new ValidationProfile("Custom invoice rules v1",
                                     root,
                                     root.resolve("invoice.xsd"),
@@ -353,12 +377,11 @@ var profile = new ValidationProfile("Custom invoice rules v1",
 ```
 
 Raw `.sch` files must be compiled before use. Stylesheets must produce SVRL reports.
-Treat rule bundles as trusted application code. Local imports are confined to the selected
-resource directory, including symlink resolution. XML parsing disables DTDs, external
-entities, and XInclude; external document and text access during transformation is blocked.
-The only exception are lookup documents listed in the profile's `documents` (sixth constructor
-argument), such as the Factur-X code lists: they must lie inside the resource directory, are
-parsed once when the validator is created, and are the only files `document()` may read.
+A rule bundle is part of your application: use the bundles of the official publishers or your own.
+All imported files must be in the selected resource directory, also after resolving symbolic links.
+Lookup documents that the stylesheets read with `document()`, such as the Factur-X code lists, are
+listed in the profile's `documents` (sixth constructor argument); they are in the resource directory,
+too, and are parsed once when the validator is created.
 
 ## License of Saxon-HE
 

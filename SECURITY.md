@@ -12,10 +12,7 @@ release; older versions receive no patches. To get security fixes, update to the
 
 Each new release replaces the previous one as the only supported version.
 
-Paniolo processes invoices and orders received from third parties. Security relevant are in
-particular XML parsing (external entities, entity expansion), PDF parsing and attachment
-extraction, path handling in the command line tool, and the packaged validation rules. Paniolo's
-dependencies are checked with OWASP Dependency-Check in every CI build.
+Paniolo's dependencies are checked with OWASP Dependency-Check in every CI build.
 
 ## How releases are built
 
