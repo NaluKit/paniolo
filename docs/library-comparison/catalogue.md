@@ -1,30 +1,43 @@
 # Java-Bibliotheken für E-Rechnungen: Funktionsvergleich
 
-Stand: **11. Dezember 2026**. Referenzen: **Paniolo 1.6.0** und
-**Mustangproject 2.27.0**. Beide Veröffentlichungen wurden über die Release-API geprüft:
-[Paniolo](https://github.com/NaluKit/paniolo/releases/tag/1.6.0),
-[Mustang](https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0).
-Die zugehörigen Quellstände sind `ad843bf231c931c0f603dc09682496de00c917c1`
-und `41bbf47dcd72590bb01e8308ae3defaeb8134d64`.
+Stand: **24. Dezember 2026**. Referenzen: **Paniolo 2.0.0** und
+**Mustangproject 2.27.0**. Die Release-APIs bestätigen die Quellstände
+`8c4736cd6d12ad21c5e215b17e1a77ae40aac647` und
+`41bbf47dcd72590bb01e8308ae3defaeb8134d64`.
 
-Der Katalog erfasst die gefundenen öffentlich dokumentierten Java-Bibliotheken und
-Java-SDKs mit überlappenden Aufgaben im deutschen und europäischen E-Rechnungsumfeld:
-EN 16931, XRechnung, UBL/CII, Factur-X/ZUGFeRD, verwandte Länderformate, Validierung,
-Darstellung und Übertragung. Module derselben Produktfamilie werden zusammengefasst.
-Eine weltweit vollständige Liste aller privaten Bibliotheken, ERP-Erweiterungen und
-nationalen Steuer-API-Clients lässt sich daraus nicht ableiten.
+Der Katalog erfasst öffentlich dokumentierte Java-Bibliotheken und Java-SDKs mit
+überlappenden Aufgaben: EN 16931, XRechnung, UBL/CII, Factur-X/ZUGFeRD, Länderformate,
+Validierung, Darstellung und Übertragung. Die 41 bisherigen Repository-Quellen und ihre
+Release-Metadaten wurden erneut abgerufen; passende neuere Releases sind unten aufgenommen.
+Das ist keine weltweit vollständige Inventur privater Bibliotheken oder ERP-Erweiterungen.
 
-Dies ist eine **Recherche anhand von Dokumentation, Release-Metadaten und ausgewählten
-Quellen**, keine neue Laufzeit-, Last- oder Konformitätsprüfung aller Kandidaten.
-Herstellerangaben zu Tests und Geschwindigkeit sind keine eigenen Messergebnisse.
-Die [bisherigen Messreihen](../performance-comparison.md) behalten ihre ursprünglichen
-Versionen und Daten; sie sind kein Benchmark von 1.6.0 gegen 2.27.0.
+Die Recherche stützt sich auf Dokumentation, Releases und ausgewählte Quellen, ohne neue
+Laufzeit-, Last- oder Konformitätsprüfung aller Kandidaten. Hersteller-Messungen bleiben
+Herstellerangaben. Der separate [Performancevergleich](../performance-comparison.md) misst
+Paniolo 2.0.0 und Mustangproject 2.27.0 am 24. Dezember 2026 neu, mit den neuen Defaults
+und ausdrücklich angegebenen Einstellungen für große Dokumente. Ältere Messreihen behalten
+ihre Versionen und Daten.
 
-Zur Navigation: [deutsche interaktive Matrix](index.html),
-[englische Matrix](feature-matrix.html), [Paniolo/Mustang im Detail](../../Comparsion.md).
-Das [Quellenregister](sources-2026-12-11.json) hält Abrufdatum, Release-Tags und die
-Git-Blob-IDs der gelesenen Dateien fest. Bei Einträgen ohne Release-Basis beziehen sich
-die Aussagen ausdrücklich auf die am Prüftag gelesene Projektdokumentation.
+Navigation: [deutsche Matrix](index.html), [englische Matrix](feature-matrix.html),
+[Paniolo/Mustang im Detail](../../Comparsion.md).
+Das [Quellenregister vom 24.12.](sources-2026-12-24.json) enthält Abrufdatum, Release-Tags,
+Quell-URLs und Inhaltsprüfsummen. Default-Branch-Dokumentation wird nicht als getestetes
+Binärrelease ausgewiesen. Die nicht erneut abrufbare DevExpress-Herstellerseite behält den
+Belegstand vom 11.12.; der frühere Registerstand bleibt erhalten.
+
+## Änderungen für Paniolo 2.0.0
+
+- Factur-X 1.10.0 / ZUGFeRD 2.6 ist Standard; `facturXVersion(ZUGFERD_2_5)` wählt
+  Writer und Regeln für 2.5.2. Das neue Paket ist ab 04.01.2027 wirksam.
+- EXTENDED trägt Preise inklusive Umsatzsteuer und alte/neue Preisgruppen; PDF und Viewer
+  zeigen sie. Diese Preisfelder sind keine weiterhin fehlende Fähigkeit.
+- `en16931Check(true)` ergänzt BASIC/EN 16931 um EN-16931-Regeln. Die Option ist aus;
+  Profilwarnungen und EN-Fehler dürfen nicht gleichgesetzt werden.
+- Die Migration betrifft `LineExtension`-Konstruktor/Record-Patterns, JSON-Rückwärtslesen,
+  Regel-IDs und Schweregrade, mehrdeutige PDFs, Dezimalzahlen und Dokumentgrößen.
+  [Vollständige Migrationshinweise](https://github.com/NaluKit/paniolo/blob/2.0.0/CHANGELOG.md#migration-to-200).
+- Neuere externe Basen: ESJ 1.3.0, ph-ebinterface 8.2.0, phive-rules 5.1.4,
+  en16931-purifier und beide Peppol-/ZUGFeRD-Konverter 2.0.0 sowie Swiss QR Bill 4.0.0.
 
 ## Die engsten Alternativen
 
@@ -40,7 +53,7 @@ Legende: **✓** dokumentiert vorhanden; **T** Teilumfang oder zusätzliche Komp
 **P** ausdrücklich geplant. Ein Fragezeichen ist kein nachgewiesenes Fehlen.
 Bei Konik beziehen sich positive Angaben ausschließlich auf die ältere ZUGFeRD-Generation.
 
-| Fähigkeit | Paniolo 1.6.0 | Mustang 2.27.0 | ESJ 1.0.2 | invoice4j 0.5.0 | Imixs 1.0.3 | Gallop | phlox 0.7.0 | Konik (EOL) |
+| Fähigkeit | Paniolo 2.0.0 | Mustang 2.27.0 | ESJ 1.3.0 | invoice4j 0.5.0 | Imixs 1.0.3 | Gallop | phlox 0.7.0 | Konik (EOL) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Fachliches Rechnungsmodell | ✓ unveränderlich | ✓ Klassen/Interfaces | ✓ semantisches JSON | ✓ unveränderlich | ✓ Template-/DOM-Modell | ✓ Eingabemodell | ✓ Darstellungsmodell | ✓ Legacy |
 | CII-Rechnungsdaten lesen | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | T ältere Syntax |
@@ -53,7 +66,7 @@ Bei Konik beziehen sich positive Angaben ausschließlich auf die ältere ZUGFeRD
 | Rechnungs-XML in PDF einbetten | ✓ | ✓ | ✓ | ✓ | – | – | ✓ CII-Quelle | ✓ Carriage |
 | Sichtbare Rechnungs-PDFs erzeugen | ✓ | ✓ XSLT/FOP | ✓ | ? Beispiele mit vorhandenem PDF | – | – | ✓ Templates | ? |
 | PDF/A-Konformität unabhängig prüfen | T veraPDF-Modul | ✓ PDF-Validator | T externes veraPDF | ? | – | – | T Tests mit veraPDF dokumentiert | ? |
-| Factur-X 1.10 / ZUGFeRD 2.6 | ✓ explizit auswählbar | ✓ Release-Neuerung | ? | ? | ? | ? | T Containerregeln dokumentiert | – |
+| Factur-X 1.10 / ZUGFeRD 2.6 | ✓ Standard, 2.5 auswählbar | ✓ Release-Neuerung | ✓ profilbezogene Regeln; Importgrenzen | ? | ? | ? | T Containerregeln dokumentiert | – |
 | Neue ZUGFeRD-1.0-Ausgabe | – | ✓ | ? | ? | – | – | T Legacy-Container, kein neuer XML-Writer | ✓ |
 | Order-X und Lieferscheine | T dokumentierte Feldgrenzen | T abweichender Feldumfang | ? | ? | – | – | – | – |
 | Angebotsmodell, PDF, Übernahme in Rechnung | ✓ | ? | ? | ? | – | – | – | – |
@@ -65,9 +78,9 @@ Bei Konik beziehen sich positive Angaben ausschließlich auf die ältere ZUGFeRD
 | Frei austauschbare Darstellungstemplates | – begrenzte Layoutoptionen | T XSLT-Pipeline | ✓ Templateablauf | ? | – | – | ✓ | ? |
 | PDF/A-3a und PDF/UA | – eingebautes Layout | ? | ? | ? | – | – | ✓ mit geeigneten Fonts/Optionen | ? |
 
-Quellen dieser Matrix: [Paniolo 1.6.0](https://github.com/NaluKit/paniolo/blob/1.6.0/README.md),
+Quellen dieser Matrix: [Paniolo 2.0.0](https://github.com/NaluKit/paniolo/blob/2.0.0/README.md),
 [Mustang 2.27.0](https://github.com/ZUGFeRD/mustangproject/tree/core-2.27.0),
-[ESJ 1.0.2](https://github.com/bsnsoft/esj/blob/v1.0.2/README.md),
+[ESJ 1.3.0](https://github.com/bsnsoft/esj/blob/v1.3.0/README.md),
 [invoice4j 0.5.0](https://github.com/jcodeforge/invoice4j/blob/v0.5.0/README.md),
 [Imixs 1.0.3](https://github.com/imixs/e-invoice/blob/imixs-e-invoice-1.0.3/README.md),
 [Gallop](https://github.com/codebarista-de/gallop),
@@ -80,9 +93,9 @@ Quellen dieser Matrix: [Paniolo 1.6.0](https://github.com/NaluKit/paniolo/blob/1
 
 | Projekt / geprüfte Basis | Verfügbarkeit, Java, Lizenz | Abgleich mit Paniolo |
 | --- | --- | --- |
-| [Paniolo 1.6.0](https://github.com/NaluKit/paniolo/releases/tag/1.6.0) | Veröffentlicht; Java 21; Apache-2.0 | Gemeinsames unveränderliches Modell; direkte UBL-/CII-Wege, Berechnung, Regeln, optionale PDF-/Viewer-/JSON-/Adaptermodule; auch Aufträge, Angebote und Lieferscheine. |
+| [Paniolo 2.0.0](https://github.com/NaluKit/paniolo/releases/tag/2.0.0) | Veröffentlicht; Java 21; Apache-2.0 | Gemeinsames unveränderliches Modell; direkte UBL-/CII-Wege, Berechnung, Regeln, optionale PDF-/Viewer-/JSON-/Adaptermodule; auch Aufträge, Angebote und Lieferscheine. |
 | [Mustangproject 2.27.0](https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0) | Veröffentlicht; Java-11-Compilerziel; Apache-2.0 | Sehr breite Überschneidung; Exportinterfaces für vorhandene Anwendungsobjekte, ZUGFeRD-1-Ausgabe. UBL-Ausgabe über Konvertierung. Neue CII-Visualisierung und ZUGFeRD 2.6. |
-| [ESJ 1.0.2](https://github.com/bsnsoft/esj/tree/v1.0.2) | Veröffentlicht; Java-17-Compilerziel; Apache-2.0 | BT/BG-orientiertes semantisches JSON, CII/UBL lesen/schreiben, Berechnung, offizielle und eigene Validierung, PDF/A-3b, HTML, CLI. Eigenes Validitätsmodell einschließlich unvollständiger Prüfung; keine festgestellte vollständige Feldgleichheit. |
+| [ESJ 1.3.0](https://github.com/bsnsoft/esj/tree/v1.3.0) | Veröffentlicht; Java-17-Compilerziel; Apache-2.0 | Semantisches BT/BG-JSON, XML, Berechnung, Profil-/EN-Prüfungen, PDF/A-3b, HTML, CLI und B2C-Overlay; REST/OpenAPI-Dienst als Vorschau. 1.3.0 ergänzt Factur-X-1.10-Profilregeln und Peppol-Pack-Rezepte. GROUP/INFORMATION-Zeilen werden mit Diagnose ausgelassen. EN16931:2026 ist eine partielle Vorschau ohne XML-Bindings; keine vollständige Feldgleichheit. |
 | [invoice4j 0.5.0](https://github.com/jcodeforge/invoice4j/tree/v0.5.0) | Veröffentlicht; Java 23; Apache-2.0 | Rechnungsmodell, Berechnung, CII/UBL, XSD/KoSIT/Genericode, PDF-Integration. Peppol und Signaturen sind Roadmap. Sichtbare PDF-Seiten nicht allein durch ein Einbettungsbeispiel belegt. |
 | [Imixs e-invoice 1.0.3](https://github.com/imixs/e-invoice/tree/imixs-e-invoice-1.0.3) | Veröffentlicht; Java-11-Ziel; MIT | XML ohne externe Abhängigkeiten; CII und KSeF FA(3) lesen/schreiben, UBL nur lesen. Kopfsummen werden aus Positionen abgeleitet. PDF-Verarbeitung und gebündelte offizielle Regelprüfung fehlen im beschriebenen Ablauf. |
 | [Gallop](https://github.com/codebarista-de/gallop) | Quellcode verfügbar; README nennt 3.0.0, kein GitHub-Release gefunden; MIT | CII-Writer für vorgegebene Beträge. Rechnet und validiert ausdrücklich nicht; kein belegter XML-Reader oder PDF-Ablauf. Ein aktueller Maven-Binärstand wurde nicht unabhängig aufgelöst. |
@@ -100,12 +113,12 @@ nicht aus einem geprüften veröffentlichten JAR.
 | --- | --- | --- |
 | [ph-ubl 10.3.0](https://github.com/phax/ph-ubl/releases/tag/ph-ubl-parent-pom-10.3.0) | Java/JAXB-Modelle, Lesen/Schreiben UBL 2.0–2.5 und nationale Erweiterungen | Wesentlich breitere XML-Dokumentfamilien; kein fertiges fachliches Rechen-/PDF-System. |
 | [ph-cii 4.1.4](https://github.com/phax/ph-cii/releases/tag/ph-cii-parent-pom-4.1.4) | CII D16A.1, D16B, D22B, D25A | Mehr Schemarevisionen; nicht gleichbedeutend mit vollständiger EN-/CIUS-Prüfung. |
-| [ph-ebinterface 8.1.1](https://github.com/phax/ph-ebinterface/releases/tag/ph-ebinterface-8.1.1) | Österreichisches ebInterface 3.0 bis 6.1 lesen/schreiben; Darstellung und Signaturprüfung | Zusätzliche Länderformatfamilie; kein gemeinsamer Ersatz für alle Paniolo-Abläufe. |
+| [ph-ebinterface 8.2.0](https://github.com/phax/ph-ebinterface/releases/tag/ph-ebinterface-8.2.0) | ebInterface 3.0–6.1 lesen/schreiben, Darstellung/Signaturprüfung; neuer Upgrader nach 6.1 mit Warnungen zu nicht direkt abbildbaren Daten | Österreichische Formatfamilie zusätzlich; kein Ersatz für den gesamten UBL/CII-/PDF-Ablauf. |
 | [ph-fatturapa 3.1.2](https://github.com/phax/ph-fatturapa/releases/tag/ph-fatturapa-3.1.2) | FatturaPA mit schemaorientierten Lese-/Schreib-APIs | Italienisches Format zusätzlich. Versionsbezogene Schemas sind von aktuell geltenden Austauschregeln zu unterscheiden. |
 | [en16931-cii2ubl 4.0.3](https://github.com/phax/en16931-cii2ubl/releases/tag/en16931-cii2ubl-parent-pom-4.0.3) | EN16931:2017 CII → UBL 2.1; Syntaxbindung 2026 CII D25A → UBL 2.5 | Spezialisierte Konvertierung; kein Beleg für neue offizielle 2026-Geschäftsregelartefakte. |
 | [en16931-ubl2cii 3.0.1](https://github.com/phax/en16931-ubl2cii/releases/tag/en16931-ubl2cii-parent-pom-3.0.1) | UBL Invoice/CreditNote → CII; Bindungen 2017 und 2026 | Gegenrichtung als eigene Bibliothek; Feldverluste und zulässige Quellprofile gezielt prüfen. |
 | [en16931-basics 1.0.5](https://github.com/phax/en16931-basics/releases/tag/en16931-basics-1.0.5) | Editionserkennung, Code-Listen und gemeinsame Standardmetadaten | Grundlage ohne eigene Rechnungskonvertierung, Modellberechnung oder PDF-Verarbeitung. |
-| [en16931-purifier 1.1.0](https://github.com/phax/en16931-purifier/releases/tag/en16931-purifier-parent-pom-1.1.0) | Entfernt Inhalte außerhalb des EN-Kerns aus UBL/CII; gleiche Ausgabesyntax | Bewusst reduzierende Verarbeitung, kein verlustfreier Import. |
+| [en16931-purifier 2.0.0](https://github.com/phax/en16931-purifier/releases/tag/en16931-purifier-parent-pom-2.0.0) | Entfernt Nicht-Kerninhalte aus UBL/CII, gleiche Ausgabesyntax; jetzt Java 21 erforderlich | Bewusst reduzierende Verarbeitung, kein verlustfreier Import. |
 | [en16931-update 0.9.0](https://github.com/phax/en16931-update/releases/tag/en16931-update-parent-pom-0.9.0) | Aktualisiert innerhalb derselben Syntax 2017 → 2026: UBL 2.1 → 2.5, CII D16B → D25A | Release vorhanden, obwohl README noch „not released yet“ sagt. XSD-Prüfung ist keine vollständige 2026-Schematron-Konformitätsprüfung; mehrdeutige Daten werden gemeldet. |
 | [ebinterface-xrechnung-mapping](https://github.com/austriapro/ebinterface-xrechnung-mapping) | Konverter zwischen ebInterface und XRechnung, auch CII-Eingang dokumentiert | Österreich-/Deutschland-Brücke; eigene Integrations- und Regelpflege erforderlich. |
 | [EeISI Mapper / eIGOR](https://github.com/AgID/EeISI-mapper) | UBL/CII/FatturaPA-Mapping, getrennte Validierungsstufen; Java 8, EUPL | Historischer dokumentierter Stand 4.5.0 von 2019; nicht als aktueller Regelkatalog behandeln. |
@@ -115,14 +128,14 @@ nicht aus einem geprüften veröffentlichten JAR.
 
 | Projekt / Basis | Dokumentierte Fähigkeiten | Abgleich und Grenze |
 | --- | --- | --- |
-| [phive 13.0.2 + phive-rules 5.1.2](https://github.com/phax/phive-rules/releases/tag/phive-rules-parent-pom-5.1.2) | Java-Prüfengine, umfangreiche nationale/Peppol-/PINT-Kataloge, strukturierte Ergebnisse und Berichtsmodule | Breiterer Regelkatalog als Paniolo. Engine und Regeln sind getrennt; Regelpakete haben eigene Herkunft, Lizenz und Gültigkeitsdaten. Keine Rechnungserzeugung oder Betragsberechnung. |
+| [phive 13.0.2 + phive-rules 5.1.4](https://github.com/phax/phive-rules/releases/tag/phive-rules-parent-pom-5.1.4) | Java-Prüfengine, umfangreiche nationale/Peppol-/PINT-Kataloge, strukturierte Ergebnisse und Berichtsmodule | Breiterer Regelkatalog als Paniolo. Engine und Regeln sind getrennt; Regelpakete haben eigene Herkunft, Lizenz und Gültigkeitsdaten. Keine Rechnungserzeugung oder Betragsberechnung. |
 | [KoSIT Validator](https://github.com/itplr-kosit/validator) | Einbettbare XML-Prüfengine, XSD/Schematron-Szenarien, Berichte, CLI, HTTP-Daemon | XRechnung-Konfiguration separat. Gut für unabhängige Szenarioprüfung; kein Geschäftsmodell oder PDF-Erzeuger. |
 | [VEFA Validator](https://github.com/anskaffelser/vefa-validator) | Einbettbare eProcurement-Validierung; eigene Regelkonfigurationen | Enthält selbst keine Dokumentregeln; aktueller Maven-Bezug laut README über GitHub Packages mit Anmeldung. Nicht mit dem gleichnamigen Drittanbieter-Fork gleichsetzen. |
 | [Kaltblut 1.1.0](https://github.com/phax/kaltblut/releases/tag/kaltblut-parent-pom-1.1.0) | Hybrid-Erkennung, XML/Anhänge extrahieren, versionsbezogene Containerregeln bis ZUGFeRD 2.6, optional veraPDF | Empfangs-/Containerspezialist. XML-Geschäftsregeln und Erstellung ausdrücklich außerhalb des Ziels. Dokumentiert ebenfalls Ressourcenlimits; diese sind kein Paniolo-Alleinstellungsmerkmal. |
 | [phlox 0.7.0](https://github.com/phax/phlox/releases/tag/phlox-parent-pom-0.7.0) | UBL/CII → Zwischenmodell → HTML/Text/PDF; Templates, fünf Sprachen, PDF/A-2/3, PDF/UA-1, Hybrid-CII-PDF | Mehr Templatefreiheit und zugängliche PDFs als Paniolos eingebautes Layout. Kein XML-Geschäftsregelvalidator und kein allgemeiner Rechnungs-XML-Writer. |
-| [zugferd-to-peppol-bis 1.0.1](https://github.com/phax/zugferd-to-peppol-bis/releases/tag/zugferd-to-peppol-bis-parent-pom-1.0.1) | Hybrid-PDF → Peppol-UBL mit eingebettetem Original-PDF; passende CII-Dokumenttypen können CII bleiben | Zusammengesetzter Konvertierungsablauf, keine AS4-Übertragung. Ein beibehaltenes CII wird mit seinen ZUGFeRD-/XRechnung-Regeln geprüft, nicht mit UBL-Peppol-Regeln. |
-| [peppol-bis-to-zugferd 1.0.0](https://github.com/phax/peppol-bis-to-zugferd/releases/tag/peppol-bis-to-zugferd-parent-pom-1.0.0) | Peppol-UBL → CII → gerendertes PDF/A-3 im XRECHNUNG-Profil, inklusive Anhängen | Fertige Gegenrichtung mit phlox und phive; kein Zugangspunkt und kein Nachweis verlustfreier Konvertierung aller Erweiterungen. |
-| [Swiss QR Bill](https://github.com/manuelbl/SwissQRBill) | Schweizer QR-Zahlteil erzeugen/lesen, Daten prüfen, PDF/SVG/PNG; MIT | Zahlungsformat als Ergänzung; keine EN16931-/CII-/UBL-Rechnungsengine. |
+| [zugferd-to-peppol-bis 2.0.0](https://github.com/phax/zugferd-to-peppol-bis/releases/tag/zugferd-to-peppol-bis-parent-pom-2.0.0) | Hybrid-PDF → Peppol-UBL mit eingebettetem Original-PDF; passende CII-Dokumenttypen können CII bleiben | Zusammengesetzter Konvertierungsablauf mit Java 21 und November-2026-Peppol-Regeln, keine AS4-Übertragung. Ein beibehaltenes CII wird mit seinen ZUGFeRD-/XRechnung-Regeln geprüft, nicht mit UBL-Peppol-Regeln. |
+| [peppol-bis-to-zugferd 2.0.0](https://github.com/phax/peppol-bis-to-zugferd/releases/tag/peppol-bis-to-zugferd-parent-pom-2.0.0) | Peppol-UBL → CII → gerendertes PDF/A-3 im XRECHNUNG-Profil, inklusive Anhängen | Fertige Gegenrichtung mit Java 21, phlox und phive; kein Zugangspunkt und kein Nachweis verlustfreier Konvertierung aller Erweiterungen. |
+| [Swiss QR Bill 4.0.0](https://github.com/manuelbl/SwissQRBill/releases/tag/v4.0.0) | Schweizer QR-Zahlteil erzeugen/lesen, Daten prüfen, PDF/SVG/PNG; Java 17+, MIT | Zahlungsformat als Ergänzung; keine EN16931-/CII-/UBL-Rechnungsengine. |
 
 ### PDF-SDKs mit Java-API
 
@@ -158,76 +171,62 @@ Allgemeine PDF/A-Konvertierung und digitale Signaturen sind getrennte Fähigkeit
 | --- | --- |
 | [Konik](https://github.com/konik-io/konik) | Offiziell EOL/archiviert, AGPL v3 oder später. ZUGFeRD-1-Modell, Validierung und PDF-Carriage; kein belegter aktueller Factur-X-/XRechnung-Ersatz. |
 | [opendatalab-de/zugferd](https://github.com/opendatalab-de/zugferd) | Historische Java-Werkzeuge zum Lesen und Extrahieren; aktuelle Profile, Pflege und veröffentlichter Binärstand nicht bestätigt. |
-| [java-en16931 / SMETOOLS](https://github.com/invinet/java-en16931) | Suchindex führt das Projekt, README-Abruf jedoch 404. Historisch relevant; derzeit nicht als verifiziert verfügbare Alternative zählen. |
+| [java-en16931 / SMETOOLS](https://github.com/invinet/java-en16931/blob/master/README.rst) | Repository und README.rst jetzt abrufbar. Die README nennt einen Proof of Concept mit fehlenden CreditNotes, Anhängen, Lieferdaten und Positionszu-/abschlägen sowie externen Diensten für Validierung/Übertragung. Kein bestätigtes aktuelles Binärrelease. |
 | [Apache PDFBox](https://pdfbox.apache.org/), [Apache FOP](https://xmlgraphics.apache.org/fop/), [OpenPDF](https://github.com/LibrePDF/OpenPDF), [veraPDF](https://github.com/veraPDF/veraPDF-library) | Allgemeine PDF-Erstellung/-Verarbeitung bzw. PDF/A-Prüfung. Sinnvolle Bausteine; keine eigenständigen fachlichen E-Rechnungsbibliotheken. |
 | [XRechnung Visualization](https://github.com/itplr-kosit/xrechnung-visualization) | Offizielle XSLT-Darstellung, mit Java-Prozessoren integrierbar; nicht als weiteres vollständiges Java-Rechnungsmodell zählen. |
 | [ZUGFeRD/ZOX](https://github.com/ZUGFeRD/ZOX), [easy-erechnung](https://github.com/kyr0/easy-erechnung), einvoice-at | Protokoll-Prototyp bzw. Anwendungen/Plattformen. [einvoice-at](https://github.com/Stoicera/einvoice_at) ist eine selbst betreibbare Java-25-Plattform, keine gleichgesetzte Bibliotheks-API. |
 | [en16931-data-extractor](https://github.com/svanteschubert/en16931-data-extractor) | Extrahiert Standard-/Syntaxbindungstabellen; kein Reader für eingehende Rechnungen. |
 | [e-invoice-eu](https://github.com/gflohr/e-invoice-eu), [Appky/einvoice](https://github.com/Appky/einvoice), [horstoeko/zugferd](https://github.com/horstoeko/zugferd) | TypeScript beziehungsweise PHP; fallen trotz ähnlicher Features nicht unter Java-Bibliotheken. |
 
-## Paniolo 1.6.0 gegenüber Mustangproject 2.27.0
+## Paniolo 2.0.0 gegenüber Mustangproject 2.27.0
 
 Beide bieten Erstellung, Lesen, Validierung, Berechnung, XML/PDF, Order-X und Lieferscheine.
 **Die früheren 24 zusätzlichen Mustang-Extraktionen waren Order-X-Dokumente; Paniolo
 kann alle 24 ebenfalls extrahieren. Daraus besteht kein Extraktionsnachteil.** Diese
-historische Nachprüfung beweist keine vollständige Order-X-EXTENDED-Feldparität und
-ist keine neue Ausführung mit den jetzigen Releases. Die damaligen Messreihen und
-Extraktionsabgrenzung bleiben im [Performancebericht](../performance-comparison.md).
+Kontrolle wurde am 24. Dezember mit beiden jetzigen Releases wiederholt; sie beweist
+keine vollständige Order-X-EXTENDED-Feldparität. Die aktuellen und historischen
+Messreihen samt Extraktionsabgrenzung stehen im [Performancebericht](../performance-comparison.md).
 
-Paniolo verbindet direkte UBL-/CII-Writer mit einem unveränderlichen Modell, getrennten
-PDF-Abhängigkeiten, expliziten Importabweichungen und dem Browser-Viewer. Mustang
-erlaubt die Weiterverwendung eigener Exportinterfaces, benötigt einen älteren Java-Zielstand
-und kann neue ZUGFeRD-1-Dokumente schreiben. Der Paniolo-Adapter bleibt gegen 2.26.0
-gebaut; 1.6.0 dokumentiert zusätzlich die Prüfung mit 2.27.0 und übernimmt dessen
-proprietäre Kontonummern mit ausdrücklicher Verlustmeldung bei konkurrierender IBAN.
+Paniolo verbindet direkte UBL-/CII-Writer, ein unveränderliches Modell, optionale PDF-Module,
+Importabweichungen und einen Browser-Viewer. Mustang ermöglicht eigene Exportinterfaces,
+ein älteres Java-Ziel und neue ZUGFeRD-1-Dokumente. Der Paniolo-Adapter ist jetzt gegen
+2.27.0 gebaut; 2.0.0 korrigiert außerdem Skontobasen, doppelte Skontoeinträge und dokumentierte
+Produkte ohne Steuersatz. Unklare Abbildungen bleiben als `MappingLoss` sichtbar.
 
-Die [Paniolo-Releaseänderungen](https://github.com/NaluKit/paniolo/blob/1.6.0/CHANGELOG.md)
-umfassen auswählbare Factur-X-1.10-Regeln, effektive EXTENDED-Nettopreise, Import partieller
-EXTENDED-Parteien ohne Postanschrift, feste automatische Modulnamen und Regel-IDs für
-Schematron-Befunde ohne eigene ID. Der Default bleibt Factur-X 1.09.2 / ZUGFeRD 2.5.2.
-ZUGFeRD 2.6 ist laut Paket ab 04.01.2027 wirksam. Die dokumentierte XSLT-Optimierung
-großer Rechnungen stammt aus datierten Arbeitsplatzmessungen; sie ersetzt keinen neuen
-Vergleich beider Releases.
+Paniolo 2.0.0 wählt Factur-X 1.10 als Standard und kann auch den Writer für 2.5 konfigurieren.
+Preise inklusive Umsatzsteuer und alte/neue Preisgruppen sind zusätzliche EXTENDED-Inhalte.
+Mustang 2.27.0 unterstützt ebenfalls ZUGFeRD 2.6 und CII-HTML-/PDF-Visualisierung; daraus
+folgt keine vollständige Feldgleichheit. Seine im Release behobenen Probleme werden nicht als
+fortbestehende Nachteile übernommen.
 
-Die [Mustang-Releaseänderungen](https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0)
-umfassen ebenfalls ZUGFeRD 2.6, eine neue CII-HTML-/PDF-Visualisierung, eine Option zum
-Scheitern an Warnungen und mehrere Import-/Exportkorrekturen. Die frühere Lücke einer
-HTML-Skripteinschleusung ist laut Release in 2.27.0 behoben; sie ist kein fortbestehender
-Nachteil dieser Vergleichsversion. Nicht alle früher gemeldeten Mustang-Probleme dürfen
-ungeprüft als aktuelle Paniolo-Vorteile übernommen werden.
-
-Paniolo bleibt seinerseits begrenzt: kein AS4-Zugangspunkt, keine KSeF-/FatturaPA-/ebInterface-
-Modellfamilie, kein freies PDF-Template und keine eingebaute PDF/UA-Erstellung; Order-X
-EXTENDED nur mit dem dokumentierten COMFORT-Inhalt. Der veröffentlichte
-[386-Dateien-Korpus](https://github.com/NaluKit/paniolo/blob/1.6.0/test-paniolo-invoice-corpus/README.md)
-nennt 280 angenommene und 106 abgewiesene Dateien sowie **vier gültige, nicht importierbare
-Dateien** (Steuerkategorie B und drei ZUGFeRD-1-COMFORT-Fälle ohne Positionssteuerblock).
-Positionsanhänge in EXTENDED sind eine dokumentierte Fidelity-Ausnahme. Ein grüner
-Regressionstest bedeutet hier, dass auch bekannte Grenzen korrekt dokumentiert bleiben.
+Grenzen bleiben AS4-/KSeF-Übermittlung, weitere Länderformatmodelle, freie PDF-Templates und
+eingebaute PDF/UA-Erstellung; Order-X EXTENDED hat dokumentierte COMFORT-Feldgrenzen.
+Der [386-Dateien-Korpus](https://github.com/NaluKit/paniolo/blob/2.0.0/test-paniolo-invoice-corpus/README.md)
+nennt jetzt 291 angenommene und 95 abgewiesene Dateien sowie vier gültige, nicht importierbare
+Fälle (Kategorie B und drei ZUGFeRD-1-COMFORT-Fälle). Das Verhältnis ändert sich durch die
+Regelbasis; es ist keine gemessene Fehlerquote. Dokumentierte Fidelity-Ausnahmen, etwa leere
+Anhänge und nicht darstellbare Exporte in die andere Syntax, bleiben gesondert sichtbar.
 
 ## Release-Prozess und CI/CD
 
-Paniolo hat die **deutlich umfangreicher dokumentierte und automatisierte Release-
-Absicherung**. Mustang besitzt ebenfalls CI; die Aussage „Mustang hat keine CI/CD“ wäre
-falsch. Der Unterschied liegt im sichtbaren Umfang der Prüfungen, Veröffentlichungsstufen
-und dauerhaft mitgelieferten Nachweise.
-
-| Kriterium | Paniolo | Mustangproject |
+| Aspekt | Paniolo 2.0.0 | Mustangproject 2.27.0 |
 | --- | --- | --- |
-| Build und Regressionen | Java 21/25, Maven verify mit öffentlichem Rechnungskorpus; separater Browserlauf | Im Tag 2.27.0: GitHub Actions mit Java 11 und Maven verify bei Push/PR |
-| Release-Vorprüfung | Konsistenz-/Skriptprüfungen, Release-Probelauf, Abhängigkeitsprüfung mit Prüfung des Datenbankalters | Kein gleichwertiger Gate-Verbund im gelesenen einzelnen Workflow belegt |
-| Veröffentlichung | Maven-Deployment, Signierung, GitHub-Release-Erzeugung und Sammlung der Nachweise im Workflow | Maven-Artefakte und GitHub-CLI-JAR verfügbar; keine gleichwertige GitHub-Deployment-Pipeline im Tag gefunden |
-| Nachweise am Release | Modul-SBOMs, SHA-256, Dependency-Check, Test-Evidence, Build-Provenance | GitHub-Release 2.27.0 führt ein CLI-JAR; entsprechendes Nachweispaket dort nicht vorhanden |
-| Reproduzierbarkeit | Zeitstempel-/Rebuild-Verfahren und Vergleich mit Central; Ausnahme für nicht byteidentische Javadoc-JARs offengelegt | Entsprechender automatisierter Bytevergleich in den gelesenen Quellen nicht belegt |
-| Tatsächlicher Ablauf 1.6.0 | GitHub-Assets über erfolgreichen, manuell gestarteten Wiederherstellungsworkflow; Central-Abgleich und Attestierung als erfolgreiche Schritte sichtbar | Daraus keine Aussage über interne oder außerhalb GitHubs ausgeführte Release-Automation ableiten |
+| Build und Regressionen | Java 21/25, Rechnungskorpus, separater Viewer-/Browserjob | Java 11 und Maven verify bei Push/PR im Release-Workflow |
+| Release-Gates | Skriptprüfungen, Probelauf und Abhängigkeitsprüfung; Deployment wartet auf diese und die Browsertests | Gleichwertiger Gate-Verbund im gelesenen Tag nicht belegt |
+| Nachweise | Modul-SBOMs einschließlich gebündelter Fonts/Regeln/Komponenten, SHA-256, Test-Evidence, Abhängigkeitsbericht, Provenance | Das GitHub-Release stellt kein entsprechendes Nachweispaket bereit |
+| Beobachteter Ablauf | Push-Lauf 51565105358 erfolgreich, einschließlich Maven-Deployment, Evidenzsammlung, Attestierung und GitHub-Release | Öffentlicher Release-/Workflowstand geprüft; keine Aussage über interne Prozesse |
 
-Quellen: [Paniolo Build & Deploy im Release-Tag](https://github.com/NaluKit/paniolo/blob/1.6.0/.github/workflows/build.yaml),
-[Release-Assets-Lauf](https://github.com/NaluKit/paniolo/actions/runs/48811780197),
-[Paniolo-Release mit Dateien](https://github.com/NaluKit/paniolo/releases/tag/1.6.0),
-[Mustang-CI im Release-Tag](https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/.github/workflows/maven.yml),
-[Mustang-Release mit Dateien](https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0).
-Die Pipeline-Einordnung belegt Nachvollziehbarkeit und Automation, keine allgemeine
-Fehlerfreiheit oder höhere Laufzeitgeschwindigkeit.
+Die 735 Dateihashes des frisch geladenen Testarchivs wurden bestätigt. Je Java-Version
+sind 1.971 Surefire-/Failsafe-Einzelfälle dokumentiert, davon ein bedingter SBOM-Test
+übersprungen, ohne Fehler/Fehlschläge. Der Viewer-/Browserjob hat 52 fehlerfreie Fälle ohne
+Skips. Jobzahlen werden nicht als eindeutige Gesamtsumme addiert. Das sind veröffentlichte
+Release-Nachweise, kein neuer lokaler Vollreaktor-/Viewer-Test und kein vollständiger Rebuild
+aller Release-Artefakte. Die PR-/Zeitplanjobs des Push-Laufs waren bedingt übersprungen.
+
+Quellen: [Paniolo-Workflow](https://github.com/NaluKit/paniolo/blob/2.0.0/.github/workflows/build.yaml),
+[erfolgreicher Release-Lauf](https://github.com/NaluKit/paniolo/actions/runs/51565105358),
+[Release-Dateien](https://github.com/NaluKit/paniolo/releases/tag/2.0.0),
+[Mustang-CI](https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/.github/workflows/maven.yml).
 
 ## Auswahl nach Anforderung und Vorgehen
 

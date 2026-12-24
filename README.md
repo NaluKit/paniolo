@@ -1631,10 +1631,11 @@ but spends its time compiling rules instead of validating.
 
 Both properties are read once, when `Paniolo` is loaded.
 
-The [performance comparison](docs/performance-comparison.md) with Paniolo 1.6.0 and Mustangproject
-2.27.0 (11 December 2026) repeats both libraries on the same inputs. Eight separate Paniolo instances
-in one 512 MiB JVM validate 3,694.7 documents/s, P95 9.25 ms.
-The diagnostic cache counts and older release/SNAPSHOT measurements remain dated separately.
+The [performance comparison](docs/performance-comparison.md) with Paniolo 2.0.0 and Mustangproject
+2.27.0 (24 December 2026) measures both official releases anew on fixed inputs. Eight separate
+Paniolo instances in one 512 MiB JVM validate 4,133.5 documents/s,
+P95 7.59 ms. Cache diagnostics and earlier release/SNAPSHOT
+observations retain their own dates and configurations.
 
 ### Recommended configuration
 
@@ -1810,10 +1811,12 @@ The tests of `paniolo-mustang` run against Mustang 2.27.0, which Maven downloads
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
-`benchmark`). The [performance comparison](docs/performance-comparison.md) measures both official
-releases Paniolo 1.6.0 and Mustangproject 2.27.0 anew (11 December 2026): import, validation, PDF
-tasks, parallel load, corpus and very large invoices. The 58.29 MiB invoice is valid in 20.324 s
-with Paniolo at the original 300-s process limit. Earlier studies retain their own dates and methods.
+`benchmark`). The [performance comparison](docs/performance-comparison.md) measures Paniolo
+2.0.0 and Mustangproject 2.27.0 anew (24 December 2026): import, validation, PDF embedding and
+extraction, parallel load, the fixed XML corpus and very large invoices. The 58.29 MiB invoice
+is valid in 20.324 s with Paniolo when the XML limit is explicitly raised to 256 MiB;
+the default is 20 MiB. The 300-s process limit, native phase timings and default-limit
+checks are documented separately. Historical studies remain dated.
 
 A separate [phase diagnosis of the 58.29 MiB invoice](docs/performance-comparison.md#phase-diagnosis-on-9-december-2026)
 completed a valid round trip with Paniolo 1.5.0 in 296.407 s with instrumentation. Its CII check
