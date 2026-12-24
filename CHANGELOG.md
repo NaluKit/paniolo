@@ -6,6 +6,14 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-24
+
+Makes Factur-X 1.10.0 (ZUGFeRD 2.6) the default, with ZUGFeRD 2.5 selectable, supports its prices
+including VAT and its old and new prices, checks the profiles BASIC and EN 16931 against EN 16931 on
+request, and reads documents more strictly, with documented limits. It is a major release because the
+record `LineExtension` has new components and defaults change; see
+[Migration to 2.0.0](CHANGELOG.md#migration-to-200) and the [API reference for 2.0.0](docs/api/2.0.0.md).
+
 ### Migration to 2.0.0
 
 The artifacts, packages and class names are the same as in 1.6.0. Check these points before the update:
@@ -1208,7 +1216,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.6.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/2.0.0...HEAD
+[2.0.0]: https://github.com/NaluKit/paniolo/releases/tag/2.0.0
 [1.6.0]: https://github.com/NaluKit/paniolo/releases/tag/1.6.0
 [1.5.0]: https://github.com/NaluKit/paniolo/releases/tag/1.5.0
 [1.4.0]: https://github.com/NaluKit/paniolo/releases/tag/1.4.0
