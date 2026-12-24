@@ -6,6 +6,61 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Migration to 2.0.0
+
+The artifacts, packages and class names are the same as in 1.6.0. Check these points before the update:
+
+- **Constructor of `LineExtension`.** The record has three new components at the end
+  (`grossUnitPriceInclVat`, `netUnitPriceInclVat`, `priceVariants`), so code that calls its
+  constructor or uses it in a record pattern no longer compiles, and code compiled against 1.6.0 that
+  calls the constructor fails at runtime. Use the builder of `LineExtension`, which does not change
+  with new components, or add `null, null, List.of()`. `GrossPriceAdjustment` has the new component
+  `amountInclVat`; its constructor of 1.6.0 stays, only record patterns have to be changed.
+- **Factur-X 1.10.0 (ZUGFeRD 2.6) is the default** for validating Factur-X / ZUGFeRD and for writing
+  the profile EXTENDED. XRechnung and UBL are not affected. If your receivers still check against
+  ZUGFeRD 2.5, select it; this sets the writer and the rules:
+
+  ```java
+  Paniolo paniolo = Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5).build();
+  ```
+
+  With the new default:
+  - Rule ids and severities of findings differ. Review every `AcceptancePolicy`, severity override and
+    evaluation that names rule ids of 1.09.2, `SCHEMATRON-REPORT` or `SCHEMATRON-ASSERT`.
+  - Documents can be rated differently. Some that were invalid because of a report without id are
+    valid with a warning now. To keep rejecting BASIC and EN 16931 invoices that violate EN 16931,
+    switch on [`en16931Check(true)`](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well).
+    A header tax other than VAT (`OtherTax`) is rejected by 1.10.0.
+  - `InvoiceTotals.calculate` returns no VAT breakdown any more for a category that only EXTENDED
+    lines of subtype INFORMATION or GROUP have.
+  - The constants `VERSION`, `ZUGFERD`, `RELEASE` and `SHA256` of `FacturXRules` name 1.10.0; those of
+    1.09.2 end with `_25`.
+- **PDFs with several different invoices are not read any more.** `read`, `importInvoice` and
+  `extractXml` end with an `IllegalArgumentException`; before, Paniolo took the invoice that the XMP
+  metadata names. `validate` reports `FX-MULTIPLE-INVOICES` as before. Handle the exception and ask the
+  sender for a PDF with one invoice, or pass the XML that applies to `read` on its own.
+- **Amounts and quantities with an exponent (`1E3`) or more than 64 characters** are rejected when a
+  document is read. An exponent was never valid in an invoice; `validate` reports a longer number as
+  `PANIOLO-NUMBER-LENGTH`.
+- **New limits.** They are far above usual invoices; the
+  [system properties](README.md#document-sizes-and-system-properties) raise those that can be changed:
+
+  | Limit                                     | Value                   | System property                                                              |
+  |-------------------------------------------|-------------------------|------------------------------------------------------------------------------|
+  | XML outside a PDF (before: none)          | 20 MiB                  | `paniolo.xml.maxBytes`                                                       |
+  | Nesting of XML elements                   | 256 levels              | –                                                                            |
+  | VAT breakdowns of a document to validate  | 200                     | `paniolo.validation.maxVatBreakdowns`, `paniolo.validation.maxVatComparisons` |
+  | Nesting of EXTENDED sub-lines to validate | 100 levels              | –                                                                            |
+  | Texts of a rendered PDF                   | 2,000,000 characters    | `paniolo.pdf.maxTextLength`                                                  |
+  | Findings of the XML schema                | 1,000                   | –                                                                            |
+  | Files the CLI reads, other than XML       | 512 MiB                 | `paniolo.cli.maxFileBytes`                                                   |
+
+- **Stored JSON.** 2.0.0 reads the JSON of 1.6.0. The other way round, 1.6.0 rejects JSON of 2.0.0 that
+  has a `LineExtension`, because it does not know `priceVariants`. Update all applications that read
+  the same JSON before one of them writes with 2.0.0, and keep a backup if you may have to go back.
+- **Text output of the CLI** shows control characters as Unicode escapes. Scripts that evaluate findings
+  should use the JSON output.
+
 ### Added
 
 - **EN 16931 rules for the Factur-X profiles BASIC and EN 16931.**
