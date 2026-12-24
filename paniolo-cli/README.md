@@ -28,16 +28,16 @@ For daily use, put a small wrapper on the `PATH`, e.g. `~/bin/paniolo`:
 
 ```sh
 #!/bin/sh
-exec java -jar /opt/paniolo/paniolo-cli-1.6.0-all.jar "$@"
+exec java -jar /opt/paniolo/paniolo-cli-2.0.0-all.jar "$@"
 ```
 
 The default source build uses `HEAD-SNAPSHOT`; replace the wrapper's file name with the version
 you built or downloaded. To build a different version, add `-Drevision=<version>` to Maven.
 The examples below describe the current source; the released API is documented in the
-[versioned reference](../docs/api/1.6.0.md).
+[versioned reference](../docs/api/2.0.0.md).
 
 The build attaches this jar with the classifier `all`; the plain artifact `paniolo-cli` contains
-only the CLI classes. The release `1.6.0` is available as a download from GitHub Packages (see
+only the CLI classes. The release `2.0.0` is available as a download from GitHub Packages (see
 below); see also the [installation status](../README.md#installation).
 
 Unlike the library modules, `paniolo-cli` is **not published to Maven Central**. The CI workflow
@@ -109,12 +109,21 @@ case-insensitive (`--profile en16931`).
   use IBM Plex Sans Regular and Bold; `--font` alone emboldens the given font for bold text.
   A watermarked preview may use a placeholder invoice number such as `DRAFT`; the model still
   requires a non-blank number. Assign the final number before creating the final invoice.
+- **Factur-X version**: `--facturx-version ZUGFERD_2_5` writes and validates CII for ZUGFeRD 2.5.2 /
+  Factur-X 1.09.2, for receivers that still check against the older rules
+  (`Paniolo.Builder.facturXVersion`); the default is `ZUGFERD_2_6`. `--facturx-rules` replaces the
+  rules only. See
+  [what differs](../paniolo/docs/validation.md#write-and-validate-for-zugferd-25).
 - **Rules**: `--rules`, `--facturx-rules`, `--extended-ctc-fr-rules`, `--order-x-rules`, and
   `--despatch-advice-rules` configure the facade like the methods of `Paniolo.builder()`.
 - **Calculation check**: `--calculation-check` adds the optional recalculation of the amounts
   (`Paniolo.Builder.calculationCheck(true)`) to `validate` and `visualize --validate`; its
   `PANIOLO-CALC-` findings are warnings or information and do not change validity. They can change
   the exit code when `--fail-on-warnings` or `--reject-rule` rejects them.
+- **EN 16931 check**: `--en16931-check` checks CII of the Factur-X profiles BASIC and EN 16931, also in
+  PDFs, against the rules of EN 16931 as well (`Paniolo.Builder.en16931Check(true)`); their errors make
+  the invoice invalid (exit code `1`). See
+  [EN 16931 check](../paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well).
 - **Unknown documents**: `--unknown-documents THROW|REPORT_INVALID` selects what `validate` does with
   a document whose type it cannot detect (`Paniolo.Builder.unknownDocuments`). `THROW` (default)
   lists it as `error` with exit code `3`; `REPORT_INVALID`, the Mustang compatible mode, as
@@ -125,6 +134,14 @@ case-insensitive (`--profile en16931`).
   the active patterns, fired rules, failed asserts, and successful reports, per PDF/A check the
   checks and the failures per rule. Text shows them as `statistics ...` lines below the file,
   JSON as object `statistics`, XML as element `statistics`. Slower; meant for audits.
+- **Size of files**: XML may have at most 20 MiB, like in the library; the system property
+  `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, an attachment, or
+  the list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). Both are set in bytes, e.g.
+  `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML. `validate` reports larger XML as `invalid` with the finding `XML-PARSE`;
+  a larger list of `--expectations` is wrong usage with exit code `2`, and any other larger file a
+  processing error with exit code `3`.
+- **Text output**: control characters in values of a document are shown as Unicode escapes; written
+  documents and the content of JSON stay the same.
 - **Logging**: only errors are logged; `--verbose` logs details and prints stack traces.
 
 ## Exit codes

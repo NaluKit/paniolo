@@ -32,7 +32,8 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * Local XSD and compiled Schematron XSLT artifacts. Treat these as trusted application code.
+ * Local XSD and compiled Schematron XSLT artifacts. They are part of the application: use
+ * those of the official publishers or your own.
  * Paths and their imports must stay inside resourceRoot. No resources are downloaded at runtime.
  *
  * @param schema                XSD, or null for a profile with Schematron only
@@ -436,7 +437,7 @@ public record ValidationProfile(String name, Path resourceRoot, Path schema, Lis
    */
   public static List<XrechnungSpecification> xrechnungSpecifications(Path bundle) {
     try (var input = Files.newInputStream(scenariosXml(bundle))) {
-      var    document       = XmlDocuments.parse(input);
+      var    document       = XmlDocuments.parseTrusted(input);
       var    specifications = new ArrayList<XrechnungSpecification>();
       var    scenarios      = document.getElementsByTagNameNS(SCENARIOS_NS,
                                                               "scenario");
@@ -505,7 +506,7 @@ public record ValidationProfile(String name, Path resourceRoot, Path schema, Lis
                                                .toUri()
                                                .toString());
       try (var input = Files.newInputStream(scenarios)) {
-        var    document = XmlDocuments.parse(input);
+        var    document = XmlDocuments.parseTrusted(input);
         String ns       = "http://www.xoev.de/de/validator/framework/1/scenarios";
         var scenariosList = document.getElementsByTagNameNS(ns,
                                                             "scenario");

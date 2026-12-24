@@ -108,6 +108,51 @@ class ValidationResultTest {
     }
   }
 
+  /**
+   * XML 1.1 has characters that the report, which is XML 1.0, cannot contain.
+   */
+  @Test
+  void reportHasEveryCharacterOfTheFindings()
+      throws Exception {
+    String text  = "a\u001b\u0000\ufffe\ud800b \u00c4\u20ac\ud83d\ude00\u009b\t<&\"";
+    String shown = "a\\u001B\\u0000\\uFFFE\\uD800b \u00c4\u20ac\ud83d\ude00\u009b\t<&\"";
+    var result = new ValidationResult(text,
+                                      List.of(new ValidationMessage(text,
+                                                                    Severity.ERROR,
+                                                                    text,
+                                                                    text,
+                                                                    ValidationMessage.Stage.XSD)),
+                                      null,
+                                      new ValidationStatistics(List.of(new SchematronStatistics(text,
+                                                                                                1,
+                                                                                                1,
+                                                                                                0,
+                                                                                                0)),
+                                                               List.of()));
+    var report = parse(result.toXml()).getDocumentElement();
+    assertEquals(shown,
+                 children(report,
+                          "profile").getFirst()
+                                    .getTextContent());
+    assertEquals(shown,
+                 children(report,
+                          "schematron").getFirst()
+                                       .getAttribute("stylesheet"));
+    var message = children(report,
+                           "message").getFirst();
+    assertEquals(shown,
+                 message.getTextContent());
+    assertEquals(shown,
+                 message.getAttribute("rule"));
+    assertEquals(shown,
+                 message.getAttribute("location"));
+    // The result itself keeps the text.
+    assertEquals(text,
+                 result.messages()
+                       .getFirst()
+                       .message());
+  }
+
   @Test
   void reportStatesTheStatisticsAfterTheSummary()
       throws Exception {

@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.pdfa;
 
 import io.github.nalukit.paniolo.config.PdfaScriptCache;
+import io.github.nalukit.paniolo.spi.FacturXSupport;
 import io.github.nalukit.paniolo.spi.PdfaSupport;
 import io.github.nalukit.paniolo.validation.PdfaStatistics;
 import io.github.nalukit.paniolo.validation.Severity;
@@ -26,18 +27,25 @@ import io.github.nalukit.paniolo.validation.ValidationResult;
 import io.github.nalukit.paniolo.validation.ValidationStatistics;
 import org.verapdf.core.EncryptedPdfException;
 import org.verapdf.core.ModelParsingException;
+import org.verapdf.cos.COSDocument;
+import org.verapdf.exceptions.LoopedException;
 import org.verapdf.gf.foundry.VeraGreenfieldFoundryProvider;
+import org.verapdf.gf.model.GFModelParser;
 import org.verapdf.pdfa.Foundries;
+import org.verapdf.pdfa.PDFAParser;
 import org.verapdf.pdfa.flavours.PDFAFlavour;
 import org.verapdf.pdfa.results.TestAssertion;
 import org.verapdf.pdfa.validation.validators.JavaScriptEvaluator;
 
 import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.ServiceLoader;
 import java.util.function.Consumer;
 
 /**
@@ -52,10 +60,22 @@ import java.util.function.Consumer;
  * {@link #releaseThreadCaches()} at any time; both act on the calling thread only. They also clear
  * the rules compiled by other veraPDF validations on the same thread, which compile them again
  * when needed.
+ *
+ * <p>If {@code paniolo-facturx} is present, which {@code Paniolo.validate} needs for a PDF anyway, it
+ * looks at the PDF first ({@link FacturXSupport#checkBeforePdfa(byte[])}), and veraPDF runs only for a
+ * document of a supported extent.
+ *
+ * <p>{@link DocumentWork} measures the fonts, the character maps and the references between the objects
+ * of a document before the check. Documents of an unusual extent get the finding {@code PDFA-PARSE}.
  */
 public final class VeraPdfaSupport
     implements PdfaSupport {
-  private static final System.Logger LOGGER = System.getLogger(VeraPdfaSupport.class.getName());
+  private static final System.Logger LOGGER             = System.getLogger(VeraPdfaSupport.class.getName());
+  /**
+   * Most embedded documents inside of each other.
+   */
+  private static final int           MAX_EMBEDDED_DEPTH = 3;
+
   private final        Consumer<PDFAFlavour> afterValidation;
 
   static {
@@ -87,6 +107,15 @@ public final class VeraPdfaSupport
     JavaScriptEvaluator.clearScripts();
   }
 
+  /**
+   * Looks up the check that runs before veraPDF once, on first use.
+   */
+  private static final class FacturXHolder {
+    private static final Optional<FacturXSupport> SUPPORT = ServiceLoader.load(FacturXSupport.class,
+                                                                               VeraPdfaSupport.class.getClassLoader())
+                                                                         .findFirst();
+  }
+
   private static PDFAFlavour declaredFlavour(byte[] pdf)
       throws Exception {
     try (var parser = Foundries.defaultInstance()
@@ -97,6 +126,92 @@ public final class VeraPdfaSupport
              PDFAFlavour.NO_FLAVOUR :
              flavours.get(0);
     }
+  }
+
+  /**
+   * Measures a document and the PDF documents that are embedded in it: except for PDF/A-3, veraPDF also
+   * checks the embedded ones.
+   *
+   * @throws WorkBudget.UncheckableException if the extent of a document is not supported
+   */
+  private static void checkWork(byte[] pdf,
+                                PDFAFlavour flavour,
+                                WorkBudget budget,
+                                int depth)
+      throws Exception {
+    var embedded = new ArrayList<byte[]>();
+    try (var parser = Foundries.defaultInstance()
+                               .createParser(new ByteArrayInputStream(pdf),
+                                             flavour)) {
+      for (var file : DocumentWork.check(document(parser),
+                                         budget)) {
+        byte[] content = DocumentWork.read(file);
+        if (isPdf(content)) {
+          embedded.add(content);
+        }
+      }
+    }
+    for (byte[] content : embedded) {
+      if (depth == MAX_EMBEDDED_DEPTH) {
+        throw new WorkBudget.UncheckableException("its embedded documents are nested too deeply");
+      }
+      if (!FacturXHolder.SUPPORT.map(support -> support.checkBeforePdfa(content))
+                                .orElse(List.of())
+                                .isEmpty()) {
+        throw new WorkBudget.UncheckableException("an embedded document cannot be parsed");
+      }
+      PDFAFlavour declared;
+      try {
+        declared = declaredFlavour(content);
+      } catch (Exception e) {
+        // veraPDF does not get further, either.
+        continue;
+      }
+      if (declared != PDFAFlavour.NO_FLAVOUR) {
+        checkWork(content,
+                  declared,
+                  budget,
+                  depth + 1);
+      }
+    }
+  }
+
+  private static COSDocument document(PDFAParser parser) {
+    return ((GFModelParser) parser).getPDDocument()
+                                   .getDocument();
+  }
+
+  /**
+   * Whether veraPDF can find the objects of a document in the content.
+   */
+  private static boolean isPdf(byte[] content) {
+    return new String(content,
+                      StandardCharsets.ISO_8859_1).contains("startxref");
+  }
+
+  /**
+   * The finding for a document that veraPDF could not check because of its content, or empty if the
+   * check failed for another reason. The memory for a large document may not be sufficient; veraPDF
+   * partly wraps these errors in exceptions.
+   */
+  private static Optional<ValidationMessage> exhausted(Throwable failure) {
+    int depth = 0;
+    for (Throwable cause = failure; cause != null && depth < 20; cause = cause.getCause()) {
+      if (cause instanceof StackOverflowError || cause instanceof LoopedException) {
+        return Optional.of(message("PDFA-PARSE",
+                                   Severity.FATAL,
+                                   "The PDF cannot be parsed: its content is nested too deeply",
+                                   ""));
+      }
+      if (cause instanceof OutOfMemoryError) {
+        return Optional.of(message("PDFA-MEMORY",
+                                   Severity.FATAL,
+                                   "The PDF/A conformance could not be checked: the check needs more memory than is available",
+                                   ""));
+      }
+      depth++;
+    }
+    return Optional.empty();
   }
 
   /**
@@ -200,6 +315,17 @@ public final class VeraPdfaSupport
     long           start    = System.nanoTime();
     var            findings = new ArrayList<ValidationMessage>();
     PdfaStatistics checked  = null;
+    var refused = FacturXHolder.SUPPORT.map(support -> support.checkBeforePdfa(pdf))
+                                       .orElse(List.of());
+    if (!refused.isEmpty()) {
+      return new ValidationResult("PDF/A",
+                                  refused,
+                                  null,
+                                  statistics ?
+                                  new ValidationStatistics(List.of(),
+                                                           List.of()) :
+                                  null);
+    }
     try {
       PDFAFlavour declared = declaredFlavour(pdf);
       PDFAFlavour flavour  = declared;
@@ -219,9 +345,21 @@ public final class VeraPdfaSupport
                              "Factur-X / ZUGFeRD requires PDF/A-3, but the document declares " + declared.getId(),
                              "XMP pdfaid:part"));
       }
+      boolean alone = flavour.getPart()
+                             .getPartNumber() == 3;
+      if (!alone) {
+        checkWork(pdf,
+                  flavour,
+                  new WorkBudget(),
+                  0);
+      }
       try (var parser = Foundries.defaultInstance()
                                  .createParser(new ByteArrayInputStream(pdf),
                                                flavour)) {
+        if (alone) {
+          DocumentWork.check(document(parser),
+                             new WorkBudget());
+        }
         var result = Foundries.defaultInstance()
                               .createValidator(flavour,
                                                false)
@@ -234,6 +372,11 @@ public final class VeraPdfaSupport
                                flavour);
         }
       }
+    } catch (WorkBudget.UncheckableException e) {
+      findings.add(message("PDFA-PARSE",
+                           Severity.FATAL,
+                           "The PDF cannot be parsed: " + e.getMessage(),
+                           ""));
     } catch (EncryptedPdfException e) {
       findings.add(message("PDFA-ENCRYPTED",
                            Severity.FATAL,
@@ -244,9 +387,9 @@ public final class VeraPdfaSupport
                            Severity.FATAL,
                            "The PDF cannot be parsed: " + e.getMessage(),
                            ""));
-    } catch (Exception e) {
-      throw new IllegalStateException("PDF/A validation failed",
-                                      e);
+    } catch (Exception | StackOverflowError | OutOfMemoryError e) {
+      findings.add(exhausted(e).orElseThrow(() -> new IllegalStateException("PDF/A validation failed",
+                                                                            e)));
     }
     LOGGER.log(System.Logger.Level.DEBUG,
                "PDF/A validation finished with {0} findings in {1} ms",

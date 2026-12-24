@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.validation;
 
 import io.github.nalukit.paniolo.xml.util.XmlDocuments;
+import io.github.nalukit.paniolo.xml.util.XmlElement;
 import net.sf.saxon.Configuration;
 import net.sf.saxon.TransformerFactoryImpl;
 import net.sf.saxon.lib.Feature;
@@ -26,6 +27,7 @@ import net.sf.saxon.trans.XPathException;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
+import org.w3c.dom.Text;
 import org.w3c.dom.ls.DOMImplementationLS;
 import org.xml.sax.Attributes;
 import org.xml.sax.ErrorHandler;
@@ -55,18 +57,44 @@ import java.util.Map;
 /**
  * Reusable, thread-safe XSD and Schematron validator for the XML documents supported by a
  * {@link ValidationProfile}. Compiles the profile's artifacts at construction, once per instance.
- * Malformed or invalid documents produce findings; configuration and execution failures throw
- * {@link ValidationException}. Compiled Schematron XSLT is supported; raw {@code .sch} sources
+ * Malformed or invalid documents produce findings, as do documents for whose values the rules cannot
+ * be evaluated; configuration and other execution failures throw {@link ValidationException}. Compiled Schematron XSLT is supported; raw {@code .sch} sources
  * must be compiled by their publisher or toolchain.
  *
- * <p>The schema, if present, runs first. Schema errors prevent Schematron execution; otherwise all
- * configured stylesheets run in order, even if an earlier stylesheet reports errors.
+ * <p>The schema, if present, runs first, up to 1,000 findings. Schema errors prevent Schematron
+ * execution; otherwise all configured stylesheets run in order, even if an earlier stylesheet reports
+ * errors.
  * Created with {@link #InvoiceValidator(ValidationProfile, boolean)} and {@code true}, every result
  * also carries {@link ValidationStatistics}; its stylesheet list is empty if none ran.
  */
 public final class InvoiceValidator {
   private static final System.Logger       LOGGER = System.getLogger(InvoiceValidator.class.getName());
   private static final String              SVRL   = "http://purl.oclc.org/dsdl/svrl";
+  /**
+   * Ends of the names of all elements with a number in the packaged schemas of UBL, CII, ZUGFeRD 1.0
+   * and Order-X.
+   */
+  private static final List<String>        NUMBER_FIELDS = List.of("Amount",
+                                                                   "Quantity",
+                                                                   "Percent",
+                                                                   "Rate",
+                                                                   "Measure",
+                                                                   "Numeric",
+                                                                   "IndexValue");
+  /**
+   * After this many findings of the schema the check of a document ends.
+   */
+  static final         int                 MAX_SCHEMA_FINDINGS = 1_000;
+  /**
+   * Beginnings of the codes of XPath errors that depend on the values of the document: types and
+   * numbers of items, casts, arithmetic, dates, and arguments of functions.
+   */
+  private static final List<String>        CONTENT_ERRORS = List.of("XPTY0004",
+                                                                    "FORG",
+                                                                    "FOAR",
+                                                                    "FOCA",
+                                                                    "FODT");
+  private static final int                 MAX_ERROR_LENGTH = 300;
   private final        ValidationProfile   profile;
   private final        Schema              schema;
   private final        List<Templates>     rules;
@@ -176,7 +204,9 @@ public final class InvoiceValidator {
         }
         streamline(root,
                    ruleStatistics);
+        SchematronExpressions.simplify(root);
         SchematronHoisting.hoist(root);
+        SchematronContexts.select(root);
         compiled.add(factory.newTemplates(source));
         names.add(stylesheet.getFileName()
                             .toString());
@@ -236,8 +266,32 @@ public final class InvoiceValidator {
     }
   }
 
+  /**
+   * Whether the rules failed because of the values of the document: an element that the schema allows
+   * more than once but a rule expects once, or a value a rule cannot calculate with.
+   */
+  private static boolean isCausedByContent(Exception e) {
+    if (!(e instanceof XPathException failure) || failure.getErrorCodeQName() == null) {
+      return false;
+    }
+    String code = failure.getErrorCodeQName()
+                         .getLocalPart();
+    return CONTENT_ERRORS.stream()
+                         .anyMatch(code::startsWith);
+  }
+
+  private static String shortened(String text) {
+    return text == null || text.length() <= MAX_ERROR_LENGTH ?
+           text :
+           text.substring(0,
+                          MAX_ERROR_LENGTH) + "...";
+  }
+
   private static String location(SAXParseException e) {
-    return "line " + e.getLineNumber() + ", column " + e.getColumnNumber();
+    // Without a position, e.g. when the XML is too large.
+    return e.getLineNumber() < 0 ?
+           "" :
+           "line " + e.getLineNumber() + ", column " + e.getColumnNumber();
   }
 
   /**
@@ -280,6 +334,47 @@ public final class InvoiceValidator {
     return check(source).withDuration(Duration.ofNanos(System.nanoTime() - start));
   }
 
+  /**
+   * The first element with a number of more than {@link XmlElement#MAX_DECIMAL_LENGTH} characters, or
+   * null. The schema accepts numbers of any length. Elements with other content are left to the schema.
+   */
+  private static Element longNumber(Document document) {
+    Node root = document.getDocumentElement();
+    for (Node node = root; node != null; node = DocumentLimits.next(node,
+                                                                    root)) {
+      if (node instanceof Element element && isNumberField(element.getLocalName()) && hasLongNumber(element)) {
+        return element;
+      }
+    }
+    return null;
+  }
+
+  private static boolean isNumberField(String name) {
+    return name != null && NUMBER_FIELDS.stream()
+                                        .anyMatch(name::endsWith);
+  }
+
+  private static boolean hasLongNumber(Element element) {
+    int length = 0;
+    for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+      if (child instanceof Element) {
+        return false;
+      }
+      if (child instanceof Text) {
+        String text = child.getNodeValue();
+        for (int i = 0; i < text.length(); i++) {
+          char c = text.charAt(i);
+          if (c >= '0' && c <= '9' || c == '.' || c == '+' || c == '-') {
+            length++;
+          } else if (!Character.isWhitespace(c)) {
+            return false;
+          }
+        }
+      }
+    }
+    return length > XmlElement.MAX_DECIMAL_LENGTH;
+  }
+
   private ValidationResult check(InvoiceSource source) {
     var            messages = new ArrayList<ValidationMessage>();
     final Document document;
@@ -300,29 +395,57 @@ public final class InvoiceValidator {
       throw new ValidationException("Cannot read invoice XML",
                                     e);
     }
+    Element number = longNumber(document);
+    if (number != null) {
+      messages.add(new ValidationMessage("PANIOLO-NUMBER-LENGTH",
+                                         Severity.FATAL,
+                                         "The number in " + number.getNodeName() + " has more than " + XmlElement.MAX_DECIMAL_LENGTH + " characters",
+                                         XmlElement.location(number),
+                                         ValidationMessage.Stage.XML));
+      return result(messages,
+                    List.of());
+    }
+    var exceeded = DocumentLimits.check(document);
+    if (exceeded != null) {
+      messages.add(exceeded);
+      return result(messages,
+                    List.of());
+    }
     if (schema != null) {
       var validator = schema.newValidator();
       validator.setErrorHandler(new ErrorHandler() {
         @Override
-        public void warning(SAXParseException e) {
+        public void warning(SAXParseException e)
+            throws SAXException {
           add(e,
               Severity.WARNING);
         }
 
         @Override
-        public void error(SAXParseException e) {
+        public void error(SAXParseException e)
+            throws SAXException {
           add(e,
               Severity.ERROR);
         }
 
         @Override
-        public void fatalError(SAXParseException e) {
+        public void fatalError(SAXParseException e)
+            throws SAXException {
           add(e,
               Severity.FATAL);
         }
 
         private void add(SAXParseException e,
-                         Severity severity) {
+                         Severity severity)
+            throws SAXException {
+          if (messages.size() == MAX_SCHEMA_FINDINGS) {
+            messages.add(new ValidationMessage("PANIOLO-FINDINGS",
+                                               Severity.FATAL,
+                                               "The document has more than " + MAX_SCHEMA_FINDINGS + " findings of the schema; the check ended and further findings are not listed",
+                                               "",
+                                               ValidationMessage.Stage.XSD));
+            throw new SAXException("More than " + MAX_SCHEMA_FINDINGS + " findings");
+          }
           messages.add(new ValidationMessage("XSD",
                                              severity,
                                              e.getMessage(),
@@ -403,8 +526,15 @@ public final class InvoiceValidator {
                                              ValidationMessage.Stage.SCHEMATRON));
         }
       } catch (Exception e) {
-        throw new ValidationException("Schematron execution failed for " + profile.name(),
-                                      e);
+        if (!isCausedByContent(e)) {
+          throw new ValidationException("Schematron execution failed for " + profile.name(),
+                                        e);
+        }
+        messages.add(new ValidationMessage("PANIOLO-RULES",
+                                           Severity.FATAL,
+                                           "The rules " + ruleNames.get(index) + " cannot be evaluated for this document: " + shortened(e.getMessage()),
+                                           "",
+                                           ValidationMessage.Stage.SCHEMATRON));
       }
     }
     return result(messages,

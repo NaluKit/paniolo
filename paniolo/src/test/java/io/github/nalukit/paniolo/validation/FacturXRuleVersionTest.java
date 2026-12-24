@@ -34,9 +34,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Selecting the Factur-X rule release: the official MINIMUM rules of Factur-X 1.10.0 (ZUGFeRD 2.6)
- * state a rule id and the flag warning for each report, the default, the packaged rules of 1.09.2, do not. The
- * selection is explicit; the packaged rules and their severities stay unchanged.
+ * Selecting the Factur-X rule release: the official MINIMUM rules of Factur-X 1.10.0 (ZUGFeRD 2.6),
+ * the default, state a rule id and the flag warning for each report; those of the previous release
+ * 1.09.2 ({@code FacturXRules.zugferd25()}) do not. The selection is explicit, because the documents
+ * of both releases carry the same specification identifier; the rules of 1.09.2 and their
+ * severities stay unchanged.
  */
 class FacturXRuleVersionTest {
   private static final Set<String> IDS_110 = Set.of("FX-SCH-R-001535",
@@ -46,7 +48,7 @@ class FacturXRuleVersionTest {
                                                     "FX-SCH-R-001568");
 
   private static Path rules110() {
-    return FacturXRules.zugferd26();
+    return FacturXRules.bundle();
   }
 
   private static byte[] upstreamMinimum() throws IOException {
@@ -130,8 +132,10 @@ class FacturXRuleVersionTest {
   }
 
   @Test
-  void packagedRulesKeepTheirGroupIdsAndSeverities() throws Exception {
-    var result = Paniolo.create()
+  void rulesOf109KeepTheirGroupIdsAndSeverities() throws Exception {
+    var result = Paniolo.builder()
+                        .facturXRules(FacturXRules.zugferd25())
+                        .build()
                         .validate(upstreamMinimum());
     var found = schematron(result);
     // The 1.09.2 rules state no id: the group id stays, with the error severity of an unflagged report.
@@ -143,8 +147,8 @@ class FacturXRuleVersionTest {
   }
 
   @Test
-  void overridesTheGroupIdOfThePackagedRulesAsFallback() throws Exception {
-    var profile = ValidationProfile.facturX(io.github.nalukit.paniolo.rules.facturx.FacturXRules.bundle(),
+  void overridesTheGroupIdOfRelease109AsFallback() throws Exception {
+    var profile = ValidationProfile.facturX(FacturXRules.zugferd25(),
                                             "MINIMUM");
     var overridden = new ValidationProfile(profile.name(),
                                            profile.resourceRoot(),

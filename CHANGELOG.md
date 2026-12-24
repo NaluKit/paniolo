@@ -6,6 +6,279 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-24
+
+Makes Factur-X 1.10.0 (ZUGFeRD 2.6) the default, with ZUGFeRD 2.5 selectable, supports its prices
+including VAT and its old and new prices, checks the profiles BASIC and EN 16931 against EN 16931 on
+request, and reads documents more strictly, with documented limits. It is a major release because the
+record `LineExtension` has new components and defaults change; see
+[Migration to 2.0.0](CHANGELOG.md#migration-to-200) and the [API reference for 2.0.0](docs/api/2.0.0.md).
+
+### Migration to 2.0.0
+
+The artifacts, packages and class names are the same as in 1.6.0. Check these points before the update:
+
+- **Constructor of `LineExtension`.** The record has three new components at the end
+  (`grossUnitPriceInclVat`, `netUnitPriceInclVat`, `priceVariants`), so code that calls its
+  constructor or uses it in a record pattern no longer compiles, and code compiled against 1.6.0 that
+  calls the constructor fails at runtime. Use the builder of `LineExtension`, which does not change
+  with new components, or add `null, null, List.of()`. `GrossPriceAdjustment` has the new component
+  `amountInclVat`; its constructor of 1.6.0 stays, only record patterns have to be changed.
+- **Factur-X 1.10.0 (ZUGFeRD 2.6) is the default** for validating Factur-X / ZUGFeRD and for writing
+  the profile EXTENDED. XRechnung and UBL are not affected. If your receivers still check against
+  ZUGFeRD 2.5, select it; this sets the writer and the rules:
+
+  ```java
+  Paniolo paniolo = Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5).build();
+  ```
+
+  With the new default:
+  - Rule ids and severities of findings differ. Review every `AcceptancePolicy`, severity override and
+    evaluation that names rule ids of 1.09.2, `SCHEMATRON-REPORT` or `SCHEMATRON-ASSERT`.
+  - Documents can be rated differently. Some that were invalid because of a report without id are
+    valid with a warning now. To keep rejecting BASIC and EN 16931 invoices that violate EN 16931,
+    switch on [`en16931Check(true)`](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well).
+    A header tax other than VAT (`OtherTax`) is rejected by 1.10.0.
+  - `InvoiceTotals.calculate` returns no VAT breakdown any more for a category that only EXTENDED
+    lines of subtype INFORMATION or GROUP have.
+  - The constants `VERSION`, `ZUGFERD`, `RELEASE` and `SHA256` of `FacturXRules` name 1.10.0; those of
+    1.09.2 end with `_25`.
+- **PDFs with several different invoices are not read any more.** `read`, `importInvoice` and
+  `extractXml` end with an `IllegalArgumentException`; before, Paniolo took the invoice that the XMP
+  metadata names. `validate` reports `FX-MULTIPLE-INVOICES` as before. Handle the exception and ask the
+  sender for a PDF with one invoice, or pass the XML that applies to `read` on its own.
+- **Amounts and quantities with an exponent (`1E3`) or more than 64 characters** are rejected when a
+  document is read. An exponent was never valid in an invoice; `validate` reports a longer number as
+  `PANIOLO-NUMBER-LENGTH`.
+- **New limits.** They are far above usual invoices; the
+  [system properties](README.md#document-sizes-and-system-properties) raise those that can be changed:
+
+  | Limit                                     | Value                   | System property                                                              |
+  |-------------------------------------------|-------------------------|------------------------------------------------------------------------------|
+  | XML outside a PDF (before: none)          | 20 MiB                  | `paniolo.xml.maxBytes`                                                       |
+  | Nesting of XML elements                   | 256 levels              | –                                                                            |
+  | VAT breakdowns of a document to validate  | 200                     | `paniolo.validation.maxVatBreakdowns`, `paniolo.validation.maxVatComparisons` |
+  | Nesting of EXTENDED sub-lines to validate | 100 levels              | –                                                                            |
+  | Texts of a rendered PDF                   | 2,000,000 characters    | `paniolo.pdf.maxTextLength`                                                  |
+  | Findings of the XML schema                | 1,000                   | –                                                                            |
+  | Files the CLI reads, other than XML       | 512 MiB                 | `paniolo.cli.maxFileBytes`                                                   |
+
+- **Stored JSON.** 2.0.0 reads the JSON of 1.6.0. The other way round, 1.6.0 rejects JSON of 2.0.0 that
+  has a `LineExtension`, because it does not know `priceVariants`. Update all applications that read
+  the same JSON before one of them writes with 2.0.0, and keep a backup if you may have to go back.
+- **Text output of the CLI** shows control characters as Unicode escapes. Scripts that evaluate findings
+  should use the JSON output.
+
+### Added
+
+- **EN 16931 rules for the Factur-X profiles BASIC and EN 16931.**
+  `Paniolo.builder().en16931Check(true)` and the CLI option `--en16931-check` check CII of these
+  profiles against the rules of EN 16931 in addition to those of the profile: in PDFs, as standalone
+  BASIC XML, and with `validate(bytes, facturXProfile)`. Factur-X 1.10.0 rates some violations of
+  EN 16931 as warnings, for example `currencyID` at a price (`FX-SCH-R-001746`), which EN 16931
+  rejects (`CII-DT-031`). The findings of the profile stay as they are, those of EN 16931 are added
+  with their own severity, and a rule of both is reported once. MINIMUM, BASIC WL and EXTENDED are not
+  affected. Off by default; results do not change without it.
+- **The Factur-X / ZUGFeRD release to write and validate for.**
+  `Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5)` and the CLI option
+  `--facturx-version ZUGFERD_2_5` select ZUGFeRD 2.5.2 / Factur-X 1.09.2 for receivers that still
+  check against the older rules; the default is `ZUGFERD_2_6`. Unlike `facturXRules(Path)`, which
+  replaces the rules only, the version also applies to the CII writer, so that an instance accepts what
+  it writes. Only EXTENDED documents differ: for ZUGFeRD 2.5 the VAT category of a line of subtype
+  INFORMATION or GROUP gets the VAT breakdown without amount that BR-FXEXT-E-01 of 1.09.2 and its
+  siblings require (as up to 1.6.0), and the prices that 1.10.0 introduced (BT-X-619 to BT-X-624, old
+  and new price groups) are rejected with an `IllegalArgumentException` instead of being written into a
+  document that the schema of 1.09.2 does not accept.
+- **Bundled resources and embedded components in the SBOMs.** The SBOMs listed Maven dependencies
+  only. The release build now completes them (`scripts/release/sbom-inventory.py`, catalog
+  `scripts/release/sbom-inventory.json`) with what the JARs bundle besides: the four JAXB components
+  inside `jaxb-core` and `jaxb-impl` of the CLI (`jaxb-runtime`, `jaxb-core`, `txw2`,
+  `istack-commons-runtime`) as components nested in the dependency that contains them, and the
+  IBM Plex Sans fonts and the eleven rule archives as file components of the artifact (`paniolo-facturx`,
+  `paniolo-rules`, `paniolo-cli`) with SHA-256, version, origin, copyright, license file and the license
+  of each part of a mixed archive. `paniolo:bundled` marks what was found in the JAR; a library that
+  only appears as a Maven dependency is not claimed as bundled. The build fails if a font or archive
+  is not in the catalog, a SHA-256 differs, a catalog entry is missing from the JAR or an embedded
+  component is not recorded, so a new or changed resource must be entered in the catalog. The release asset workflow builds with `mvn verify` (it
+  stopped at `package`, which does not reach the inventory step), and `collect-release-files.sh` refuses
+  the SBOMs of the CLI, the rules and Factur-X without it.
+- **Prices including VAT of Factur-X 1.10.0 (EXTENDED).** `LineExtension.grossUnitPriceInclVat()`
+  (BT-X-621), `netUnitPriceInclVat()` (BT-X-619) and `GrossPriceAdjustment.amountInclVat()` (BT-X-620
+  for an allowance, BT-X-622 for a charge) keep the amounts including VAT of the price groups. The
+  reader fills them, the writer states them with the tax type `VAT`, and the schema of 1.09.2 does not
+  know them, so such a document is invalid under `FacturXRules.zugferd25()`. The existing constructor of
+  `GrossPriceAdjustment` stays. Negative unit prices need no change: they were and are read and written.
+  The calculation check reports a net price including VAT that is not the gross price including VAT
+  minus the allowances plus the charges as `PANIOLO-CALC-PRICE-INCL-VAT`. A document of a seller in
+  Germany (BT-40 `DE`) that states a price including VAT gets the warning `PANIOLO-PRICE-INCL-VAT-DE`,
+  also without the calculation check: FeRD and the BMF letter do not release the prices including VAT
+  for domestic invoices, so the use is at the risk of the seller. The document stays valid. The PDF
+  layout and the viewer show the amounts in the detail text of the line.
+- **Old and new price groups of Factur-X 1.10.0 (EXTENDED).** A line may state up to three gross and
+  three net price groups: the applied price without price type code and an old (`AAL`) and a new
+  (`AAK`) price. The applied prices stay the prices of the line (`InvoiceLine.grossPrice()` and
+  `netUnitPrice()`; the reader no longer takes the first group but the one without type code). The
+  further groups are kept in `LineExtension.priceVariants()` as `PriceVariant` with `PriceType`
+  (`OLD`, `NEW`), amount, base quantity, amount including VAT and, for a gross price, its allowances
+  and charges. Reader and writer state them; the schema of 1.09.2 allows one group only, so such a
+  document is invalid under `FacturXRules.zugferd25()`. The PDF layout and the viewer show them in the detail text of the line, in German, English and French.
+
+### Fixed
+
+- `Paniolo.validate(...)` checks the size of a document earlier.
+- `Paniolo.validate(byte[])` reports a PDF whose invoice file states no `AFRelationship` as
+  `FX-AF-RELATIONSHIP`, and one whose invoice file cannot be read as `FX-NOT-READABLE`, instead of
+  ending with an exception.
+- `Paniolo.validate(...)` reports a document for whose values the rules cannot be evaluated, for example
+  because an amount is stated twice, as `PANIOLO-RULES` instead of ending with an exception.
+- `ValidationResult.toXml()`, `validate -f xml`, and `visualize --validate` write the report also for
+  documents in XML 1.1 whose findings contain characters that XML 1.0 does not have. They are written as
+  Unicode escapes.
+- A UBL credit note whose payment terms end with a due date that is no day of the calendar can be read.
+  The text stays in the payment terms, and the due date is empty.
+- The PDF labelled the credit note type codes 81, 83, 296, 308, 420, 458 and 532 as an invoice: in
+  French with the title "Facture" and "N° de facture", in German with "Rechnungsnummer" and
+  "Rechnungsdatum", in English with "Invoice no.". They now get the credit note labels (French title:
+  "Avoir"). The same applied to the debit note type codes 80, 84 and 527, which now get the debit note
+  labels (French title: "Note de débit"). Only the display changes; code 81 is still written as a UBL
+  `Invoice` (issue #77).
+- The English descriptions of the type codes 532 ("Forwarder's credit note") and 553 ("Forwarder's
+  invoice discrepancy report") contained the control characters U+0080 and U+0099 after the
+  apostrophe. `InvoiceTypeCode.getDescription()` and `toString()` returned them, the title in the
+  metadata of the English PDF contained them and the title on the page showed spaces instead. They are
+  removed, and a test checks all localized descriptions for control characters (issue #79).
+- The SBOMs (`*-cyclonedx.json`) of the CLI and of the PDF/A module named `BSD-4-Clause` for
+  `net.java.dev.stax-utils:stax-utils:20070216`. The POM of the library only says "BSD", which the SBOM
+  plugin resolved to the wrong identifier. The classes and the shipped text
+  (`META-INF/licenses/stax-utils-BSD-3-Clause.txt`) carry the BSD-3-Clause terms, so the release build
+  now sets `BSD-3-Clause` for this component and fails if the correction does not apply.
+  `LicenseNoticesIT` checks the SBOM when it was built.
+- Lenient reading (`ReadMode.LENIENT`, `LENIENT_KEEP_LINES`) of a line whose EXTENDED gross price
+  adjustment states an amount below zero, as the FNFE example `Avoir_FR_type380_EN16931.pdf` does
+  with -0.45: the read failed with "gross price adjustment amount must not be negative". The model
+  keeps these amounts per unit and not negative, and the sign does not say whether an allowance or
+  a charge was meant, so lenient reading now drops the gross price adjustments of the line, keeps
+  the stated gross and net price, and reports it with the new warning
+  `ReadWarning.GROSS_PRICE_ADJUSTMENT` (`READ-GROSS-PRICE-ADJUSTMENT`). Strict reading still rejects
+  the line, and the message names the line and the amount.
+- **`paniolo-mustang` keeps the base amount of cash discounts.** Mustangproject 2.27.0 does not write
+  the base amount (`BASISBETRAG`) into the XRechnung text of a cash discount, so the adapter dropped a
+  partial base without a `MappingLoss` and a strict mapping accepted it as lossless. The base amount
+  is now read from the cash discount object itself, also from a non-public subclass. A base amount
+  that cannot be assigned to exactly one discount, contradicts the text, has more than two decimals
+  or cannot be read is reported as `MappingLoss`.
+- **`paniolo-mustang` writes a cash discount of the payment terms text and the list once.** Mustang's
+  import of an XRechnung keeps the `#SKONTO#` lines in the payment terms description and adds them
+  to `getCashDiscounts()` as well. The adapter took over both, so the written invoice stated each cash
+  discount twice, `map()` reported no loss and a strict mapping accepted it; every further migration
+  round doubled the cash discounts (1, 2, 4). The `#SKONTO#` lines of the description now become
+  `Invoice.cashDiscounts` and are paired one to one with the equal entries of the list (same days,
+  percentage and base amount, or no base amount where the line has one, as Mustang's import does not
+  read it). Equal entries stated more often in the list or in the text stay as often as stated, other
+  days, percentages or base amounts stay separate. A line that names a cash discount but is not
+  readable as one (not on its own line, not of the BR-DE-18 form) stays in the text and is reported
+  as `MappingLoss` with the line, as is a list entry whose text (`getAsXRechnung`) states no cash
+  discount.
+- **`paniolo-mustang` maps products without VAT rate.** `map()` and `toInvoice()` ended with
+  `NullPointerException: tax rate` for a Mustang product without VAT rate, for example one created
+  with `new Product(name, description, unit)`. The adapter now follows Mustang's export: category Z,
+  which Mustang gives such a product, gets the rate 0 in every profile, and a GROUP or INFORMATION
+  line of the target profile EXTENDED with another category has no VAT of its own. An exemption reason
+  of such a line is reported as `MappingLoss`. Any other line without rate is rejected with an
+  `IllegalArgumentException` that names the line and the category.
+
+### Changed
+
+- **Reading documents follows the specifications more strictly.** Amounts and quantities must have the
+  form of `xs:decimal`, and a PDF must contain exactly one unambiguous invoice. This also applies to
+  older PDFs that contain the invoice in two formats, as ZUGFeRD 1.0 and as Factur-X (for example some
+  written by Mustangproject 1.5 and 1.6): reading them ends with an `IllegalArgumentException`. The
+  class documentation of `Paniolo` describes the supported documents.
+- **The maximum size of an XML document is configurable.** The default is 20 MiB; the system property
+  `paniolo.xml.maxBytes` (`Paniolo.MAX_XML_BYTES`) changes it, and `Paniolo.maxXmlBytes()` returns the
+  value in effect. Set a higher value to process larger invoices.
+- **The length of the texts in a visual document is configurable.** `toPdf` and the methods based on it
+  render documents whose texts have at most 2,000,000 characters together, about 300 pages, and reject
+  longer ones with an `IllegalArgumentException` instead of shortening them. The system property
+  `paniolo.pdf.maxTextLength` (`Paniolo.MAX_PDF_TEXT_LENGTH`) changes the limit, and
+  `Paniolo.maxPdfTextLength()` returns the value in effect. The details of the sender must fit into the
+  page footer. Reading and validating are not affected.
+- **Documents of an unusual size are reported in more cases.** The class documentation of `Paniolo`
+  lists the supported sizes, all far above those of usual invoices. The number of VAT breakdowns can be
+  configured with the system properties `paniolo.validation.maxVatBreakdowns` and
+  `paniolo.validation.maxVatComparisons` (`Paniolo.MAX_VAT_BREAKDOWNS`, `Paniolo.MAX_VAT_COMPARISONS`).
+- **The number of findings is limited.** The check against the XML schema ends after 1,000 findings,
+  and `toReportPdf` shows at most 1,000 findings, chosen by severity. The result and the report say so.
+- The validation has the new finding ids `PANIOLO-NUMBER-LENGTH`, `PANIOLO-VAT-BREAKDOWNS`,
+  `PANIOLO-LINE-DEPTH`, `PANIOLO-FINDINGS`, `PANIOLO-RULES`, `PDFA-MEMORY`, and `FX-NOT-READABLE`; the class
+  documentation of `Paniolo` and the README of `paniolo-facturx` describe them.
+- The PDF/A check covers the fonts and the structure of a PDF, and PDFs embedded in PDF/A-1 and PDF/A-2
+  documents, before the rules run. Documents of an unusual extent are reported as `PDFA-PARSE`.
+- The viewer (`paniolo-visualizer`) reads damaged PDFs faster and names more documents of an unusual
+  extent: a hierarchy of more than 100 levels of lines ends with `lineHierarchy`. Numbers of more than
+  64 characters are shown as they are in the document.
+- Invoices of the profile EXTENDED with many sub-lines are validated faster; the findings stay the same.
+- ZUGFeRD 1.0 invoices are validated much faster, in particular those with many lines; the findings stay
+  the same.
+- **The CLI reads files up to a configurable size.** Files and standard input are read up to the limit
+  only: XML up to `paniolo.xml.maxBytes` (20 MiB), every other file up to the new system property
+  `paniolo.cli.maxFileBytes` (512 MiB), including the list of `--expectations`. `visualize` and `embed-xml` report larger XML with exit code `3`
+  and write no file. `inventory` reads XML with the same reader settings as the library.
+- The CLI shows control characters in its text output as Unicode escapes. Other characters, documents, and
+  the content of JSON stay the same.
+- The PDF layout wraps very long words faster; the lines stay the same.
+- The SPI `FacturXSupport` has the new default methods `extractForValidation` and `checkBeforePdfa`;
+  existing implementations need no change.
+- **`paniolo-mustang` is built and tested against Mustangproject 2.27.0** (before: 2.26.0). The
+  getters that 2.27.0 added and the adapter already mapped by reflection (`getAccountingReference`,
+  `getTaxPointDate`, `getIndustryAssignedID`, `getProprietaryID`) are now part of the known release
+  getters; the mapping itself is unchanged. The tests of these getters run against the real
+  classes of 2.27.0. Mustang 2.26.0 still works (the four getters are read by reflection and are simply absent); with
+  it, only the two getter-list tests of the test matrix fail, because they expect the 2.27.0 getters.
+
+- **Factur-X 1.10.0 (ZUGFeRD 2.6) is the default.** `Paniolo.create()`, `FacturXRules.bundle()` and
+  the `paniolo-rules` constants `VERSION`, `ZUGFERD`, `RELEASE` and `SHA256` now name ZUGFeRD 2.6.0 /
+  Factur-X 1.10.0 (released 2026-12-08, effective 2027-01-04; new constant `EFFECTIVE`). The previous
+  release 2.5.2 / 1.09.2 stays packaged and is selected with
+  `Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5)`, its rules alone with the new
+  `FacturXRules.zugferd25()` (constants `VERSION_25`, `ZUGFERD_25`,
+  `RELEASE_25`, `SHA256_25`). `FacturXRules.zugferd26()` and the constants `*_26` stay and equal the
+  default. The release is always chosen explicitly: the documents of both releases state the same
+  specification identifier and XMP version, and 2.6 is backward compatible, so a document does not
+  show which release it follows. The Factur-X XML of the writer is checked against 1.10.0 by default.
+  Rule ids and severities of findings change with the default (for example `BR-AF-*`/`BR-AG-*` to
+  `BR-IG-*`/`BR-IP-*`, findings without id of 1.09.2 get official ids `FX-SCH-R-…` with the severity
+  warning); a policy or severity override written with ids of 1.09.2 has to be reviewed, or the
+  instance built with `FacturXRules.zugferd25()`. See the
+  [validation guide](paniolo/docs/validation.md#factur-x-1100-zugferd-26).
+  Two documents that Paniolo writes or reads are valid only with the rules of 2.5.2: BR-47 and
+  BR-48 of 1.10.0 accept VAT breakdowns only, so a header tax of another type (for example
+  insurance tax AAM, `OtherTax`) is rejected. Check such documents with
+  `FacturXRules.zugferd25()`.
+  The corrected BR-FXEXT-E-01 of 1.10.0 and its siblings reject a VAT breakdown that only an
+  EXTENDED line of subtype INFORMATION or GROUP justifies, which 1.09.2 required. The writer and
+  the calculated totals (`InvoiceTotals.calculate`) follow 1.10.0: such a line gives no VAT
+  breakdown without amount any more. The written document is valid with 1.10.0 and rejected by
+  1.09.2 (BR-FXEXT-E-01), unless the instance is built for `FacturXVersion.ZUGFERD_2_5`.
+  BR-CO-03 of 1.10.0 also tests the whole document instead of each VAT breakdown: a document with
+  `DueDateTypeCode` in one breakdown and `TaxPointDate` in another is rejected, as is the Mustang
+  example `EXTENDED_comprehensive.xml`.
+  The invoice corpus baseline is now that of 1.10.0: 12 documents that 1.09.2 rejected because of
+  Schematron reports without id are valid (the reports are warnings with official ids `FX-SCH-R-…`
+  in 1.10.0), and one is rejected.
+- Documentation: repeat the complete performance study with the official Paniolo 1.6.0 and
+  Mustangproject 2.27.0 releases (11 December 2026). Both libraries are measured anew on the
+  unchanged inputs: 72 JMH measurement JVMs, 36 load JVMs, both corpus heaps and both large
+  invoices. Dated CSVs, release/SNAPSHOT history and the native API correctness controls accompany
+  the results. The 58.29 MiB invoice is valid in 20.324 s with Paniolo.
+- Documentation: the README has the new section "Document sizes and system properties", and the
+  validation guide lists the finding identifiers of Paniolo. The READMEs, the guides and the JavaDoc
+  describe the Factur-X / ZUGFeRD version, the prices of Factur-X 1.10.0, the PDFs that can be read,
+  and how compiled rules are kept, and are shorter in several places.
+- The workflow that deletes old workflow runs now also runs once a month (on the 1st) instead of only when
+  started by hand. It deletes the completed runs older than 30 days and keeps the 6 newest of them for
+  each workflow. Release assets are not affected.
+
 ## [1.6.0] - 2026-12-11
 
 Adds Factur-X 1.10.0 (ZUGFeRD 2.6) as a selectable rule release with the effective net price of
@@ -247,8 +520,8 @@ adds `ValidationProfile.withoutSeverityOverrides()` and attests the SBOMs of a r
 
 ## [1.1.0] - 2026-11-27
 
-Reads the structured due date of UBL documents, holds compiled validators softly to avoid
-`OutOfMemoryError` at small heaps, and adds a performance comparison and a heap sizing guide. See the
+Reads the structured due date of UBL documents, holds compiled validators softly so
+that small heaps are sufficient, and adds a performance comparison and a heap sizing guide. See the
 [API reference for 1.1.0](docs/api/1.1.0.md).
 
 ### Added
@@ -257,17 +530,16 @@ Reads the structured due date of UBL documents, holds compiled validators softly
   1.0.1 for reference) and Mustangproject 2.26.0 with raw data, linked from the README and the feature comparison; it is also part of the
   web-site.
 - README section [memory and heap sizing](README.md#memory-and-heap-sizing): what the compiled rules
-  cost, the `OutOfMemoryError` of 1.0.1 and earlier at small heaps, and a recommended configuration.
+  cost, and a recommended configuration.
 
 ### Fixed
 
 - Compiled validators are held softly. Each validation profile (for example ZUGFeRD 1, the XRechnung
-  scenarios or a Factur-X level) is compiled on first use and occupies 15 to 140 MiB; an instance
-  that had validated documents of many different profiles kept all of them and could run out of a
-  512 MiB heap with an `OutOfMemoryError` while compiling the next one. Under heap pressure the JVM now
-  reclaims validators that are not in use, and they are compiled again on their next use, which takes
-  0.4 to 4 seconds. Results do not change. Reuse one `Paniolo` instance and size the heap for the
-  profiles you use.
+  scenarios or a Factur-X level) is compiled on first use and occupies 15 to 140 MiB; before, an
+  instance kept all of them, which needed a larger heap for many different profiles. When the heap
+  runs short, the JVM now reclaims validators that are not in use, and they are compiled again on
+  their next use, which takes 0.4 to 4 seconds. Results do not change. Reuse one `Paniolo` instance
+  and size the heap for the profiles you use.
 - The UBL reader ignored the structured due date `PaymentTerms/PaymentDueDate` of invoices and
   credit notes: a valid document (the official rule `UBL-CR-463` only warns) was imported with
   `dueDate() == null` and without any message. The date is now read in all read modes. Stated twice
@@ -278,7 +550,7 @@ Reads the structured due date of UBL documents, holds compiled validators softly
 
 ## [1.0.1] - 2026-11-26
 
-Patch release: stricter and more transparent reading of stated amounts, limits for PDF streams and
+Patch release: stricter and more transparent reading of stated amounts, documented sizes for PDF
 attachments, and corrections in the UBL, CII and ZUGFeRD 1.0 readers. See the
 [API reference for 1.0.1](docs/api/1.0.1.md).
 
@@ -387,33 +659,17 @@ attachments, and corrections in the UBL, CII and ZUGFeRD 1.0 readers. See the
   Amounts and totals of such edge cases can change by one cent. The check of a stated line amount
   against quantity x price is unchanged. New: `ModelChecks.lineNetAmount` and
   `LineAdjustment.netEffect`.
-- The PDF reader of the visualizer limits the bytes that Flate streams inflate to: 64 MiB per
-  stream and 256 MiB per document, counted over all streams and all stages of a filter chain and
-  checked while inflating. A PDF over a limit ends with the new error code `pdfTooLarge` (message in
-  German, English and French); it is no longer read in part, and a skipped object stream or embedded
-  file no longer hides it. The limits are the exported object `pdfLimits` of the module and can be
-  changed before a document is loaded.
-- `Paniolo.attachments(byte[])` and the CLI command `attachments` now limit the attachments of one
-  PDF in total: at most 1,000 files and 256 MiB of content together, counted by the bytes actually
-  read, in addition to the existing limit of 100 MiB per file. A PDF over a limit is rejected with
-  an `IllegalArgumentException` (exit code 3 in the CLI); several file specifications that share one
-  embedded stream each count in full. PDFs with more or larger attachments, which were read before,
-  are now rejected.
-- Embedded files and the XMP metadata of a PDF are decoded with the limit applied while decoding,
-  filter stage by filter stage, so a small PDF with a highly compressed stream can no longer expand
-  into the heap before the limit is checked (the decoding of PDFBox expanded the whole stream first;
-  a PDF of 1 MiB with 1 GiB of content ended in an `OutOfMemoryError`). Only the filters Flate, LZW,
-  ASCII85, ASCIIHex, and RunLength are decoded; a file with another filter is refused. A filter that
-  is listed twice is applied once, as PDFBox does. XMP metadata over 20 MiB counts as missing.
-  PDFBox itself still expands object streams while a PDF is loaded; that is not limited here.
-- The predictor of an embedded file (`/DecodeParms` with `Predictor`) is checked before decoding:
-  PDFBox allocates two buffers of one row (`Columns` x `Colors` x `BitsPerComponent`) before it
-  writes a byte, so a small PDF with `Columns` 2000000000 ended in an `OutOfMemoryError` although
-  the output was limited. Accepted are the predictors 2 and 10 to 15, `Columns` of 1 or more,
-  `Colors` of 1 to 32, `BitsPerComponent` of 1, 2, 4, 8, or 16, and a row of up to 8 MiB that also
-  fits in the limit of the stage; the row length is calculated without integer overflow. Other
-  values are refused; a predictor of 1 or less is ignored as in PDFBox. The parameters are taken
-  per stage like PDFBox does (including a filter listed twice) and passed to the decoder as checked.
+- The visualizer reads PDFs with up to 64 MiB of decoded content per stream and 256 MiB per document.
+  A larger PDF ends with the new error code `pdfTooLarge` (message in German, English and French) and
+  is not read in part. The exported object `pdfLimits` of the module changes the sizes before a
+  document is loaded.
+- `Paniolo.attachments(byte[])` and the CLI command `attachments` read up to 1,000 attachments of one
+  PDF and 256 MiB of content together, in addition to the existing size of 100 MiB per file. PDFs
+  with more or larger attachments, which were read before, are now rejected with an
+  `IllegalArgumentException` (exit code 3 in the CLI).
+- Embedded files are read with the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength and their
+  usual parameters; a file with another filter or other parameters is rejected. A filter that is
+  listed twice is applied once, as PDFBox does. XMP metadata over 20 MiB counts as missing.
 
 ## [1.0.0] - 2026-11-18
 
@@ -643,7 +899,7 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
   manifest.
 - Browser test of the visualizer: `ViewerBrowserTest` (Playwright, profile `browser-tests`, CI job
   `visualizer-browser`) runs the parser and the web component with UBL, CII, and PDF documents,
-  sub-lines, attachments, validation report, language switch, untrusted text, and error display.
+  sub-lines, attachments, validation report, language switch, and error display.
 
 - Release evidence for audits: every module is published with its SBOM in CycloneDX format
   (`<module>-<version>-cyclonedx.json`); the build is reproducible (fixed archive timestamp, set
@@ -776,9 +1032,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
   (`https:`, `mailto:`), protocol-relative links, and anchors stay unchanged
   (`scripts/release/test-release-notes.sh`).
 
-- A name tree of embedded files that refers to itself or is deeper than 32 levels is refused with a
-  message instead of ending in a `StackOverflowError`: `attachments` throws an
-  `IllegalArgumentException`, `probe` answers empty, and `validate` reports the damaged container.
+- PDFs whose list of embedded files cannot be read are reported with a message: `attachments` throws
+  an `IllegalArgumentException`, `probe` answers empty, and `validate` reports the damaged container.
 - The visualizer shows dates that do not exist (30 February, hour 25) and years before 1000 as written
   in the document instead of shifting them, reads the CII date-time format 204 with seconds, and keeps
   every digit of amounts, prices, and quantities with more than 20 decimals or a very large integer part.
@@ -961,7 +1216,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/1.6.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/2.0.0...HEAD
+[2.0.0]: https://github.com/NaluKit/paniolo/releases/tag/2.0.0
 [1.6.0]: https://github.com/NaluKit/paniolo/releases/tag/1.6.0
 [1.5.0]: https://github.com/NaluKit/paniolo/releases/tag/1.5.0
 [1.4.0]: https://github.com/NaluKit/paniolo/releases/tag/1.4.0

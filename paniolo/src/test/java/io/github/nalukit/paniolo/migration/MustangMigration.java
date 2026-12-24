@@ -139,7 +139,7 @@ final class MustangMigration {
       FieldMapping.mapped("Product.getName", "BT-153 InvoiceLine.name", ""),
       FieldMapping.mapped("Product.getDescription", "BT-154 InvoiceLine.description", ""),
       FieldMapping.mapped("Product.getUnit", "BT-130 InvoiceLine.unitCode", "UN/ECE Rec 20 code"),
-      FieldMapping.mapped("Product.getVATPercent", "BT-152 TaxCategory.rate", "no rate for category O"),
+      FieldMapping.mapped("Product.getVATPercent", "BT-152 TaxCategory.rate", "no rate for category O; without rate the category is Z, whose rate is 0"),
       FieldMapping.mapped("Product.getTaxCategoryCode", "BT-151 TaxCategory.code", "DutyTaxFeeCategory.of(code)"),
       FieldMapping.mapped("Product.getTaxExemptionReason", "BT-120 TaxCategory.exemptionReason", ""),
       FieldMapping.mapped("Product.getTaxExemptionReasonCode", "BT-121 TaxCategory.exemptionReasonCode", ""),

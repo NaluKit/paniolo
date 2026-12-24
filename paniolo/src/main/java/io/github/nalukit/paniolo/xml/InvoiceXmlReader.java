@@ -96,8 +96,8 @@ public interface InvoiceXmlReader {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (SAXException e) {
-      throw new IllegalArgumentException("Invoice XML is not well-formed",
-                                         e);
+      throw XmlDocuments.rejected("Invoice XML",
+                                  e);
     }
   }
 
@@ -183,8 +183,8 @@ public interface InvoiceXmlReader {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (SAXException e) {
-      throw new IllegalArgumentException("Invoice XML is not well-formed",
-                                         e);
+      throw XmlDocuments.rejected("Invoice XML",
+                                  e);
     }
   }
 }

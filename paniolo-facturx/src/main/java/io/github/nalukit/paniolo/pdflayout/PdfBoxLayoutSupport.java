@@ -50,6 +50,7 @@ public final class PdfBoxLayoutSupport
                            "invoice");
     Objects.requireNonNull(layout,
                            "layout");
+    TextLimit.check(invoice);
     byte[] pdf = new InvoiceRenderer(invoice,
                                      layout).render();
     LOGGER.log(System.Logger.Level.DEBUG,
@@ -67,6 +68,7 @@ public final class PdfBoxLayoutSupport
                            "order");
     Objects.requireNonNull(layout,
                            "layout");
+    TextLimit.check(order);
     return new OrderRenderer(order,
                              layout).render();
   }
@@ -78,6 +80,7 @@ public final class PdfBoxLayoutSupport
                            "quotation");
     Objects.requireNonNull(layout,
                            "layout");
+    TextLimit.check(quotation);
     return new QuotationRenderer(quotation,
                                  layout).render();
   }
@@ -89,6 +92,7 @@ public final class PdfBoxLayoutSupport
                            "advice");
     Objects.requireNonNull(layout,
                            "layout");
+    TextLimit.check(advice);
     return new DespatchAdviceRenderer(advice,
                                       layout).render();
   }

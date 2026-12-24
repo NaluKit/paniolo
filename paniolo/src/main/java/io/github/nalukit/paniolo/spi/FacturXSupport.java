@@ -181,9 +181,35 @@ public interface FacturXSupport {
    *
    * @param pdf the PDF document
    * @return the embedded invoice
-   * @throws IllegalArgumentException if the PDF contains no supported invoice XML
+   * @throws IllegalArgumentException if the PDF contains no supported invoice XML or several
+   *                                  different invoices
    */
   EmbeddedInvoice extract(byte[] pdf);
+
+  /**
+   * Extracts the invoice XML like {@link #extract(byte[])}, but also from a PDF with several
+   * different invoices, where it returns the one the metadata selects. Only for the validation, which
+   * reports the other invoices with {@link #checkContainer(byte[])}.
+   *
+   * @param pdf the PDF document
+   * @return the embedded invoice
+   * @throws IllegalArgumentException if the PDF contains no supported invoice XML
+   */
+  default EmbeddedInvoice extractForValidation(byte[] pdf) {
+    return extract(pdf);
+  }
+
+  /**
+   * Checks whether the PDF can be given to a PDF/A check: it has to be readable, and its contents
+   * must have a supported extent. The default finds nothing.
+   *
+   * @param pdf the PDF document
+   * @return the fatal finding of stage {@code PDF_A} that says why the PDF/A check cannot run, or an
+   *         empty list if it can
+   */
+  default List<ValidationMessage> checkBeforePdfa(byte[] pdf) {
+    return List.of();
+  }
 
   /**
    * Hands the embedded invoice XML as stream to {@code probe}, as a cheap check whether a PDF is a

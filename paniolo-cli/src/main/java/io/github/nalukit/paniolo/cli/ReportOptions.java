@@ -33,8 +33,6 @@ import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -126,7 +124,7 @@ final class ReportOptions {
              false);
     node.put("error",
              error);
-    return node.toString();
+    return Printable.json(node.toString());
   }
 
   private static String json(Path file,
@@ -221,7 +219,7 @@ final class ReportOptions {
                   message.location());
       }
     }
-    return node.toString();
+    return Printable.json(node.toString());
   }
 
   /**
@@ -279,7 +277,7 @@ final class ReportOptions {
       String           error   = input.error();
       if (error == null) {
         try {
-          content = io.read(input.path());
+          content = io.readDocument(input.path());
           result  = validation.apply(content);
         } catch (RuntimeException e) {
           // One unreadable or unsupported file does not stop the others; xml and pdf report one file.
@@ -415,13 +413,13 @@ final class ReportOptions {
                      String error) {
     spec.commandLine()
         .getErr()
-        .println("paniolo: " + (error.contains(file.toString()) ?
-                                error :
-                                file + ": " + error));
+        .println("paniolo: " + Printable.message(error.contains(file.toString()) ?
+                                                 error :
+                                                 file + ": " + error));
     switch (format) {
-      case text -> report.append(file)
+      case text -> report.append(Printable.value(file))
                          .append(": error (")
-                         .append(error)
+                         .append(Printable.message(error))
                          .append(")\n");
       case json -> report.append(json(file,
                                       error))
@@ -442,9 +440,8 @@ final class ReportOptions {
                             .getParent();
     String text;
     try {
-      text = Files.readString(expectations,
-                              StandardCharsets.UTF_8);
-    } catch (IOException e) {
+      text = Io.readText(expectations);
+    } catch (IOException | IllegalArgumentException e) {
       throw new ParameterException(spec.commandLine(),
                                    "Cannot read --expectations " + expectations + ": " + e.getMessage());
     }
@@ -499,15 +496,15 @@ final class ReportOptions {
                     AcceptanceDecision decision,
                     Expectation expectation,
                     Boolean asExpected) {
-    report.append(file)
+    report.append(Printable.value(file))
           .append(": ")
           .append(result.isValid() ?
                   "valid" :
                   "invalid");
     if (decision.rejectedByPolicy()) {
       report.append(", rejected by policy: ")
-            .append(String.join(", ",
-                                decision.blockingRules()));
+            .append(Printable.value(String.join(", ",
+                                                decision.blockingRules())));
     }
     if (expectation != null) {
       report.append(asExpected ?
@@ -516,7 +513,7 @@ final class ReportOptions {
     }
     report
           .append(" (")
-          .append(result.profileName())
+          .append(Printable.value(result.profileName()))
           .append(", ")
           .append(result.count(Severity.FATAL) + result.count(Severity.ERROR))
           .append(" errors, ")
@@ -533,7 +530,7 @@ final class ReportOptions {
       for (var stylesheet : result.statistics()
                                   .schematron()) {
         report.append("  statistics ")
-              .append(stylesheet.stylesheet())
+              .append(Printable.value(stylesheet.stylesheet()))
               .append(": ")
               .append(stylesheet.activePatterns())
               .append(" patterns, ")
@@ -547,7 +544,7 @@ final class ReportOptions {
       for (var check : result.statistics()
                              .pdfa()) {
         report.append("  statistics PDF/A-")
-              .append(check.flavour())
+              .append(Printable.value(check.flavour()))
               .append(": ")
               .append(check.checks())
               .append(" checks, ")
@@ -565,7 +562,7 @@ final class ReportOptions {
             report.append(first ?
                           "" :
                           ", ")
-                  .append(rule.getKey())
+                  .append(Printable.value(rule.getKey()))
                   .append(" x")
                   .append(rule.getValue());
             first = false;
@@ -585,14 +582,14 @@ final class ReportOptions {
             .append(" [")
             .append(message.stage())
             .append("] ")
-            .append(message.ruleId())
+            .append(Printable.value(message.ruleId()))
             .append(": ")
-            .append(message.message());
+            .append(Printable.message(message.message()));
       if (message.location() != null &&
           !message.location()
                   .isBlank()) {
         report.append("\n    at ")
-              .append(message.location());
+              .append(Printable.value(message.location()));
       }
       report.append('\n');
     }

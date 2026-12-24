@@ -65,7 +65,7 @@ reused concurrently.
 ## Validate against Factur-X / ZUGFeRD profile rules
 
 The official Factur-X schemas and Schematrons of FeRD are packaged in
-[`paniolo-rules`](../../paniolo-rules/README.md) (ZUGFeRD 2.5.2 / Factur-X 1.09.2,
+[`paniolo-rules`](../../paniolo-rules/README.md) (ZUGFeRD 2.6.0 / Factur-X 1.10.0,
 Apache License 2.0). Point `ValidationProfile.facturX` at the extracted rules, or at another
 extracted FeRD / FNFE-MPE package:
 
@@ -84,8 +84,12 @@ exist exactly once. The code list is declared as a lookup document of the profil
 
 ### Rule release, rule ids and severities
 
-The release is chosen explicitly with the directory (`Paniolo.builder().facturXRules(path)`); the
-packaged release 1.09.2 stays the default and is not replaced implicitly. The severity of a finding comes from the rule
+The release is chosen explicitly with `Paniolo.builder().facturXVersion(...)`: `ZUGFERD_2_6`
+(1.10.0) is the default, `ZUGFERD_2_5` the previous release 1.09.2. `facturXRules(path)` uses the
+rules of an extracted package instead.
+The release cannot be read from a document: ZUGFeRD 2.6 is backward compatible, and the
+specification identifier (`urn:cen.eu:en16931:2017#…#urn:factur-x.eu:1p0:<profile>`) and the XMP
+version `1.0` are the same in both. Choose the rules of the release the receiver checks against. The severity of a finding comes from the rule
 file: the Schematron of Factur-X 1.10.0 (ZUGFeRD 2.6) states an id such as `FX-SCH-R-001535` and
 the flag `warning` for each report, so these findings are warnings and the invoice stays valid
 (`hasWarnings()`; an `AcceptancePolicy` with `rejectOnWarnings()` or `rejectOn("FX-SCH-R-001535")`
@@ -104,16 +108,76 @@ var overridden = new ValidationProfile(profile.name(), profile.resourceRoot(), p
                                        profile.documents());
 ```
 
+### Check BASIC and EN 16931 against EN 16931 as well
+
+BASIC and EN 16931 are subsets of EN 16931, but the rules of the profile and those of EN 16931 do not
+agree on every document. Factur-X 1.10.0 rates content that the profile does not use as a warning,
+which EN 16931 may reject:
+
+```xml
+<ram:ChargeAmount currencyID="EUR">100.00</ram:ChargeAmount>   <!-- net price, BT-146 -->
+```
+
+| Check of this document                           | Finding                               | `isValid()` |
+|--------------------------------------------------|---------------------------------------|-------------|
+| Factur-X 1.10.0 (default)                        | `FX-SCH-R-001746`, warning            | true        |
+| Factur-X 1.09.2 (`FacturXVersion.ZUGFERD_2_5`)   | `SCHEMATRON-REPORT`, error            | false       |
+| Factur-X 1.10.0 with `en16931Check(true)`        | the warning and `CII-DT-031`, fatal   | false       |
+
+If your receivers check against EN 16931, switch on the additional check, in the CLI with
+`--en16931-check`:
+
+```java
+Paniolo paniolo = Paniolo.builder().en16931Check(true).build();   // off by default
+ValidationResult result = paniolo.validate(pdf);
+```
+
+- It applies to CII of the profiles BASIC and EN 16931: in PDFs, as standalone BASIC XML, and with
+  `validate(bytes, facturXProfile)`. Standalone XML that states plain EN 16931 is checked against
+  EN 16931 anyway, so without this option the same XML can be valid in a PDF and invalid on its own.
+- The findings of the profile come first and keep their severity. Those of EN 16931 follow in the stage
+  `SCHEMATRON` with their own severity. A rule that the profile already reports is not repeated, unless
+  EN 16931 rates it more severely (`ERROR` and `FATAL` count the same).
+- The profile name of the result ends with `+ EN 16931`. A document that does not match the schema of
+  the profile is not checked further.
+- MINIMUM, BASIC WL, EXTENDED and EXTENDED-CTC-FR are not affected: the first two are no EN 16931
+  invoices, the others go beyond EN 16931. The XRechnung rules are not applied.
+- The rules are those of the KoSIT bundle, independent of the `FacturXVersion`. They need one more
+  compiled validator and one more run per document.
+
+An `AcceptancePolicy` with `rejectOnWarnings()` is no substitute: it rejects every warning, also of
+content that EN 16931 allows, and does not find violations that the rules of the profile do not report.
+
 ### Factur-X 1.10.0 (ZUGFeRD 2.6)
 
 FeRD released ZUGFeRD 2.6.0 / Factur-X 1.10.0 on 8 December 2026; it takes effect on 4 January 2027.
-`paniolo-rules` packages it next to the default, which stays release 1.09.2. Select it explicitly:
+`paniolo-rules` packages it as the default; the previous release 1.09.2 stays packaged next to it.
+`Paniolo.create()` uses 1.10.0.
+
+#### Write and validate for ZUGFeRD 2.5
+
+For a receiver that still checks against the rules of the previous release, select it for the
+instance:
 
 ```java
-Paniolo paniolo = Paniolo.builder().facturXRules(FacturXRules.zugferd26()).build();
+Paniolo paniolo = Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5).build();
 ```
 
-Or point `facturXRules` at the folder `Schema` of the extracted official package
+The version applies to the CII writer and to the rules, so an instance accepts what it writes. The
+written document does not name the release. Only EXTENDED documents differ:
+
+| EXTENDED content                                                              | `ZUGFERD_2_5`                                    | `ZUGFERD_2_6` (default) |
+|-------------------------------------------------------------------------------|--------------------------------------------------|-------------------------|
+| VAT category that only lines of subtype INFORMATION or GROUP carry            | VAT breakdown without amount, required by 1.09.2 | No VAT breakdown        |
+| Prices including VAT, effective net price, old and new prices (BT-X-617 to BT-X-624) | `IllegalArgumentException`                | Written                 |
+
+`Invoice.totals()` does not depend on the version and follows 1.10.0; the additional breakdown exists
+in the written XML only. `facturXRules(FacturXRules.zugferd25())` alone checks against the old rules
+but still writes for 2.6.
+
+#### Differences between the releases
+
+To use the official package itself, point `facturXRules` at the folder `Schema` of the extracted official package
 (`ZUGFeRD_2.6.0_DE.zip`). The packaged archive holds the files of that folder unmodified, without
 the Excel files (see [`paniolo-rules`](../../paniolo-rules/README.md)).
 
@@ -131,13 +195,20 @@ showed:
   `EffectiveNetProductTradePrice` (BT-X-623 with the base quantity BT-X-624), which the model carries
   as `LineExtension.effectiveNetUnitPrice` and `effectiveNetPriceBaseQuantity`: the reader fills them,
   the EXTENDED writer states the element. Only the schema of 1.10.0 knows it, so such a document is
-  valid with `FacturXRules.zugferd26()` and rejected by the default rules of 1.09.2. The code lists
+  valid with the default rules and rejected by those of 1.09.2 (`FacturXRules.zugferd25()`). The same
+  holds for the prices including VAT (BT-X-619 to BT-X-622) in the tax group of the gross and net
+  price and of a gross price allowance or charge: `LineExtension.grossUnitPriceInclVat`,
+  `netUnitPriceInclVat` and `GrossPriceAdjustment.amountInclVat` carry them. A seller in Germany gets
+  the warning `PANIOLO-PRICE-INCL-VAT-DE`, because FeRD and the BMF letter do not release them for
+  domestic invoices; the calculation check relates them (`PANIOLO-CALC-PRICE-INCL-VAT`). EXTENDED also allows an old (`AAL`)
+  and a new (`AAK`) gross and net price group next to the applied one; `LineExtension.priceVariants`
+  carries them, the applied prices stay those of the line. The code lists
   add values (for example the ICD schemes 0241 to 0251 and the EAS code 9960); those of EXTENDED are
   renumbered.
 - Faulty documents are rejected by both releases. 1.10.0 labels the flag `fatal` as `FATAL` where the
   rules of 1.09.2 without flag give `ERROR`; validity is the same.
 
-**Rule ids change.** A policy (`AcceptancePolicy.rejectOn`) or `severityOverrides` written with ids
+**Rule ids change** with the default. A policy (`AcceptancePolicy.rejectOn`) or `severityOverrides` written with ids
 of 1.09.2 may no longer match. Known changes (of the assert ids of the five profiles):
 
 | 1.09.2                                             | 1.10.0                                                  |
@@ -149,8 +220,25 @@ of 1.09.2 may no longer match. Known changes (of the assert ids of the five prof
 | none                                               | `BR-CO-25`, `FX-SCH-A-002401`, `BR-FXEXT-13`, `-14`, `-27`, `BR-FXEXT-CO-32` and others |
 | reports without id (`SCHEMATRON-REPORT`)           | official ids `FX-SCH-R-…` with the flag `warning`       |
 
-Check such a list against the new rules before changing the release. The tests
-`FacturXRuleVersionTest` and `FacturX110PackageTest` (all five profiles) cover this; the optional
+Check such a list against the new rules before changing the release.
+
+Three rules of 1.10.0 reject content that 1.09.2 accepts, so a document can be valid with one
+release only:
+
+- BR-47 and BR-48 accept VAT breakdowns only. A tax of another type in the header, for example the
+  insurance tax AAM read into `OtherTax`, is rejected by 1.10.0.
+- BR-FXEXT-E-01 (like the other `BR-FXEXT-*-01` rules) no longer counts lines of subtype
+  INFORMATION and GROUP. 1.09.2 requires a VAT breakdown for the category of such a line and
+  1.10.0 rejects it when only these lines carry the category. The writer follows 1.10.0: lines that
+  do not count give no breakdown. A document written so is valid with 1.10.0 and rejected by
+  1.09.2 (BR-FXEXT-E-01). With `FacturXVersion.ZUGFERD_2_5` the writer follows 1.09.2 instead.
+
+- BR-CO-03 tests the whole document instead of each VAT breakdown. A document with
+  `DueDateTypeCode` in one breakdown and `TaxPointDate` in another is rejected by 1.10.0, although
+  the rule of 1.09.2 accepts it.
+
+Check such documents with `FacturXVersion.ZUGFERD_2_5`. The tests
+`FacturXVersionTest`, `FacturXRuleVersionTest` and `FacturX110PackageTest` (all five profiles) cover this; the optional
 environment variable `PANIOLO_FACTURX_RULES` runs the tests of `paniolo-facturx` against another
 release. A check with KoSIT is not part of the tests.
 
@@ -220,6 +308,28 @@ execution statistics. Each finding has:
 - A stage: `XML`, `XSD`, or `SCHEMATRON`; results of the facade for PDFs also contain `PDF_A`
   and `HYBRID`, and with the calculation check `CALCULATION`.
 
+#### Finding identifiers of Paniolo
+
+Most findings carry the identifier of the official rule. Paniolo adds identifiers of its own where no
+official rule applies:
+
+| Identifier                    | Severity | Meaning                                                                                      |
+|-------------------------------|----------|----------------------------------------------------------------------------------------------|
+| `XML-PARSE`                   | fatal    | The XML is not well-formed, is larger than `paniolo.xml.maxBytes`, or has more than 256 levels |
+| `PANIOLO-UNKNOWN-DOCUMENT`    | fatal    | The root element is not supported (with `UnknownDocumentHandling.REPORT_INVALID`)             |
+| `PANIOLO-NUMBER-LENGTH`       | fatal    | A number has more than 64 characters                                                          |
+| `PANIOLO-VAT-BREAKDOWNS`      | fatal    | The document has more VAT breakdowns than configured                                          |
+| `PANIOLO-LINE-DEPTH`          | fatal    | Sub-lines are nested more than 100 levels deep                                                |
+| `PANIOLO-FINDINGS`            | fatal    | The check against the schema ended after 1,000 findings                                       |
+| `PANIOLO-RULES`               | fatal    | The rules cannot be evaluated for the values of the document, e.g. an amount is stated twice  |
+| `PANIOLO-PRICE-INCL-VAT-DE`   | warning  | A seller in Germany states a price including VAT (Factur-X 1.10.0)                            |
+| `PANIOLO-CALC-*`              | warning, information | [Calculation check](../../README.md#optional-calculation-check)                   |
+| `PDFA-*`                      | various  | [PDF/A check](../../paniolo-pdfa/README.md#behavior)                                          |
+| `FX-*`                        | various  | [Container checks](../../paniolo-facturx/README.md#container-checks)                          |
+
+The sizes are described in
+[document sizes and system properties](../../README.md#document-sizes-and-system-properties).
+
 The facade does not check documents of EN 16931:2026 (e.g. XRechnung 4.0), whose official rules
 are not published yet: their result is invalid with the single `ERROR` finding
 `EN16931-2026-NOT-SUPPORTED` of stage `SCHEMATRON`.
@@ -274,6 +384,8 @@ statistics `statistics()` is null.
 - Findings are grouped by `stage` in the order the stages reported them; stages without findings
   are left out. `rule` and `location` are missing where the finding has none, a blank text is
   written as `-`.
+- Characters that XML 1.0 does not have, which a document in XML 1.1 may contain, are written as
+  Unicode escapes.
 
 The report is described by the XSD `validation-report-1.xsd` in the jar; load it with
 `ValidationResult.class.getResource(ValidationResult.REPORT_SCHEMA)`.
@@ -296,7 +408,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-var root = Path.of("/absolute/path/to/trusted-rules");
+var root = Path.of("/absolute/path/to/rules");
 var profile = new ValidationProfile("Custom invoice rules v1",
                                     root,
                                     root.resolve("invoice.xsd"),
@@ -305,12 +417,11 @@ var profile = new ValidationProfile("Custom invoice rules v1",
 ```
 
 Raw `.sch` files must be compiled before use. Stylesheets must produce SVRL reports.
-Treat rule bundles as trusted application code. Local imports are confined to the selected
-resource directory, including symlink resolution. XML parsing disables DTDs, external
-entities, and XInclude; external document and text access during transformation is blocked.
-The only exception are lookup documents listed in the profile's `documents` (sixth constructor
-argument), such as the Factur-X code lists: they must lie inside the resource directory, are
-parsed once when the validator is created, and are the only files `document()` may read.
+A rule bundle is part of your application: use the bundles of the official publishers or your own.
+All imported files must be in the selected resource directory, also after resolving symbolic links.
+Lookup documents that the stylesheets read with `document()`, such as the Factur-X code lists, are
+listed in the profile's `documents` (sixth constructor argument); they are in the resource directory,
+too, and are parsed once when the validator is created.
 
 ## License of Saxon-HE
 

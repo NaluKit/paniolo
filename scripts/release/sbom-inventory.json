@@ -1,0 +1,426 @@
+{
+  "description": "Inventory of the resources and embedded Maven components that the release JARs bundle and that no Maven dependency of the SBOM describes. scripts/release/sbom-inventory.py adds them to each bom.json and fails if the packaged JAR and this catalog differ.",
+  "ignoredResources": [
+    {
+      "path": "org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf",
+      "reason": "part of the Apache PDFBox component, which the SBOM lists as a Maven dependency"
+    }
+  ],
+  "embeddedMaven": [
+    {
+      "coordinate": "org.glassfish.jaxb:jaxb-runtime:2.3.2",
+      "container": "com.sun.xml.bind:jaxb-impl",
+      "carriers": [
+        "paniolo-cli"
+      ],
+      "licenses": [
+        {
+          "id": "BSD-3-Clause",
+          "scope": "Eclipse Distribution License 1.0 (EDL-1.0)"
+        }
+      ],
+      "sourceUrl": "https://repo.maven.apache.org/maven2/org/glassfish/jaxb/jaxb-runtime/2.3.2/jaxb-runtime-2.3.2-sources.jar",
+      "noticeFile": "META-INF/THIRD-PARTY.txt"
+    },
+    {
+      "coordinate": "org.glassfish.jaxb:jaxb-core:2.3.0.1",
+      "container": "com.sun.xml.bind:jaxb-core",
+      "carriers": [
+        "paniolo-cli"
+      ],
+      "licenses": [
+        {
+          "id": "CDDL-1.1",
+          "scope": "distributed under the CDDL-1.1 option"
+        }
+      ],
+      "sourceUrl": "https://repo.maven.apache.org/maven2/org/glassfish/jaxb/jaxb-core/2.3.0.1/jaxb-core-2.3.0.1-sources.jar",
+      "noticeFile": "META-INF/THIRD-PARTY.txt"
+    },
+    {
+      "coordinate": "org.glassfish.jaxb:txw2:2.3.0.1",
+      "container": "com.sun.xml.bind:jaxb-core",
+      "carriers": [
+        "paniolo-cli"
+      ],
+      "licenses": [
+        {
+          "id": "CDDL-1.1",
+          "scope": "distributed under the CDDL-1.1 option"
+        }
+      ],
+      "sourceUrl": "https://repo.maven.apache.org/maven2/org/glassfish/jaxb/txw2/2.3.0.1/txw2-2.3.0.1-sources.jar",
+      "noticeFile": "META-INF/THIRD-PARTY.txt"
+    },
+    {
+      "coordinate": "com.sun.istack:istack-commons-runtime:3.0.5",
+      "container": "com.sun.xml.bind:jaxb-core",
+      "carriers": [
+        "paniolo-cli"
+      ],
+      "licenses": [
+        {
+          "id": "CDDL-1.1",
+          "scope": "distributed under the CDDL-1.1 option"
+        }
+      ],
+      "sourceUrl": "https://repo.maven.apache.org/maven2/com/sun/istack/istack-commons-runtime/3.0.5/istack-commons-runtime-3.0.5-sources.jar",
+      "noticeFile": "META-INF/THIRD-PARTY.txt"
+    }
+  ],
+  "resources": [
+    {
+      "path": "io/github/nalukit/paniolo/rules/xrechnung/validator-configuration-xrechnung_1.2.2_2019-12-30.zip",
+      "name": "KoSIT validator configuration XRechnung 1.2.2",
+      "version": "1.2.2",
+      "sha256": "b9624c9f1c936e09ba99642b182b364aade921c95ffb6405e1ae49a4655b1740",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/release-2019-12-30",
+      "copyright": "KoSIT (Koordinierungsstelle fuer IT-Standards); contained works by CEN/TC 434, OASIS, UN/CEFACT and others under their own terms",
+      "noticeFile": "META-INF/NOTICE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "KoSIT validator configuration (scenarios.xml, report stylesheets) and XRechnung Schematron; the Peppol BIS Billing 3.0 rules adopted by KoSIT are part of the release"
+        },
+        {
+          "id": "EUPL-1.2",
+          "scope": "EN 16931 validation artifacts (EN16931-UBL-validation.xsl, EN16931-CII-validation.xsl), CEN/TC 434"
+        },
+        {
+          "name": "OASIS Open UBL 2.1 notice (META-INF/licenses/OASIS-NOTICE.txt)",
+          "scope": "OASIS UBL 2.1 XML schemas (resources/ubl), including the W3C XML Signature schema under the W3C Software License"
+        },
+        {
+          "name": "UN/CEFACT notice (META-INF/licenses/UNCEFACT-NOTICE.txt)",
+          "scope": "UN/CEFACT Cross Industry Invoice D16B XML schemas (resources/cii)"
+        },
+        {
+          "id": "MIT",
+          "scope": "ISO Schematron skeleton stylesheets (schematron/iso_*.xsl), Rick Jelliffe and Academia Sinica Computing Center"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/xrechnung/validator-configuration-xrechnung_2.0.1_2020-12-31.zip",
+      "name": "KoSIT validator configuration XRechnung 2.0.1",
+      "version": "2.0.1",
+      "sha256": "2a8db484476854c7106196b1c214a3a5a30eea54438b3955d4647a9abeaf4415",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/release-2020-12-31",
+      "copyright": "KoSIT (Koordinierungsstelle fuer IT-Standards); contained works by CEN/TC 434, OASIS, UN/CEFACT and others under their own terms",
+      "noticeFile": "META-INF/NOTICE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "KoSIT validator configuration (scenarios.xml, report stylesheets) and XRechnung Schematron; the Peppol BIS Billing 3.0 rules adopted by KoSIT are part of the release"
+        },
+        {
+          "id": "EUPL-1.2",
+          "scope": "EN 16931 validation artifacts (EN16931-UBL-validation.xsl, EN16931-CII-validation.xsl), CEN/TC 434"
+        },
+        {
+          "name": "OASIS Open UBL 2.1 notice (META-INF/licenses/OASIS-NOTICE.txt)",
+          "scope": "OASIS UBL 2.1 XML schemas (resources/ubl), including the W3C XML Signature schema under the W3C Software License"
+        },
+        {
+          "name": "UN/CEFACT notice (META-INF/licenses/UNCEFACT-NOTICE.txt)",
+          "scope": "UN/CEFACT Cross Industry Invoice D16B XML schemas (resources/cii)"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/xrechnung/validator-configuration-xrechnung_2.1.1_2021-11-15.zip",
+      "name": "KoSIT validator configuration XRechnung 2.1.1",
+      "version": "2.1.1",
+      "sha256": "837e77099cfd0a0b199fe2ebe78269ca29d01d99c038efed946d8a02806ce799",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/release-2021-11-15",
+      "copyright": "KoSIT (Koordinierungsstelle fuer IT-Standards); contained works by CEN/TC 434, OASIS, UN/CEFACT and others under their own terms",
+      "noticeFile": "META-INF/NOTICE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "KoSIT validator configuration (scenarios.xml, report stylesheets) and XRechnung Schematron; the Peppol BIS Billing 3.0 rules adopted by KoSIT are part of the release"
+        },
+        {
+          "id": "EUPL-1.2",
+          "scope": "EN 16931 validation artifacts (EN16931-UBL-validation.xsl, EN16931-CII-validation.xsl), CEN/TC 434"
+        },
+        {
+          "name": "OASIS Open UBL 2.1 notice (META-INF/licenses/OASIS-NOTICE.txt)",
+          "scope": "OASIS UBL 2.1 XML schemas (resources/ubl), including the W3C XML Signature schema under the W3C Software License"
+        },
+        {
+          "name": "UN/CEFACT notice (META-INF/licenses/UNCEFACT-NOTICE.txt)",
+          "scope": "UN/CEFACT Cross Industry Invoice D16B XML schemas (resources/cii)"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/xrechnung/validator-configuration-xrechnung_2.2.0_2022-11-15.zip",
+      "name": "KoSIT validator configuration XRechnung 2.2.0",
+      "version": "2.2.0",
+      "sha256": "cd77d613f58d48df2bbcccbe53b636ac447d65f3914c1cbc3fa3a1edb1955a5b",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/release-2022-11-15",
+      "copyright": "KoSIT (Koordinierungsstelle fuer IT-Standards); contained works by CEN/TC 434, OASIS, UN/CEFACT and others under their own terms",
+      "noticeFile": "META-INF/NOTICE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "KoSIT validator configuration (scenarios.xml, report stylesheets) and XRechnung Schematron; the Peppol BIS Billing 3.0 rules adopted by KoSIT are part of the release"
+        },
+        {
+          "id": "EUPL-1.2",
+          "scope": "EN 16931 validation artifacts (EN16931-UBL-validation.xsl, EN16931-CII-validation.xsl), CEN/TC 434"
+        },
+        {
+          "name": "OASIS Open UBL 2.1 notice (META-INF/licenses/OASIS-NOTICE.txt)",
+          "scope": "OASIS UBL 2.1 XML schemas (resources/ubl), including the W3C XML Signature schema under the W3C Software License"
+        },
+        {
+          "name": "UN/CEFACT notice (META-INF/licenses/UNCEFACT-NOTICE.txt)",
+          "scope": "UN/CEFACT Cross Industry Invoice D16B XML schemas (resources/cii)"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/xrechnung/validator-configuration-xrechnung_2.3.1_2023-05-12.zip",
+      "name": "KoSIT validator configuration XRechnung 2.3.1",
+      "version": "2.3.1",
+      "sha256": "631c975abe8a7aa8258c5192fa68bc2d629cdfca1109379fac1349c079baae7a",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/release-2023-05-12",
+      "copyright": "KoSIT (Koordinierungsstelle fuer IT-Standards); contained works by CEN/TC 434, OASIS, UN/CEFACT and others under their own terms",
+      "noticeFile": "META-INF/NOTICE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "KoSIT validator configuration (scenarios.xml, report stylesheets) and XRechnung Schematron; the Peppol BIS Billing 3.0 rules adopted by KoSIT are part of the release"
+        },
+        {
+          "id": "EUPL-1.2",
+          "scope": "EN 16931 validation artifacts (EN16931-UBL-validation.xsl, EN16931-CII-validation.xsl), CEN/TC 434"
+        },
+        {
+          "name": "OASIS Open UBL 2.1 notice (META-INF/licenses/OASIS-NOTICE.txt)",
+          "scope": "OASIS UBL 2.1 XML schemas (resources/ubl), including the W3C XML Signature schema under the W3C Software License"
+        },
+        {
+          "name": "UN/CEFACT notice (META-INF/licenses/UNCEFACT-NOTICE.txt)",
+          "scope": "UN/CEFACT Cross Industry Invoice D16B XML schemas (resources/cii)"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/xrechnung/xrechnung-3.0.2-validator-configuration-2026-08-31.zip",
+      "name": "KoSIT validator configuration XRechnung 3.0.2",
+      "version": "3.0.2",
+      "sha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/tag/v2026-08-31",
+      "copyright": "KoSIT (Koordinierungsstelle fuer IT-Standards); contained works by CEN/TC 434, OASIS, UN/CEFACT and others under their own terms",
+      "noticeFile": "META-INF/NOTICE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "KoSIT validator configuration (scenarios.xml, report stylesheets) and XRechnung Schematron; the Peppol BIS Billing 3.0 rules adopted by KoSIT are part of the release"
+        },
+        {
+          "id": "EUPL-1.2",
+          "scope": "EN 16931 validation artifacts (EN16931-UBL-validation.xsl, EN16931-CII-validation.xsl), CEN/TC 434"
+        },
+        {
+          "name": "OASIS Open UBL 2.1 notice (META-INF/licenses/OASIS-NOTICE.txt)",
+          "scope": "OASIS UBL 2.1 XML schemas (resources/ubl), including the W3C XML Signature schema under the W3C Software License"
+        },
+        {
+          "name": "UN/CEFACT notice (META-INF/licenses/UNCEFACT-NOTICE.txt)",
+          "scope": "UN/CEFACT Cross Industry Invoice D16B XML schemas (resources/cii)"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/facturx/factur-x-1.09.2-zugferd-2.5.2.zip",
+      "name": "Factur-X 1.09.2 / ZUGFeRD 2.5.2 technical artifacts",
+      "version": "1.09.2",
+      "sha256": "9ae5c41bd06f48e5d432e5ab2cf7fd42592f1b065dfef984effaf6141f853843",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch",
+      "copyright": "(c) 2026 FNFE-MPE | FeRD; UN/CEFACT and UNECE code lists under their terms of use",
+      "noticeFile": "META-INF/NOTICE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "Factur-X / ZUGFeRD schemas and Schematron (technical artifacts), as stated by FeRD"
+        },
+        {
+          "name": "UN/CEFACT and UNECE terms of use",
+          "scope": "UN/CEFACT CII and UNECE code lists the schemas are based on"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/facturx/factur-x-1.10.0-zugferd-2.6.0.zip",
+      "name": "Factur-X 1.10.0 / ZUGFeRD 2.6.0 technical artifacts",
+      "version": "1.10.0",
+      "sha256": "c81158811f8acca138e51377e4fb1a9c6d8f3f48b072b32239855e39559d4957",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://www.ferd-net.de/publikationen-produkte/publikationen",
+      "copyright": "(c) 2026 FNFE-MPE | FeRD; UN/CEFACT and UNECE code lists under their terms of use",
+      "noticeFile": "META-INF/NOTICE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "Factur-X / ZUGFeRD schemas and Schematron (technical artifacts), as stated by FeRD"
+        },
+        {
+          "name": "UN/CEFACT and UNECE terms of use",
+          "scope": "UN/CEFACT CII and UNECE code lists the schemas are based on"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/facturx/zugferd-1.0-2014-06-25.zip",
+      "name": "ZUGFeRD 1.0 schemas and Schematron",
+      "version": "1.0",
+      "sha256": "92d75b9f82bdb2725fc09e58ff4949d9f513cadfc103ca8ffc7200843b26e141",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/ZUGFeRD/mustangproject (commit 42795b17, 2021-05-09)",
+      "copyright": "FeRD (ZUGFeRD 1.0, 2014-06-25); Mustangproject, Copyright 2014 Jochen Staerk",
+      "noticeFile": "META-INF/NOTICE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "ZUGFeRD 1.0 technical artifacts as stated by FeRD, taken unmodified from Mustangproject (Apache License 2.0)"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/facturx/fnfe-france-rfe-1.4.0.04-cii-extended-ctc-fr.zip",
+      "name": "FNFE-MPE France_RFE EXTENDED-CTC-FR rules",
+      "version": "1.4.0.04",
+      "sha256": "5d9a82d7ac2b7ac6811ec9bee5564ab57ec6c9fe926fadbf3a609a85ea3493dd",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/fnfempe/France_RFE/releases/tag/v1.4.0.04",
+      "copyright": "FNFE-MPE (Forum National de la Facture Electronique et des Marches Publics Electroniques)",
+      "noticeFile": "META-INF/NOTICE",
+      "licenseFileInArchive": "LICENSE",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "CII rules of EXTENDED-CTC-FR and BR-FR (LICENSE of the repository in the archive)"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/rules/facturx/order-x-1.0-2021-04-13.zip",
+      "name": "Order-X 1.0 technical artifacts",
+      "version": "1.0",
+      "sha256": "3eecc226faca82c709354b0c293a32fb39ecfb143618ec03666eff93e7919190",
+      "carriers": [
+        "paniolo-rules",
+        "paniolo-cli"
+      ],
+      "origin": "AWV e.V. (FeRD) and FNFE-MPE, English release of 2021-04-13",
+      "copyright": "AWV e.V. (FeRD) and FNFE-MPE; UN/CEFACT SCRDM and CIO terms of use apply",
+      "noticeFile": "META-INF/NOTICE",
+      "licenseFileInArchive": "Nutzungsrechte.txt",
+      "unmodified": false,
+      "modification": "the Schematron is compiled to XSLT with SVRL output by scripts/package-orderx-rules.sh; SHA256SUMS in the archive marks each file as official or compiled",
+      "licenses": [
+        {
+          "id": "Apache-2.0",
+          "scope": "Order-X XSD schemas and Schematron (Nutzungsrechte.txt of the release)"
+        },
+        {
+          "id": "MIT",
+          "scope": "ISO Schematron skeleton utility templates in the compiled XSLT (licenses/MIT-ISO-Schematron.txt in the archive)"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/pdflayout/fonts/IBMPlexSans-Regular.ttf",
+      "name": "IBM Plex Sans Regular",
+      "version": "3.006",
+      "sha256": "b47ebd72b5ce53b60f909033ff84d6fc12358cc147e2981f8c321ad3f36246b6",
+      "carriers": [
+        "paniolo-facturx",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/IBM/plex (version 3.006, packages/plex-sans/fonts/complete/ttf)",
+      "copyright": "Copyright (c) 2017 IBM Corp. with Reserved Font Name \"Plex\"",
+      "noticeFile": "META-INF/NOTICE",
+      "licenseFile": "io/github/nalukit/paniolo/pdflayout/fonts/IBMPlexSans-LICENSE.txt",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "OFL-1.1",
+          "scope": "the font file"
+        }
+      ]
+    },
+    {
+      "path": "io/github/nalukit/paniolo/pdflayout/fonts/IBMPlexSans-Bold.ttf",
+      "name": "IBM Plex Sans Bold",
+      "version": "3.006",
+      "sha256": "22f59d358e8b9b9fb38ac6ee26a7ea7263ffa1c89a9056c101acff5add91f5d6",
+      "carriers": [
+        "paniolo-facturx",
+        "paniolo-cli"
+      ],
+      "origin": "https://github.com/IBM/plex (version 3.006, packages/plex-sans/fonts/complete/ttf)",
+      "copyright": "Copyright (c) 2017 IBM Corp. with Reserved Font Name \"Plex\"",
+      "noticeFile": "META-INF/NOTICE",
+      "licenseFile": "io/github/nalukit/paniolo/pdflayout/fonts/IBMPlexSans-LICENSE.txt",
+      "unmodified": true,
+      "licenses": [
+        {
+          "id": "OFL-1.1",
+          "scope": "the font file"
+        }
+      ]
+    }
+  ]
+}

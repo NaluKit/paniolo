@@ -1,0 +1,122 @@
+#
+# Copyright © 2026 Frank Hossfeld
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+name: Release
+
+# Prepares a release: creates the branch release/<version> from dev, makes the two commits of
+# scripts/release/prepare-release.sh ("Set version to <version>" and "Add API reference for
+# <version>") and opens a draft pull request to main. The steps of the release that are done by
+# hand (the CHANGELOG.md sentence and the API changes in docs/api/<version>.md) are listed in the
+# pull request; push them to the release branch, then mark the pull request as ready for review.
+# After the merge, Build & Deploy publishes the release, then "Start next iteration" opens the
+# pull request back to dev.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (x.y.z, optional qualifier), e.g. 1.7.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One release preparation at a time.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  prepare-release:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      # push the release branch
+      contents: write
+      # open the pull request
+      pull-requests: write
+    env:
+      VERSION: ${{ inputs.version }}
+      BRANCH: release/${{ inputs.version }}
+      # Pull requests opened with the default token start no workflows, so the checks of
+      # Build & Deploy would not run on the release pull request. With the secret RELEASE_TOKEN
+      # (token of a GitHub App or personal access token) they do.
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          # tags and history for the checks of prepare-release.sh
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      # The version format and the tag are checked again by prepare-release.sh.
+      - name: Check version
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ || "$VERSION" == *SNAPSHOT* ]]; then
+            echo "::error::'$VERSION' is not a release version (x.y.z, optional qualifier, no SNAPSHOT)"
+            exit 1
+          fi
+          if [[ -n "$(git ls-remote --tags origin "refs/tags/$VERSION")" ]]; then
+            echo "::error::The tag $VERSION already exists"
+            exit 1
+          fi
+          if [[ -n "$(git ls-remote --heads origin "refs/heads/$BRANCH")" ]]; then
+            echo "::error::The branch $BRANCH already exists"
+            exit 1
+          fi
+      - name: Set version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          scripts/release/prepare-release.sh version "$VERSION"
+          git commit -am "Set version to $VERSION"
+      # Maven Central accepts no release that depends on a SNAPSHOT.
+      - name: Check for SNAPSHOT versions
+        run: |
+          snapshots=$(git ls-files '*pom.xml' | xargs grep -n -- '-SNAPSHOT' || true)
+          if [[ -n "$snapshots" ]]; then
+            echo "::error::The release still refers to SNAPSHOT versions:"
+            echo "$snapshots"
+            exit 1
+          fi
+      # The source commit of the API reference is the commit of the previous step.
+      - name: Prepare the release notes and the API reference
+        run: |
+          scripts/release/prepare-release.sh docs "$VERSION" | tee "$RUNNER_TEMP/docs-step.log"
+          git add -A
+          git commit -m "Add API reference for $VERSION"
+      - name: Push release branch
+        run: git push origin "$BRANCH"
+      - name: Open draft pull request to main
+        run: |
+          {
+            echo "Sets the version to $VERSION and prepares CHANGELOG.md, the READMEs and docs/api/$VERSION.md."
+            echo "After the merge, Build & Deploy publishes the release."
+            echo
+            echo "Before marking this pull request as ready, complete by hand on \`$BRANCH\`:"
+            echo
+            echo '```'
+            sed -n '/^To do by hand/,$p' "$RUNNER_TEMP/docs-step.log" | tail -n +2
+            echo '```'
+          } > "$RUNNER_TEMP/pr-body.md"
+          gh pr create \
+            --draft \
+            --base main \
+            --head "$BRANCH" \
+            --title "Release $VERSION" \
+            --body-file "$RUNNER_TEMP/pr-body.md"

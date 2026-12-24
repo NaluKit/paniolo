@@ -17,17 +17,21 @@
  */
 package io.github.nalukit.paniolo.cli;
 
+import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.PdfAttachment;
+import io.github.nalukit.paniolo.xml.util.XmlDocuments;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -39,6 +43,23 @@ final class Io {
    * Path that stands for standard input or standard output.
    */
   static final String STANDARD_STREAM = "-";
+  /**
+   * System property with the largest file that is read, in bytes. The XML of a received document has a
+   * limit of its own, {@link Paniolo#MAX_XML_BYTES}.
+   */
+  static final String MAX_FILE_BYTES = "paniolo.cli.maxFileBytes";
+  /**
+   * Default of {@link #MAX_FILE_BYTES}: 512 MiB.
+   */
+  static final int    DEFAULT_MAX_FILE_BYTES = 512 * 1024 * 1024;
+  /**
+   * The first bytes of a document, which tell its type; a PDF header may follow up to 1024 bytes.
+   */
+  private static final int START = 1024;
+  /**
+   * The largest limit; an array cannot have {@link Integer#MAX_VALUE} elements.
+   */
+  private static final int LARGEST = Integer.MAX_VALUE - 16;
 
   private final InputStream in;
   private final PrintStream out;
@@ -106,15 +127,86 @@ final class Io {
     return "application/octet-stream";
   }
 
+  private static int maxFileBytes() {
+    return Math.min(XmlDocuments.positiveProperty(MAX_FILE_BYTES,
+                                                  DEFAULT_MAX_FILE_BYTES),
+                    LARGEST);
+  }
+
   /**
-   * Reads a file, or standard input for {@code -}.
+   * Reads a file of the user, such as a logo, a font, or an attachment, or standard input for
+   * {@code -}. At most one byte beyond {@link #MAX_FILE_BYTES} is read.
+   *
+   * @throws IllegalArgumentException if the file is larger
    */
   byte[] read(Path path) {
+    return read(path,
+                false);
+  }
+
+  /**
+   * Reads a received document, or standard input for {@code -}. Of XML, at most one byte more than
+   * {@link Paniolo#maxXmlBytes()} is read, so that Paniolo reports the limit like for the whole
+   * document; use {@link #checkXmlSize} where Paniolo does not parse the content. PDF and JSON are read
+   * like by {@link #read(Path)}.
+   *
+   * @throws IllegalArgumentException if a PDF or JSON file is larger than {@link #MAX_FILE_BYTES}
+   */
+  byte[] readDocument(Path path) {
+    return read(path,
+                true);
+  }
+
+  /**
+   * Reads a text file in UTF-8; {@code -} is no standard input here. The limit is that of
+   * {@link #read(Path)}.
+   *
+   * @throws IOException              if the file cannot be read or is not UTF-8
+   * @throws IllegalArgumentException if the file is larger than {@link #MAX_FILE_BYTES}
+   */
+  static String readText(Path path)
+      throws IOException {
+    try (InputStream input = Files.newInputStream(path)) {
+      return StandardCharsets.UTF_8.newDecoder()
+                                   .decode(ByteBuffer.wrap(read(path,
+                                                                input,
+                                                                false)))
+                                   .toString();
+    }
+  }
+
+  /**
+   * Refuses XML of {@link #readDocument(Path)} that was not read completely.
+   *
+   * @throws IllegalArgumentException if the XML is larger than {@link Paniolo#maxXmlBytes()}
+   */
+  static void checkXmlSize(Path path,
+                           byte[] content) {
+    if (isXml(content) && content.length > Paniolo.maxXmlBytes()) {
+      throw new IllegalArgumentException(path + " is larger than " + Paniolo.maxXmlBytes() + " bytes (system property " + Paniolo.MAX_XML_BYTES + ")");
+    }
+  }
+
+  /**
+   * Everything that is neither PDF nor JSON is read as XML.
+   */
+  private static boolean isXml(byte[] content) {
+    return !Paniolo.isPdf(content) && !isJson(content);
+  }
+
+  private byte[] read(Path path,
+                      boolean document) {
     try {
       if (isStandardStream(path)) {
-        return in.readAllBytes();
+        return read(path,
+                    in,
+                    document);
       }
-      return Files.readAllBytes(path);
+      try (InputStream input = Files.newInputStream(path)) {
+        return read(path,
+                    input,
+                    document);
+      }
     } catch (NoSuchFileException e) {
       throw new UncheckedIOException("File not found: " + path,
                                      e);
@@ -122,6 +214,58 @@ final class Io {
       throw new UncheckedIOException("Cannot read " + path + ": " + e.getMessage(),
                                      e);
     }
+  }
+
+  private static byte[] read(Path path,
+                             InputStream input,
+                             boolean document)
+      throws IOException {
+    int    limit = maxFileBytes();
+    byte[] start = input.readNBytes(START);
+    if (start.length < START) {
+      return checked(path,
+                     start,
+                     limit);
+    }
+    if (document && isXml(start)) {
+      return append(start,
+                    input,
+                    Math.min(Paniolo.maxXmlBytes(),
+                             LARGEST));
+    }
+    return checked(path,
+                   append(start,
+                          input,
+                          limit),
+                   limit);
+  }
+
+  /**
+   * Reads on until the content has one byte more than the limit.
+   */
+  private static byte[] append(byte[] start,
+                               InputStream input,
+                               int limit)
+      throws IOException {
+    byte[] rest = input.readNBytes(Math.max(0,
+                                            limit + 1 - start.length));
+    byte[] content = Arrays.copyOf(start,
+                                   start.length + rest.length);
+    System.arraycopy(rest,
+                     0,
+                     content,
+                     start.length,
+                     rest.length);
+    return content;
+  }
+
+  private static byte[] checked(Path path,
+                                byte[] content,
+                                int limit) {
+    if (content.length > limit) {
+      throw new IllegalArgumentException(path + " is larger than " + limit + " bytes (system property " + MAX_FILE_BYTES + ")");
+    }
+    return content;
   }
 
   /**
@@ -245,6 +389,15 @@ final class Io {
           (text.endsWith("\n") ?
            text :
            text + "\n").getBytes(StandardCharsets.UTF_8));
+  }
+
+  /**
+   * Writes JSON like {@link #write(Path, String)}.
+   */
+  void writeJson(Path path,
+                 String json) {
+    write(path,
+          Printable.json(json));
   }
 
   /**

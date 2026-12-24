@@ -30,7 +30,7 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
 - [What Paniolo can do](#what-paniolo-can-do)
 - [Scope](#scope)
 - [Installation](#installation)
-- [Versioned API reference and reproducible quickstart](docs/api/1.6.0.md)
+- [Versioned API reference and reproducible quickstart](docs/api/2.0.0.md)
 - [Using Paniolo](#using-paniolo): [send an invoice](#send-an-xrechnung),
   [receive an invoice](#receive-and-process-an-invoice), [Factur-X](#create-a-factur-x--zugferd-pdf),
   [ZUGFeRD 1.0](#migrate-zugferd-10), [Order-X](#orders-order-x),
@@ -41,6 +41,7 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
   [validating](#validating-xml), [Factur-X / ZUGFeRD](#factur-x--zugferd),
   [validating Factur-X](#validating-factur-x--zugferd),
   [localized texts](#localized-enum-texts), [thread safety](#thread-safety-and-multi-user-use),
+  [document sizes](#document-sizes-and-system-properties),
   [memory and heap sizing](#memory-and-heap-sizing), [logging](#logging), [building](#building-and-testing), [releases and security](#releases-and-security),
   [license](#license), [the name](#the-name)
 
@@ -83,7 +84,8 @@ Beyond the formats, Paniolo:
 - **reads leniently** on request: documents from other software whose amounts the model does not
   reproduce are read with a warning per deviation instead of being rejected;
 - **checks more than the rules** on request: the optional [calculation check](#optional-calculation-check)
-  recalculates the amounts, [rule statistics](#optional-rule-statistics) document how many rules
+  recalculates the amounts, the [EN 16931 check](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well)
+  applies the rules of EN 16931 to the Factur-X profiles BASIC and EN 16931, [rule statistics](#optional-rule-statistics) document how many rules
   ran for an audit, and a compatibility mode reports [unknown documents](#receive-and-process-an-invoice)
   as invalid instead of throwing;
 - **migrates from Mustang**: the optional module [`paniolo-mustang`](paniolo-mustang/README.md) maps
@@ -91,7 +93,7 @@ Beyond the formats, Paniolo:
   [migration guide](docs/migration-mustang.md) describes the explicit mapping; the
   [feature comparison](Comparsion.md), the [library comparison matrix](https://www.nalukit.org/content/paniolo/library-comparison.html)
   (with the capabilities Paniolo deliberately leaves out) and the measured [performance comparison](docs/performance-comparison.md)
-  with Mustangproject 2.26.0 help to decide;
+  with Mustangproject 2.27.0 help to decide;
 - **handles PDF attachments** (time sheets, delivery notes) and tells which software produced a PDF;
 - **renders** the visual pages of invoices, orders, quotations, and delivery notes as PDF/A-3b by default with
   [`paniolo-facturx`](paniolo-facturx/docs/pdf-layout.md), so `toFacturX(invoice, profile)`,
@@ -101,6 +103,9 @@ Beyond the formats, Paniolo:
   `<paniolo-viewer>` of [`paniolo-visualizer`](paniolo-visualizer/README.md), which takes the
   document as bytes (XML or PDF) and can be embedded in any web application;
 - **localizes** all code lists (units, countries, payment means, ...) in English and German;
+- **follows the Factur-X / ZUGFeRD releases**: ZUGFeRD 2.6 / Factur-X 1.10.0 by default, and
+  ZUGFeRD 2.5 / Factur-X 1.09.2 for receivers that still check against the older rules, for writing
+  and validating (`facturXVersion`, CLI `--facturx-version`);
 - has **no mutable global state** and no logging dependency, and needs no network access at runtime.
 
 ## Scope
@@ -116,7 +121,8 @@ Supported:
   payment terms (also instalments with description and due date only), logistics service charges,
   advance payments, financial adjustments, document and party details, sequence numbers and base
   quantities of document allowances and charges, the split of the VAT taxable amounts, sub-lines,
-  line VAT and gross amounts, several allowances and charges on the gross price, product details,
+  line VAT and gross amounts, several allowances and charges on the gross price, the effective net
+  price, prices including VAT, and old and new prices of Factur-X 1.10.0, product details,
   line references, and insurance tax (`AAM`) next to VAT; see
   [insurance tax](paniolo-facturx/README.md#insurance-tax-aam).
 - French profile EXTENDED-CTC-FR of the e-invoicing reform (XP Z12-012): writing with the EXTENDED
@@ -148,7 +154,7 @@ Supported:
   created from them; see [Quotations](#quotations).
 - JSON storage of invoices, orders, quotations, and despatch advices with the checks of the model (`paniolo-json`).
 - Migration of Mustang integrations: `paniolo-mustang` maps `org.mustangproject.Invoice` (any
-  `IExportableTransaction`) to the model; built for Mustang 2.26.0, newer Mustang versions are
+  `IExportableTransaction`) to the model; built for Mustang 2.27.0, newer Mustang versions are
   checked at runtime and in a test matrix.
 
 Not included:
@@ -166,8 +172,8 @@ Not included:
 - Writing new ZUGFeRD 1.0 documents. ZUGFeRD 1.0 is read, validated, and migrated to
   ZUGFeRD 2 / Factur-X (see [migrate ZUGFeRD 1.0](#migrate-zugferd-10)), but not written, because it
   does not meet EN 16931 and is no longer accepted as an electronic invoice.
-- VAT included in prices, descriptions of line periods, and sequence numbers and base quantities
-  of line allowances and charges in EXTENDED, which the Factur-X rules do not allow.
+- Descriptions of line periods, and sequence numbers and base quantities of line allowances and
+  charges in EXTENDED, which the Factur-X rules do not allow.
 - Sub invoice lines and third party payments of the XRechnung extension in CII and in UBL
   CreditNote (KoSIT defines them for UBL Invoice only), and payment penalty terms in the XRechnung text form (`#VERZUG#`).
 - Exact reading of deviating amounts: by default, line net amounts must follow quantity x net
@@ -219,11 +225,11 @@ Technical references: [XRechnung](https://xeinkauf.de/xrechnung/),
 ## Installation
 
 For a complete, runnable example with a pinned source commit, exact Maven coordinates, and the
-expected output, see the [versioned API reference and reproducible quickstart](docs/api/1.6.0.md)
-(release `1.6.0` at `39fad19a3604`). It also documents the facade, model, optional
+expected output, see the [versioned API reference and reproducible quickstart](docs/api/2.0.0.md)
+(release `2.0.0` at `7d23305eb6b1`). It also documents the facade, model, optional
 modules, validation results, and how to generate the full JavaDoc for that baseline.
 
-The reference above describes release `1.6.0` and uses its Maven Central artifacts. Each release
+The reference above describes release `2.0.0` and uses its Maven Central artifacts. Each release
 gets its own reference `docs/api/<version>.md` whose quickstart
 uses the published Maven Central artifacts of exactly that version (see
 [releases and security](#releases-and-security)).
@@ -234,12 +240,12 @@ Paniolo needs **Java 21** or newer, at build and at run time; there is no build 
 versions. If an application cannot leave Java 11 or 17, run Paniolo in its own Java 21 process (the
 [CLI](#command-line) or a small service around the facade) and exchange XML, PDF, or JSON with it.
 
-The Maven group ID is `io.github.nalukit`. The current release is `1.6.0` on Maven Central. The
+The Maven group ID is `io.github.nalukit`. The current release is `2.0.0` on Maven Central. The
 development version `HEAD-SNAPSHOT` is built with `mvn install` from the repository root (see
 [building](#building-and-testing)).
 This README and the module READMEs describe the current source tree, including unreleased
-features. Dependency snippets use the published release `1.6.0`; its exact API is documented
-in the [versioned reference](docs/api/1.6.0.md). To use the current source after `mvn install`,
+features. Dependency snippets use the published release `2.0.0`; its exact API is documented
+in the [versioned reference](docs/api/2.0.0.md). To use the current source after `mvn install`,
 use `HEAD-SNAPSHOT` consistently for all Paniolo dependencies, or set `-Drevision=<version>` when
 building and use that version throughout the application.
 
@@ -249,7 +255,7 @@ Most applications need only `paniolo`:
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>1.6.0</version>
+  <version>2.0.0</version>
 </dependency>
 ```
 
@@ -290,7 +296,7 @@ for the class path.
 | [`paniolo-json`](paniolo-json/README.md)                       | Optional JSON storage of invoices, orders, quotations, and despatch advices (Jackson 3) |
 | [`paniolo-visualizer`](paniolo-visualizer/README.md)           | Optional browser visualizer: web component `<paniolo-viewer>` that renders UBL, CII, Factur-X / ZUGFeRD PDFs, ZUGFeRD 1.0, Order-X, despatch advices, and validation reports from bytes; standalone HTML from Java                                          |
 | [`paniolo-cli`](paniolo-cli/README.md)                         | Command line interface for scripts: validation, reading, conversion, inventory, and visualization; executable jar with PDF, JSON, and visualization support (picocli)                                                                                                                                               |
-| [`paniolo-mustang`](paniolo-mustang/README.md)                 | Optional migration adapter: maps a Mustang invoice (`IExportableTransaction`) to the Paniolo model and reports every value it cannot carry over; built for Mustang 2.26.0, newer versions checked at runtime and in a test matrix                          |
+| [`paniolo-mustang`](paniolo-mustang/README.md)                 | Optional migration adapter: maps a Mustang invoice (`IExportableTransaction`) to the Paniolo model and reports every value it cannot carry over; built for Mustang 2.27.0, newer versions checked at runtime and in a test matrix                          |
 
 ## Using Paniolo
 
@@ -380,6 +386,11 @@ if (result.isValid()) {
   `paniolo-facturx`. They exclude MINIMUM, BASIC WL, and ZUGFeRD 1.0 and return false or empty
   for unsuitable content. They inspect only the start of the XML, so a positive result is not
   proof of well-formedness or validity; call `validate` next.
+- **One invoice per PDF.** A PDF must contain exactly one unambiguous invoice. One with several
+  different invoices, for example some older PDFs with ZUGFeRD 1.0 and Factur-X next to each other,
+  is not read; `validate` reports `FX-MULTIPLE-INVOICES`.
+- **Large documents.** XML may have up to 20 MiB by default; see
+  [document sizes and system properties](#document-sizes-and-system-properties) to change this.
 - **Every input as a finding.** `validate(bytes, ValidationProfile.Syntax.UBL_INVOICE)` reports even
   malformed XML as a `FATAL` finding instead of an exception, e.g. for upload endpoints.
 - **Unknown documents.** By default, the detecting `validate` methods throw an
@@ -472,7 +483,7 @@ payments, attachments, allowances, and EXTENDED fields; its tested sample integr
 To keep the Mustang objects for now, the optional module [`paniolo-mustang`](paniolo-mustang/README.md)
 maps them directly: `MustangInvoiceAdapter.create().map(mustangInvoice)` returns the Paniolo
 invoice and every value it could not carry over; `toInvoice(...)` refuses invoices with such
-values. It is tested against the real classes of Mustang 2.26.0 and Mustang's own export.
+values. It is tested against the real classes of Mustang 2.27.0 and Mustang's own export.
 
 ### Orders (Order-X)
 
@@ -587,8 +598,8 @@ paniolo validate corpus/negative -r --expect invalid --summary      # regression
 paniolo inventory archive -r --summary-only                         # formats, profiles, producers
 ```
 
-The global options `--calculation-check`, `--rule-statistics`, and `--unknown-documents` switch on
-the optional behavior of the [configuration](#configuration). See the
+The global options `--calculation-check`, `--en16931-check`, `--rule-statistics`, and
+`--unknown-documents` switch on the optional behavior of the [configuration](#configuration). See the
 [module README](paniolo-cli/README.md) for all commands, report formats, and exit codes.
 
 ### Configuration
@@ -600,7 +611,7 @@ behavior:
 ```java
 Paniolo paniolo = Paniolo.builder()
                          .rules(Path.of("/opt/kosit/xrechnung-3.0.2"))
-                         .facturXRules(Path.of("/opt/factur-x/1.09.2"))
+                         .facturXVersion(FacturXVersion.ZUGFERD_2_5)
                          .orderXRules(Path.of("/opt/order-x/1.0"))
                          .despatchAdviceRules(Path.of("/opt/peppol/despatch-advice.xslt"))
                          .calculationCheck(true)
@@ -611,11 +622,13 @@ Paniolo paniolo = Paniolo.builder()
 | Builder method                   | Effect                                                                                                   | Without it                                                                          |
 |----------------------------------|----------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | `rules(bundle)`                  | An extracted KoSIT validator configuration instead of the packaged release, e.g. during a version change; the accepted BT-24 identifiers come from its `scenarios.xml` | The packaged release from `paniolo-rules`                                 |
-| `facturXRules(packageDirectory)` | Another Factur-X / ZUGFeRD release, e.g. `FacturXRules.zugferd26()` for Factur-X 1.10.0 or an extracted one | The packaged release from `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2) |
+| `facturXVersion(ZUGFERD_2_5)`    | Writes and validates CII for ZUGFeRD 2.5.2 / Factur-X 1.09.2, for receivers that still check against the older rules; see [Factur-X version](paniolo/docs/validation.md#write-and-validate-for-zugferd-25) | `ZUGFERD_2_6`: ZUGFeRD 2.6.0 / Factur-X 1.10.0 |
+| `facturXRules(packageDirectory)` | The rules of an extracted Factur-X / ZUGFeRD release; does not change what is written | The packaged rules of the `facturXVersion` |
 | `extendedCtcFrRules(directory)`  | Another release of the French EXTENDED-CTC-FR and BR-FR rules (FNFE-MPE France_RFE)                      | The packaged release from `paniolo-rules` (France_RFE 1.4.0.04)             |
 | `orderXRules(packageDirectory)`  | Another Order-X release in `validateOrder`; the Schematron must be compiled to SVRL                      | The packaged Order-X 1.0 rules from `paniolo-rules`                         |
 | `despatchAdviceRules(xsltFile)`  | `validateDespatchAdvice` also runs the compiled Peppol BIS Despatch Advice Schematron                    | UBL schema only, information `PEPPOL-RULES-NOT-CHECKED`                             |
 | `calculationCheck(true)`         | Invoice validations also recalculate the amounts (stage `CALCULATION`, warnings only)                    | Official rules only                                                                 |
+| `en16931Check(true)`             | CII of the Factur-X profiles BASIC and EN 16931 is also checked against the rules of EN 16931, whose errors make it invalid; see [EN 16931 check](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well) | Rules of the profile only |
 | `ruleStatistics(true)`           | Results carry `statistics()`: fired rules per Schematron stylesheet, PDF/A checks; slower, for audits    | `statistics()` is null                                                              |
 | `pdfaScriptCache(CLEAR_AFTER_CHECK)` | The PDF/A check releases the rules veraPDF compiled for the validating thread after every check; see [`paniolo-pdfa`](paniolo-pdfa/README.md#compiled-rules-per-thread) | `REUSE`: kept per thread for later checks; `Paniolo.releasePdfaScriptCache()` releases them on demand |
 | `unknownDocuments(REPORT_INVALID)` | Undetectable documents give an invalid result (`XML-PARSE`, `PANIOLO-UNKNOWN-DOCUMENT`), as in Mustang | `IllegalArgumentException` (`THROW`)                                                |
@@ -623,7 +636,8 @@ Paniolo paniolo = Paniolo.builder()
 The paths of `facturXRules`, `extendedCtcFrRules`, `orderXRules`, and `despatchAdviceRules` are
 checked when they are set, so a wrong path fails at start-up. The KoSIT bundle of `rules` is
 loaded on the first validation; call `warmUp()` to find a wrong bundle at start-up as well.
-Paniolo never downloads rules at runtime.
+Paniolo never downloads rules at runtime. Settings for the whole JVM, such as the largest XML, are
+[system properties](#document-sizes-and-system-properties).
 
 ### Method reference
 
@@ -757,7 +771,8 @@ All details in the example are fictitious.
 - Document type: `.typeCode(...)` accepts every code permitted by EN 16931 (`InvoiceTypeCode` contains
   exactly these 62 codes), e.g. `CODE_381` credit note or `CODE_384` corrective invoice. UBL writes the
   credit note codes (`isCreditNote()`: 381, 261, 396, ...) as `CreditNote`; code 81 is valid in both
-  documents and is written as `Invoice`. The PDF titles the codes 262, 396, 502 and 503 as a credit note. XRechnung permits only
+  documents and is written as `Invoice`. The PDF labels all these codes, including 81, as a credit note
+  and the codes 80, 84, 383 and 527 (`isDebitNote()`) as a debit note. XRechnung permits only
   326, 380, 381, 384, 389, 875, 876, and 877 (`isXrechnungAllowed()`); validation reports others.
 - Allowances and charges:
   `.addAdjustment(DocumentAdjustment.createAllowance().amount(new BigDecimal("10")).reason("Rabatt").tax(tax).build())`.
@@ -893,8 +908,11 @@ Invoice fromCii = new CiiInvoiceReader().fromBytes(ciiBytes);
 ```
 
 `fromXml(String)`, `fromBytes(byte[])` and `fromStream(InputStream)` are available; streams
-stay open. Parsing rejects DTDs and external entities. The UBL reader accepts `Invoice`
-and `CreditNote`.
+stay open. Documents with a document type declaration (DTD), which no invoice syntax uses, are not
+accepted. The UBL reader accepts `Invoice` and `CreditNote`.
+
+Amounts, quantities, and rates must have the form of `xs:decimal`: digits with an optional sign and
+decimal point, no exponent, no thousands separators, and up to 64 characters.
 
 Readers map the elements the model supports. Depending on the content, unsupported values are
 reported as warnings, rejected, or ignored; a successful read alone does not prove lossless import. Because the model
@@ -945,6 +963,7 @@ result.warnings().forEach(w -> log(w.code(), w.lineId(), w.message()));
 | `READ-OTHER-TAX`      | A tax type the model does not keep, other than VAT and the supported insurance tax `AAM` | The tax is not read and never taken for VAT; the calculated totals lack it, and `NORMALIZED` export is refused (see below) |
 | `READ-TAX-EXEMPTION`  | EXTENDED: a line, allowance, or charge states another VAT exemption reason or code than its VAT breakdown, or a further breakdown repeats category and rate with another reason | The model keeps one breakdown per category and rate (per sub-invoice for French multi-vendor invoices); the text of the first breakdown is kept and the amounts are merged |
 | `READ-GROSS-PRICE`    | UBL: a price discount (BT-147) without gross price (BT-148)                                                                                                                     | The gross price is derived as net price plus discount; the original document keeps its form, a normalized export states the derived gross price                            |
+| `READ-GROSS-PRICE-ADJUSTMENT` | EXTENDED: an allowance or charge on the gross price states an amount below zero | The gross price adjustments of the line are dropped, the gross and net price kept; strict reading rejects the line |
 | `READ-LINE-QUANTITY`  | The stated line net amount has the opposite sign of quantity x net price outside the profiles that allow a negative net price                                                   | The quantity (BT-129) takes the sign of the amount, the price stays; `result.deviations()` lists BT-129 and BT-131                                                         |
 | `READ-TAX-RATE`       | A VAT category without a rate other than zero (Z, E, AE, K, G) states another rate or none, e.g. an exempt VAT breakdown with 19 % and VAT amount zero                         | Rate zero is kept; strict reading rejects the document with the location                                                                                                  |
 | `READ-ALLOWANCE-CHARGE-TOTAL` | A total of allowances (BT-107) or charges (BT-108) that the listed document allowances and charges do not explain, e.g. the total alone of a ZUGFeRD 1.0 BASIC invoice | No allowance or charge is invented (amount, sign and reason would be guesses); the totals of the invoice differ from the document and `result.deviations()` lists BT-107 or BT-108 with the other totals that follow. Given in strict reading as well, which rejects the document by its VAT total |
@@ -1214,11 +1233,14 @@ Custom rules can be configured using
 are lookup files such as code lists that the stylesheets read with `document()`. **Raw `.sch`
 files are not compiled directly**; use the Schematron XSLTs supplied by the rule publisher.
 
-Invoice XML is parsed with DTDs, external entities, and XInclude disabled.
-Rule bundles are treated as trusted application code. Local XSD and XSLT imports are
-restricted to the bundle directory; network requests and external document access during
-transformation are blocked, except for the lookup documents declared in the profile.
-Paniolo does not download rules at runtime.
+A rule bundle is part of your application: use the bundles of the official publishers or your own.
+All files of a bundle, including imported XSD and XSLT files and the lookup documents declared in
+the profile, are in its directory. Paniolo needs no network access for validation and does not
+download rules at runtime.
+
+If the rules cannot be evaluated for the values of a document, for example because an amount is
+stated twice, the result has the `FATAL` finding `PANIOLO-RULES`; see
+[finding identifiers of Paniolo](paniolo/docs/validation.md#finding-identifiers-of-paniolo).
 
 ### Optional calculation check
 
@@ -1240,9 +1262,15 @@ result.messages(ValidationMessage.Stage.CALCULATION);                 // additio
 |---------------------------------|------------------------------------------------------------------|----------------------------------|
 | `PANIOLO-CALC-LINE-NET-AMOUNT`  | BT-131 = BT-129 x BT-146 / BT-149 + line charges - line allowances | PEPPOL-EN16931-R120 (XRechnung) |
 | `PANIOLO-CALC-NET-PRICE`        | BT-146 = BT-148 - BT-147                                         | PEPPOL-EN16931-R046 (XRechnung) |
+| `PANIOLO-CALC-PRICE-INCL-VAT`   | BT-X-619 = BT-X-621 - BT-X-620 + BT-X-622 (EXTENDED 1.10.0)      | -                               |
 | `PANIOLO-CALC-ALLOWANCE-CHARGE` | allowance or charge = base amount x percentage / 100             | PEPPOL-EN16931-R040 (XRechnung) |
 | `PANIOLO-CALC-TOTAL`            | stated totals BT-106 to BT-115 = calculated totals                | BR-CO-10 to BR-CO-17             |
 | `PANIOLO-CALC-NOT-CHECKED`      | the amounts could not be recalculated (information)             | -                                |
+
+`PANIOLO-PRICE-INCL-VAT-DE` is a notice of its own, reported without the calculation check: an
+EXTENDED invoice of a seller in Germany that states a price including VAT (BT-X-619 to BT-X-622 of
+Factur-X 1.10.0) is valid, but FeRD and the BMF letter do not release these amounts for domestic
+invoices.
 
 The findings are warnings and never change `isValid()`. If an official rule of the same result
 already reports the relationship, the finding is lowered to information and names that rule; a VAT
@@ -1311,7 +1339,7 @@ Hybrid invoices (a PDF/A-3 document with embedded CII XML) need the optional mod
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>1.6.0</version>
+  <version>2.0.0</version>
 </dependency>
 ```
 
@@ -1378,7 +1406,7 @@ payment terms, logistics service charges, and advance payments, and the line inf
 [profile EXTENDED](paniolo-facturx/README.md#profile-extended). Further files such as a time sheet
 can be embedded and read with `attachments(pdf)`. ZUGFeRD 1.0 PDFs are migrated with
 `migrateZugferd1(pdf)`. The container follows the Factur-X specification for Germany; the written
-XML is validated against the packaged official Factur-X 1.09.2 rules. See the
+XML is validated against the packaged official Factur-X 1.10.0 rules. See the
 [module README](paniolo-facturx/README.md).
 
 ### Profiles without lines (MINIMUM and BASIC WL)
@@ -1469,12 +1497,15 @@ to migrated ZUGFeRD 1.0 PDFs.
 
 The XML of all five Factur-X profiles is validated against the official schema and Schematron of
 its profile, packaged in [`paniolo-rules`](paniolo-rules/README.md): the FeRD
-release ZUGFeRD 2.5.2 / Factur-X 1.09.2 by default and ZUGFeRD 2.6.0 / Factur-X 1.10.0 on request
-(`FacturXRules.zugferd26()`); FeRD publishes their technical artifacts under the Apache
+release ZUGFeRD 2.6.0 / Factur-X 1.10.0 by default and ZUGFeRD 2.5.2 / Factur-X 1.09.2 on request
+(`Paniolo.builder().facturXVersion(FacturXVersion.ZUGFERD_2_5)`; the documents of both releases carry the same specification identifier,
+so the release is always chosen explicitly); FeRD publishes their technical artifacts under the Apache
 License 2.0
 ([Terms of use](https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte)).
 The profile is taken from the XMP metadata or BT-24, also in the ZUGFeRD 2.0 form; profile
-XRECHNUNG is checked against EN 16931 and XRechnung. To use another release, extract it and
+XRECHNUNG is checked against EN 16931 and XRechnung. `Paniolo.builder().en16931Check(true)` checks
+BASIC and EN 16931 [against the rules of EN 16931 as well](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well).
+To use another release, extract it and
 configure it with `Paniolo.builder().facturXRules(path)`; see the
 [module README](paniolo-facturx/README.md#factur-x-profile-rules).
 
@@ -1505,11 +1536,36 @@ Each `XrechnungRules.bundle()` call site in a separately deployed class loader e
 own copy and registers a shutdown hook; with frequent hot redeploys prefer
 `XrechnungRules.bundle(Path)` with a fixed directory.
 
+## Document sizes and system properties
+
+The defaults are far above the sizes of usual invoices, orders, and despatch advices. Change them
+with system properties if you process larger documents, e.g. `-Dpaniolo.xml.maxBytes=52428800` for
+XML of up to 50 MiB:
+
+| System property                           | Default               | Meaning                                                                                                  |
+|-------------------------------------------|-----------------------|----------------------------------------------------------------------------------------------------------|
+| `paniolo.xml.maxBytes`                    | 20971520 (20 MiB)     | Largest XML in bytes, standalone or in a PDF, attachments inside the XML included; `Paniolo.maxXmlBytes()` |
+| `paniolo.pdf.maxTextLength`               | 2000000               | Most characters of all texts of a rendered document, about 300 pages; `Paniolo.maxPdfTextLength()`       |
+| `paniolo.validation.maxVatBreakdowns`     | 200                   | Most VAT breakdowns of a document to validate                                                            |
+| `paniolo.validation.maxVatComparisons`    | 200000                | With more than 10 VAT breakdowns: most breakdowns multiplied by lines, allowances, and charges           |
+| `paniolo.validatorCache.capacity`         | by heap, 4 to 32      | Compiled rule sets that are kept; see [memory and heap sizing](#memory-and-heap-sizing)                  |
+| `paniolo.validatorCache.compilationLimit` | 1                     | Rule sets that are compiled at the same time                                                             |
+| `paniolo.cli.maxFileBytes`                | 536870912 (512 MiB)   | Largest file other than XML that the [command line](paniolo-cli/README.md) reads                         |
+
+The properties of the cache are read once, when `Paniolo` is loaded, the others for every document.
+Reading and rendering reject a larger document with an `IllegalArgumentException` that names the
+value; `validate` reports it as a finding. Nothing is shortened silently. The number of invoice lines
+is not limited. The class documentation of
+[`Paniolo`](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java) describes the supported
+documents in detail.
+
+The time to validate grows with the size of the document and the number of its findings; Paniolo sets
+no time limit. An application with a time budget runs the call in an executor with a timeout.
+
 ## Memory and heap sizing
 
 Paniolo is fast and allocates little per document, but it needs a **fixed amount of heap for the
-compiled validation rules**. This is independent of the size of your invoices. It is the one place
-where a too small heap does not slow Paniolo down gradually, but stops it, so read this section
+compiled validation rules**. This is independent of the size of your invoices, so read this section
 before you run Paniolo in a container with a small memory limit.
 
 ### What uses the memory
@@ -1538,57 +1594,29 @@ document and release it at once. Validating one document allocates a few MiB for
 its report, and only the first use of a rule set allocates around 170 MiB during compilation
 (about 1 GiB for ZUGFeRD 1.0), most of which is garbage immediately afterwards.
 
-### The problem in 1.0.1 and earlier
+### How compiled rules are kept
 
-Up to and including 1.0.1, a `Paniolo` instance kept every rule set it had compiled **for its whole
-lifetime** and had no upper bound. In a long-running process that validates many different kinds of
-documents, the compiled rules accumulate until the heap is full, and the next compilation fails:
+The compiled *packaged* rules are shared by all `Paniolo` instances of a class loader: each rule
+set is compiled once and held once, whichever instance needs it. Rule sets beyond the capacity
+described below are dropped when the heap runs short, and compiled again on their next use. Results
+do not change; the price is a one-time delay for that call, typically 0.1 to 1 second and up to 4
+seconds for ZUGFeRD 1.0. Measured with Paniolo 1.1.0 on a corpus of 2,074 XML files that uses nearly every rule set Paniolo knows (about
+585 MiB when all are held):
 
-```text
-java.lang.OutOfMemoryError: Java heap space
-    at net.sf.saxon.style.PrincipalStylesheetModule.registerImplicitModes(...)
-    at net.sf.saxon.s9api.XsltCompiler.compile(...)
-    at io.github.nalukit.paniolo.validation.InvoiceValidator.<init>(...)
-    at io.github.nalukit.paniolo.Paniolo.validate(...)
-```
+| Heap    | One instance, whole corpus                                  |
+|---------|-------------------------------------------------------------|
+| 4 GiB   | 18.1 s                                                      |
+| 512 MiB | 22 s, same verdicts as with 4 GiB                           |
+| 256 MiB | 63 s (rule sets compiled again and again)                   |
 
-The document that triggers the error is **not special**: the same document validates without a
-problem in a fresh JVM, and any document that uses an already compiled rule set keeps working.
-The error appears at the moment the heap is full and a new rule set is needed.
-
-This was observed with Paniolo 1.0.1 in the first run of the [performance comparison](docs/performance-comparison.md)
-(repeated with 1.1.0 and 1.3.0, see there) with a 512 MiB heap: the corpus of 2,074 XML files uses nearly every rule set Paniolo knows (about 585 MiB when
-all are held), and six unremarkable documents ran out of memory when they needed a rule set that
-did not fit any more. Eight separate `Paniolo` instances at 512 MiB failed during warm-up, because
-every instance compiled and held its own copy of the rules at the same time.
-
-**Since 1.1.0** compiled rule sets are held through soft references. When
-the heap runs short, the JVM drops rule sets that are not in use right now, and Paniolo compiles
-them again when they are needed the next time. Results do not change; the price is a one-time
-delay of up to 4 seconds for that call (typically 0.1 to 1 second). Re-measured on the same corpus with one instance:
-
-| Heap    | Paniolo 1.0.1                            | Paniolo with soft rule cache                |
-|---------|------------------------------------------|---------------------------------------------|
-| 4 GiB   | no error, 17.5 s                         | no error, 18.1 s                            |
-| 512 MiB | `OutOfMemoryError` for 20 documents      | no error, 22 s, same verdicts as with 4 GiB |
-| 256 MiB | not measured                             | no error, 63 s (rule sets compiled again and again) |
-
-This is a safety net, not a way to save memory. With a heap that is too small, Paniolo works, but
-spends its time compiling rules instead of validating. Size the heap so that the rule sets you use
-**fit** and the net is never needed.
-
-**Since 1.3.0** the compiled *packaged* rules are shared by all `Paniolo` instances of a
-class loader. With 1.2.0, eight separately built instances at 512 MiB held 40 copies of the five
-rule sets of a mixed load, the JVM kept reclaiming them, and the instances spent nearly all their
-time compiling the same rules again (about 80 validations per second instead of more than 3,500).
-Now each rule set is compiled once and held once, whichever instance needs it:
+Size the heap so that the rule sets you use **fit**; with a heap that is too small, Paniolo works,
+but spends its time compiling rules instead of validating.
 
 - **What is shared:** only validators of the packaged rules, and only if they are equal in
   everything that affects compilation and results: document type, rule set, XRechnung version and
   scenario, severity mode and `ruleStatistics`. Invoices, documents and reports are never shared.
   Rules configured with `rules(Path)`, `facturXRules(Path)`, `extendedCtcFrRules(Path)`,
-  `orderXRules(Path)` or `despatchAdviceRules(Path)` stay with their instance and are held softly
-  as before.
+  `orderXRules(Path)` or `despatchAdviceRules(Path)` stay with their instance and are held softly.
 - **Capacity:** the shared validators are held strongly up to a capacity of one validator per
   64 MiB of maximum heap, at least 4 and at most 32 (8 at 512 MiB); a compiled validator of the
   packaged rules retains about 20 MiB. Beyond the capacity the validator used least recently is
@@ -1603,16 +1631,10 @@ Now each rule set is compiled once and held once, whichever instance needs it:
 
 Both properties are read once, when `Paniolo` is loaded.
 
-| 8 workers, 512 MiB, 24 mixed documents, 20 s | 1.2.0     | with shared rules |
-|----------------------------------------------|-----------|-------------------|
-| eight separate instances                     | 78.6 /s, P95 781 ms | 3,857 /s, P95 8.9 ms |
-| one shared instance                          | –         | 3,865 /s, P95 8.9 ms |
-
-The [performance comparison](docs/performance-comparison.md) repeats this with `HEAD-SNAPSHOT`
-(commit `dda4c4a`, 10 December 2026): eight separate instances in one 512 MiB JVM validate
-3,662.7 documents per second with a P95 of 9.43 ms. No rule set was compiled
-again during the two diagnostic measurement phases. Mustang 2.26.0 results are retained from
-9 December; the published 1.5.0 study remains documented separately.
+The [performance comparison](docs/performance-comparison.md) with Paniolo 1.6.0 and Mustangproject
+2.27.0 (11 December 2026) repeats both libraries on the same inputs. Eight separate Paniolo instances
+in one 512 MiB JVM validate 3,694.7 documents/s, P95 9.25 ms.
+The diagnostic cache counts and older release/SNAPSHOT measurements remain dated separately.
 
 ### Recommended configuration
 
@@ -1653,16 +1675,16 @@ thread for normal invoices) and for the JVM itself. In a corpus run with a 4 GiB
 data after validating 986 UBL documents was 219 MiB, after UBL and CII 442 MiB, and after all
 documents including ZUGFeRD 1.0 586 MiB.
 
-**4. Limit what is accepted when memory is limited.** Every kind of document you validate adds a
+**4. Choose the formats when memory is limited.** Every kind of document you validate adds a
 rule set. A service that only needs current XRechnung should reject everything else before it
 reaches Paniolo (for example by the customization ID, BT-24) instead of validating it. Run
 ZUGFeRD 1.0 validation and migration (`migrate-zugferd1` of the [command line](#command-line))
 in a separate batch job with its own heap instead of in the web application: it is the single
 most expensive rule set.
 
-**5. Container and JVM settings.** The container limit must cover more than the heap: the study's
-`-Xmx512m` runs reached a peak resident set of 842 MiB, and the `-Xmx2g` runs 1,402 MiB, because
-metaspace, code cache, thread stacks and native libraries come on top.
+**5. Container and JVM settings.** The container limit must cover more than the heap: in the
+1.6.0 study the `-Xmx512m` load runs reached a peak resident set of 740 MiB, and the `-Xmx2g` runs
+1,182 MiB, because metaspace, code cache, thread stacks and native libraries come on top.
 
 ```text
 # Small service, XRechnung only; container limit 1 GiB
@@ -1682,7 +1704,9 @@ JAVA_TOOL_OPTIONS=-Xms1536m -Xmx1536m -XX:+ExitOnOutOfMemoryError
   `-XX:SoftRefLRUPolicyMSPerMB` (default 1000).
 - The optional PDF/A check keeps compiled veraPDF rules per thread; see
   [`paniolo-pdfa`](paniolo-pdfa/README.md#compiled-rules-per-thread) and
-  `pdfaScriptCache(CLEAR_AFTER_CHECK)` if many threads validate PDFs.
+  `pdfaScriptCache(CLEAR_AFTER_CHECK)` if many threads validate PDFs. The check of a large PDF can
+  need several hundred megabytes; if the memory is not sufficient, the result has the finding
+  `PDFA-MEMORY`.
 
 **6. Check the result.** Start the application with garbage collection logging and validate a
 representative sample of your own documents, in the formats you accept:
@@ -1698,8 +1722,7 @@ representative sample of your own documents, in the formats you accept:
   `Compiled validation profile ...` names the rule set and its duration) means that rule sets are
   compiled again and again: the heap is too small, or too many different document types reach one
   instance.
-- An `OutOfMemoryError` in a build before the soft cache, or one that remains with the soft
-  cache, with the stack trace above: raise the heap or reduce the formats as in point 4.
+- If the JVM reports that the heap is not sufficient, raise it or reduce the formats as in point 4.
 
 Measured figures and the setup (hardware, corpus, JVM flags) are in the
 [performance comparison](docs/performance-comparison.md).
@@ -1783,15 +1806,14 @@ test another release, set `PANIOLO_FACTURX_RULES` to the extracted FeRD / FNFE-M
 PANIOLO_FACTURX_RULES=/path/to/factur-x-package mvn verify
 ```
 
-The tests of `paniolo-mustang` run against Mustang 2.26.0, which Maven downloads as `provided`
+The tests of `paniolo-mustang` run against Mustang 2.27.0, which Maven downloads as `provided`
 dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versions as well, e.g.
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
-`benchmark`). The [performance comparison](docs/performance-comparison.md) contains fresh
-`HEAD-SNAPSHOT` measurements (commit `dda4c4a`, 10 December 2026), compared with the retained
-Mustangproject 2.26.0 results of 9 December: import, validation, PDF tasks, parallel load, corpus
-and very large invoices. The 58.29 MiB invoice now completes the same unprofiled round trip in
-19.834 s with the original 300-s limit. The earlier release studies remain dated separately.
+`benchmark`). The [performance comparison](docs/performance-comparison.md) measures both official
+releases Paniolo 1.6.0 and Mustangproject 2.27.0 anew (11 December 2026): import, validation, PDF
+tasks, parallel load, corpus and very large invoices. The 58.29 MiB invoice is valid in 20.324 s
+with Paniolo at the original 300-s process limit. Earlier studies retain their own dates and methods.
 
 A separate [phase diagnosis of the 58.29 MiB invoice](docs/performance-comparison.md#phase-diagnosis-on-9-december-2026)
 completed a valid round trip with Paniolo 1.5.0 in 296.407 s with instrumentation. Its CII check

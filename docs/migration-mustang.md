@@ -11,7 +11,7 @@ The guide is based on a runnable sample integration in the test sources of `pani
 
 ## Adapter `paniolo-mustang`
 
-To keep the Mustang objects for now, use the optional module [`paniolo-mustang`](../paniolo-mustang/README.md). `MustangInvoiceAdapter` maps a real `org.mustangproject.Invoice` (any `IExportableTransaction`, built for Mustang 2.26.0, also checked with 2.27.0) to the Paniolo `Invoice` and reports every value it cannot carry over as `MappingLoss`; `toInvoice` refuses such invoices. Amounts are calculated as in Mustang's export; the test compares line amounts and totals with Mustang's own XRechnung XML. `MustangInvoiceAdapter.FIELDS` contains the mapping of all getters of the current export interfaces. The Paniolo core stays free of Mustang: only the module depends on it, with scope `provided`.
+To keep the Mustang objects for now, use the optional module [`paniolo-mustang`](../paniolo-mustang/README.md). `MustangInvoiceAdapter` maps a real `org.mustangproject.Invoice` (any `IExportableTransaction`, built for Mustang 2.27.0, also usable with 2.26.0) to the Paniolo `Invoice` and reports every value it cannot carry over as `MappingLoss`; `toInvoice` refuses such invoices. Amounts are calculated as in Mustang's export; the test compares line amounts and totals with Mustang's own XRechnung XML. `MustangInvoiceAdapter.FIELDS` contains the mapping of all getters of the current export interfaces. The Paniolo core stays free of Mustang: only the module depends on it, with scope `provided`.
 
 ```java
 Invoice migrated = MustangInvoiceAdapter.builder()
@@ -130,6 +130,11 @@ PaymentInstruction.create()
 // Cash discount available as XRechnung text only (IZUGFeRDCashDiscount.getAsXRechnung):
 invoice.cashDiscounts(CashDiscount.parse(cashDiscount.getAsXRechnung()).discounts());
 ```
+
+An invoice that Mustang imported from an XRechnung keeps the `#SKONTO#` lines in
+`getPaymentTermDescription()` and has them in `getCashDiscounts()` as well. Split the description
+with `CashDiscount.parse` and take each cash discount once; passing the description unchanged as
+`paymentTerms` together with the list writes every cash discount twice. The adapter does this.
 
 The example maps Mustang's `getOwnIBAN()` as an IBAN. When the application supplies a separate
 non-IBAN account number, construct `CreditTransfer.proprietary(id, name, bic)` instead: CII
@@ -267,7 +272,7 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `Product.getName` | mapped | BT-153 InvoiceLine.name |  |
 | `Product.getDescription` | mapped | BT-154 InvoiceLine.description |  |
 | `Product.getUnit` | mapped | BT-130 InvoiceLine.unitCode | UN/ECE Rec 20 code |
-| `Product.getVATPercent` | mapped | BT-152 TaxCategory.rate | no rate for category O |
+| `Product.getVATPercent` | mapped | BT-152 TaxCategory.rate | no rate for category O; without rate the category is Z, whose rate is 0 |
 | `Product.getTaxCategoryCode` | mapped | BT-151 TaxCategory.code | DutyTaxFeeCategory.of(code) |
 | `Product.getTaxExemptionReason` | mapped | BT-120 TaxCategory.exemptionReason |  |
 | `Product.getTaxExemptionReasonCode` | mapped | BT-121 TaxCategory.exemptionReasonCode |  |
@@ -304,9 +309,9 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `ExportableTransaction.getTradeSettlement` | decision | BG-19 DirectDebit | used if there is no credit transfer; EN 16931 has one payment means code per invoice |
 | `ExportableTransaction.getCreditorReferenceID` | mapped | BT-90 DirectDebit.creditorId | only together with a direct debit |
 | `ExportableTransaction.getPaymentReference` | mapped | BT-83 PaymentInstruction.remittanceInformation |  |
-| `ExportableTransaction.getPaymentTermDescription` | mapped | BT-20 Invoice.paymentTerms |  |
+| `ExportableTransaction.getPaymentTermDescription` | mapped | BT-20 Invoice.paymentTerms | #SKONTO# lines become Invoice.cashDiscounts, paired one to one with equal entries of getCashDiscounts; unreadable ones stay in the text and are reported |
 | `ExportableTransaction.getPaymentTerms` | mapped | BT-20, BT-9, Invoice.cashDiscounts | see PaymentTerms |
-| `ExportableTransaction.getCashDiscounts` | mapped | Invoice.cashDiscounts | parsed from the XRechnung text with CashDiscount.parse |
+| `ExportableTransaction.getCashDiscounts` | mapped | Invoice.cashDiscounts | parsed from the XRechnung text with CashDiscount.parse; an entry repeating a #SKONTO# line of the description is that line |
 | `ExportableTransaction.getTotalPrepaidAmount` | mapped | BT-113 Invoice.paidAmount |  |
 | `ExportableTransaction.getRoundingAmount` | mapped | BT-114 Invoice.roundingAmount |  |
 | `TradeSettlementPayment.getPaymentMeansCode` | mapped | BT-81 PaymentInstruction.meansCode | PaymentMeansCode.of(code) |

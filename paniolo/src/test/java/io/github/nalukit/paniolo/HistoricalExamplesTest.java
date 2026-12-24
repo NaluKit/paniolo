@@ -30,6 +30,7 @@ import io.github.nalukit.paniolo.model.extended.ExtendedContact;
 import io.github.nalukit.paniolo.model.extended.LineExtension;
 import io.github.nalukit.paniolo.model.extended.LineSubtype;
 import io.github.nalukit.paniolo.model.extended.PartyExtension;
+import io.github.nalukit.paniolo.rules.facturx.FacturXRules;
 import io.github.nalukit.paniolo.validation.Severity;
 import org.junit.jupiter.api.Test;
 
@@ -48,10 +49,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class HistoricalExamplesTest {
   private static final Paniolo PANIOLO = Paniolo.create();
+  /**
+   * The rules of ZUGFeRD 2.5.2. BR-FXEXT-E-01 of 1.09.2 counts the lines of subtype INFORMATION, so
+   * it needs the VAT breakdown of their category, which the writer no longer states.
+   */
+  private static final Paniolo RULES_109 = Paniolo.builder()
+                                                  .facturXRules(FacturXRules.zugferd25())
+                                                  .build();
 
   private static List<String> errors(byte[] xml,
                                      FacturXProfile profile) {
-    return PANIOLO.validate(xml,
+    return errors(PANIOLO,
+                  xml,
+                  profile);
+  }
+
+  private static List<String> errors(Paniolo paniolo,
+                                     byte[] xml,
+                                     FacturXProfile profile) {
+    return paniolo.validate(xml,
                             profile)
                   .messages()
                   .stream()
@@ -99,29 +115,32 @@ class HistoricalExamplesTest {
   }
 
   /**
-   * #520: the VAT category of a line that does not count gets a breakdown without amount, which
-   * BR-FXEXT-E-01 requires for every line.
+   * #520: the VAT category of a line that does not count gives no breakdown. BR-FXEXT-E-01 of
+   * Factur-X 1.10.0 (ZUGFeRD 2.6) takes only lines of subtype DETAIL into account and rejects a
+   * breakdown that only an information line justifies; the rule of 1.09.2 counted every line and
+   * required one.
    */
   @Test
-  void statesTheCategoryOfALineThatDoesNotCount() {
-    var invoice   = withInformationLine().processControl(ProcessControl.facturXExtended())
-                                         .build();
-    var exempt    = invoice.totals()
-                           .vatBreakdowns()
-                           .stream()
-                           .filter(breakdown -> breakdown.tax()
-                                                         .code() == DutyTaxFeeCategory.E)
-                           .findFirst()
-                           .orElseThrow();
-    assertEquals(0,
-                 BigDecimal.ZERO.compareTo(exempt.taxableAmount()));
+  void givesTheCategoryOfALineThatDoesNotCountNoBreakdown() {
+    var invoice = withInformationLine().processControl(ProcessControl.facturXExtended())
+                                       .build();
+    assertTrue(invoice.totals()
+                      .vatBreakdowns()
+                      .stream()
+                      .noneMatch(breakdown -> breakdown.tax()
+                                                       .code() == DutyTaxFeeCategory.E));
     assertEquals(0,
                  new BigDecimal("200.00").compareTo(invoice.totals()
                                                            .lineTotal()));
+    byte[] xml = PANIOLO.toBytes(invoice,
+                                 InvoiceSyntax.CII);
     assertEquals(List.of(),
-                 errors(PANIOLO.toBytes(invoice,
-                                        InvoiceSyntax.CII),
+                 errors(xml,
                         FacturXProfile.EXTENDED));
+    assertTrue(errors(RULES_109,
+                      xml,
+                      FacturXProfile.EXTENDED).stream()
+                                              .anyMatch(error -> error.startsWith("BR-FXEXT-E-01")));
   }
 
   /**

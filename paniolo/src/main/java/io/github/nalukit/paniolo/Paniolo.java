@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo;
 
 import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.config.FacturXResult;
+import io.github.nalukit.paniolo.config.FacturXVersion;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.config.PdfAttachment;
 import io.github.nalukit.paniolo.config.PdfLayout;
@@ -69,7 +70,6 @@ import io.github.nalukit.paniolo.xml.util.SpecificationGenerations;
 import io.github.nalukit.paniolo.xml.util.XmlDocuments;
 
 import javax.xml.namespace.QName;
-import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
@@ -88,8 +88,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -113,10 +115,9 @@ import java.util.function.Supplier;
  *
  * <p>Create one instance and share it across your application. Instances are immutable and
  * thread-safe; the expensive part, compiling the XML schemas and Schematron rules, happens lazily on
- * the first validation of each document type and is cached afterwards. The compiled validators are
- * held softly: under heap pressure the JVM may reclaim those not in use, and they are compiled again
- * on their next use (see the section on memory and heap sizing in the README). Reading and writing
- * never compile anything and are cheap from the first call.
+ * the first validation of each document type and is cached afterwards; see
+ * <em>Compiled rules</em> below and the section on memory and heap sizing in the README. Reading and
+ * writing never compile anything and are cheap from the first call.
  *
  * <pre>{@code
  * Paniolo paniolo = Paniolo.create();                        // official XRechnung rules, packaged
@@ -212,11 +213,12 @@ import java.util.function.Supplier;
  * <h2>Optional checks</h2>
  *
  * <p>The {@link Builder} switches on behavior that is off by default: an additional recalculation
- * of invoice amounts ({@link Builder#calculationCheck(boolean)}), execution statistics of the rules
- * for audits ({@link Builder#ruleStatistics(boolean)}), and a compatibility mode that reports
- * documents of unknown type as invalid instead of throwing
- * ({@link Builder#unknownDocuments(UnknownDocumentHandling)}). None of them changes the official
- * validity of a supported document.
+ * of invoice amounts ({@link Builder#calculationCheck(boolean)}), the rules of EN 16931 in addition
+ * to those of the Factur-X profiles BASIC and EN 16931 ({@link Builder#en16931Check(boolean)}),
+ * execution statistics of the rules for audits ({@link Builder#ruleStatistics(boolean)}), and a
+ * compatibility mode that reports documents of unknown type as invalid instead of throwing
+ * ({@link Builder#unknownDocuments(UnknownDocumentHandling)}). Only the check against EN 16931 can
+ * make a supported document invalid that is valid without it.
  *
  * <h2>Compiled rules</h2>
  *
@@ -241,6 +243,57 @@ import java.util.function.Supplier;
  * {@link Builder#orderXRules(Path)}, {@link Builder#despatchAdviceRules(Path)}) are not shared:
  * each instance compiles them for itself and holds them softly, so the JVM may reclaim them under
  * heap pressure. To share them, share the instance.
+ *
+ * <h2>Document sizes and settings</h2>
+ *
+ * <p>The defaults are far above the sizes of usual invoices, orders, and despatch advices. System
+ * properties change some of them, as stated below; they are read for every document.
+ * <ul>
+ *   <li><b>XML:</b> up to {@link #maxXmlBytes()} bytes, by default {@value #DEFAULT_MAX_XML_BYTES}
+ *       (20 MiB), for a byte array, a string (counted in UTF-8), a stream, and the XML in a PDF.
+ *       Attachments inside the XML count. The system property {@value #MAX_XML_BYTES} changes the
+ *       value, e.g. {@code -Dpaniolo.xml.maxBytes=52428800} for 50 MiB. Elements may be nested up to
+ *       256 levels deep. The setting does not apply to the file size of a PDF.</li>
+ *   <li><b>Numbers:</b> amounts and quantities have the form of {@code xs:decimal}, i.e. no exponent,
+ *       and up to 64 characters. {@link #validate(byte[])} reports a longer one as {@code FATAL}
+ *       finding {@code PANIOLO-NUMBER-LENGTH}.</li>
+ *   <li><b>VAT breakdowns:</b> up to {@value #DEFAULT_MAX_VAT_BREAKDOWNS} in a document to validate
+ *       (system property {@value #MAX_VAT_BREAKDOWNS}). With more than 10, their number multiplied by
+ *       the number of lines, allowances, and charges may be up to
+ *       {@value #DEFAULT_MAX_VAT_COMPARISONS} (system property {@value #MAX_VAT_COMPARISONS}).
+ *       Otherwise {@link #validate(byte[])} reports the {@code FATAL} finding
+ *       {@code PANIOLO-VAT-BREAKDOWNS}.</li>
+ *   <li><b>Lines:</b> any number. Sub-lines of the profile EXTENDED may be nested up to 100 levels
+ *       deep; the finding is {@code PANIOLO-LINE-DEPTH}.</li>
+ *   <li><b>PDF:</b> a PDF contains exactly one invoice. If it contains several different ones, it is not
+ *       read, and {@link #validate(byte[])} reports {@code FX-MULTIPLE-INVOICES}. Reading and the PDF/A
+ *       check support PDFs with the extent of business documents; a PDF whose structure, contents,
+ *       fonts, or metadata are far more extensive is rejected or reported as {@code PDFA-PARSE}.</li>
+ *   <li><b>Findings:</b> the validation ends after 1,000 findings of the XML schema with the
+ *       {@code FATAL} finding {@code PANIOLO-FINDINGS}. A report as PDF shows at most 1,000 findings,
+ *       chosen by severity, shortens very long ones, and says so.</li>
+ *   <li><b>Rules:</b> if the rules cannot be evaluated for the values of a document, for example because
+ *       an amount is stated twice, the validation reports the {@code FATAL} finding
+ *       {@code PANIOLO-RULES}.</li>
+ *   <li><b>Texts of a visual document:</b> the methods that render an invoice, order, quotation, or
+ *       despatch advice as PDF, such as {@link #toPdf(Invoice)}, accept texts of up to
+ *       {@link #maxPdfTextLength()} characters together, by default
+ *       {@value #DEFAULT_MAX_PDF_TEXT_LENGTH}, about 300 pages. All texts of the document count, such as
+ *       notes, payment terms, names, and descriptions, but not the content of attachments. The system
+ *       property {@value #MAX_PDF_TEXT_LENGTH} changes the value. The details of the sender must fit
+ *       into the page footer. A longer document is not shortened but rejected; reading, importing, and
+ *       validating it is not affected.</li>
+ * </ul>
+ *
+ * <p>For a document beyond these values, methods that return the model, the XML, or a PDF throw an
+ * {@link IllegalArgumentException} that names the value; the validation methods report the finding
+ * named above, or {@code XML-PARSE} for the size and nesting of the XML.
+ *
+ * <p>The PDF/A check of a large PDF can need several hundred megabytes of heap. If the memory is not
+ * sufficient, the validation reports the {@code FATAL} finding {@code PDFA-MEMORY}; the conformance is
+ * unknown then. The time to validate grows with the size of the document and the number of its
+ * findings, and Paniolo sets no time limit. An application with a time budget runs the call in an
+ * executor with a timeout.
  *
  * <h2>Errors</h2>
  *
@@ -273,6 +326,47 @@ public final class Paniolo
    * Default of {@link #VALIDATOR_COMPILATION_LIMIT}.
    */
   public static final  int                                  DEFAULT_VALIDATOR_COMPILATION_LIMIT = 1;
+  /**
+   * System property with the largest XML of a received document in bytes; default
+   * {@value #DEFAULT_MAX_XML_BYTES}. It is read for every document.
+   */
+  public static final  String                               MAX_XML_BYTES                       = XmlDocuments.MAX_BYTES_PROPERTY;
+  /**
+   * Default of {@link #MAX_XML_BYTES}: 20 MiB.
+   */
+  public static final  int                                  DEFAULT_MAX_XML_BYTES               = XmlDocuments.DEFAULT_MAX_BYTES;
+  /**
+   * System property with the most characters that all texts of a document may have together to be
+   * rendered as PDF; default {@value #DEFAULT_MAX_PDF_TEXT_LENGTH}. It is read for every document.
+   */
+  public static final  String                               MAX_PDF_TEXT_LENGTH                 = "paniolo.pdf.maxTextLength";
+  /**
+   * Default of {@link #MAX_PDF_TEXT_LENGTH}, about 300 pages of text.
+   */
+  public static final  int                                  DEFAULT_MAX_PDF_TEXT_LENGTH         = 2_000_000;
+  /**
+   * System property with the most VAT breakdowns of a document to validate; default
+   * {@value #DEFAULT_MAX_VAT_BREAKDOWNS}. It is read for every document.
+   */
+  public static final  String                               MAX_VAT_BREAKDOWNS                  = "paniolo.validation.maxVatBreakdowns";
+  /**
+   * Default of {@link #MAX_VAT_BREAKDOWNS}. Real invoices have up to about five.
+   */
+  public static final  int                                  DEFAULT_MAX_VAT_BREAKDOWNS          = 200;
+  /**
+   * System property with the largest number of VAT breakdowns multiplied by the number of lines,
+   * allowances, and charges of a document to validate; default {@value #DEFAULT_MAX_VAT_COMPARISONS}.
+   * It applies to documents with more than 10 breakdowns and is read for every document.
+   */
+  public static final  String                               MAX_VAT_COMPARISONS                 = "paniolo.validation.maxVatComparisons";
+  /**
+   * Default of {@link #MAX_VAT_COMPARISONS}, e.g. 40 breakdowns and 5,000 lines.
+   */
+  public static final  int                                  DEFAULT_MAX_VAT_COMPARISONS         = 200_000;
+  /**
+   * The PDF header may follow up to 1024 bytes of leading garbage.
+   */
+  private static final int                                  PDF_HEADER_RANGE                    = 1024 + 5;
   private static final String                               UBL                   ="urn:oasis:names:specification:ubl:schema:xsd:";
   private static final String                               CII                   = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
   private static final String                               RAM                   = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
@@ -288,6 +382,11 @@ public final class Paniolo
    * {@link UnknownDocumentHandling#REPORT_INVALID}.
    */
   static final         String                               UNKNOWN_DOCUMENT      = "Unknown document";
+  /**
+   * End of the profile name of a result that contains the findings of
+   * {@link Builder#en16931Check(boolean)}.
+   */
+  private static final String                               EN16931_CHECK_NAME    = " + EN 16931";
   private final        Supplier<Path>                       rules;
   private final        Supplier<List<XrechnungSpecification>> xrechnungSpecificationsSource;
   private volatile     List<XrechnungSpecification>         xrechnungSpecifications;
@@ -296,16 +395,15 @@ public final class Paniolo
   private final        Supplier<Path>                       orderXRules;
   private final        Path                                 despatchAdviceRules;
   private final        boolean                              calculationCheck;
+  private final        boolean                              en16931Check;
   private final        boolean                              ruleStatistics;
   private final        UnknownDocumentHandling              unknownDocuments;
   private final        PdfaScriptCache                      pdfaScriptCache;
   private final        String                               xrechnungRelease;
   private final        String                               facturXRelease;
   private final        String                               orderXRelease;
-  private final        Map<InvoiceSyntax, InvoiceXmlWriter> writers               = new EnumMap<>(Map.of(InvoiceSyntax.UBL,
-                                                                                                         new UblInvoiceWriter(),
-                                                                                                         InvoiceSyntax.CII,
-                                                                                                         new CiiInvoiceWriter()));
+  private final        FacturXVersion                       facturXVersion;
+  private final        Map<InvoiceSyntax, InvoiceXmlWriter> writers;
   private final        Map<InvoiceSyntax, InvoiceXmlReader> readers               = new EnumMap<>(Map.of(InvoiceSyntax.UBL,
                                                                                                          new UblInvoiceReader(),
                                                                                                          InvoiceSyntax.CII,
@@ -317,19 +415,21 @@ public final class Paniolo
    * {@link #VALIDATOR_CACHE_CAPACITY} and {@link #VALIDATOR_COMPILATION_LIMIT}.
    */
   private static final SharedCache<SharedValidatorKey, InvoiceValidator> SHARED_VALIDATORS =
-      new SharedCache<>(positiveProperty(Paniolo.VALIDATOR_CACHE_CAPACITY,
-                                         defaultValidatorCacheCapacity(Runtime.getRuntime()
-                                                                              .maxMemory())),
-                        positiveProperty(Paniolo.VALIDATOR_COMPILATION_LIMIT,
-                                         Paniolo.DEFAULT_VALIDATOR_COMPILATION_LIMIT));
+      new SharedCache<>(XmlDocuments.positiveProperty(Paniolo.VALIDATOR_CACHE_CAPACITY,
+                                                      defaultValidatorCacheCapacity(Runtime.getRuntime()
+                                                                                           .maxMemory())),
+                        XmlDocuments.positiveProperty(Paniolo.VALIDATOR_COMPILATION_LIMIT,
+                                                      Paniolo.DEFAULT_VALIDATOR_COMPILATION_LIMIT));
 
   private Paniolo(Supplier<Path> rules,
                   Supplier<List<XrechnungSpecification>> xrechnungSpecifications,
+                  FacturXVersion facturXVersion,
                   Supplier<Path> facturXRules,
                   Supplier<Path> franceRules,
                   Supplier<Path> orderXRules,
                   Path despatchAdviceRules,
                   boolean calculationCheck,
+                  boolean en16931Check,
                   boolean ruleStatistics,
                   UnknownDocumentHandling unknownDocuments,
                   PdfaScriptCache pdfaScriptCache,
@@ -340,11 +440,17 @@ public final class Paniolo
     this.packagedSources     = Set.copyOf(packagedSources);
     this.rules               = rules;
     this.xrechnungSpecificationsSource = xrechnungSpecifications;
+    this.facturXVersion      = facturXVersion;
+    this.writers             = new EnumMap<>(Map.of(InvoiceSyntax.UBL,
+                                                    new UblInvoiceWriter(),
+                                                    InvoiceSyntax.CII,
+                                                    new CiiInvoiceWriter(facturXVersion)));
     this.facturXRules        = facturXRules;
     this.franceRules         = franceRules;
     this.orderXRules         = orderXRules;
     this.despatchAdviceRules = despatchAdviceRules;
     this.calculationCheck    = calculationCheck;
+    this.en16931Check        = en16931Check;
     this.ruleStatistics      = ruleStatistics;
     this.unknownDocuments    = unknownDocuments;
     this.pdfaScriptCache     = pdfaScriptCache;
@@ -406,7 +512,7 @@ public final class Paniolo
   public static boolean isPdf(byte[] content) {
     // The PDF header may follow up to 1024 bytes of leading garbage.
     int limit = Math.min(content.length,
-                         1024 + 5);
+                         PDF_HEADER_RANGE);
     for (int i = 0; i + 5 <= limit; i++) {
       if (content[i] == '%' && content[i + 1] == 'P' && content[i + 2] == 'D' && content[i + 3] == 'F' && content[i + 4] == '-') {
         return true;
@@ -471,11 +577,31 @@ public final class Paniolo
     return null;
   }
 
+  /**
+   * The content of a stream. Of XML, at most one byte more than {@link #maxXmlBytes()} is read, so
+   * that the parser reports the limit like for a byte array; a PDF is read completely.
+   */
   private static byte[] readAll(InputStream input) {
+    Objects.requireNonNull(input,
+                           "input");
     try {
-      return Objects.requireNonNull(input,
-                                    "input")
-                    .readAllBytes();
+      byte[] start = input.readNBytes(PDF_HEADER_RANGE);
+      if (start.length < PDF_HEADER_RANGE) {
+        return start;
+      }
+      byte[] rest = isPdf(start) ?
+                    input.readAllBytes() :
+                    input.readNBytes(Math.max(0,
+                                              Math.min(maxXmlBytes(),
+                                                       Integer.MAX_VALUE - 16) + 1 - start.length));
+      byte[] content = Arrays.copyOf(start,
+                                     start.length + rest.length);
+      System.arraycopy(rest,
+                       0,
+                       content,
+                       start.length,
+                       rest.length);
+      return content;
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -484,14 +610,14 @@ public final class Paniolo
   /**
    * Creates an instance with the default configuration: validation against the official KoSIT
    * XRechnung rules (current and older versions) and the official Factur-X / ZUGFeRD rules (incl.
-   * ZUGFeRD 1.0), both packaged in {@code paniolo-rules},
-   * no Order-X or Peppol Despatch Advice rules.
+   * ZUGFeRD 1.0), the French EXTENDED-CTC-FR rules and the Order-X rules, all packaged in
+   * {@code paniolo-rules}. The Peppol Despatch Advice rules are not packaged; see
+   * {@link Builder#despatchAdviceRules(Path)}. CII is written and validated for ZUGFeRD 2.6 /
+   * Factur-X 1.10.0; {@link Builder#facturXVersion(FacturXVersion)} selects the previous release.
    *
    * <p>This is the right choice for most applications. Creating the instance is cheap; the packaged
    * rules are extracted and compiled only when the first validation needs them. Create the instance
-   * once and reuse it, e.g. as a singleton or a Spring bean, so the compiled validators are reused
-   * (the JVM may reclaim validators that are not in use when the heap runs short; they are compiled
-   * again on their next use):
+   * once and reuse it, e.g. as a singleton or a Spring bean:
    *
    * <pre>{@code
    * private static final Paniolo PANIOLO = Paniolo.create();
@@ -513,7 +639,7 @@ public final class Paniolo
    * <pre>{@code
    * Paniolo paniolo = Paniolo.builder()
    *                          .rules(Path.of("/opt/kosit/xrechnung-3.0.2"))          // optional: other KoSIT bundle
-   *                          .facturXRules(Path.of("/opt/factur-x/1.09.2"))        // optional: other Factur-X release
+   *                          .facturXVersion(FacturXVersion.ZUGFERD_2_5)           // optional: previous Factur-X release
    *                          .orderXRules(Path.of("/opt/order-x/1.0"))             // optional: Order-X
    *                          .despatchAdviceRules(Path.of("/opt/peppol/despatch.xslt")) // optional
    *                          .calculationCheck(true)                               // optional: recalculate amounts
@@ -683,13 +809,8 @@ public final class Paniolo
 
   private static String decodedXml(byte[] xml) {
     java.nio.charset.Charset charset = StandardCharsets.UTF_8;
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     try {
-      var reader = factory.createXMLStreamReader(new ByteArrayInputStream(xml));
+      var reader = XmlDocuments.streamReader(new ByteArrayInputStream(xml));
       try {
         if (reader.getEncoding() != null) {
           charset = java.nio.charset.Charset.forName(reader.getEncoding());
@@ -700,7 +821,11 @@ public final class Paniolo
     } catch (XMLStreamException | java.nio.charset.UnsupportedCharsetException | java.nio.charset.IllegalCharsetNameException e) {
       charset = StandardCharsets.UTF_8;
     }
+    // XML beyond the limit is rejected by the validation itself and need not be decoded.
     String text = new String(xml,
+                             0,
+                             Math.min(xml.length,
+                                      maxXmlBytes()),
                              charset);
     // A byte order mark would reach the XML parser as content before the prolog.
     return text.startsWith("\uFEFF") ?
@@ -712,13 +837,8 @@ public final class Paniolo
    * Reads the UBL customization identifier (BT-24), a direct child of the root element, or null.
    */
   private static String customizationId(Reader xml) {
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     try {
-      var reader = factory.createXMLStreamReader(xml);
+      var reader = XmlDocuments.searchReader(xml);
       try {
         int depth = 0;
         while (reader.hasNext()) {
@@ -736,7 +856,7 @@ public final class Paniolo
         reader.close();
       }
     } catch (XMLStreamException e) {
-      // Malformed XML is reported by the validation itself.
+      // Malformed XML and too many elements are reported by the validation itself.
       return null;
     }
     return null;
@@ -746,13 +866,8 @@ public final class Paniolo
    * Reads the specification identifier (BT-24) from the document context, or null.
    */
   private static String guideline(Reader xml) {
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     try {
-      var reader = factory.createXMLStreamReader(xml);
+      var reader = XmlDocuments.searchReader(xml);
       try {
         boolean guideline = false;
         while (reader.hasNext()) {
@@ -773,7 +888,7 @@ public final class Paniolo
         reader.close();
       }
     } catch (XMLStreamException e) {
-      // Malformed XML is reported by the validation itself.
+      // Malformed XML and too many elements are reported by the validation itself.
       return null;
     }
     return null;
@@ -855,13 +970,8 @@ public final class Paniolo
   }
 
   private static ValidationProfile.Syntax detectRoot(byte[] xml) {
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     try {
-      var reader = factory.createXMLStreamReader(new ByteArrayInputStream(xml));
+      var reader = XmlDocuments.streamReader(new ByteArrayInputStream(xml));
       try {
         while (reader.hasNext()) {
           if (reader.next() == XMLStreamConstants.START_ELEMENT) {
@@ -921,15 +1031,10 @@ public final class Paniolo
    * (BT-40, BT-55), which makes the French rules BR-FR (flux 2) apply.
    */
   private static boolean isFrenchDomestic(Reader xml) {
-    var factory = XMLInputFactory.newDefaultFactory();
-    factory.setProperty(XMLInputFactory.SUPPORT_DTD,
-                        false);
-    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES,
-                        false);
     String seller = null;
     String buyer  = null;
     try {
-      var reader = factory.createXMLStreamReader(xml);
+      var reader = XmlDocuments.searchReader(xml);
       try {
         var path = new ArrayDeque<String>();
         while (reader.hasNext()) {
@@ -955,7 +1060,7 @@ public final class Paniolo
         reader.close();
       }
     } catch (XMLStreamException e) {
-      // Malformed XML is reported by the validation itself.
+      // Malformed XML and too many elements are reported by the validation itself.
       return false;
     }
     return "FR".equals(seller) && "FR".equals(buyer);
@@ -1010,10 +1115,18 @@ public final class Paniolo
     String               name          = "Factur-X";
     ValidationStatistics xmlStatistics = null;
     boolean embedded = messages.stream()
-                               .noneMatch(message -> "FX-NO-INVOICE".equals(message.ruleId()) || "FX-NOT-PDF".equals(message.ruleId()) || "FX-NO-CONTENT".equals(message.ruleId()));
-    if (embedded) {
-      var invoice = support.extract(pdf);
-      var xml     = invoice.xml();
+                               .noneMatch(message -> "FX-NO-INVOICE".equals(message.ruleId()) ||
+                                                     "FX-NOT-PDF".equals(message.ruleId()) ||
+                                                     "FX-NO-CONTENT".equals(message.ruleId()) ||
+                                                     "FX-MULTIPLE-INVOICES".equals(message.ruleId()) && message.severity() == Severity.FATAL);
+    // Several invoices are reported above; the selected one is checked nevertheless, unless there are too many.
+    var invoice = embedded ?
+                  invoiceForValidation(support,
+                                       pdf,
+                                       messages) :
+                  null;
+    if (invoice != null) {
+      var xml = invoice.xml();
       if (isZugferd1(xml)) {
         messages.add(zugferd1Outdated("/Root/Names/EmbeddedFiles/" + invoice.fileName(),
                                       ValidationMessage.Stage.HYBRID));
@@ -1053,6 +1166,24 @@ public final class Paniolo
                                     messages)
                            .withStatistics(ValidationStatistics.merge(pdfa.statistics(),
                                                                       xmlStatistics));
+  }
+
+  /**
+   * The embedded invoice, or null if it cannot be read; the reason is then added to the messages.
+   */
+  private static FacturXSupport.EmbeddedInvoice invoiceForValidation(FacturXSupport support,
+                                                                     byte[] pdf,
+                                                                     List<ValidationMessage> messages) {
+    try {
+      return support.extractForValidation(pdf);
+    } catch (IllegalArgumentException e) {
+      messages.add(new ValidationMessage("FX-NOT-READABLE",
+                                         Severity.FATAL,
+                                         "The embedded invoice cannot be read: " + e.getMessage(),
+                                         "/Root/Names/EmbeddedFiles",
+                                         ValidationMessage.Stage.HYBRID));
+      return null;
+    }
   }
 
   /**
@@ -1262,7 +1393,8 @@ public final class Paniolo
    *       that are not UTF-8.</li>
    *   <li>PDF &ndash; the embedded invoice XML ({@code factur-x.xml}, {@code zugferd-invoice.xml},
    *       {@code xrechnung.xml}, ...) is extracted and read. Requires {@code paniolo-facturx}.
-   *       Further attachments are ignored; get them with {@link #attachments(byte[])}.</li>
+   *       Further attachments are ignored; get them with {@link #attachments(byte[])}. A PDF with
+   *       several different invoices is rejected.</li>
    * </ul>
    *
    * <p>The document is read in {@link ReadMode#STRICT}; see {@link #read(byte[], ReadMode)}.
@@ -1318,8 +1450,8 @@ public final class Paniolo
    * Reads an invoice from a stream of XML or a Factur-X / ZUGFeRD PDF; the format is detected from
    * the content.
    *
-   * <p>The stream is read completely into memory and then handled like {@link #read(byte[])}. The
-   * stream is <em>not</em> closed; the caller keeps ownership:
+   * <p>The stream is read into memory, XML only up to {@link #maxXmlBytes()}, and then handled like
+   * {@link #read(byte[])}. The stream is <em>not</em> closed; the caller keeps ownership:
    *
    * <pre>{@code
    * try (InputStream in = Files.newInputStream(path)) {
@@ -1343,8 +1475,8 @@ public final class Paniolo
   /**
    * Reads an invoice from a stream of XML or a Factur-X / ZUGFeRD PDF in the given mode.
    *
-   * <p>The stream is read completely and handled like {@link #read(byte[], ReadMode)}; see
-   * {@link #read(String, ReadMode)} for the modes. The stream is <em>not</em> closed.
+   * <p>The stream is read, XML only up to {@link #maxXmlBytes()}, and handled like
+   * {@link #read(byte[], ReadMode)}; see {@link #read(String, ReadMode)} for the modes. The stream is <em>not</em> closed.
    *
    * @param xml  the stream with the invoice XML or PDF; must not be {@code null}
    * @param mode how deviating amounts are treated; must not be {@code null}
@@ -1864,8 +1996,8 @@ public final class Paniolo
   /**
    * Validates invoice XML or a Factur-X / ZUGFeRD PDF read from a stream.
    *
-   * <p>The stream is read completely into memory and handled like {@link #validate(byte[])}. The
-   * stream is <em>not</em> closed; the caller keeps ownership:
+   * <p>The stream is read into memory, XML only up to {@link #maxXmlBytes()}, and handled like
+   * {@link #validate(byte[])}. The stream is <em>not</em> closed; the caller keeps ownership:
    *
    * <pre>{@code
    * try (InputStream in = request.getInputStream()) {
@@ -1897,9 +2029,11 @@ public final class Paniolo
    * }</pre>
    *
    * <p>CII is checked against the official Factur-X schema and Schematron of the profile: those
-   * packaged in {@code paniolo-rules} (FeRD release ZUGFeRD 2.5.2 / Factur-X 1.09.2), or the
-   * release configured with {@link Builder#facturXRules(Path)}. Profile XRECHNUNG is always checked
-   * against EN 16931 and XRechnung.
+   * packaged in {@code paniolo-rules} (FeRD release ZUGFeRD 2.6.0 / Factur-X 1.10.0), or the
+   * release configured with {@link Builder#facturXVersion(FacturXVersion)} or
+   * {@link Builder#facturXRules(Path)}. Profile XRECHNUNG is always checked
+   * against EN 16931 and XRechnung. With {@link Builder#en16931Check(boolean)} the profiles BASIC and
+   * EN 16931 are checked against the rules of EN 16931 as well.
    *
    * <p>The Factur-X schemas describe CII only. UBL XML with a Factur-X profile is checked against
    * EN 16931: MINIMUM and BASIC WL are not checked (warning {@code FX-RULES-REQUIRED}, because
@@ -2294,6 +2428,9 @@ public final class Paniolo
                    profile.contains("Order-X") ?
                    orderXRelease :
                    xrechnungRelease;
+    if (profile.endsWith(EN16931_CHECK_NAME)) {
+      rules += "; EN 16931 rules of " + xrechnungRelease;
+    }
     if (calculationCheck) {
       rules += "; Paniolo calculation check";
     }
@@ -2369,7 +2506,9 @@ public final class Paniolo
    * @param invoice the invoice; must not be {@code null}
    * @param layout  language, logo, fonts, colors, and PDF profile; must not be {@code null}
    * @return the PDF document: PDF/A-3b by default, otherwise as the profile of the layout says
-   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded
+   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded, or
+   *                                  if the texts are longer than {@link #maxPdfTextLength()} or do
+   *                                  not fit into the footer
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toPdf(Invoice invoice,
@@ -2498,19 +2637,14 @@ public final class Paniolo
    * {@link io.github.nalukit.paniolo.config.AfRelationship relationship} and description as stated in
    * the PDF.
    *
-   * <p>The files are read into memory and counted by the bytes actually read, not by the sizes the
-   * PDF declares. A PDF is rejected if it has more than 1,000 attachments, if one file exceeds
-   * 100 MiB, or if the contents together exceed 256 MiB; the limits are inclusive. Every returned
-   * file counts, also if several attachments share one embedded stream. The limits apply while the
-   * content is decoded, filter stage by filter stage, so a small PDF cannot expand into memory first.
-   * Only the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength are decoded; a file with another
-   * filter is refused. A predictor (TIFF 2, PNG 10 to 15) is accepted with rows of up to 8 MiB that
-   * also fit in the limit; invalid or larger predictor parameters are refused.
+   * <p>The files are read into memory. A PDF may have up to 1,000 attachments of up to 100 MiB each
+   * and 256 MiB together, measured by their decoded content. The filters Flate, LZW, ASCII85,
+   * ASCIIHex, and RunLength are supported, which are those usual for attachments.
    *
    * @param pdf the PDF document; must not be {@code null}
    * @return the attachments in document order; empty if there are none
-   * @throws IllegalArgumentException if the content is not a readable PDF, or if the PDF exceeds
-   *                                  the limits above
+   * @throws IllegalArgumentException if the content is not a readable PDF, or if the attachments
+   *                                  are larger or use another filter than stated above
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public List<PdfAttachment> attachments(byte[] pdf) {
@@ -2748,7 +2882,9 @@ public final class Paniolo
    * @param layout language, logo, fonts, colors, and PDF profile; must not be {@code null}
    * @return the PDF document without embedded XML: PDF/A-3b by default, otherwise as the profile of
    *     the layout says
-   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded
+   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded, or
+   *                                  if the texts are longer than {@link #maxPdfTextLength()} or do
+   *                                  not fit into the footer
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toPdf(Order order,
@@ -2789,7 +2925,9 @@ public final class Paniolo
    * @param quotation the quotation; must not be {@code null}
    * @param layout    language, logo, fonts, colors, and PDF profile; must not be {@code null}
    * @return the PDF document: PDF/A-3b by default, otherwise as the profile of the layout says
-   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded
+   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded, or
+   *                                  if the texts are longer than {@link #maxPdfTextLength()} or do
+   *                                  not fit into the footer
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toPdf(Quotation quotation,
@@ -3159,7 +3297,9 @@ public final class Paniolo
    * @param layout language, logo, fonts, colors, and PDF profile; must not be {@code null}
    * @return the PDF document without embedded XML: PDF/A-3b by default, otherwise as the profile of
    *     the layout says
-   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded
+   * @throws IllegalArgumentException if the logo or a font of the layout cannot be read or embedded, or
+   *                                  if the texts are longer than {@link #maxPdfTextLength()} or do
+   *                                  not fit into the footer
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toPdf(DespatchAdvice advice,
@@ -3619,28 +3759,47 @@ public final class Paniolo
    */
   private ValidationResult calculated(byte[] document,
                                       ValidationResult result) {
-    if (!calculationCheck) {
-      return result;
-    }
     byte[] xml = document;
     if (isPdf(document)) {
       try {
-        xml = facturX().extract(document)
+        xml = facturX().extractForValidation(document)
                        .xml();
       } catch (IllegalArgumentException | IllegalStateException | UnsupportedOperationException | UncheckedIOException e) {
         return result;
       }
     }
+    // The notice for prices including VAT runs without the calculation check, but only reads
+    // documents that contain a price element with a tax group.
+    boolean notice = !calculationCheck && mayStatePriceInclVat(xml);
+    if (!calculationCheck && !notice) {
+      return result;
+    }
     var messages = new ArrayList<>(result.messages());
     try {
       // Only the read result is needed; importXml would also keep a copy of the XML.
-      messages.addAll(CalculationCheck.check(invoiceReader(xml).fromBytes(xml,
-                                                                          ReadMode.LENIENT),
-                                             result.messages()));
+      var read = invoiceReader(xml).fromBytes(xml,
+                                              ReadMode.LENIENT);
+      if (calculationCheck) {
+        messages.addAll(CalculationCheck.check(read,
+                                               result.messages()));
+      }
+      messages.addAll(CalculationCheck.priceInclVatNotice(read));
     } catch (IllegalArgumentException | UncheckedIOException e) {
-      messages.add(CalculationCheck.notChecked(e.getMessage()));
+      if (calculationCheck) {
+        messages.add(CalculationCheck.notChecked(e.getMessage()));
+      }
     }
     return result.withMessages(messages);
+  }
+
+  /**
+   * Cheap test before the notice for prices including VAT reads a document: Factur-X 1.10.0 states
+   * them in a tax group of the price or of a price allowance or charge.
+   */
+  private static boolean mayStatePriceInclVat(byte[] xml) {
+    String text = new String(xml,
+                             StandardCharsets.UTF_8);
+    return text.contains("ram:GrandTotalAmount") && (text.contains("<ram:IncludedTradeTax>") || text.contains("<ram:CategoryTradeTax>"));
   }
 
   private ValidationResult measured(PanioloStopWatch watch,
@@ -3815,9 +3974,14 @@ public final class Paniolo
     // The Factur-X schemas describe CII only; UBL falls back to EN 16931.
     if (type == ValidationProfile.Syntax.CII) {
       String level = profile.getRulesLevel();
-      return validation.apply(compiled(new FacturXKey(level),
-                                       () -> newValidator(ValidationProfile.facturX(facturXRules.get(),
-                                                                                            level))));
+      var    result = validation.apply(compiled(new FacturXKey(level,
+                                                               facturXVersion),
+                                                () -> newValidator(ValidationProfile.facturX(facturXRules.get(),
+                                                                                             level))));
+      return en16931Check && (profile == FacturXProfile.BASIC || profile == FacturXProfile.EN16931) ?
+             en16931Checked(result,
+                            validation) :
+             result;
     }
     String rules = "the Factur-X rules describe CII only";
     if (!profile.hasLines()) {
@@ -3844,13 +4008,59 @@ public final class Paniolo
   }
 
   /**
+   * Adds the findings of the EN 16931 rules to the result of a Factur-X profile that is a subset of
+   * EN 16931; see {@link Builder#en16931Check(boolean)}. The findings of the profile stay as they
+   * are. A rule both rule sets contain is reported once, unless EN 16931 rates it more severely
+   * (ERROR and FATAL count the same). A document that does not match the schema of the profile is
+   * not checked further.
+   */
+  private ValidationResult en16931Checked(ValidationResult profile,
+                                          Function<InvoiceValidator, ValidationResult> validation) {
+    if (profile.messages()
+               .stream()
+               .anyMatch(message -> message.stage() != ValidationMessage.Stage.SCHEMATRON && invalidates(message.severity()))) {
+      return profile;
+    }
+    var reported = new HashMap<String, Severity>();
+    for (var message : profile.messages()) {
+      if (message.ruleId() != null) {
+        reported.merge(message.ruleId(),
+                       message.severity(),
+                       (first, second) -> first.compareTo(second) >= 0 ?
+                                          first :
+                                          second);
+      }
+    }
+    var en16931  = validation.apply(validator(ValidationProfile.Syntax.CII,
+                                              ValidatorMode.EN16931));
+    var messages = new ArrayList<>(profile.messages());
+    for (var message : en16931.messages()) {
+      var known = message.ruleId() == null ?
+                  null :
+                  reported.get(message.ruleId());
+      if (known == null || !invalidates(known) && known.compareTo(message.severity()) < 0) {
+        messages.add(message);
+      }
+    }
+    return ValidationResult.combine(profile.profileName() + EN16931_CHECK_NAME,
+                                    messages)
+                           .withStatistics(ValidationStatistics.merge(profile.statistics(),
+                                                                      en16931.statistics()));
+  }
+
+  private static boolean invalidates(Severity severity) {
+    return severity == Severity.ERROR || severity == Severity.FATAL;
+  }
+
+  /**
    * Validates CII of the French profile EXTENDED-CTC-FR: the Factur-X EXTENDED schema, then the
    * EXTENDED-CTC-FR Schematron of FNFE-MPE and, for invoices between French parties, the rules BR-FR
    * (flux 2).
    */
   private ValidationResult validateExtendedCtcFr(boolean frenchDomestic,
                                                  Function<InvoiceValidator, ValidationResult> validation) {
-    var schema = validation.apply(compiled(new FacturXSchemaKey("EXTENDED"),
+    var schema = validation.apply(compiled(new FacturXSchemaKey("EXTENDED",
+                                                                facturXVersion),
                                            () -> newValidator(ValidationProfile.facturXSchema(facturXRules.get(),
                                                                                                       "EXTENDED"))));
     if (!schema.isValid()) {
@@ -3947,6 +4157,29 @@ public final class Paniolo
   }
 
   /**
+   * The largest XML of a received document in bytes; see the section on document sizes in the class
+   * documentation and {@link #MAX_XML_BYTES}.
+   *
+   * @return the limit in bytes, inclusive
+   * @throws IllegalArgumentException if the system property is not a positive integer
+   */
+  public static int maxXmlBytes() {
+    return XmlDocuments.maxBytes();
+  }
+
+  /**
+   * The most characters that all texts of a document may have together to be rendered as PDF; see the
+   * section on document sizes in the class documentation and {@link #MAX_PDF_TEXT_LENGTH}.
+   *
+   * @return the limit in characters ({@link String#length()}), inclusive
+   * @throws IllegalArgumentException if the system property is not a positive integer
+   */
+  public static int maxPdfTextLength() {
+    return XmlDocuments.positiveProperty(MAX_PDF_TEXT_LENGTH,
+                                         DEFAULT_MAX_PDF_TEXT_LENGTH);
+  }
+
+  /**
    * One validator per 64 MiB of maximum heap, at least 4 and at most 32.
    */
   static int defaultValidatorCacheCapacity(long maxMemory) {
@@ -3956,23 +4189,6 @@ public final class Paniolo
     return (int) Math.clamp(maxMemory / (64L * 1024 * 1024),
                             4,
                             32);
-  }
-
-  private static int positiveProperty(String name,
-                                      int defaultValue) {
-    var value = System.getProperty(name);
-    if (value == null || value.isBlank()) {
-      return defaultValue;
-    }
-    try {
-      int parsed = Integer.parseInt(value.trim());
-      if (parsed > 0) {
-        return parsed;
-      }
-    } catch (NumberFormatException ignored) {
-      // reported below
-    }
-    throw new IllegalArgumentException("System property " + name + " must be a positive integer: " + value);
   }
 
   /**
@@ -4030,12 +4246,12 @@ public final class Paniolo
 
 
 
-  private record FacturXKey(String level) {
+  private record FacturXKey(String level, FacturXVersion version) {
   }
 
 
 
-  private record FacturXSchemaKey(String level) {
+  private record FacturXSchemaKey(String level, FacturXVersion version) {
   }
 
 
@@ -4152,10 +4368,12 @@ public final class Paniolo
   public static final class Builder {
     private Path rules;
     private Path facturXRules;
+    private FacturXVersion facturXVersion = FacturXVersion.ZUGFERD_2_6;
     private Path franceRules;
     private Path orderXRules;
     private Path    despatchAdviceRules;
     private boolean calculationCheck;
+    private boolean en16931Check;
     private boolean ruleStatistics;
     private UnknownDocumentHandling unknownDocuments = UnknownDocumentHandling.THROW;
     private PdfaScriptCache         pdfaScriptCache  = PdfaScriptCache.REUSE;
@@ -4279,6 +4497,40 @@ public final class Paniolo
     }
 
     /**
+     * Checks CII of the Factur-X / ZUGFeRD profiles BASIC and EN 16931 against the rules of
+     * EN 16931 as well, in addition to the official rules of the profile, which rate some violations
+     * of EN 16931 as warnings or do not report them. This concerns PDFs, standalone BASIC XML, and
+     * {@link Paniolo#validate(byte[], FacturXProfile)}.
+     *
+     * <pre>{@code
+     * Paniolo paniolo = Paniolo.builder()
+     *                          .en16931Check(true)
+     *                          .build();
+     * // currencyID at a price: warning FX-SCH-R-001746 of Factur-X 1.10.0 and FATAL CII-DT-031
+     * ValidationResult result = paniolo.validate(xml, FacturXProfile.BASIC);
+     * }</pre>
+     *
+     * <p>The findings of the profile keep their severity. Those of EN 16931 follow in the stage
+     * {@link ValidationMessage.Stage#SCHEMATRON} with their own severity, so an {@code ERROR} or
+     * {@code FATAL} makes the document invalid ({@link ValidationResult#isValid()}). A rule that the
+     * profile already reports is not repeated, unless EN 16931 rates it more severely. The
+     * rules are those of the KoSIT bundle ({@link #rules(Path)}) without the XRechnung rules, for
+     * every {@link FacturXVersion}; the profile name of the result ends with {@code + EN 16931}.
+     *
+     * <p>Not affected: MINIMUM and BASIC WL, which are no EN 16931 invoices, EXTENDED and
+     * EXTENDED-CTC-FR, whose content goes beyond EN 16931, and documents that are checked against
+     * EN 16931 anyway, i.e. XRechnung, UBL, and standalone XML that states plain EN 16931. Off by
+     * default.
+     *
+     * @param enabled whether BASIC and EN 16931 are checked against the rules of EN 16931 as well
+     * @return this builder
+     */
+    public Builder en16931Check(boolean enabled) {
+      this.en16931Check = enabled;
+      return this;
+    }
+
+    /**
      * Uses an extracted KoSIT XRechnung validator configuration instead of the rules packaged in
      * {@code paniolo-rules}.
      *
@@ -4320,17 +4572,45 @@ public final class Paniolo
     }
 
     /**
-     * Uses an extracted Factur-X / ZUGFeRD release instead of the rules packaged in
-     * {@code paniolo-rules} (ZUGFeRD 2.5.2 / Factur-X 1.09.2).
+     * Selects the Factur-X / ZUGFeRD release the instance writes CII for and validates against,
+     * {@link FacturXVersion#ZUGFERD_2_6} by default. Use {@link FacturXVersion#ZUGFERD_2_5} for
+     * receivers that still check against the rules of the previous release.
      *
-     * <p>Typical use cases: validating against a newer release before Paniolo ships it, or against an
-     * older one during a version change. Download the package from FeRD or FNFE-MPE, extract it, and
-     * pass the directory; see {@link ValidationProfile#facturX(Path, String)} for the expected file
+     * <pre>{@code
+     * Paniolo paniolo = Paniolo.builder()
+     *                          .facturXVersion(FacturXVersion.ZUGFERD_2_5)
+     *                          .build();
+     * }</pre>
+     *
+     * <p>The release concerns writing and validation together: the packaged rules of the release are
+     * used, and the writer follows them where the releases contradict each other in the profile
+     * EXTENDED. With {@link FacturXVersion#ZUGFERD_2_5}, writing the prices that only ZUGFeRD 2.6 knows
+     * throws an {@link IllegalArgumentException}. The written document does not name the release.
+     * {@link #facturXRules(Path)} replaces the rules only; the writer still follows this version.
+     *
+     * @param version the release; must not be {@code null}
+     * @return this builder
+     * @see FacturXVersion
+     */
+    public Builder facturXVersion(FacturXVersion version) {
+      this.facturXVersion = Objects.requireNonNull(version,
+                                                   "version");
+      return this;
+    }
+
+    /**
+     * Uses an extracted Factur-X / ZUGFeRD release instead of the rules packaged in
+     * {@code paniolo-rules} for the {@link #facturXVersion(FacturXVersion) version} of the instance.
+     *
+     * <p>Typical use case: validating against a newer release before Paniolo ships it. The rules do
+     * not change what is written; to write and validate for ZUGFeRD 2.5, use
+     * {@link #facturXVersion(FacturXVersion)}. For another release, download the package from FeRD
+     * or FNFE-MPE, extract it, and pass the directory; see {@link ValidationProfile#facturX(Path, String)} for the expected file
      * names.
      *
      * <pre>{@code
      * Paniolo paniolo = Paniolo.builder()
-     *                          .facturXRules(Path.of("/opt/factur-x/1.09.2"))
+     *                          .facturXRules(Path.of("/opt/factur-x/1.10.0"))
      *                          .build();
      * }</pre>
      *
@@ -4450,6 +4730,7 @@ public final class Paniolo
       Path configured = rules;
       // The packaged rules are only extracted when the first validation needs them.
       Path configuredFacturX = facturXRules;
+      FacturXVersion version = facturXVersion;
       Path configuredFrance  = franceRules;
       Path configuredOrderX  = orderXRules;
       List<XrechnungSpecification> packaged = XrechnungIdentifiers.packagedCurrent();
@@ -4461,9 +4742,12 @@ public final class Paniolo
                          packaged != null ?
                          () -> packaged :
                          () -> ValidationProfile.xrechnungSpecifications(XrechnungRules.bundle()),
-                         configuredFacturX == null ?
-                         FacturXRules::bundle :
-                         () -> configuredFacturX,
+                         version,
+                         configuredFacturX != null ?
+                         () -> configuredFacturX :
+                         version == FacturXVersion.ZUGFERD_2_5 ?
+                         FacturXRules::zugferd25 :
+                         FacturXRules::bundle,
                          configuredFrance == null ?
                          FacturXRules::france :
                          () -> configuredFrance,
@@ -4472,15 +4756,18 @@ public final class Paniolo
                          () -> configuredOrderX,
                          despatchAdviceRules,
                          calculationCheck,
+                         en16931Check,
                          ruleStatistics,
                          unknownDocuments,
                          pdfaScriptCache,
                          configured == null ?
                          "KoSIT XRechnung " + XrechnungRules.VERSION + " (" + XrechnungRules.RELEASE + ")" :
                          "XRechnung rules from " + configured,
-                         configuredFacturX == null ?
-                         "Factur-X " + FacturXRules.VERSION + " / ZUGFeRD " + FacturXRules.ZUGFERD + " (" + FacturXRules.RELEASE + ")" :
-                         "Factur-X rules from " + configuredFacturX,
+                         configuredFacturX != null ?
+                         "Factur-X rules from " + configuredFacturX :
+                         version == FacturXVersion.ZUGFERD_2_5 ?
+                         "Factur-X " + FacturXRules.VERSION_25 + " / ZUGFeRD " + FacturXRules.ZUGFERD_25 + " (" + FacturXRules.RELEASE_25 + ")" :
+                         "Factur-X " + FacturXRules.VERSION + " / ZUGFeRD " + FacturXRules.ZUGFERD + " (" + FacturXRules.RELEASE + ")",
                          configuredOrderX == null ?
                          "Order-X 1.0 (packaged)" :
                          "Order-X rules from " + configuredOrderX,

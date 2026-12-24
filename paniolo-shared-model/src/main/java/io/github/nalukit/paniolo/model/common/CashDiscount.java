@@ -42,6 +42,12 @@ public record CashDiscount(int days, BigDecimal percent, BigDecimal baseAmount) 
   private static final Pattern LINE = Pattern.compile("#SKONTO#TAGE=([0-9]+)#PROZENT=([0-9]+\\.[0-9]{2})(?:#BASISBETRAG=(-?[0-9]+\\.[0-9]{2}))?#");
 
   /**
+   * Most digits before the decimal point of a percentage or base amount that is read from payment
+   * terms, and most digits of a number of days that a reason quotes.
+   */
+  private static final int MAX_DIGITS = 30;
+
+  /**
    * Applies the checks of the model.
    *
    * @throws NullPointerException     if a required value is null
@@ -104,8 +110,9 @@ public record CashDiscount(int days, BigDecimal percent, BigDecimal baseAmount) 
 
   /**
    * Splits payment terms (BT-20) into the free text and the structured cash discount lines. A line
-   * that starts like a cash discount but cannot be read as one, e.g. with empty values, zero days, or
-   * a number of days beyond {@code int}, stays in the free text unchanged and is listed in
+   * that starts like a cash discount but cannot be read as one, e.g. with empty values, zero days, a
+   * number of days beyond {@code int}, or a percentage or base amount with more than 30 digits before
+   * the decimal point, stays in the free text unchanged and is listed in
    * {@link Terms#unreadable()}; no discount is guessed and nothing is thrown.
    *
    * @param paymentTerms the payment terms, or null
@@ -122,6 +129,15 @@ public record CashDiscount(int days, BigDecimal percent, BigDecimal baseAmount) 
     for (String line : paymentTerms.split("\\r?\\n")) {
       var matcher = LINE.matcher(line.strip());
       if (matcher.matches()) {
+        // Checked before the values are parsed.
+        String tooLong = tooLong(matcher.group(2),
+                                 matcher.group(3));
+        if (tooLong != null) {
+          unreadable.add(new Unreadable(line.strip(),
+                                        tooLong));
+          text.add(line);
+          continue;
+        }
         try {
           discounts.add(new CashDiscount(Integer.parseInt(matcher.group(1)),
                                          new BigDecimal(matcher.group(2)),
@@ -133,7 +149,7 @@ public record CashDiscount(int days, BigDecimal percent, BigDecimal baseAmount) 
           // NumberFormatException included: days beyond int.
           unreadable.add(new Unreadable(line.strip(),
                                         e instanceof NumberFormatException ?
-                                        "the number of days " + matcher.group(1) + " is too large" :
+                                        "the number of days " + quoted(matcher.group(1)) + " is too large" :
                                         e.getMessage()));
         }
       } else if (line.strip()
@@ -151,6 +167,34 @@ public record CashDiscount(int days, BigDecimal percent, BigDecimal baseAmount) 
                      joined,
                      discounts,
                      unreadable);
+  }
+
+  /**
+   * Why the percentage or the base amount has too many digits, or null if both can be read.
+   */
+  private static String tooLong(String percent,
+                                String baseAmount) {
+    String name = integerDigits(percent) > MAX_DIGITS ?
+                  "percentage" :
+                  baseAmount != null && integerDigits(baseAmount) > MAX_DIGITS ?
+                  "base amount" :
+                  null;
+    return name == null ?
+           null :
+           "the " + name + " has more than " + MAX_DIGITS + " digits before the decimal point";
+  }
+
+  private static int integerDigits(String decimal) {
+    return decimal.indexOf('.') - (decimal.startsWith("-") ?
+                                   1 :
+                                   0);
+  }
+
+  private static String quoted(String digits) {
+    return digits.length() <= MAX_DIGITS ?
+           digits :
+           digits.substring(0,
+                            MAX_DIGITS) + "...";
   }
 
   /**

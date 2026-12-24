@@ -7,15 +7,12 @@ release; older versions receive no patches. To get security fixes, update to the
 
 | Version                | Supported | Notes                                                                 |
 |------------------------|-----------|-----------------------------------------------------------------------|
-| `1.6.x`                | Yes       | Current release line (`1.6.0`), published to Maven Central.           |
+| `2.0.x`                | Yes       | Current release line (`2.0.0`), published to Maven Central.           |
 | `HEAD-SNAPSHOT`        | No        | Development builds of the `dev` branch. Not for production use.       |
 
 Each new release replaces the previous one as the only supported version.
 
-Paniolo processes invoices and orders received from third parties. Security relevant are in
-particular XML parsing (external entities, entity expansion), PDF parsing and attachment
-extraction, path handling in the command line tool, and the packaged validation rules. Paniolo's
-dependencies are checked with OWASP Dependency-Check in every CI build.
+Paniolo's dependencies are checked with OWASP Dependency-Check in every CI build.
 
 ## How releases are built
 
@@ -74,7 +71,7 @@ Maven version, operating system, and resolved build dependencies when comparing 
    ```bash
    git checkout <version>
    timestamp=$(TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ)
-   mvn package -DskipTests -Dgpg.skip -P release -Drevision=<version> \
+   mvn verify -DskipTests -Dgpg.skip -P release -Drevision=<version> \
        -Dproject.build.outputTimestamp="$timestamp"
    scripts/release/collect-release-files.sh <version> rebuilt
    diff rebuilt/SHA256SUMS downloaded-release/SHA256SUMS

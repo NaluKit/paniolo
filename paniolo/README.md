@@ -30,7 +30,7 @@ the repository root with `mvn install`, use `HEAD-SNAPSHOT` instead; see
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>1.6.0</version>
+  <version>2.0.0</version>
 </dependency>
 ```
 
@@ -107,7 +107,7 @@ examples, in the Javadoc of [`Paniolo`](src/main/java/io/github/nalukit/paniolo/
 | `isEInvoice`, `probe` | Quick e-invoice recognition for XML or PDF; false or an empty optional for unsuitable content, MINIMUM, BASIC WL, or ZUGFeRD 1.0; does not validate |
 | `toFacturX`, `extractXml`, `attachments`, `producer`                                                                                                                  | Create a Factur-X / ZUGFeRD PDF from your PDF/A or with a rendered page, get its XML, further files, or producing software; needs `paniolo-facturx`                   |
 | `embedXml`                                                                                                                                                            | Embed existing CII XML byte for byte into your PDF/A and validate the result; needs `paniolo-facturx`                                                                 |
-| `toPdf`                                                                                                                                                               | Render the visual PDF/A-3b document of an invoice, order, or despatch advice without XML; needs `paniolo-facturx`                                                  |
+| `toPdf`                                                                                                                                                               | Render the visual PDF/A-3b document of an invoice, order, quotation, or despatch advice without XML; needs `paniolo-facturx`                                                  |
 | `toReportPdf`                                                                                                                                                         | Render a validation report as PDF/A-3b; needs `paniolo-facturx`                                                                                                    |
 | `migrateZugferd1`                                                                                                                                                     | Migrate ZUGFeRD 1.0 XML or PDF to Factur-X / ZUGFeRD 2                                                                                                                |
 | `toOrderX`, `toOrderXBytes`, `toOrderXPdf`, `readOrder`, `validateOrder`                                                                                              | Order-X documents; see [Order-X](../paniolo-facturx/README.md#order-x)                                                                                                |
@@ -123,7 +123,7 @@ KoSIT bundle of `rules` is loaded on the first validation or by `warmUp()`:
 ```java
 Paniolo paniolo = Paniolo.builder()
                          .rules(Path.of("/opt/kosit/xrechnung-3.0.2"))              // other KoSIT release
-                         .facturXRules(Path.of("/opt/factur-x/1.09.2"))             // other Factur-X release
+                         .facturXVersion(FacturXVersion.ZUGFERD_2_5)                // previous Factur-X release
                          .orderXRules(Path.of("/opt/order-x/1.0"))                  // other Order-X release
                          .despatchAdviceRules(Path.of("/opt/peppol/despatch-advice.xslt")) // compiled Peppol Schematron
                          .calculationCheck(true)                                    // recalculate amounts
@@ -133,11 +133,13 @@ Paniolo paniolo = Paniolo.builder()
 | Builder method        | Without it                                                                                  |
 |-----------------------|---------------------------------------------------------------------------------------------|
 | `rules`               | The KoSIT release packaged in `paniolo-rules`                                     |
-| `facturXRules`        | The FeRD release packaged in `paniolo-rules` (ZUGFeRD 2.5.2 / Factur-X 1.09.2); `FacturXRules.zugferd26()` selects the packaged 1.10.0 |
+| `facturXVersion`      | `ZUGFERD_2_6` (Factur-X 1.10.0); `ZUGFERD_2_5` writes and validates CII for Factur-X 1.09.2; see [Factur-X version](docs/validation.md#write-and-validate-for-zugferd-25) |
+| `facturXRules`        | The rules of the `facturXVersion` packaged in `paniolo-rules`; a configured directory replaces the rules only, not what is written |
 | `extendedCtcFrRules`  | The French EXTENDED-CTC-FR and BR-FR rules packaged in `paniolo-rules`              |
 | `orderXRules`         | The Order-X 1.0 rules of FNFE-MPE and FeRD packaged in `paniolo-rules`              |
 | `despatchAdviceRules` | `validateDespatchAdvice` checks the UBL schema only, information `PEPPOL-RULES-NOT-CHECKED` |
 | `calculationCheck`    | Official rules only; with it, amounts are recalculated (stage `CALCULATION`, warnings only) |
+| `en16931Check`        | Factur-X BASIC and EN 16931: rules of the profile only; with it, the rules of EN 16931 as well; see [EN 16931 check](docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well) |
 | `ruleStatistics`      | `ValidationResult.statistics()` is null; with it, fired rules and PDF/A checks are counted |
 | `pdfaScriptCache` | `REUSE`: veraPDF's compiled rules stay cached per validating thread; `CLEAR_AFTER_CHECK` releases them after each check; see [`paniolo-pdfa`](../paniolo-pdfa/README.md#compiled-rules-per-thread) |
 | `unknownDocuments`    | `THROW`: undetectable documents raise `IllegalArgumentException`; `REPORT_INVALID` (Mustang compatible) returns an invalid result |
@@ -149,9 +151,16 @@ Paniolo paniolo = Paniolo.builder()
 - **Lazy validation setup**: rules are extracted and each profile compiled on the first
   validation of that document type; later validations reuse it. `warmUp()` compiles the
   XRechnung rules for UBL and CII at start-up instead. Reading and writing compile nothing.
-  Compiled validators are held softly: when the heap runs short, the JVM reclaims those not in use
-  and they are compiled again on their next use (0.4 to 4 seconds); results do not change. See
+  The validators of the packaged rules are shared by all instances of a class loader, up to a
+  capacity that follows the heap; those of rules configured with the builder belong to their
+  instance. A validator that was dropped because the heap ran short is compiled again on its next
+  use (0.1 to 4 seconds); results do not change. See
   [memory and heap sizing](../README.md#memory-and-heap-sizing).
+- **Document sizes**: XML may have up to 20 MiB, a rendered document up to 2,000,000 characters of
+  text. The system properties `paniolo.xml.maxBytes` and `paniolo.pdf.maxTextLength` change this;
+  see [document sizes and system properties](../README.md#document-sizes-and-system-properties).
+- **Numbers and PDFs**: amounts and quantities must have the form of `xs:decimal`, and a PDF must
+  contain exactly one unambiguous invoice.
 - **Detection**: the root element's namespace and name decide between UBL Invoice, UBL
   CreditNote, CII, and ZUGFeRD 1.0; the specification identifier (BT-24) selects the rules (XRechnung of the stated version,
   XRechnung extension, Factur-X profile; ZUGFeRD 1.0 has its own
@@ -173,7 +182,8 @@ Paniolo paniolo = Paniolo.builder()
 - **Errors**: `null` arguments raise `NullPointerException`, unprocessable content
   `IllegalArgumentException` with the reason; business rule violations are findings in the
   `ValidationResult`, never exceptions.
-- **Streams** passed to `read` and `validate` are read completely and stay open.
+- **Streams** passed to `read` and `validate` are read into memory, XML up to the size above, and
+  stay open.
 
 The writers, readers, and the validator can also be used without the facade; see
 [XML interfaces](docs/xml.md), [UBL](docs/ubl.md), [CII](docs/cii.md), and

@@ -479,6 +479,30 @@ public final class ReadContext {
   }
 
   /**
+   * Handles an amount below zero on the gross price of a line (EXTENDED
+   * {@code AppliedTradeAllowanceCharge}): the model keeps these amounts as stated per unit and not
+   * negative, and the sign of the stated amount does not say whether an allowance or a charge was
+   * meant. Strict reading rejects the line; lenient reading drops the gross price adjustments of the
+   * line, keeps the stated gross and net price, and reports it.
+   *
+   * @param lineId the line
+   * @param amount the stated amount below zero
+   * @return true if the adjustments of the line are to be dropped
+   * @throws IllegalArgumentException if strict reading finds the amount
+   */
+  public boolean negativeGrossPriceAdjustment(String lineId,
+                                              BigDecimal amount) {
+    String what = "Line " + lineId + ": gross price adjustment amount " + amount.toPlainString() + " must not be negative";
+    if (mode == ReadMode.STRICT) {
+      throw new IllegalArgumentException(what);
+    }
+    warnings.add(new ReadWarning(ReadWarning.GROSS_PRICE_ADJUSTMENT,
+                                 lineId,
+                                 what + "; the gross price adjustments of the line were dropped, the gross and net price kept"));
+    return true;
+  }
+
+  /**
    * Returns the gross price (BT-148) of a line. A price discount (BT-147) without a gross price, as
    * UBL allows it, is no value the model may keep alone: the stated price is the net price, so lenient
    * reading derives the gross price as net price plus discount and reports it; strict reading rejects

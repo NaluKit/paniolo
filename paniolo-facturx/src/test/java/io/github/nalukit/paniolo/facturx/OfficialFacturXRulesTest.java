@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.facturx;
 
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.FacturXProfile;
+import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -75,6 +76,52 @@ class OfficialFacturXRulesTest {
                         .toString());
     assertEquals(rules,
                  xml.profileName());
+  }
+
+  /**
+   * With {@code en16931Check} the XML of a PDF is checked against EN 16931 as well.
+   */
+  @ParameterizedTest
+  @CsvSource({ "BASIC, true",
+               "EN16931, true",
+               "EXTENDED, false" })
+  void checksEmbeddedXmlAgainstEn16931OnRequest(FacturXProfile profile,
+                                                boolean affected) {
+    var    checked = Paniolo.builder()
+                            .en16931Check(true)
+                            .build();
+    var    plain   = Paniolo.create();
+    byte[] xml     = plain.toBytes(FacturXInvoices.invoice(profile,
+                                                           InvoiceTypeCode.CODE_380)
+                                                  .build(),
+                                   InvoiceSyntax.CII);
+    var    valid   = checked.embedXml(TestPdfs.pdfA2b(),
+                                      xml,
+                                      profile)
+                            .validation();
+    assertTrue(valid.isValid(),
+               () -> valid.messages()
+                          .toString());
+    byte[] changed = new String(xml,
+                                StandardCharsets.UTF_8).replaceFirst("(<ram:NetPriceProductTradePrice>\\s*<ram:ChargeAmount)>",
+                                                                     "$1 currencyID=\"EUR\">")
+                                                       .getBytes(StandardCharsets.UTF_8);
+    byte[] pdf     = plain.embedXml(TestPdfs.pdfA2b(),
+                                    changed,
+                                    profile)
+                          .pdf();
+    assertTrue(plain.validate(pdf)
+                    .isValid());
+    var result = checked.validate(pdf);
+    assertEquals(!affected,
+                 result.isValid());
+    assertEquals(affected,
+                 result.messages()
+                       .stream()
+                       .anyMatch(message -> "CII-DT-031".equals(message.ruleId())));
+    assertEquals(affected,
+                 result.profileName()
+                       .endsWith(" + EN 16931"));
   }
 
   @ParameterizedTest

@@ -194,11 +194,17 @@ class MustangLatestTest {
                               26),
                  mapping.invoice()
                         .taxPointDate());
-    assertEquals(PANIOLO.read(mustangXml(invoice,
-                                         "XRechnung"))
-                        .taxPointDate(),
-                 mapping.invoice()
-                        .taxPointDate());
+    // Mustang writes the date in the time zone of the JVM, so its own XML is only comparable if the
+    // JVM runs in the zone of the test dates (a CI runner usually runs in UTC).
+    if (ZoneId.systemDefault()
+              .getRules()
+              .equals(ZONE.getRules())) {
+      assertEquals(PANIOLO.read(mustangXml(invoice,
+                                           "XRechnung"))
+                          .taxPointDate(),
+                   mapping.invoice()
+                          .taxPointDate());
+    }
     assertValid(PANIOLO.validate(PANIOLO.toBytes(mapping.invoice(),
                                                  InvoiceSyntax.UBL)));
   }

@@ -493,6 +493,71 @@ class PanioloCliTest {
                xml.out());
   }
 
+  /**
+   * An EXTENDED invoice with an information line of another VAT category: ZUGFeRD 2.5 requires a VAT
+   * breakdown for it, ZUGFeRD 2.6 rejects one.
+   */
+  @Test
+  void writesAndValidatesForTheSelectedFacturXVersion()
+      throws IOException {
+    Path invoice = dir.resolve("extended-information-line.json");
+    Files.writeString(invoice,
+                      Files.readString(invoiceJson)
+                           .replace("\"urn:cen.eu:en16931:2017\"",
+                                    "\"urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended\"")
+                           .replace("\"lines\": [",
+                                    """
+                                    "lines": [
+                                        {
+                                          "id": "2",
+                                          "name": "Hinweis",
+                                          "quantity": 1,
+                                          "unitCode": "H87",
+                                          "netUnitPrice": 0.00,
+                                          "priceBaseQuantity": 1,
+                                          "tax": { "code": "E", "rate": 0, "exemptionReason": "Umsatzsteuerfrei" },
+                                          "extended": { "subtype": "INFORMATION" }
+                                        },"""));
+    Path previous = dir.resolve("zugferd-2.5.xml");
+    Path current  = dir.resolve("zugferd-2.6.xml");
+    var written = run("to-xml",
+                      invoice.toString(),
+                      "--syntax",
+                      "CII",
+                      "--facturx-version",
+                      "zugferd_2_5",
+                      "-o",
+                      previous.toString());
+    assertEquals(PanioloCli.EXIT_OK,
+                 written.exitCode(),
+                 written.err());
+    assertEquals(PanioloCli.EXIT_OK,
+                 run("to-xml",
+                     invoice.toString(),
+                     "--syntax",
+                     "CII",
+                     "-o",
+                     current.toString()).exitCode());
+    var accepted = run("--facturx-version",
+                       "ZUGFERD_2_5",
+                       "validate",
+                       previous.toString());
+    assertEquals(PanioloCli.EXIT_OK,
+                 accepted.exitCode(),
+                 accepted.out());
+    assertEquals(PanioloCli.EXIT_OK,
+                 run("validate",
+                     current.toString()).exitCode());
+    assertEquals(PanioloCli.EXIT_INVALID,
+                 run("validate",
+                     previous.toString()).exitCode());
+    assertEquals(PanioloCli.EXIT_INVALID,
+                 run("validate",
+                     "--facturx-version",
+                     "ZUGFERD_2_5",
+                     current.toString()).exitCode());
+  }
+
   @Test
   void attachmentsRejectsAPdfWithTooManyFilesWithExitCodeThree()
       throws IOException {
@@ -809,8 +874,10 @@ class PanioloCliTest {
     assertEquals(PanioloCli.EXIT_INVALID,
                  reported.exitCode(),
                  reported.err());
+    // The rules of Factur-X 1.10.0 flag the finding fatal, those of 1.09.2 give it no flag (error).
     assertTrue(reported.err()
-                       .contains("error "),
+                       .contains("error ") || reported.err()
+                                                      .contains("fatal "),
                reported.err());
   }
 
@@ -840,6 +907,34 @@ class PanioloCliTest {
                  checked.out());
     assertTrue(checked.out()
                       .contains("PANIOLO-CALC-LINE-NET-AMOUNT"),
+               checked.out());
+  }
+
+  @Test
+  void checksFacturXAgainstEn16931OnRequest()
+      throws IOException {
+    Path xml = copy("calculation-line-net-amount.xml");
+    Files.writeString(xml,
+                      Files.readString(xml)
+                           .replaceFirst("(<ram:NetPriceProductTradePrice>\\s*<ram:ChargeAmount)>",
+                                         "$1 currencyID=\"EUR\">"));
+    var plain = run("validate",
+                    xml.toString(),
+                    "--profile",
+                    "en16931");
+    assertEquals(PanioloCli.EXIT_OK,
+                 plain.exitCode(),
+                 plain.out());
+    var checked = run("validate",
+                      xml.toString(),
+                      "--profile",
+                      "en16931",
+                      "--en16931-check");
+    assertEquals(PanioloCli.EXIT_INVALID,
+                 checked.exitCode(),
+                 checked.out());
+    assertTrue(checked.out()
+                      .contains("CII-DT-031"),
                checked.out());
   }
 

@@ -67,6 +67,12 @@ any line whose net price or quantity would have to change. All modes can retain 
 within the price-rounding tolerance and still list its difference from the calculation in
 `ReadResult.deviations()`.
 
+A line of the profile EXTENDED whose allowance or charge on the gross price states an amount below
+zero is rejected by strict reading. Lenient reading drops the gross price adjustments of the line,
+keeps its gross and net price, and reports `READ-GROSS-PRICE-ADJUSTMENT`.
+
+In all modes, amounts and quantities must have the form of `xs:decimal`, without exponent.
+
 All modes report values the model does not keep or interpret, without changing an amount:
 `READ-CASH-DISCOUNT` (a payment terms line that looks like a cash discount, kept as text),
 `READ-IDENTIFIER` (a further identifier of a business term with one identifier), and
@@ -98,9 +104,10 @@ The package `io.github.nalukit.paniolo.xml.util` holds internal helpers for the 
 `XmlBuilder` writes and `XmlElement` navigates namespace-aware DOM trees, and
 `InvoiceConsistency` completes tax categories from the VAT breakdown, and `ReadContext` collects
 the warnings of one read and holds the shared line and total checks. Applications should not depend on them.
-`XmlDocuments` creates and parses namespace-aware DOM documents. Parsing disables DTDs,
-external entities, and XInclude. The `InputStream` and `Reader` overloads leave the
-caller-owned input open.
+`XmlDocuments` creates and parses namespace-aware DOM documents. Documents with a DTD are not
+accepted, as no invoice syntax uses one, and the size of a document follows
+[`paniolo.xml.maxBytes`](../../README.md#document-sizes-and-system-properties). The `InputStream`
+and `Reader` overloads leave the caller-owned input open.
 
 `XmlBuilder` is an internal writing utility shared by the syntax adapters. It manages
 namespaces, escapes text, and serializes XML as UTF-8. Applications generally do not need

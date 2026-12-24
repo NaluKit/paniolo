@@ -34,16 +34,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Checks all five profiles against the packaged rules of Factur-X 1.10.0 (ZUGFeRD 2.6), selected
- * with {@code FacturXRules.zugferd26()}, and compares the result with the default, the packaged
- * release 1.09.2. The examples are those of the official package, one per profile; the faulty
+ * Checks all five profiles against the packaged rules of Factur-X 1.10.0 (ZUGFeRD 2.6), the default,
+ * and compares the result with the previous release 1.09.2, selected with
+ * {@code FacturXRules.zugferd25()}. The examples are those of the official package, one per profile; the faulty
  * documents are derived from them.
  */
 class FacturX110PackageTest {
-  private static final Paniolo PACKAGED = Paniolo.create();
-  private static final Paniolo RULES_110 = Paniolo.builder()
-                                                  .facturXRules(FacturXRules.zugferd26())
-                                                  .build();
+  private static final Paniolo PACKAGED = Paniolo.builder()
+                                                 .facturXRules(FacturXRules.zugferd25())
+                                                 .build();
+  private static final Paniolo RULES_110 = Paniolo.create();
 
   private static String example(String name) throws IOException {
     try (var input = FacturX110PackageTest.class.getResourceAsStream("/facturx-1.10-examples/" + name + ".xml")) {

@@ -124,17 +124,13 @@ public record InvoiceTotals(BigDecimal lineTotal, BigDecimal allowanceTotal, Big
     BigDecimal                   allowances = BigDecimal.ZERO;
     BigDecimal                   charges    = BigDecimal.ZERO;
     for (var line : invoice.lines()) {
-      // EXTENDED subtotal and information lines do not count (BR-FXEXT-CO-10). Their VAT category
-      // still needs a breakdown, which BR-FXEXT-E-01 and its siblings check for every line; it
-      // adds no amount.
+      // EXTENDED subtotal and information lines do not count (BR-FXEXT-CO-10), and they give no VAT
+      // breakdown either. BR-FXEXT-E-01 and its siblings of Factur-X 1.10.0 (ZUGFeRD 2.6) take only
+      // lines of subtype DETAIL, allowances, and charges into account and reject a breakdown that
+      // only such a line justifies; the rules of 1.09.2 counted every line and required it.
       if (line.extended() != null &&
           !line.extended()
                .counts()) {
-        if (line.tax() != null) {
-          bases.merge(line.tax(),
-                      BigDecimal.ZERO,
-                      BigDecimal::add);
-        }
         continue;
       }
       lines = lines.add(line.netAmount());

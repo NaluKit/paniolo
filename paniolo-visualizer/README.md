@@ -27,7 +27,7 @@ component and the document, e.g. for archives or e-mails; the CLI does the same 
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-visualizer</artifactId>
-  <version>1.6.0</version>
+  <version>2.0.0</version>
 </dependency>
 ```
 
@@ -49,7 +49,8 @@ The view has these tabs:
 - **Lines**: all lines with quantity, unit, price, VAT, and amount; nested sub-lines (CII EXTENDED,
   XRechnung extension); details per line such as item identifiers, attributes, line allowances and
   charges, periods, batches and serial numbers, and in EXTENDED the product, delivery, and
-  reference details, the effective net price (BT-X-623, BT-X-624, Factur-X 1.10.0), and every
+  reference details, the effective net price (BT-X-623, BT-X-624, Factur-X 1.10.0), prices including VAT
+  (BT-X-619, BT-X-621) and the old and new price groups (AAL, AAK), and every
   invoiced object identifier (BT-128), e.g. the sub-invoice (AFL) next to the object (AVV).
 - **Details**: VAT breakdown, document allowances and charges, references (order, contract, project,
   preceding invoices, ...), delivery, further parties, and the process identifiers. EXTENDED
@@ -168,14 +169,13 @@ String js = visualizer.script();                                    // serve the
 
 The page contains the script and the Base64 encoded document and opens offline.
 
-## Security and privacy
+## Privacy and embedding
 
 - The document is read in the browser; nothing is sent anywhere. The component loads no fonts,
   scripts, or styles from the network.
-- All values of the document are escaped. XML is parsed with `DOMParser`, which resolves no external
-  entities.
-- Attachments are offered as downloads; only PDFs and raster images are previewed, from `blob:` URLs.
-  External attachment links are shown as links only for `http` and `https`, with `rel="noopener noreferrer"`.
+- All values of the document are shown as text.
+- Attachments are offered as downloads; PDFs and raster images also have a preview. External
+  attachment links are shown as links for `http` and `https`.
 - No inline `style` attributes; the styles are an adopted style sheet, so a Content Security Policy
   without `'unsafe-inline'` for styles works in current browsers.
 
@@ -184,7 +184,7 @@ The page contains the script and the Base64 encoded document and opens offline.
 The Java tests check the HTML and the script as text. `ViewerBrowserTest` runs the real parser and
 `<paniolo-viewer>` in a browser (Playwright for Java, a local HTTP server, no network): UBL, CII, and
 Factur-X PDF load; sub-lines, attachments, and the validation report appear; the language switches
-between German, English, and French; markup and script text of an invoice stays text; empty, malformed,
+between German, English, and French; values of an invoice are shown as written; empty, malformed,
 unknown, and broken PDF input end in the error view, after which the viewer loads the next document.
 It needs a browser and therefore runs with a profile, and in the CI job `visualizer-browser`:
 
@@ -196,17 +196,18 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
 ## Limits
 
 - Encrypted PDFs are not read. PDF streams with filters other than `FlateDecode` are skipped.
-- Reading a PDF inflates at most 64 MiB per stream and 256 MiB per document, counted over all
-  streams and all stages of a filter chain and checked while inflating. A PDF over a limit is not
-  read in part; it ends with the error code `pdfTooLarge`. The limits are the exported object
-  `pdfLimits` of the module (`streamBytes`, `documentBytes`, in bytes) and can be changed before a
-  document is loaded:
+- A PDF may have up to 64 MiB of decoded content per stream and 256 MiB per document. A larger or a
+  badly damaged PDF is not read in part; it ends with the error code `pdfTooLarge`. The exported
+  object `pdfLimits` of the module (`streamBytes`, `documentBytes`, in bytes) changes the sizes before
+  a document is loaded:
 
   ```js
   import {pdfLimits} from '/paniolo-visualizer/paniolo-visualizer.js';
 
   pdfLimits.documentBytes = 512 * 1024 * 1024;
   ```
+- Lines may have up to 100 levels of parents (`lineHierarchy` otherwise). Numbers of more than 64
+  characters are shown as they are in the document, without the format of the language.
 - The component shows the data; it does not validate. Validate with the `Paniolo` facade (or
   `paniolo validate -f xml`) and pass the report.
 - No PDF rendering of the visualization (Mustang uses Apache FOP for that); print to PDF with the

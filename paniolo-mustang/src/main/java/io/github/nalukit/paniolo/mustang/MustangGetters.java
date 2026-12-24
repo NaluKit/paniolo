@@ -30,14 +30,16 @@ final class MustangGetters {
   /**
    * The Mustang release the adapter is compiled and tested against.
    */
-  static final String RELEASE = "2.26.0";
+  static final String RELEASE = "2.27.0";
 
   /**
    * All getters of the export interfaces of {@link #RELEASE}, including inherited ones.
    */
   static final Map<String, Set<String>> RELEASE_GETTERS = Map.ofEntries(
       Map.entry("IExportableTransaction",
-                Set.of("getAdditionalReferencedDocuments",
+                Set.of("getAccountingReference",
+                       "getTaxPointDate",
+                       "getAdditionalReferencedDocuments",
                        "getBusinessProcessId",
                        "getBuyerOrderReferencedDocument",
                        "getBuyerOrderReferencedDocumentIssueDateTime",
@@ -178,7 +180,8 @@ final class MustangGetters {
                        "getValue",
                        "isCalculationRelevant")),
       Map.entry("IZUGFeRDExportableProduct",
-                Set.of("getAllowances",
+                Set.of("getIndustryAssignedID",
+                       "getAllowances",
                        "getAttributes",
                        "getBuyerAssignedID",
                        "getCharacteristics",
@@ -232,7 +235,8 @@ final class MustangGetters {
                        "getTaxPointDate",
                        "getTaxRateApplicablePercent")),
       Map.entry("IZUGFeRDTradeSettlementPayment",
-                Set.of("getAccountName",
+                Set.of("getProprietaryID",
+                       "getAccountName",
                        "getOwnBIC",
                        "getOwnIBAN",
                        "getOwnPaymentInfoText",
@@ -256,15 +260,10 @@ final class MustangGetters {
                        "getCalculationPercentage")));
 
   /**
-   * Getters of newer Mustang versions that the adapter maps; it reads them by reflection.
+   * Getters of Mustang versions after {@link #RELEASE} that the adapter maps; it reads them by
+   * reflection. Empty as long as the adapter maps no getter that {@link #RELEASE} does not have.
    */
-  static final Map<String, Set<String>> NEWER_GETTERS = Map.of("IExportableTransaction",
-                                                               Set.of("getAccountingReference",
-                                                                      "getTaxPointDate"),
-                                                               "IZUGFeRDExportableProduct",
-                                                               Set.of("getIndustryAssignedID"),
-                                                               "IZUGFeRDTradeSettlementPayment",
-                                                               Set.of("getProprietaryID"));
+  static final Map<String, Set<String>> NEWER_GETTERS = Map.of();
 
   private MustangGetters() {
   }

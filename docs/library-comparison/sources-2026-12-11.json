@@ -1,0 +1,430 @@
+{
+  "review_date": "2026-12-11",
+  "timezone": "Europe/Berlin",
+  "method": "Release API, tagged README/POM where identified, otherwise current project documentation. Documentation comparison, no fresh runtime benchmark.",
+  "reference_commits": {
+    "Paniolo 1.6.0": "ad843bf231c931c0f603dc09682496de00c917c1",
+    "Mustangproject 2.27.0": "41bbf47dcd72590bb01e8308ae3defaeb8134d64"
+  },
+  "discovery_queries": [
+    "zugferd language:Java fork:false",
+    "en16931 language:Java fork:false",
+    "Java electronic invoice library ZUGFeRD XRechnung UBL CII",
+    "Java ZUGFeRD SDK PDF library commercial"
+  ],
+  "projects": [
+    {
+      "repository": "NaluKit/paniolo",
+      "source": "https://github.com/NaluKit/paniolo/blob/1.6.0/README.md",
+      "readme_blob_sha": "2b4420931301a6fa2b84038d1ecc47a85ca8ecf3",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "1.6.0",
+        "published_at": "2026-12-11T15:18:21Z",
+        "url": "https://github.com/NaluKit/paniolo/releases/tag/1.6.0"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "ZUGFeRD/mustangproject",
+      "source": "https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/README.md",
+      "readme_blob_sha": "e6fc150e36c58862cba9fe643187db2f854fc5de",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "core-2.27.0",
+        "published_at": "2026-12-10T20:27:05Z",
+        "url": "https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0"
+      },
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "jcodeforge/invoice4j",
+      "source": "https://github.com/jcodeforge/invoice4j/blob/v0.5.0/README.md",
+      "readme_blob_sha": "5d6d04aa87d1b47942bd644fb9702f2a43eb6a28",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "v0.5.0",
+        "published_at": "2026-09-18T06:59:18Z",
+        "url": "https://github.com/jcodeforge/invoice4j/releases/tag/v0.5.0"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "imixs/e-invoice",
+      "source": "https://github.com/imixs/e-invoice/blob/imixs-e-invoice-1.0.3/README.md",
+      "readme_blob_sha": "eca0d3227f8fc36db4460761bb8c55bc2abd1330",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "imixs-e-invoice-1.0.3",
+        "published_at": "2026-10-02T07:01:48Z",
+        "url": "https://github.com/imixs/e-invoice/releases/tag/imixs-e-invoice-1.0.3"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "codebarista-de/gallop",
+      "source": "https://github.com/codebarista-de/gallop/blob/master/README.md",
+      "readme_blob_sha": "a3c780070fed0edc64a222100eda6e5c2d1b2423",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "bsnsoft/esj",
+      "source": "https://github.com/bsnsoft/esj/blob/v1.0.2/README.md",
+      "readme_blob_sha": "389af8c61e769acfcf228395f43951bd023fb30a",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "v1.0.2",
+        "published_at": "2026-12-03T16:26:32Z",
+        "url": "https://github.com/bsnsoft/esj/releases/tag/v1.0.2"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/phlox",
+      "source": "https://github.com/phax/phlox/blob/phlox-parent-pom-0.7.0/README.md",
+      "readme_blob_sha": "d2f9b6ef28efe3644b50826d6ddb30dfd81432d0",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "phlox-parent-pom-0.7.0",
+        "published_at": "2026-12-09T21:11:16Z",
+        "url": "https://github.com/phax/phlox/releases/tag/phlox-parent-pom-0.7.0"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "klst-de/e-invoice",
+      "source": "https://github.com/klst-de/e-invoice/blob/v4.0.0/README.md",
+      "readme_blob_sha": "a9a7e35cf432f29077a763420d4ab73cd2d8179c",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "v4.0.0",
+        "published_at": "2021-05-04T13:27:47Z",
+        "url": "https://github.com/klst-de/e-invoice/releases/tag/v4.0.0"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "toherrmann/ponyproject",
+      "source": "https://github.com/toherrmann/ponyproject/blob/master/README.md",
+      "readme_blob_sha": "4df4a449e81014db3a7bc1eeb04509ceee557ec4",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "phax/ph-ubl",
+      "source": "https://github.com/phax/ph-ubl/blob/ph-ubl-parent-pom-10.3.0/README.md",
+      "readme_blob_sha": "c7f10de638e148a0131e385c89b44f37a8ffa0e1",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "ph-ubl-parent-pom-10.3.0",
+        "published_at": "2026-11-14T18:55:21Z",
+        "url": "https://github.com/phax/ph-ubl/releases/tag/ph-ubl-parent-pom-10.3.0"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/ph-cii",
+      "source": "https://github.com/phax/ph-cii/blob/ph-cii-parent-pom-4.1.4/README.md",
+      "readme_blob_sha": "f9b892fc831a246ac3b376bd39769beb5e6022b3",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "ph-cii-parent-pom-4.1.4",
+        "published_at": "2026-11-14T18:34:12Z",
+        "url": "https://github.com/phax/ph-cii/releases/tag/ph-cii-parent-pom-4.1.4"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/ph-ebinterface",
+      "source": "https://github.com/phax/ph-ebinterface/blob/ph-ebinterface-8.1.1/README.md",
+      "readme_blob_sha": "98859fb69ad9b4abf47df33d330e81a1e8f209e4",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "ph-ebinterface-8.1.1",
+        "published_at": "2026-10-07T10:23:20Z",
+        "url": "https://github.com/phax/ph-ebinterface/releases/tag/ph-ebinterface-8.1.1"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/ph-fatturapa",
+      "source": "https://github.com/phax/ph-fatturapa/blob/ph-fatturapa-3.1.2/README.md",
+      "readme_blob_sha": "1714f155aaaa5d476cfc53969bcc597da59132db",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "ph-fatturapa-3.1.2",
+        "published_at": "2026-11-24T16:42:58Z",
+        "url": "https://github.com/phax/ph-fatturapa/releases/tag/ph-fatturapa-3.1.2"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/en16931-cii2ubl",
+      "source": "https://github.com/phax/en16931-cii2ubl/blob/en16931-cii2ubl-parent-pom-4.0.3/README.md",
+      "readme_blob_sha": "27c61355969c178b4bff4c506f4471b063ecabec",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "en16931-cii2ubl-parent-pom-4.0.3",
+        "published_at": "2026-10-21T09:53:53Z",
+        "url": "https://github.com/phax/en16931-cii2ubl/releases/tag/en16931-cii2ubl-parent-pom-4.0.3"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/en16931-ubl2cii",
+      "source": "https://github.com/phax/en16931-ubl2cii/blob/en16931-ubl2cii-parent-pom-3.0.1/README.md",
+      "readme_blob_sha": "4fe6b0b3ac3b83f9bb64986e2801199288aa54f1",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "en16931-ubl2cii-parent-pom-3.0.1",
+        "published_at": "2026-10-07T10:53:23Z",
+        "url": "https://github.com/phax/en16931-ubl2cii/releases/tag/en16931-ubl2cii-parent-pom-3.0.1"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/en16931-basics",
+      "source": "https://github.com/phax/en16931-basics/blob/en16931-basics-1.0.5/README.md",
+      "readme_blob_sha": "e38ef1336f5a7b093b608eea72ea7d52ae4f34df",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "en16931-basics-1.0.5",
+        "published_at": "2026-11-11T10:59:19Z",
+        "url": "https://github.com/phax/en16931-basics/releases/tag/en16931-basics-1.0.5"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/en16931-purifier",
+      "source": "https://github.com/phax/en16931-purifier/blob/en16931-purifier-parent-pom-1.1.0/README.md",
+      "readme_blob_sha": "b15e6a93d2af94139a14cbed771e29064af04bcd",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "en16931-purifier-parent-pom-1.1.0",
+        "published_at": "2026-09-06T08:58:14Z",
+        "url": "https://github.com/phax/en16931-purifier/releases/tag/en16931-purifier-parent-pom-1.1.0"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/en16931-update",
+      "source": "https://github.com/phax/en16931-update/blob/en16931-update-parent-pom-0.9.0/README.md",
+      "readme_blob_sha": "d3b896db290d18d2f20946777bbc5b82ef49ef34",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "en16931-update-parent-pom-0.9.0",
+        "published_at": "2026-11-09T14:56:05Z",
+        "url": "https://github.com/phax/en16931-update/releases/tag/en16931-update-parent-pom-0.9.0"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "austriapro/ebinterface-xrechnung-mapping",
+      "source": "https://github.com/austriapro/ebinterface-xrechnung-mapping/blob/master/README.md",
+      "readme_blob_sha": "20f36ab30905ae770ae2ab5625ce59f0d3b83ae1",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "AgID/EeISI-mapper",
+      "source": "https://github.com/AgID/EeISI-mapper/blob/master/README.md",
+      "readme_blob_sha": "a32b1e87afc4357b5cc3f81654bfc6f35ad0b80a",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "vgupta-git/en16931-ubl2cii",
+      "source": "https://github.com/vgupta-git/en16931-ubl2cii/blob/master/README.md",
+      "readme_blob_sha": "43d60f7302b0aec28cd95fed246cbe06f3aa10a8",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "phax/phive",
+      "source": "https://github.com/phax/phive/blob/phive-parent-pom-13.0.2/README.md",
+      "readme_blob_sha": "392e62d790e32af2b477a2dbd531a7c1b8f2af14",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "phive-parent-pom-13.0.2",
+        "published_at": "2026-12-07T21:29:03Z",
+        "url": "https://github.com/phax/phive/releases/tag/phive-parent-pom-13.0.2"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/phive-rules",
+      "source": "https://github.com/phax/phive-rules/blob/phive-rules-parent-pom-5.1.2/README.md",
+      "readme_blob_sha": "e20c8b10e19ef6ff79bab8b8e36d7d697d77f659",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "phive-rules-parent-pom-5.1.2",
+        "published_at": "2026-12-09T17:25:37Z",
+        "url": "https://github.com/phax/phive-rules/releases/tag/phive-rules-parent-pom-5.1.2"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "itplr-kosit/validator",
+      "source": "https://github.com/itplr-kosit/validator/blob/main/README.md",
+      "readme_blob_sha": "a363a7df8e6567f21bc1a89d71ee7a6572621d71",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "anskaffelser/vefa-validator",
+      "source": "https://github.com/anskaffelser/vefa-validator/blob/main/README.md",
+      "readme_blob_sha": "558219c931f274fc78746dbfbdbcb16dfd07e343",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "phax/kaltblut",
+      "source": "https://github.com/phax/kaltblut/blob/kaltblut-parent-pom-1.1.0/README.md",
+      "readme_blob_sha": "a87f4a5b29140f3890b469cea373751da7130948",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "kaltblut-parent-pom-1.1.0",
+        "published_at": "2026-12-09T14:59:37Z",
+        "url": "https://github.com/phax/kaltblut/releases/tag/kaltblut-parent-pom-1.1.0"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/zugferd-to-peppol-bis",
+      "source": "https://github.com/phax/zugferd-to-peppol-bis/blob/zugferd-to-peppol-bis-parent-pom-1.0.1/README.md",
+      "readme_blob_sha": "b317a41a0286fb3cf881ecef92442b3e760fadeb",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "zugferd-to-peppol-bis-parent-pom-1.0.1",
+        "published_at": "2026-12-09T13:14:55Z",
+        "url": "https://github.com/phax/zugferd-to-peppol-bis/releases/tag/zugferd-to-peppol-bis-parent-pom-1.0.1"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "phax/peppol-bis-to-zugferd",
+      "source": "https://github.com/phax/peppol-bis-to-zugferd/blob/peppol-bis-to-zugferd-parent-pom-1.0.0/README.md",
+      "readme_blob_sha": "d88c1988c21863651397e55ad0aba72f13b546f7",
+      "availability": "README retrieved",
+      "release": {
+        "tag": "peppol-bis-to-zugferd-parent-pom-1.0.0",
+        "published_at": "2026-12-09T16:21:23Z",
+        "url": "https://github.com/phax/peppol-bis-to-zugferd/releases/tag/peppol-bis-to-zugferd-parent-pom-1.0.0"
+      },
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "manuelbl/SwissQRBill",
+      "source": "https://github.com/manuelbl/SwissQRBill/blob/master/README.md",
+      "readme_blob_sha": "d03c36cbc4f7423542accb0bba57026b3995fe8d",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "phax/phase4",
+      "source": "https://github.com/phax/phase4/blob/master/README.md",
+      "readme_blob_sha": "fd8b0c0eb415f4626c95cb6f51da9800d27f1778",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "OxalisCommunity/oxalis",
+      "source": "https://github.com/OxalisCommunity/oxalis/blob/master/README.md",
+      "readme_blob_sha": "989dbfc36339b5aa26ac8d0b7a44c5f112e54b47",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "OxalisCommunity/oxalis-ng",
+      "source": "https://github.com/OxalisCommunity/oxalis-ng/blob/master/README.md",
+      "readme_blob_sha": "641a709b1c0edebddc6a106cea621eda0564a4d4",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "CIRFMF/ksef-client-java",
+      "source": "https://github.com/CIRFMF/ksef-client-java/blob/main/README.md",
+      "readme_blob_sha": "fd2469402654ebbb81252392f9162f67caae99a4",
+      "availability": "README retrieved",
+      "basis": "release-tagged README"
+    },
+    {
+      "repository": "InvoiceXML/invoicexml-java-zugferd-xrechnung",
+      "source": "https://github.com/InvoiceXML/invoicexml-java-zugferd-xrechnung/blob/main/README.md",
+      "readme_blob_sha": "7fab5aaa9bdad780c176f55804afdb26025b0d62",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "dokmatiq/docgen-sdks",
+      "source": "https://github.com/dokmatiq/docgen-sdks/blob/main/README.md",
+      "readme_blob_sha": "8dd084b47cb6330728ad28bd94254c8369df9f88",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "Balmer-Systeme/kontelio-sdk",
+      "source": "https://github.com/Balmer-Systeme/kontelio-sdk/blob/main/README.md",
+      "readme_blob_sha": "50b155e3bb638fb561f39694a40ee5161cb82a4d",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "easybill/en16931-validator",
+      "source": "https://github.com/easybill/en16931-validator/blob/main/README.md",
+      "readme_blob_sha": "7ca431cc4bebc6da25c915c5827dc0d96920defe",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "lpdfio/lpdf-java",
+      "source": "https://github.com/lpdfio/lpdf-java/blob/main/README.md",
+      "readme_blob_sha": "af0b20678cebc4d6aacc91f45b55635127bafcae",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "konik-io/konik",
+      "source": "https://github.com/konik-io/konik/blob/master/README.md",
+      "readme_blob_sha": "545b55ca7ddec8b262b67616c4757b2bdc180627",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "opendatalab-de/zugferd",
+      "source": "https://github.com/opendatalab-de/zugferd/blob/master/README.md",
+      "readme_blob_sha": "a37979eb727ab850bc04a93996520b29242cf9b6",
+      "availability": "README retrieved",
+      "basis": "default-branch documentation on review date"
+    },
+    {
+      "repository": "invinet/java-en16931",
+      "source": "https://github.com/invinet/java-en16931",
+      "readme_blob_sha": null,
+      "availability": "README fetch failed",
+      "basis": "default-branch documentation on review date"
+    }
+  ],
+  "selected_file_blobs": [{"source":"https://github.com/NaluKit/paniolo/blob/1.6.0/pom.xml","blob_sha":"24687ed63190a28b572c3266fe1b2836ab0bee9c"},{"source":"https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/pom.xml","blob_sha":"338024cf9c9168c34e92f838af9bad9745648905"},{"source":"https://github.com/jcodeforge/invoice4j/blob/v0.5.0/pom.xml","blob_sha":"96be6d7afc7ff495294bb529270c9497c5bfcea7"},{"source":"https://github.com/imixs/e-invoice/blob/imixs-e-invoice-1.0.3/pom.xml","blob_sha":"3c7031c3e9bf62bdcaf79330907babbcfad4b7b7"},{"source":"https://github.com/bsnsoft/esj/blob/v1.0.2/pom.xml","blob_sha":"16d254f354b2f421354689c1fcfbd6854c0117e5"},{"source":"https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java","blob_sha":"9208cb05e9036ef80b162281b91cd39caddf0b45"},{"source":"https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/library/src/main/java/org/mustangproject/ZUGFeRD/OXPullProvider.java","blob_sha":"4d03882e210cc56ffd8f7b7f8d43495a65b4e800"},{"source":"https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/library/src/main/java/org/mustangproject/ZUGFeRD/UBLDAPullProvider.java","blob_sha":"c97dc005a742bf28c61c6aa063608aaf0f506e4e"},{"source":"https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/validator/src/main/java/org/mustangproject/validator/PDFValidator.java","blob_sha":"510045e02f6a14886325d826f8398d4861a80272"}],
+  "vendor_sources": [
+    "https://www.itextpdf.com/blog/technical-notes/creating-zugferd-itext",
+    "https://docs.aspose.com/pdf/java/working-with-zugferd/",
+    "https://docs.devexpress.com/OfficeFileApiJava/406014/pdf-document-api/accessibility-and-compliance/generate-zugferd-compliant-invoices",
+    "https://www.pdflib.com/pdflib-cookbook/pdfa/zugferd2_invoice_pdfa3b/",
+    "https://api-reference.pdf-tools.com/pdfsdk/1.10/javadoc/com/pdftools/pdfa/conversion/Converter.html",
+    "https://elearning.cib.de/mod/book/tool/print/index.php?id=203",
+    "https://www.invoicexml.com/docs/sdk"
+  ],
+  "release_recovery": {
+    "url": "https://github.com/NaluKit/paniolo/actions/runs/48811780197",
+    "event": "workflow_dispatch",
+    "conclusion": "success",
+    "checked_steps": [
+      "Compare the JARs with Maven Central",
+      "Collect the test evidence",
+      "Attest build provenance",
+      "Create GitHub release"
+    ]
+  }
+}

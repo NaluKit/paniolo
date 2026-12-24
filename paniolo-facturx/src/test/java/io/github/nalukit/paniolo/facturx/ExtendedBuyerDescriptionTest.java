@@ -213,8 +213,11 @@ class ExtendedBuyerDescriptionTest {
     byte[] xml    = sample("extended-buyer-tax-number-invalid.xml");
     var    result = PANIOLO.validate(xml);
     assertFalse(result.isValid());
-    var errors = rules(result,
-                       Severity.ERROR);
+    // The rules of Factur-X 1.10.0 flag these findings fatal, those of 1.09.2 give them no flag (error).
+    var errors = new java.util.ArrayList<>(rules(result,
+                                                 Severity.ERROR));
+    errors.addAll(rules(result,
+                        Severity.FATAL));
     assertTrue(errors.contains("BR-FXEXT-03") && errors.contains("FX-SCH-A-000703"),
                errors::toString);
     var invoice = PANIOLO.read(xml,

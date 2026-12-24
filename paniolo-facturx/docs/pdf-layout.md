@@ -151,7 +151,7 @@ The report is laid out as conformance report. At the top, a verdict in the color
 conform (green), conform with warnings (amber), or not conform with the recommendation to reject
 the document (red), followed by the number of findings per severity. Then the validation time
 (UTC), duration and software, the validated file with size and SHA-256, the rules applied
-(profile) and the rule releases of the instance (e.g. KoSIT XRechnung 3.0.2, Factur-X 1.09.2), the
+(profile) and the rule releases of the instance (e.g. KoSIT XRechnung 3.0.2, Factur-X 1.10.0), the
 validation stages with their findings per severity and result, and the Schematron and PDF/A
 statistics if the validation collected them. Every finding follows as a block with number,
 severity, complete rule identifier, message and location, grouped by stage like
@@ -192,8 +192,9 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   buyer reference (Leitweg-ID), purchase order, delivery note number (the despatch advice
   reference, BT-16; "Lieferschein", "Delivery note", "Bon de livraison"), customer number, the
   buyer's VAT ID.
-- **Title** based on the invoice type (invoice, credit note, corrected invoice, partial invoice,
-  final invoice, ...) and the notes of the invoice.
+- **Title** based on the invoice type (invoice, credit note, debit note, corrected invoice, partial
+  invoice, final invoice, ...) and the notes of the invoice. The labels of number and date follow the
+  type for all credit note and debit note codes.
 - **Lines**: position, name, description, item numbers, attributes, period, order line, list price
   and price discount, line allowances and charges, note; quantity, unit, unit price with the base
   quantity, VAT rate, and net amount. Sub-lines are indented below their parent. Rows are kept
@@ -221,8 +222,9 @@ All documents use A4 after DIN 5008 form B, so the recipient fits a window envel
   - in the lines: subtotal (GROUP) and information lines, which are marked as not included in the
     total; sub-lines indented below their parent; product ID, model, manufacturer, included
     products, quantities free of charge, delivery terms, item seller, ship-to parties, line
-    references, the stated line VAT and gross amount, and the effective net price (BT-X-623,
-    BT-X-624, Factur-X 1.10.0);
+    references, the stated line VAT and gross amount, the effective net price (BT-X-623,
+    BT-X-624, Factur-X 1.10.0), the prices including VAT (BT-X-619, BT-X-621) and the old and new
+    price groups (AAL, AAK);
   - in the totals: logistics service charges with their VAT rate, financial adjustments, and the
     exchange rate; the debited account holder and BIC of a direct debit in the payment details.
 
@@ -429,6 +431,7 @@ metadata, and the document information.
 |----------------------------------------------------------------------|------------------------------------------|
 | `toFacturX`, `toOrderXPdf`, `toDespatchAdvicePdf` with `PREVIEW` or `PREVIEW_2_0` | `IllegalArgumentException`   |
 | the same methods with a watermark                                    | `IllegalArgumentException`               |
+| texts longer than `paniolo.pdf.maxTextLength`, or sender details that do not fit into the footer | `IllegalArgumentException` |
 | `PdfLayout` without profile (`null`)                                 | `NullPointerException`                   |
 | `--pdf-profile` with another value on the command line               | usage error that lists the values        |
 
@@ -464,3 +467,9 @@ rejected with an `IllegalArgumentException` that names the restriction.
 - No PDF/A-3a (tagged PDF), no PDF/A-2 and PDF/A-4, and no right-to-left scripts.
 - The layout is fixed apart from logo, fonts, accent color, footer, fold marks, and language. For a fully own
   design, render your PDF/A yourself and use `toFacturX(invoice, pdf, profile)`.
+- The texts of a document may have up to 2,000,000 characters together, about 300 pages; the system
+  property `paniolo.pdf.maxTextLength` changes this. The details of the sender must fit into the page
+  footer. A longer document is rejected with an `IllegalArgumentException`, not shortened; reading and
+  validating it is not affected.
+- A validation report shows up to 1,000 findings, the most severe ones first, and shortens very long
+  messages; it says so. The XML report contains all findings of the result.

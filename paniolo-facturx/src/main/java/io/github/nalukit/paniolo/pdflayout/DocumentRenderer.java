@@ -90,6 +90,17 @@ abstract class DocumentRenderer {
    */
   static final int FOLD_MARK = 0x8A8F96;
 
+  /**
+   * The least height between the top margin and the footer, a quarter of the page, so that the
+   * footer leaves enough room for the content.
+   */
+  private static final float MIN_CONTENT_HEIGHT = PAGE.getHeight() / 4;
+  /**
+   * Most characters of the title and the sender in the header of the following pages, far more than
+   * the width of the page shows. The first page has both in full.
+   */
+  private static final int   MAX_HEADER_TEXT    = 500;
+
   final PdfLayout layout;
   final Texts     t;
   final int       accent;
@@ -260,6 +271,9 @@ abstract class DocumentRenderer {
                           PAGE.getWidth() - 20 * MM,
                           PAGE.getHeight() - 15 * MM,
                           12 * MM + footerHeight + 5 * MM);
+      if (canvas.top - canvas.bottom < MIN_CONTENT_HEIGHT) {
+        throw new IllegalArgumentException("The details of the sender and the footer of the layout are too long for the footer of a page");
+      }
       canvas.continuation(this::continuationHeader);
       canvas.newPage();
       letterhead(document);
@@ -930,6 +944,12 @@ abstract class DocumentRenderer {
                        sender() == null ?
                        null :
                        sender().name());
+    if (text != null && text.length() > MAX_HEADER_TEXT) {
+      text = text.substring(0,
+                            text.offsetByCodePoints(0,
+                                                    text.codePointCount(0,
+                                                                        MAX_HEADER_TEXT) - 1)) + "…";
+    }
     c.text(text,
            small,
            c.left,

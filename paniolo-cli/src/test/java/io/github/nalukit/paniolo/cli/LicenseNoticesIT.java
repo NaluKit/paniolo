@@ -17,6 +17,7 @@
  */
 package io.github.nalukit.paniolo.cli;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -132,6 +133,26 @@ class LicenseNoticesIT {
       }
     }
     assertTrue(foreign.isEmpty(), THIRD_PARTY + " still refers to other Saxon versions: " + foreign);
+  }
+
+  /**
+   * The SBOM must state the license the shipped text of StAX-Utils carries. The POM of the library
+   * only says "BSD", which the SBOM plugin resolves to BSD-4-Clause. The SBOM exists only in the
+   * release profile, so without it the check is skipped.
+   */
+  @Test
+  void sbomStatesTheBsd3ClauseLicenseOfStaxUtils() throws IOException {
+    Path bom = jar.getParent().resolve("bom.json");
+    Assumptions.assumeTrue(Files.isRegularFile(bom), "no SBOM (release profile only): " + bom);
+    String json = Files.readString(bom, StandardCharsets.UTF_8);
+    Matcher component = Pattern.compile(
+        "\"name\"\\s*:\\s*\"stax-utils\".*?\"licenses\"\\s*:\\s*\\[\\s*\\{\\s*\"license\"\\s*:\\s*\\{\\s*\"id\"\\s*:\\s*\"([^\"]+)\"",
+        Pattern.DOTALL).matcher(json);
+    assertTrue(component.find(), "stax-utils with a license is missing in " + bom);
+    assertEquals("BSD-3-Clause", component.group(1));
+    assertFalse(json.contains("BSD-4-Clause"), "the SBOM still names BSD-4-Clause");
+    // the license file name and the SBOM use the same identifier
+    assertTrue(STAX_UTILS_LICENSE.contains(component.group(1)));
   }
 
   /** Reads the product version from the Saxon classes inside the shaded JAR itself. */

@@ -56,6 +56,8 @@ import java.util.regex.Pattern;
  *       &minus; line allowances</td><td>PEPPOL-EN16931-R120 (XRechnung only)</td></tr>
  *   <tr><td>{@link #NET_PRICE}</td><td>BT-146 = BT-148 &minus; BT-147</td>
  *       <td>PEPPOL-EN16931-R046 (XRechnung only)</td></tr>
+ *   <tr><td>{@link #PRICE_INCL_VAT}</td><td>BT-X-619 = BT-X-621 &minus; BT-X-620 + BT-X-622 (Factur-X
+ *       EXTENDED 1.10.0)</td><td>&ndash;</td></tr>
  *   <tr><td>{@link #ALLOWANCE_CHARGE}</td><td>amount = base amount &times; percentage / 100 of
  *       document and line allowances and charges</td><td>PEPPOL-EN16931-R040 (XRechnung only)</td></tr>
  *   <tr><td>{@link #TOTAL}</td><td>document totals BT-106 to BT-115 as calculated from lines,
@@ -85,6 +87,16 @@ public final class CalculationCheck {
    * A stated document total (BT-106 to BT-115) differs from the calculated one.
    */
   public static final String TOTAL            = "PANIOLO-CALC-TOTAL";
+  /**
+   * The item net price including VAT (BT-X-619) is not the gross price including VAT (BT-X-621)
+   * minus the allowances including VAT (BT-X-620) plus the charges including VAT (BT-X-622).
+   */
+  public static final String PRICE_INCL_VAT   = "PANIOLO-CALC-PRICE-INCL-VAT";
+  /**
+   * An invoice of a seller in Germany states prices including VAT (BT-X-619 to BT-X-622). Factur-X
+   * 1.10.0 / ZUGFeRD 2.6 introduces them; their use in Germany is at the risk of the seller.
+   */
+  public static final String PRICE_INCL_VAT_DE = "PANIOLO-PRICE-INCL-VAT-DE";
   /**
    * The amounts could not be recalculated.
    */
@@ -152,6 +164,10 @@ public final class CalculationCheck {
                                         null)));
       }
     }
+    priceInclVat(findings,
+                 lines,
+                 topLevel,
+                 official);
     for (var line : lines) {
       // A line whose net price was recalculated keeps gross price minus discount equal to it, so the
       // check never fires for it; it must not be skipped by identifier, which several lines may share.
@@ -294,6 +310,88 @@ public final class CalculationCheck {
                                  "The amounts were not recalculated: " + reason,
                                  "",
                                  ValidationMessage.Stage.CALCULATION);
+  }
+
+  /**
+   * Returns the notice for prices including VAT of a seller in Germany.
+   *
+   * @param imported the invoice as read
+   * @return the notice, or an empty list if no price including VAT is stated or the seller is not in
+   *         Germany
+   */
+  static List<ValidationMessage> priceInclVatNotice(ReadResult imported) {
+    var invoice = imported.invoice();
+    if (invoice.seller() == null || invoice.seller()
+                                           .address() == null || invoice.seller()
+                                                                        .address()
+                                                                        .country() != io.github.nalukit.paniolo.model.common.value.Country.DE) {
+      return List.of();
+    }
+    var lines = new ArrayList<InvoiceLine>();
+    flatten(invoice.lines(),
+            lines);
+    for (var line : lines) {
+      var extended = line.extended();
+      if (extended != null && statesPriceInclVat(extended)) {
+        return List.of(new ValidationMessage(PRICE_INCL_VAT_DE,
+                                             Severity.WARNING,
+                                             "Line " +
+                                             line.id() +
+                                             " states a price including VAT (BT-X-619 to BT-X-622), which Factur-X 1.10.0 / ZUGFeRD 2.6 introduces. " +
+                                             "FeRD and the BMF letter on e-invoicing do not release it for domestic invoices in Germany; use at the risk of the seller",
+                                             "BT-40[seller country]",
+                                             ValidationMessage.Stage.CALCULATION));
+      }
+    }
+    return List.of();
+  }
+
+  private static boolean statesPriceInclVat(io.github.nalukit.paniolo.model.extended.LineExtension extended) {
+    return extended.grossUnitPriceInclVat() != null || extended.netUnitPriceInclVat() != null || extended.priceAdjustments()
+                                                                                                         .stream()
+                                                                                                         .anyMatch(adjustment -> adjustment.amountInclVat() != null) || extended.priceVariants()
+                                                                                                                                                                                                                       .stream()
+                                                                                                                                                                                                                       .anyMatch(variant -> variant.amountInclVat() != null);
+  }
+
+  private static void priceInclVat(List<ValidationMessage> findings,
+                                   List<InvoiceLine> lines,
+                                   List<InvoiceLine> topLevel,
+                                   List<ValidationMessage> official) {
+    for (var line : lines) {
+      var extended = line.extended();
+      if (extended == null || extended.grossUnitPriceInclVat() == null || extended.netUnitPriceInclVat() == null || extended.priceAdjustments()
+                                                                                                                             .stream()
+                                                                                                                             .anyMatch(adjustment -> adjustment.amountInclVat() == null)) {
+        continue;
+      }
+      BigDecimal expected = extended.grossUnitPriceInclVat();
+      for (var adjustment : extended.priceAdjustments()) {
+        expected = adjustment.charge() ?
+                   expected.add(adjustment.amountInclVat()) :
+                   expected.subtract(adjustment.amountInclVat());
+      }
+      if (expected.compareTo(extended.netUnitPriceInclVat()) != 0) {
+        findings.add(finding(PRICE_INCL_VAT,
+                             PRICE_INCL_VAT,
+                             "Line " +
+                             line.id() +
+                             ": net price including VAT " +
+                             extended.netUnitPriceInclVat()
+                                     .toPlainString() +
+                             " is not gross price including VAT " +
+                             extended.grossUnitPriceInclVat()
+                                     .toPlainString() +
+                             " minus the allowances plus the charges including VAT = " +
+                             expected.toPlainString(),
+                             "BT-X-619[line=" + line.id() + "]",
+                             official,
+                             lineTarget(lines,
+                                        topLevel,
+                                        line,
+                                        null)));
+      }
+    }
   }
 
   private static void allowanceCharge(List<ValidationMessage> findings,

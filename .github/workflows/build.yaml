@@ -64,7 +64,15 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+      # Not the cache of setup-java: it has one key for all jobs, so the first job to finish saved its
+      # few files for everyone, and it starts empty after every change of a pom.xml. Both made each
+      # job download most of its dependencies again, until Maven Central answered with 429. Here
+      # each job has its own cache and falls back to its latest one when a pom.xml has changed.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       # The public invoice corpus (test-paniolo-invoice-corpus) is part of every build: it is the
       # regression evidence for the validation results. Its fixtures are in the repository.
       - name: Verify with Maven
@@ -108,7 +116,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Install the browser
         run: >
           mvn -ntp -P browser-tests -pl paniolo-visualizer test-compile
@@ -159,7 +171,8 @@ jobs:
       - name: Check the release note links
         run: scripts/release/test-release-notes.sh
 
-  # Regression tests of the CI scripts for the OWASP database: the age check and the image update.
+  # Regression tests of the CI scripts for the OWASP database (the age check and the image update) and
+  # of the SBOM inventory script.
   ci-scripts:
     runs-on: ubuntu-26.04
     timeout-minutes: 8
@@ -169,11 +182,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Check the OWASP image update and database age scripts
         run: |
           scripts/ci/test-update-owasp-image.sh
           scripts/ci/test-owasp-db-age.sh
+      - name: Check the SBOM inventory script
+        run: scripts/release/test-sbom-inventory.sh
 
   # Builds sources and JavaDoc with the release profile, without signing or publishing anything,
   # so problems with the release build show up before a merge and not only in the deploy job.
@@ -187,7 +206,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Package with release profile
         run: mvn verify -ntp -DskipTests -Dgpg.skip -P release
       # Every published module and the parent must have produced a CycloneDX SBOM, so a missing or
@@ -207,6 +230,16 @@ jobs:
               echo "$bom: $(jq -r '.specVersion' "$bom"), $(jq '.components // [] | length' "$bom") components"
             fi
           done
+          # Bundled resources and embedded components (scripts/release/sbom-inventory.py)
+          inventory() { jq "[.. | objects | select(.properties? // [] | any(.name == \"paniolo:inventory\"))] | length" "$1/target/bom.json"; }
+          for expected in paniolo-cli:17 paniolo-rules:11 paniolo-facturx:2; do
+            module=${expected%%:*}
+            count=$(inventory "$module")
+            if [[ $count -ne ${expected##*:} ]]; then
+              echo "::error::$module/target/bom.json lists $count bundled components and resources, expected ${expected##*:}"
+              failed=1
+            fi
+          done
           exit $failed
 
   # Informational only, so it runs with the weekly build and not on every push.
@@ -221,7 +254,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Check versions with Maven
         run: mvn versions:display-dependency-updates -ntp
 
@@ -235,7 +272,7 @@ jobs:
       # of the vulnerability database" fails once the data is older than OWASP_DB_MAX_AGE_DAYS.
       # Refresh with scripts/ci/update-owasp-image.sh and review the diff.
       owasp-db:
-        image: nalusolutionsgmbh/owasp-maven-action@sha256:71eadfdeb2048794ebd9951af4ea15c65cfaf7c8464a89b44e52c0926f910098 # :latest on 2026-12-06
+        image: nalusolutionsgmbh/owasp-maven-action@sha256:30ddbe46167663276a3fa261534b0edf8791031c9c620b1c0081676f3def2388 # :latest on 2026-12-20
         options: --entrypoint /bin/sh --name owasp-db --hostname owasp-db
     steps:
       - uses: actions/checkout@v7
@@ -243,7 +280,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Copy owasp database from container to runner
         run: docker cp "$(docker ps -aqf "name=owasp-db")":/dependency-check/data ./dependency-checker-db/
       # The age comes from the update metadata in the database (nvd.api.last.modified), not from
@@ -297,10 +338,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
           server-id: central
           server-username-env-var: MAVEN_USERNAME
           server-password-env-var: MAVEN_PASSWORD
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-${{ github.job }}-
       - name: Extract Maven project version
         id: project
         run: |
@@ -379,7 +424,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
           server-id: github
           server-username-env-var: GITHUB_USER
           server-password-env-var: GITHUB_TOKEN

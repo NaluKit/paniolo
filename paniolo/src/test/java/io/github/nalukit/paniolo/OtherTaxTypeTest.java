@@ -25,6 +25,7 @@ import io.github.nalukit.paniolo.model.common.TaxCategory;
 import io.github.nalukit.paniolo.model.common.value.DutyTaxFeeCategory;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
 import io.github.nalukit.paniolo.model.extended.OtherTax;
+import io.github.nalukit.paniolo.rules.facturx.FacturXRules;
 import io.github.nalukit.paniolo.validation.Severity;
 import io.github.nalukit.paniolo.validation.ValidationMessage;
 import io.github.nalukit.paniolo.validation.ValidationResult;
@@ -61,6 +62,18 @@ class OtherTaxTypeTest {
                                                 .calculationCheck(true)
                                                 .build();
   private static final Paniolo PLAIN   = Paniolo.create();
+  /**
+   * The rules of ZUGFeRD 2.5.2 (Factur-X 1.09.2). A tax of another type than VAT in
+   * {@code ApplicableTradeTax} is valid there; BR-47 and BR-48 of 1.10.0 (ZUGFeRD 2.6) accept only
+   * VAT breakdowns, so the default rules reject such a document.
+   */
+  private static final Paniolo LEGACY_RULES = Paniolo.builder()
+                                                     .facturXRules(FacturXRules.zugferd25())
+                                                     .build();
+  private static final Paniolo LEGACY_RULES_CALCULATION = Paniolo.builder()
+                                                                 .facturXRules(FacturXRules.zugferd25())
+                                                                 .calculationCheck(true)
+                                                                 .build();
 
   private static final String EXEMPTION = "Steuerbefreit gemäß § 4 Nr. 10 Buchst. a UStG";
   private static final String LINE_TAX  = "<ram:ApplicableTradeTax><ram:CalculatedAmount>19.00</ram:CalculatedAmount><ram:TypeCode>%s</ram:TypeCode>" +
@@ -190,11 +203,22 @@ class OtherTaxTypeTest {
   @ParameterizedTest(name = "AAM first: {0}")
   @ValueSource(booleans = {false, true})
   void validatesTheDocumentWithAam(boolean aamFirst) {
-    var result = PLAIN.validate(bytes(withTax("AAM",
-                                                aamFirst)),
-                                FacturXProfile.EXTENDED);
+    var result = LEGACY_RULES.validate(bytes(withTax("AAM",
+                                                       aamFirst)),
+                                       FacturXProfile.EXTENDED);
     assertTrue(result.isValid(),
                result::toString);
+    // BR-47 and BR-48 of Factur-X 1.10.0 accept VAT breakdowns only.
+    var current = PLAIN.validate(bytes(withTax("AAM",
+                                               aamFirst)),
+                                 FacturXProfile.EXTENDED);
+    assertFalse(current.isValid());
+    assertTrue(errors(current).stream()
+                              .map(ValidationMessage::ruleId)
+                              .toList()
+                              .containsAll(List.of("BR-47",
+                                                   "BR-48")),
+               current::toString);
   }
 
   @ParameterizedTest(name = "AAM first: {0}")
@@ -241,8 +265,8 @@ class OtherTaxTypeTest {
                    totals.vatBreakdowns()
                          .size());
     }
-    var result = PANIOLO.validate(bytes(xml),
-                                  FacturXProfile.EXTENDED);
+    var result = LEGACY_RULES_CALCULATION.validate(bytes(xml),
+                                                   FacturXProfile.EXTENDED);
     assertEquals(List.of(),
                  calculation(result));
     assertEquals(List.of(),
@@ -266,7 +290,7 @@ class OtherTaxTypeTest {
     assertTrue(written.contains("<ram:DuePayableAmount>357.00</ram:DuePayableAmount>"),
                written);
     assertEquals(List.of(),
-                 errors(PLAIN.validate(bytes(written),
+                 errors(LEGACY_RULES.validate(bytes(written),
                                        FacturXProfile.EXTENDED)));
     assertEquals(imported.invoice(),
                  PANIOLO.read(written));

@@ -110,4 +110,86 @@ class CashDiscountMarkerTest {
                            .noneMatch(message -> ReadWarning.CASH_DISCOUNT.equals(message.ruleId())));
     }
   }
+
+  /**
+   * T169-E14-5: every partial base amount survives CII and UBL writing and reading again.
+   */
+  @Test
+  void keepsEveryBaseAmountInBothSyntaxes() {
+    var discounts = List.of(new CashDiscount(14,
+                                             new BigDecimal("2"),
+                                             new BigDecimal("595.00")),
+                            CashDiscount.of(21,
+                                            new BigDecimal("1.5")),
+                            new CashDiscount(30,
+                                             new BigDecimal("1"),
+                                             new BigDecimal("300.00")));
+    var invoice = TestInvoices.builder(InvoiceTypeCode.CODE_380,
+                                       "S-2")
+                              .cashDiscounts(discounts)
+                              .build();
+    for (var syntax : List.of(InvoiceSyntax.CII,
+                              InvoiceSyntax.UBL)) {
+      String xml = PANIOLO.toXml(invoice,
+                                 syntax);
+      assertTrue(xml.contains("#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=595.00#"),
+                 xml);
+      assertTrue(xml.contains("#SKONTO#TAGE=30#PROZENT=1.00#BASISBETRAG=300.00#"),
+                 xml);
+      for (var mode : ReadMode.values()) {
+        assertEquals(discounts,
+                     PANIOLO.read(xml,
+                                  mode)
+                            .invoice()
+                            .cashDiscounts(),
+                     () -> syntax + " " + mode);
+      }
+    }
+  }
+
+  /**
+   * T169-E14-6: a base amount with a decimal comma or without the closing mark stays text, is
+   * reported, and never becomes a cash discount on the whole amount.
+   */
+  @Test
+  void keepsMalformedBaseAmountLinesAsText() {
+    var lines = List.of("#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=595,00#",
+                        "#SKONTO#TAGE=14#PROZENT=2.00#BASISBETRAG=595.00");
+    var terms = CashDiscount.parse(String.join("\n",
+                                               lines));
+    assertTrue(terms.discounts()
+                    .isEmpty(),
+               terms::toString);
+    assertEquals(lines,
+                 terms.unreadable()
+                      .stream()
+                      .map(CashDiscount.Unreadable::line)
+                      .toList());
+    for (String line : lines) {
+      assertTrue(terms.text()
+                      .contains(line),
+                 terms::text);
+    }
+    var invoice = TestInvoices.builder(InvoiceTypeCode.CODE_380,
+                                       "S-3")
+                              .paymentTerms(String.join("\n",
+                                                        lines))
+                              .build();
+    for (var syntax : List.of(InvoiceSyntax.CII,
+                              InvoiceSyntax.UBL)) {
+      var result = PANIOLO.read(PANIOLO.toXml(invoice,
+                                              syntax),
+                                ReadMode.values()[0]);
+      assertTrue(result.invoice()
+                       .cashDiscounts()
+                       .isEmpty(),
+                 syntax::name);
+      for (String line : lines) {
+        assertTrue(result.invoice()
+                         .paymentTerms()
+                         .contains(line),
+                   syntax::name);
+      }
+    }
+  }
 }

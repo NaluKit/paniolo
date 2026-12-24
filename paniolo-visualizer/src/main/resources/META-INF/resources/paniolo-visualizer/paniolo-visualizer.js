@@ -700,8 +700,19 @@ function ciiLine(l, index) {
     const delivery = one(l, 'SpecifiedLineTradeDelivery|SpecifiedSupplyChainTradeDelivery');
     const settlement = one(l, 'SpecifiedLineTradeSettlement|SpecifiedSupplyChainTradeSettlement');
     const quantity = one(delivery, 'BilledQuantity|AgreedQuantity|RequestedQuantity|DespatchedQuantity');
-    const gross = one(agreement, 'GrossPriceProductTradePrice');
-    const net = one(agreement, 'NetPriceProductTradePrice');
+    // Factur-X 1.10.0 allows an old (AAL) and a new (AAK) group next to the applied price.
+    const appliedPrice = name => all(agreement, name).find(g => !txt(g, 'TypeCode')) || null;
+    const gross = appliedPrice('GrossPriceProductTradePrice');
+    const net = appliedPrice('NetPriceProductTradePrice');
+    const priceVariants = ['Gross', 'Net'].flatMap(kind => all(agreement, kind + 'PriceProductTradePrice')
+        .filter(g => ['AAL', 'AAK'].includes(txt(g, 'TypeCode')))
+        .map(g => clean({
+            kind: kind.toLowerCase(),
+            type: txt(g, 'TypeCode') === 'AAL' ? 'old' : 'new',
+            amount: txt(g, 'ChargeAmount'),
+            baseQuantity: txt(g, 'BasisQuantity'),
+            amountInclVat: txt(g, 'IncludedTradeTax/GrandTotalAmount')
+        })));
     const basis = one(net, 'BasisQuantity') || one(gross, 'BasisQuantity');
     const tax = one(settlement, 'ApplicableTradeTax');
     return clean({
@@ -762,6 +773,9 @@ function ciiLine(l, index) {
         deliveryNote: txt(delivery, 'DeliveryNoteReferencedDocument/IssuerAssignedID'),
         despatchAdvice: txt(delivery, 'DespatchAdviceReferencedDocument/IssuerAssignedID'),
         receivingAdvice: txt(delivery, 'ReceivingAdviceReferencedDocument/IssuerAssignedID'),
+        grossPriceInclVat: txt(gross, 'IncludedTradeTax/GrandTotalAmount'),
+        netPriceInclVat: txt(net, 'IncludedTradeTax/GrandTotalAmount'),
+        priceVariants: priceVariants.length ? priceVariants : undefined,
         effectiveNetPrice: txt(one(agreement, 'EffectiveNetProductTradePrice'), 'ChargeAmount'),
         effectiveNetBaseQuantity: txt(one(agreement, 'EffectiveNetProductTradePrice'), 'BasisQuantity'),
         chargeFreeQuantity: txt(delivery, 'ChargeFreeQuantity'),
@@ -806,10 +820,14 @@ function ciiAccounts(settlement) {
     return accounts.some(a => a.type) ? accounts : undefined;
 }
 
+/** The deepest level of a line, as in the Java reader. */
+const MAX_LINE_DEPTH = 100;
+
 /**
  * Nests the lines of CII EXTENDED with a ParentLineID below their parent. A hierarchy that cannot be
  * built without losing a line is refused with the line named: a parent that is the line itself, does
- * not exist, or is ambiguous because several lines carry its identifier, and a cycle of parents.
+ * not exist, or is ambiguous because several lines carry its identifier, a cycle of parents, and more
+ * levels than MAX_LINE_DEPTH.
  */
 function nestLines(lines) {
     const byId = new Map();
@@ -835,13 +853,23 @@ function nestLines(lines) {
         }
         parentOf.set(line, candidates[0]);
     }
+    // The level of each line; every line is visited once, however long the chains of parents are.
+    const levels = new Map();
     for (const line of lines) {
-        const path = new Set([line]);
-        for (let parent = parentOf.get(line); parent; parent = parentOf.get(parent)) {
-            if (path.has(parent)) {
+        const path = new Set();
+        let next = line;
+        for (; next && !levels.has(next); next = parentOf.get(next)) {
+            if (path.has(next)) {
                 throw new PanioloError('lineHierarchy', 'line ' + line.id + ' is part of a cycle of parents');
             }
-            path.add(parent);
+            path.add(next);
+        }
+        let level = next ? levels.get(next) : 0;
+        for (const below of [...path].reverse()) {
+            if (++level > MAX_LINE_DEPTH) {
+                throw new PanioloError('lineHierarchy', 'line ' + below.id + ' has more than ' + MAX_LINE_DEPTH + ' levels of parents');
+            }
+            levels.set(below, level);
         }
     }
     const top = [];
@@ -1125,6 +1153,21 @@ class PdfParser {
         this.p = position || 0;
     }
 
+    /**
+     * Reads a value and counts the characters for it, also if it is damaged.
+     */
+    read(budget) {
+        const start = this.p;
+        try {
+            return this.value();
+        } finally {
+            budget.characters -= Math.min(this.p, this.s.length) - start;
+            if (budget.characters < 0) {
+                throw new PanioloError('pdfTooLarge', 'the objects are read too often');
+            }
+        }
+    }
+
     space() {
         const s = this.s;
         for (; ;) {
@@ -1191,6 +1234,7 @@ class PdfParser {
         if (c === '<') {
             const end = s.indexOf('>', this.p);
             if (end < 0) {
+                this.p = s.length;
                 throw new Error('pdf hex');
             }
             let hex = s.slice(this.p + 1, end).replace(/[^0-9a-fA-F]/g, '');
@@ -1297,9 +1341,9 @@ const PDF_DOC_ENCODING = (() => {
 })();
 
 /**
- * Limits for the bytes that reading a PDF inflates: per decoded stream and for the whole document. A
- * small PDF can hold streams that inflate by a factor of about 1000, which would exhaust the memory of
- * the tab. The values are in bytes and may be lowered or raised before a document is loaded.
+ * Limits for the bytes that reading a PDF inflates: per decoded stream and for the whole document. They
+ * keep the memory that a tab needs within bounds. The values are in bytes and may be lowered or raised
+ * before a document is loaded.
  */
 export const pdfLimits = {streamBytes: 64 * 1024 * 1024, documentBytes: 256 * 1024 * 1024};
 
@@ -1355,9 +1399,12 @@ function isTooLarge(e) {
     return e instanceof PanioloError && e.code === 'pdfTooLarge';
 }
 
+/** How often the characters of a document may be read on average; damaged objects are read again. */
+const PDF_READS = 8;
+
 async function readPdf(bytes) {
     const s = latin1(bytes);
-    const budget = {remaining: pdfLimits.documentBytes};
+    const budget = {remaining: pdfLimits.documentBytes, characters: PDF_READS * s.length};
     const objects = new Map();
     // The file trailers: the dictionaries after the keyword trailer and the cross-reference streams. The
     // last one is the active one and declares the encryption (/Encrypt); a comment, a string, or an
@@ -1367,29 +1414,49 @@ async function readPdf(bytes) {
     const integerObjects = () => {
         if (!integers) {
             integers = new Map();
-            const integer = /(?:^|\s)(\d+)\s+\d+\s+obj\s+(\d+)\s+endobj/g;
+            const integer = /(?<!\S)(\d{1,10})\s{1,64}\d{1,10}\s{1,64}obj\s{1,64}(\d{1,10})\s{1,64}endobj/g;
             for (let m; (m = integer.exec(s));) {
                 integers.set(Number(m[1]), Number(m[2]));
             }
         }
         return integers;
     };
-    const header = /(\d+)\s+\d+\s+obj\b|\btrailer\b/g;
+    // The numbers and the white space are bounded, which keeps the search fast.
+    const header = /(?<!\d)(\d{1,10})\s{1,64}\d{1,10}\s{1,64}obj\b|\btrailer\b/g;
+    // The line of the last keyword trailer: where the search for its start ended, and its first character.
+    let searched = 0;
+    let lineStart = 0;
+    let ink = 0;
+    const inComment = position => {
+        const between = s.slice(searched, position);
+        const last = Math.max(between.lastIndexOf('\n'), between.lastIndexOf('\r'));
+        if (last >= 0) {
+            lineStart = searched + last + 1;
+            ink = lineStart;
+        }
+        searched = position;
+        while (ink < position && /\s/.test(s[ink])) {
+            ink++;
+        }
+        return ink < position && s[ink] === '%';
+    };
     let match;
     while ((match = header.exec(s))) {
         if (match[1] === undefined) {
-            const lineStart = Math.max(s.lastIndexOf('\n', match.index), s.lastIndexOf('\r', match.index)) + 1;
-            if (/^\s*%/.test(s.slice(lineStart, match.index))) {
+            if (inComment(match.index)) {
                 continue;
             }
             const trailer = new PdfParser(s, header.lastIndex);
             try {
-                const dict = trailer.value();
+                const dict = trailer.read(budget);
                 if (dict && dict.dict) {
                     sections.push({at: match.index, dict: dict.dict});
                     header.lastIndex = trailer.p;
                 }
             } catch (e) {
+                if (isTooLarge(e)) {
+                    throw e;
+                }
                 // not a trailer dictionary
             }
             continue;
@@ -1397,8 +1464,11 @@ async function readPdf(bytes) {
         const parser = new PdfParser(s, header.lastIndex);
         let value;
         try {
-            value = parser.value();
+            value = parser.read(budget);
         } catch (e) {
+            if (isTooLarge(e)) {
+                throw e;
+            }
             continue;
         }
         parser.space();
@@ -1419,7 +1489,8 @@ async function readPdf(bytes) {
                 length = integerObjects().get(length.ref);
             }
             let end = -1;
-            if (typeof length === 'number' && /^\s*endstream/.test(s.substr(start + length, 16))) {
+            // a length is an integer and not negative
+            if (Number.isInteger(length) && length >= 0 && /^\s*endstream/.test(s.substr(start + length, 16))) {
                 end = start + length;
             } else {
                 // a missing or wrong length: the first endstream keyword, as tolerant readers do
@@ -1469,11 +1540,16 @@ async function readPdf(bytes) {
             const count = resolve(object.value.dict.get('N'));
             const first = resolve(object.value.dict.get('First'));
             const numbers = data.slice(0, first).trim().split(/\s+/).map(Number);
-            for (let i = 0; i < count; i++) {
+            budget.characters += PDF_READS * data.length;
+            // no more objects than the stream names
+            for (let i = 0; i < count && 2 * i + 1 < numbers.length; i++) {
                 if (!objects.has(numbers[2 * i])) {
                     try {
-                        objects.set(numbers[2 * i], {value: new PdfParser(data, first + numbers[2 * i + 1]).value()});
+                        objects.set(numbers[2 * i], {value: new PdfParser(data, first + numbers[2 * i + 1]).read(budget)});
                     } catch (e) {
+                        if (isTooLarge(e)) {
+                            throw e;
+                        }
                         // skip a broken object
                     }
                 }
@@ -1841,7 +1917,8 @@ const TEXTS = {
         brand: 'Marke',
         manufacturer: 'Hersteller',
         includedProducts: 'Enthält',
-        effectiveNetPrice: 'Effektiver Nettopreis',
+        effectiveNetPrice: 'Effektiver Nettopreis', grossPriceInclVat: 'Bruttopreis inkl. USt', netPriceInclVat: 'Nettopreis inkl. USt',
+        oldGrossPrice: 'Alter Bruttopreis', newGrossPrice: 'Neuer Bruttopreis', oldNetPrice: 'Alter Nettopreis', newNetPrice: 'Neuer Nettopreis',
         chargeFree: 'Kostenlos',
         packages: 'Packstücke',
         itemSeller: 'Verkäufer der Position',
@@ -1963,7 +2040,8 @@ const TEXTS = {
         payer: 'Payer', debitAccountName: 'Debited account holder', debitBic: 'Debited account BIC',
         subtypes: {GROUP: 'Subtotal', INFORMATION: 'For information, not included in the total', DETAIL: 'Detail line'},
         productId: 'Product ID', model: 'Model', brand: 'Brand', manufacturer: 'Manufacturer', includedProducts: 'Includes',
-        effectiveNetPrice: 'Effective net price', chargeFree: 'Free of charge', packages: 'Packages', itemSeller: 'Seller of the line',
+        effectiveNetPrice: 'Effective net price', grossPriceInclVat: 'Gross price incl. VAT', netPriceInclVat: 'Net price incl. VAT',
+        oldGrossPrice: 'Old gross price', newGrossPrice: 'New gross price', oldNetPrice: 'Old net price', newNetPrice: 'New net price', chargeFree: 'Free of charge', packages: 'Packages', itemSeller: 'Seller of the line',
         precedingInvoice: 'Preceding invoice', lineReferences: 'Further references',
         priceAdjustments: 'Price allowances and charges', lineVat: 'Line VAT', lineGross: 'Line total with VAT',
         notes: 'Notes', references: 'References', delivery: 'Delivery', parties: 'Further parties',
@@ -2057,7 +2135,8 @@ const TEXTS = {
         debitBic: 'BIC du compte débité',
         subtypes: {GROUP: 'Sous-total', INFORMATION: 'Pour information, non inclus dans le total', DETAIL: 'Ligne de détail'},
         productId: 'ID produit', model: 'Modèle', brand: 'Marque', manufacturer: 'Fabricant', includedProducts: 'Comprend',
-        effectiveNetPrice: 'Prix net effectif', chargeFree: 'Gratuit', packages: 'Colis', itemSeller: 'Vendeur de la ligne',
+        effectiveNetPrice: 'Prix net effectif', grossPriceInclVat: 'Prix brut TTC', netPriceInclVat: 'Prix net TTC',
+        oldGrossPrice: 'Ancien prix brut', newGrossPrice: 'Nouveau prix brut', oldNetPrice: 'Ancien prix net', newNetPrice: 'Nouveau prix net', chargeFree: 'Gratuit', packages: 'Colis', itemSeller: 'Vendeur de la ligne',
         precedingInvoice: 'Facture précédente', lineReferences: 'Autres références',
         priceAdjustments: 'Remises et majorations sur le prix', lineVat: 'TVA de la ligne', lineGross: 'TTC de la ligne',
         notes: 'Remarques', references: 'Références', delivery: 'Livraison', parties: 'Autres parties',
@@ -2353,6 +2432,9 @@ function texts_(lang) {
 // Formatting
 // ------------------------------------------------------------------------------------------------
 
+/** Longer numbers are shown as they are in the document; the Java reader refuses them. */
+const MAX_DECIMAL_LENGTH = 64;
+
 class Formatter {
     constructor(locale) {
         this.locale = locale;
@@ -2430,6 +2512,9 @@ class Formatter {
         if (value === undefined || value === null || value === '') {
             return '';
         }
+        if (String(value).length > MAX_DECIMAL_LENGTH) {
+            return String(value) + (currency ? ' ' + currency : '');
+        }
         const digits = Math.max(2, this.decimals(value));
         const exact = this.exactParts(value);
         if (currency && /^[A-Z]{3}$/.test(currency)) {
@@ -2452,6 +2537,9 @@ class Formatter {
     number(value) {
         if (value === undefined || value === null || value === '') {
             return '';
+        }
+        if (String(value).length > MAX_DECIMAL_LENGTH) {
+            return String(value);
         }
         const exact = this.exactParts(value);
         if (exact) {
@@ -3221,6 +3309,11 @@ class Renderer {
             [t.includedProducts, (l.includedProducts || []).map(i => [i.quantity !== undefined ? `${f.number(i.quantity)} ${f.unit(i.unit)}` : '',
                 i.name, i.id].filter(Boolean).join(' ')).join(', ')],
             [t.effectiveNetPrice, l.effectiveNetPrice !== undefined ? this.money(l.effectiveNetPrice) + (l.effectiveNetBaseQuantity ? ` / ${f.number(l.effectiveNetBaseQuantity)} ${f.unit(l.unit)}` : '') : ''],
+            [t.grossPriceInclVat, l.grossPriceInclVat !== undefined ? this.money(l.grossPriceInclVat) : ''],
+            [t.netPriceInclVat, l.netPriceInclVat !== undefined ? this.money(l.netPriceInclVat) : ''],
+            ...(l.priceVariants || []).map(v => [t[v.type + (v.kind === 'gross' ? 'GrossPrice' : 'NetPrice')],
+                this.money(v.amount) + (v.amountInclVat !== undefined ? ` (${this.money(v.amountInclVat)})` : '') +
+                (v.baseQuantity ? ` / ${f.number(v.baseQuantity)} ${f.unit(l.unit)}` : '')]),
             [t.chargeFree, l.chargeFreeQuantity !== undefined ? `${f.number(l.chargeFreeQuantity)} ${f.unit(l.unit)}` : ''],
             [t.packages, l.packageQuantity !== undefined ? [f.number(l.packageQuantity),
                 l.perPackageQuantity !== undefined ? `× ${f.number(l.perPackageQuantity)} ${f.unit(l.unit)}` : ''].filter(Boolean).join(' ') : ''],
@@ -3516,7 +3609,7 @@ class Renderer {
                     ${x.rule ? html`<code class="rule">${x.rule}</code>` : ''}
                     <span>${(x.text || '').replace(/^\[[^\]]+\]\s*-?\s*/, '')}</span>
                     ${x.location ? html`
-                        <div class="muted small mono break">${x.location.replace(/Q\{[^}]*\}/g, '')}</div>` : ''}
+                        <div class="muted small mono break">${x.location.replace(/Q\{[^{}]*\}/g, '')}</div>` : ''}
                 </div>
                 ${withLink && x.line ? html`
                     <button type="button"

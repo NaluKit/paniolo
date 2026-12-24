@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.cli;
 
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.FacturXProfile;
+import io.github.nalukit.paniolo.config.FacturXVersion;
 import io.github.nalukit.paniolo.config.FacturXResult;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.config.PdfAttachment;
@@ -54,6 +55,7 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 /**
  * Command line interface of Paniolo: offers the methods of the {@link Paniolo} facade as commands,
@@ -103,6 +105,8 @@ public final class PanioloCli {
   private final PanioloJson json = PanioloJson.create();
   @Option(names = "--rules", paramLabel = "DIR", scope = ScopeType.INHERIT, description = "Extracted KoSIT XRechnung validator configuration instead of the packaged rules.")
   Path rules;
+  @Option(names = "--facturx-version", paramLabel = "VERSION", defaultValue = "ZUGFERD_2_6", scope = ScopeType.INHERIT, description = "Factur-X / ZUGFeRD release to write and validate CII for: ${COMPLETION-CANDIDATES}. ZUGFERD_2_6 (default) is Factur-X 1.10.0; ZUGFERD_2_5, Factur-X 1.09.2, is for receivers that still check against the older rules.")
+  FacturXVersion facturXVersion;
   @Option(names = "--facturx-rules", paramLabel = "DIR", scope = ScopeType.INHERIT, description = "Extracted Factur-X / ZUGFeRD package instead of the packaged rules.")
   Path facturXRules;
   @Option(names = "--extended-ctc-fr-rules", paramLabel = "DIR", scope = ScopeType.INHERIT, description = "Directory with the French EXTENDED-CTC-FR rules of FNFE-MPE.")
@@ -113,6 +117,8 @@ public final class PanioloCli {
   Path despatchAdviceRules;
   @Option(names = "--calculation-check", scope = ScopeType.INHERIT, description = "Recalculate the amounts of validated invoices and report PANIOLO-CALC findings in the stage CALCULATION; they are warnings and do not change the validity.")
   boolean calculationCheck;
+  @Option(names = "--en16931-check", scope = ScopeType.INHERIT, description = "Check CII of the Factur-X profiles BASIC and EN 16931, also in PDFs, against the rules of EN 16931 as well; their errors make the invoice invalid.")
+  boolean en16931Check;
   @Option(names = "--rule-statistics", scope = ScopeType.INHERIT, description = "Add execution statistics to validation reports: per Schematron stylesheet the active patterns, fired rules, failed asserts, and successful reports, per PDF/A check the checks and failures per rule. Slower; for audits and diagnosis.")
   boolean ruleStatistics;
   @Option(names = "--unknown-documents", paramLabel = "MODE", defaultValue = "THROW", scope = ScopeType.INHERIT, description = "Documents whose type validate cannot detect (malformed XML, unsupported root element): ${COMPLETION-CANDIDATES}. THROW (default) reports them as processing error (exit code 3); REPORT_INVALID, the Mustang compatible mode, as invalid with a FATAL finding XML-PARSE or PANIOLO-UNKNOWN-DOCUMENT (exit code 1).")
@@ -175,12 +181,22 @@ public final class PanioloCli {
                })
                .setExecutionExceptionHandler((exception, command, parseResult) -> {
                  if (cli.verbose) {
-                   exception.printStackTrace(err);
+                   err.print(Printable.stackTrace(exception));
                  }
                  command.getErr()
-                        .println("paniolo: " + message(exception));
+                        .println("paniolo: " + Printable.message(message(exception)));
                  return EXIT_ERROR;
                });
+    var parameterErrors = commandLine.getParameterExceptionHandler();
+    commandLine.setParameterExceptionHandler((exception, arguments) -> {
+      // An argument may be the name of a file of somebody else.
+      String message = Printable.message(message(exception));
+      return parameterErrors.handleParseException(message.equals(message(exception)) ?
+                                                  exception :
+                                                  new CommandLine.ParameterException(exception.getCommandLine(),
+                                                                                     message),
+                                                  arguments);
+    });
     int exitCode = commandLine.execute(args);
     outWriter.flush();
     out.flush();
@@ -230,7 +246,7 @@ public final class PanioloCli {
   @Command(name = "detect", description = "Prints the document type: UBL_INVOICE, UBL_CREDIT_NOTE, CII, or PDF.")
   int detect(
       @Parameters(paramLabel = "FILE", description = "Invoice XML or PDF; - for standard input.") Path file) {
-    byte[] content = io.read(file);
+    byte[] content = io.readDocument(file);
     io.write(null,
              Paniolo.isPdf(content) ?
              "PDF" :
@@ -249,7 +265,7 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "JSON file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice XML or PDF; - for standard input.") Path file) {
-    ReadResult result = paniolo().read(io.read(file),
+    ReadResult result = paniolo().read(io.readDocument(file),
                                        keepLineValues ?
                                        ReadMode.LENIENT_KEEP_LINES :
                                        lenient ?
@@ -260,16 +276,16 @@ public final class PanioloCli {
                   warning.code() +
                   (warning.lineId() == null ?
                    "" :
-                   " (line " + warning.lineId() + ")") +
+                   " (line " + Printable.value(warning.lineId()) + ")") +
                   ": " +
-                  warning.message());
+                  Printable.message(warning.message()));
     }
     for (AmountDeviation deviation : result.deviations()) {
       err.println("deviation " +
                   deviation.businessTerm() +
                   (deviation.lineId() == null ?
                    "" :
-                   " (line " + deviation.lineId() + ")") +
+                   " (line " + Printable.value(deviation.lineId()) + ")") +
                   ": document states " +
                   deviation.stated()
                            .toPlainString() +
@@ -284,8 +300,8 @@ public final class PanioloCli {
       err.println("The invoice states other amounts than the document; nothing was written (--fail-on-deviation).");
       return EXIT_INVALID;
     }
-    io.write(output,
-             json.toPrettyJson(result.invoice()));
+    io.writeJson(output,
+                 json.toPrettyJson(result.invoice()));
     return EXIT_OK;
   }
 
@@ -299,7 +315,7 @@ public final class PanioloCli {
                         "--output" }, paramLabel = "FILE", description = "XML file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice as JSON, XML, or PDF; - for standard input.") Path file) {
     io.write(output,
-             paniolo().toBytes(invoice(io.read(file)),
+             paniolo().toBytes(invoice(io.readDocument(file)),
                                syntax));
     return EXIT_OK;
   }
@@ -317,7 +333,7 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "PDF file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice as JSON or XML; - for standard input.") Path file) {
-    Invoice invoice = invoice(io.read(file));
+    Invoice invoice = invoice(io.readDocument(file));
     io.write(output,
              pdf == null ?
              paniolo().toFacturX(invoice,
@@ -345,8 +361,12 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "PDF file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "CII invoice XML; - for standard input.") Path file) {
+    byte[] xml = io.readDocument(file);
+    // The PDF contains the XML as it is, so it must be complete.
+    Io.checkXmlSize(file,
+                    xml);
     FacturXResult result = paniolo().embedXml(io.read(pdf),
-                                              io.read(file),
+                                              xml,
                                               profile,
                                               attachments(attachments));
     for (ValidationMessage message : result.validation()
@@ -355,13 +375,13 @@ public final class PanioloCli {
                          .name()
                          .toLowerCase(Locale.ROOT) +
                   " " +
-                  message.ruleId() +
+                  Printable.value(message.ruleId()) +
                   (message.location() == null || message.location()
                                                         .isEmpty() ?
                    "" :
-                   " at " + message.location()) +
+                   " at " + Printable.value(message.location())) +
                   ": " +
-                  message.message());
+                  Printable.message(message.message()));
     }
     io.write(output,
              result.pdf());
@@ -379,7 +399,7 @@ public final class PanioloCli {
                         "--output" }, paramLabel = "FILE", description = "PDF file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice as JSON, XML, or PDF; - for standard input.") Path file) {
     io.write(output,
-             paniolo().toPdf(invoice(io.read(file)),
+             paniolo().toPdf(invoice(io.readDocument(file)),
                              layout.layout(io)));
     return EXIT_OK;
   }
@@ -390,7 +410,7 @@ public final class PanioloCli {
                         "--output" }, paramLabel = "FILE", description = "XML file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "PDF; - for standard input.") Path file) {
     io.write(output,
-             paniolo().extractXml(io.read(file)));
+             paniolo().extractXml(io.readDocument(file)));
     return EXIT_OK;
   }
 
@@ -405,7 +425,7 @@ public final class PanioloCli {
                         "--extract" }, paramLabel = "DIR", description = "Directory to write the attachments to.") Path directory,
       @Option(names = "--overwrite", description = "With --extract: replace existing regular files; symbolic links are still refused.") boolean overwrite,
       @Parameters(paramLabel = "FILE", description = "PDF; - for standard input.") Path file) {
-    var attachments = paniolo().attachments(io.read(file));
+    var attachments = paniolo().attachments(io.readDocument(file));
     var targets     = directory == null ?
                       List.<String>of() :
                       io.extractionNames(directory,
@@ -416,9 +436,9 @@ public final class PanioloCli {
     var list = new StringBuilder();
     for (int index = 0; index < attachments.size(); index++) {
       PdfAttachment attachment = attachments.get(index);
-      list.append(attachment.fileName())
+      list.append(Printable.value(attachment.fileName()))
           .append('\t')
-          .append(attachment.mimeType())
+          .append(Printable.value(attachment.mimeType()))
           .append('\t')
           .append(attachment.relationship()
                             .getPdfName())
@@ -426,7 +446,7 @@ public final class PanioloCli {
           .append(attachment.content().length);
       if (directory != null) {
         list.append('\t')
-            .append(targets.get(index));
+            .append(Printable.value(targets.get(index)));
         io.writeFile(directory.resolve(targets.get(index)),
                      attachment.content(),
                      overwrite);
@@ -444,8 +464,8 @@ public final class PanioloCli {
   int producer(
       @Parameters(paramLabel = "FILE", description = "PDF; - for standard input.") Path file) {
     io.write(null,
-             paniolo().producer(io.read(file))
-                      .describe());
+             Printable.value(paniolo().producer(io.readDocument(file))
+                                      .describe()));
     return EXIT_OK;
   }
 
@@ -456,7 +476,7 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "Output file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "ZUGFeRD 1.0 XML or PDF; - for standard input.") Path file) {
-    byte[] document = io.read(file);
+    byte[] document = io.readDocument(file);
     io.write(output,
              profile == null ?
              paniolo().migrateZugferd1(document) :
@@ -475,7 +495,10 @@ public final class PanioloCli {
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "HTML file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Invoice, order, or despatch advice as XML or PDF; - for standard input.") Path file) {
-    byte[] document = io.read(file);
+    byte[] document = io.readDocument(file);
+    // The page contains the document as it is, so it must be complete.
+    Io.checkXmlSize(file,
+                    document);
     byte[] validationReport = source == null ?
                               null :
                               source.report != null ?
@@ -519,7 +542,8 @@ public final class PanioloCli {
    */
   Paniolo paniolo() {
     if (paniolo == null) {
-      var builder = Paniolo.builder();
+      var builder = Paniolo.builder()
+                           .facturXVersion(facturXVersion);
       if (rules != null) {
         builder.rules(rules);
       }
@@ -536,6 +560,7 @@ public final class PanioloCli {
         builder.despatchAdviceRules(despatchAdviceRules);
       }
       paniolo = builder.calculationCheck(calculationCheck)
+                       .en16931Check(en16931Check)
                        .ruleStatistics(ruleStatistics)
                        .unknownDocuments(unknownDocuments)
                        .build();
@@ -578,6 +603,10 @@ public final class PanioloCli {
     root.setLevel(level);
     for (var handler : root.getHandlers()) {
       handler.setLevel(level);
+      if (handler.getFormatter() != null && handler.getFormatter()
+                                                   .getClass() == SimpleFormatter.class) {
+        handler.setFormatter(new Printable.LogFormatter());
+      }
     }
   }
 

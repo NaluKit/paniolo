@@ -31,8 +31,10 @@ import java.math.BigDecimal;
  * @param amount     amount per price base quantity; not negative
  * @param reasonCode UNTDID 5189 (allowance) or 7161 (charge) reason code, or null
  * @param reason     reason as text, or null
+ * @param amountInclVat the amount including VAT (BT-X-620 for an allowance, BT-X-622 for a charge),
+ *                   or null; for information (Factur-X 1.10.0 / ZUGFeRD 2.6)
  */
-public record GrossPriceAdjustment(boolean charge, BigDecimal amount, String reasonCode, String reason) {
+public record GrossPriceAdjustment(boolean charge, BigDecimal amount, String reasonCode, String reason, BigDecimal amountInclVat) {
   /**
    * Applies the checks of the model.
    *
@@ -41,6 +43,26 @@ public record GrossPriceAdjustment(boolean charge, BigDecimal amount, String rea
   public GrossPriceAdjustment {
     ModelChecks.nonNegative(amount,
                             "gross price adjustment amount");
+    if (amountInclVat != null) {
+      ModelChecks.nonNegative(amountInclVat,
+                              "gross price adjustment amount including VAT");
+    }
+  }
+
+  /**
+   * Creates an adjustment without amount including VAT.
+   *
+   * @param charge     true for a charge, false for an allowance
+   * @param amount     amount per price base quantity; not negative
+   * @param reasonCode reason code, or null
+   * @param reason     reason as text, or null
+   */
+  public GrossPriceAdjustment(boolean charge, BigDecimal amount, String reasonCode, String reason) {
+    this(charge,
+         amount,
+         reasonCode,
+         reason,
+         null);
   }
 
   /**

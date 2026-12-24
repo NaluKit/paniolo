@@ -136,6 +136,13 @@ public record ReadWarning(String code, String lineId, String message) {
    */
   public static final String GROSS_PRICE    = "READ-GROSS-PRICE";
   /**
+   * A line states an allowance or charge on the gross price (EXTENDED) with an amount below zero,
+   * which the model does not keep: the sign does not say whether an allowance or a charge was meant.
+   * All gross price adjustments of the line were dropped; the gross and net price were kept. The
+   * message names the line and the amount.
+   */
+  public static final String GROSS_PRICE_ADJUSTMENT = "READ-GROSS-PRICE-ADJUSTMENT";
+  /**
    * The stated line net amount (BT-131) has the opposite sign of quantity x net price, e.g. a returned
    * quantity stated with a positive quantity and a positive price. Outside the profiles that allow a
    * negative net price (BR-27) the quantity (BT-129) took the sign of the amount, so that quantity x

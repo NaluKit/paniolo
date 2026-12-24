@@ -82,9 +82,11 @@ for job in "${JOBS[@]}"; do
   mkdir -p "$STAGE/$NAME/$job"
   cp -R "$dir/." "$STAGE/$NAME/$job/"
   env_file=$(find "$dir" -name environment.txt -type f | head -n 1)
+  # large JSON values go through files: a single command line argument is limited to 128 KiB
+  printf '%s' "$skipped_json" > "$STAGE/skipped.json"
   jobs_json=$(jq --arg job "$job" --argjson tests "$tests" --argjson skipped "$skipped" \
-      --argjson cases "$skipped_json" --arg env "${env_file:+yes}" \
-      '. + [{job: $job, tests: $tests, failures: 0, errors: 0, skipped: $skipped, skippedCases: $cases, toolVersionsRecorded: ($env == "yes")}]' <<< "$jobs_json")
+      --slurpfile cases "$STAGE/skipped.json" --arg env "${env_file:+yes}" \
+      '. + [{job: $job, tests: $tests, failures: 0, errors: 0, skipped: $skipped, skippedCases: $cases[0], toolVersionsRecorded: ($env == "yes")}]' <<< "$jobs_json")
 done
 
 # the configuration of the checks: the workflow and every POM (plugins, profiles, versions)
@@ -98,16 +100,18 @@ repo=${GITHUB_REPOSITORY:-NaluKit/paniolo}
 run_id=${GITHUB_RUN_ID:-unknown}
 files_json=$(cd "$STAGE/$NAME" && find . -type f -not -name evidence.json | sed 's:^\./::' | LC_ALL=C sort | xargs shasum -a 256 |
   jq -R -s 'split("\n") | map(select(length > 0) | {sha256: .[0:64], path: .[66:]})')
+printf '%s' "$jobs_json" > "$STAGE/jobs.json"
+printf '%s' "$files_json" > "$STAGE/files.json"
 jq -n --arg version "$VERSION" --arg commit "$commit" --arg ref "${GITHUB_REF:-unknown}" \
     --arg workflow "${GITHUB_WORKFLOW:-unknown}" --arg runId "$run_id" --arg attempt "${GITHUB_RUN_ATTEMPT:-unknown}" \
     --arg runUrl "$server/$repo/actions/runs/$run_id" --arg owasp "paniolo-$VERSION-dependency-check-report.html" \
-    --argjson jobs "$jobs_json" --argjson files "$files_json" '{
+    --slurpfile jobs "$STAGE/jobs.json" --slurpfile files "$STAGE/files.json" '{
       version: $version, commit: $commit, ref: $ref,
       workflow: {name: $workflow, runId: $runId, attempt: $attempt, url: $runUrl},
       retention: "as long as the GitHub release of this version exists",
       securityCheck: $owasp,
-      testJobs: $jobs,
-      files: $files
+      testJobs: $jobs[0],
+      files: $files[0]
     }' > "$STAGE/$NAME/evidence.json"
 
 tar -C "$STAGE" -czf "$OUT/$NAME.tar.gz" "$NAME"

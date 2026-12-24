@@ -230,4 +230,42 @@ class GrossPriceAdjustmentTest {
                () -> result.warnings()
                            .toString());
   }
+  /**
+   * The credit note Avoir_FR_type380_EN16931 of the FNFE examples states the allowance on the gross
+   * price as -0.45. The model keeps the amounts per unit and not negative.
+   */
+  @Test
+  void aNegativeAdjustmentIsRejectedByStrictReadingAndDroppedByLenientReading() {
+    String input = multipleDiscounts().replaceFirst("<ram:ActualAmount>1.00</ram:ActualAmount>",
+                                                    "<ram:ActualAmount>-1.00</ram:ActualAmount>");
+    var rejected = assertThrows(IllegalArgumentException.class,
+                                () -> PANIOLO.read(input,
+                                                   ReadMode.STRICT));
+    assertTrue(rejected.getMessage()
+                       .contains("gross price adjustment amount -1.00 must not be negative"),
+               rejected::getMessage);
+    for (var mode : List.of(ReadMode.LENIENT,
+                            ReadMode.LENIENT_KEEP_LINES)) {
+      var result = PANIOLO.read(input,
+                                mode);
+      var line = result.invoice()
+                       .lines()
+                       .getFirst();
+      assertEquals(0,
+                   new BigDecimal("20.13").compareTo(line.grossPrice()));
+      assertEquals(0,
+                   new BigDecimal("17.13").compareTo(line.netUnitPrice()));
+      assertTrue(line.extended() == null || line.extended()
+                                                 .priceAdjustments()
+                                                 .isEmpty());
+      assertEquals(1,
+                   result.warnings()
+                         .stream()
+                         .filter(warning -> warning.code()
+                                                   .equals(ReadWarning.GROSS_PRICE_ADJUSTMENT))
+                         .count(),
+                   () -> result.warnings()
+                               .toString());
+    }
+  }
 }

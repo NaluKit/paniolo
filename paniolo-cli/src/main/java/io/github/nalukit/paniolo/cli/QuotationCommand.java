@@ -63,13 +63,13 @@ final class QuotationCommand {
                         "--output" }, paramLabel = "FILE", description = "JSON file; standard output if not given.") Path output,
       @Parameters(paramLabel = "FILE", description = "Quotation as JSON; - for standard input.") Path file) {
     cli.io()
-       .write(output,
-              cli.json()
-                 .toPrettyJson(quotation(file).toInvoice(number,
-                                                         issueDate(date),
-                                                         accepted == null ?
-                                                         List.of() :
-                                                         accepted)));
+       .writeJson(output,
+                  cli.json()
+                     .toPrettyJson(quotation(file).toInvoice(number,
+                                                             issueDate(date),
+                                                             accepted == null ?
+                                                             List.of() :
+                                                             accepted)));
     return PanioloCli.EXIT_OK;
   }
 

@@ -76,6 +76,7 @@ import org.mustangproject.ZUGFeRD.IZUGFeRDExportableProduct;
 import org.mustangproject.ZUGFeRD.IZUGFeRDExportableTradeParty;
 import org.mustangproject.ZUGFeRD.IZUGFeRDLegalOrganisation;
 import org.mustangproject.ZUGFeRD.IZUGFeRDLogisticsServiceCharge;
+import org.mustangproject.ZUGFeRD.IZUGFeRDCashDiscount;
 import org.mustangproject.ZUGFeRD.IZUGFeRDPaymentDiscountTerms;
 import org.mustangproject.ZUGFeRD.IZUGFeRDPaymentTerms;
 import org.mustangproject.ZUGFeRD.IZUGFeRDTradeSettlementDebit;
@@ -85,6 +86,7 @@ import org.mustangproject.ZUGFeRD.TransactionCalculator;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -98,9 +100,11 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Maps a Mustang invoice ({@code org.mustangproject.Invoice}, or any other
@@ -129,10 +133,10 @@ import java.util.Set;
  * (fax numbers, invoicer and invoicee, line hierarchy, several price allowances, product
  * characteristics, ...) is carried over only if the target profile is EXTENDED.
  *
- * <p>Compiled and tested against Mustang 2.26.0; the application brings its own Mustang library.
- * Getters of newer Mustang versions that the adapter maps (BT-19 {@code getAccountingReference},
- * BT-7 {@code getTaxPointDate}, {@code getIndustryAssignedID}, {@code getProprietaryID} of a
- * credit transfer) are read by reflection; every other
+ * <p>Compiled and tested against Mustang 2.27.0; the application brings its own Mustang library.
+ * Getters that the adapter maps and that Mustang 2.26.0 does not have (BT-19
+ * {@code getAccountingReference}, BT-7 {@code getTaxPointDate}, {@code getIndustryAssignedID},
+ * {@code getProprietaryID} of a credit transfer) are read by reflection, so 2.26.0 still works; every other
  * getter of the export interfaces it does not know is reported as loss if it carries a value.
  * Instances are immutable and thread-safe; the Mustang objects are only read.
  */
@@ -177,7 +181,8 @@ public final class MustangInvoiceAdapter {
    * @param transaction the Mustang invoice; must not be {@code null}
    * @return the invoice and the losses
    * @throws IllegalArgumentException if the Mustang invoice violates a check of the Paniolo model,
-   *                                  e.g. a missing invoice number, or an unknown code
+   *                                  e.g. a missing invoice number, a missing VAT rate, or an
+   *                                  unknown code
    */
   public MustangMapping map(IExportableTransaction transaction) {
     Objects.requireNonNull(transaction,
@@ -664,10 +669,9 @@ public final class MustangInvoiceAdapter {
                                          UnitCode.of(product.getUnit()))
                                .netUnitPrice(price(calculated.getPrice()))
                                .priceBaseQuantity(basis)
-                               .tax(tax(product.getTaxCategoryCode(),
-                                        product.getVATPercent(),
-                                        product.getTaxExemptionReason(),
-                                        product.getTaxExemptionReasonCode()))
+                               .tax(lineTax(item,
+                                            product,
+                                            name))
                                .sellerItemId(product.getSellerAssignedID())
                                .buyerItemId(product.getBuyerAssignedID())
                                .orderLineReference(orderLine(item))
@@ -1033,20 +1037,23 @@ public final class MustangInvoiceAdapter {
     private void hierarchy(IZUGFeRDExportableItem item,
                            LineExtension.Builder lineExtension,
                            String name) {
-      String     code    = item.getLineStatusReasonCode();
-      LineSubtype subtype = code == null ?
-                           null :
-                           LineSubtype.valueOf(code);
-      if (subtype == null && !item.isCalculationRelevant()) {
-        subtype = LineSubtype.INFORMATION;
-      }
-      LineSubtype result = subtype;
+      LineSubtype result = subtype(item);
       onlyExtended("IZUGFeRDExportableItem.getParentLineID",
                    firstOf(item.getParentLineID(),
                            result),
                    "the line hierarchy of " + name + " (XRechnung sub-lines are nested lines instead)",
                    () -> lineExtension.parentLineId(item.getParentLineID())
                                       .subtype(result));
+    }
+
+    private static LineSubtype subtype(IZUGFeRDExportableItem item) {
+      String code = item.getLineStatusReasonCode();
+      if (code != null) {
+        return LineSubtype.valueOf(code);
+      }
+      return item.isCalculationRelevant() ?
+             null :
+             LineSubtype.INFORMATION;
     }
 
     private String orderLine(IZUGFeRDExportableItem item) {
@@ -1240,6 +1247,10 @@ public final class MustangInvoiceAdapter {
              "the payment terms object (getPaymentTerms) has another due date, which Mustang writes instead");
       }
       builder.dueDate(date(due));
+      var stated    = statedCashDiscounts(description,
+                                          terms == null ?
+                                          "IExportableTransaction.getPaymentTermDescription" :
+                                          "IExportableTransaction.getPaymentTerms");
       var discounts = new ArrayList<CashDiscount>();
       if (terms != null && terms.getDiscountTerms() != null) {
         var discount = terms.getDiscountTerms();
@@ -1250,8 +1261,8 @@ public final class MustangInvoiceAdapter {
                      discounts);
       }
       for (var discount : list(t.getCashDiscounts())) {
-        discounts.addAll(CashDiscount.parse(discount.getAsXRechnung())
-                                     .discounts());
+        cashDiscountLine(discount,
+                         discounts);
       }
       // Mustang's extended payment terms start with getPaymentTerms; Mustang writes the further ones
       // as additional payment terms, which only the profile EXTENDED has.
@@ -1300,8 +1311,220 @@ public final class MustangInvoiceAdapter {
                                             null,
                                             adjustment));
       }
-      builder.paymentTerms(description)
-             .cashDiscounts(discounts);
+      // A description without cash discount lines stays as it is; otherwise its lines become
+      // structured cash discounts, as a reader of the written invoice gets them.
+      builder.paymentTerms(stated.discounts()
+                                 .isEmpty() ?
+                           description :
+                           stated.text())
+             .cashDiscounts(mergedCashDiscounts(stated.discounts(),
+                                                discounts));
+    }
+
+    /**
+     * Splits the description of the payment terms into free text and the cash discount lines it
+     * states. Mustang's import keeps the cash discount lines of BT-20 in the description and adds
+     * them to the list of cash discounts as well. A line that names a cash discount but cannot be
+     * read as one, e.g. one that does not start its own line or lacks the two decimals of the
+     * percentage, stays in the text and is reported: Mustang may read it as a cash discount, a
+     * reader of the written invoice does not.
+     */
+    private CashDiscount.Terms statedCashDiscounts(String description,
+                                                   String getter) {
+      var    stated  = CashDiscount.parse(description);
+      String subject = "the description of the payment terms (BT-20)";
+      for (var line : stated.unreadable()) {
+        lost(getter,
+             line.line(),
+             subject,
+             "the line is no cash discount, " + line.reason() + "; it stays in the text");
+      }
+      if (stated.text() != null) {
+        for (String line : stated.text()
+                                 .split("\n")) {
+          String stripped = line.strip();
+          String upper    = stripped.toUpperCase(Locale.ROOT);
+          // Lines that start with #SKONTO# are the unreadable ones above.
+          if (!stripped.startsWith("#SKONTO#") && upper.contains("#SKONTO#")) {
+            lost(getter,
+                 stripped,
+                 subject,
+                 upper.startsWith("#SKONTO#") ?
+                 "the line is no cash discount, not of the form #SKONTO#TAGE=n#PROZENT=n.nn# (BR-DE-18); it stays in the text" :
+                 "the cash discount does not start its own line, as BR-DE-18 requires, and is no cash discount; it stays in the text");
+          }
+        }
+      }
+      return stated;
+    }
+
+    /**
+     * The cash discounts of the invoice from the lines of the payment terms description and the
+     * structured cash discounts (list and payment terms object), each stated discount once. A
+     * structured discount that repeats a line of the description is the same discount: Mustang's
+     * import adds every line of the description to the list, Mustang's export writes the list
+     * after the description. A structured discount without base amount also repeats a line with
+     * the same days and percentage and a base amount, as Mustang's import does not read the base
+     * amount of a line. The pairing is one to one: equal discounts stated more often in the list
+     * than in the description stay as often as the list states them. The order is the description
+     * first, then the further structured discounts, as Mustang writes them.
+     */
+    private static List<CashDiscount> mergedCashDiscounts(List<CashDiscount> stated,
+                                                          List<CashDiscount> structured) {
+      var result  = new ArrayList<>(stated);
+      var paired  = new boolean[stated.size()];
+      var further = new ArrayList<CashDiscount>();
+      for (var discount : structured) {
+        int index = unpaired(stated,
+                             paired,
+                             line -> sameCashDiscount(line,
+                                                      discount));
+        if (index < 0) {
+          further.add(discount);
+        } else {
+          paired[index] = true;
+        }
+      }
+      for (var discount : further) {
+        int index = discount.baseAmount() != null ?
+                    -1 :
+                    unpaired(stated,
+                             paired,
+                             line -> line.baseAmount() != null && line.days() == discount.days() && line.percent()
+                                                                                                         .compareTo(discount.percent()) == 0);
+        if (index < 0) {
+          result.add(discount);
+        } else {
+          paired[index] = true;
+        }
+      }
+      return result;
+    }
+
+    private static int unpaired(List<CashDiscount> stated,
+                                boolean[] paired,
+                                Predicate<CashDiscount> matches) {
+      for (int index = 0; index < stated.size(); index++) {
+        if (!paired[index] && matches.test(stated.get(index))) {
+          return index;
+        }
+      }
+      return -1;
+    }
+
+    private static boolean sameCashDiscount(CashDiscount one,
+                                            CashDiscount other) {
+      return one.days() == other.days() && one.percent()
+                                              .compareTo(other.percent()) == 0 && (one.baseAmount() == null ?
+                                                                                   other.baseAmount() == null :
+                                                                                   other.baseAmount() != null && one.baseAmount()
+                                                                                                                    .compareTo(other.baseAmount()) == 0);
+    }
+
+    /**
+     * A cash discount of Mustang's list. Its XRechnung text lacks the base amount in some Mustang
+     * versions, so the base amount is read from the object itself; a base amount that cannot be
+     * assigned to exactly one parsed discount is reported as loss, never dropped silently. A text
+     * without readable cash discount is reported as well.
+     */
+    private void cashDiscountLine(IZUGFeRDCashDiscount discount,
+                                  List<CashDiscount> discounts) {
+      String     text    = discount.getAsXRechnung();
+      var        terms   = CashDiscount.parse(text);
+      var        parsed  = terms.discounts();
+      String     subject = "the cash discount of the list of cash discounts";
+      if (parsed.isEmpty()) {
+        lost("IExportableTransaction.getCashDiscounts",
+             text == null ?
+             discount.getClass()
+                     .getName() :
+             text.strip(),
+             subject,
+             terms.unreadable()
+                  .isEmpty() ?
+             "its cash discount text (getAsXRechnung) states no cash discount" :
+             "its cash discount text (getAsXRechnung) is no cash discount, " + terms.unreadable()
+                                                                                    .get(0)
+                                                                                    .reason());
+      }
+      BigDecimal basis   = basisAmount(discount);
+      if (basis == null) {
+        discounts.addAll(parsed);
+        return;
+      }
+      if (parsed.size() != 1) {
+        discounts.addAll(parsed);
+        lost("IExportableTransaction.getCashDiscounts",
+             basis,
+             subject,
+             "the base amount cannot be assigned: its cash discount text has " + parsed.size() + " readable cash discounts instead of one");
+        return;
+      }
+      var one = parsed.get(0);
+      if (one.baseAmount() != null) {
+        discounts.add(one);
+        if (one.baseAmount()
+               .compareTo(basis) != 0) {
+          lost("IExportableTransaction.getCashDiscounts",
+               basis,
+               subject,
+               "the base amount differs from " + one.baseAmount() + " of its cash discount text");
+        }
+        return;
+      }
+      try {
+        var withBasis = new CashDiscount(one.days(),
+                                         one.percent(),
+                                         basis);
+        discounts.add(withBasis);
+        if (withBasis.baseAmount()
+                     .compareTo(basis) != 0) {
+          lost("IExportableTransaction.getCashDiscounts",
+               basis,
+               subject,
+               "the base amount has more than two decimals and is rounded to " + withBasis.baseAmount());
+        }
+      } catch (IllegalArgumentException e) {
+        discounts.add(one);
+        lost("IExportableTransaction.getCashDiscounts",
+             basis,
+             subject,
+             "the base amount is not a valid amount of the model: " + e.getMessage());
+      }
+    }
+
+    /**
+     * The base amount of a cash discount object, or null if it has none or its class has no getter
+     * for it (older Mustang versions). The getter is called through the nearest public class that
+     * declares it, so a non-public subclass does not hide it; a getter that cannot be called is
+     * reported as loss, never treated as a missing base amount.
+     */
+    private BigDecimal basisAmount(IZUGFeRDCashDiscount discount) {
+      Method getter = null;
+      for (Class<?> type = discount.getClass(); type != null && getter == null; type = type.getSuperclass()) {
+        if (Modifier.isPublic(type.getModifiers())) {
+          try {
+            getter = type.getMethod("getBasisAmount");
+          } catch (NoSuchMethodException e) {
+            // Not declared by this class: try its superclass.
+          }
+        }
+      }
+      if (getter == null) {
+        return null;
+      }
+      try {
+        return getter.invoke(discount) instanceof BigDecimal amount ?
+               amount :
+               null;
+      } catch (ReflectiveOperationException | RuntimeException e) {
+        lost("IExportableTransaction.getCashDiscounts",
+             discount.getClass()
+                     .getName(),
+             "the cash discount of the list of cash discounts",
+             "the base amount (getBasisAmount) cannot be read: " + e);
+        return null;
+      }
     }
 
     /**
@@ -1613,6 +1836,43 @@ public final class MustangInvoiceAdapter {
              "the conversion rate " + rate.toPlainString() + " from " + t.getCurrency() + " to " + t.getTaxCurrency(),
              "EN 16931 has no date of the conversion rate; it needs the profile EXTENDED");
       }
+    }
+
+    /**
+     * The VAT of a line as Mustang exports it. A product without rate is written with rate 0 in
+     * category Z, the category Mustang gives a product without rate, and without VAT in every other
+     * category. EXTENDED allows that for a subtotal (GROUP) or information line only; any other line
+     * needs its rate, which is not guessed.
+     */
+    private TaxCategory lineTax(IZUGFeRDExportableItem item,
+                                IZUGFeRDExportableProduct product,
+                                String name) {
+      String     code = product.getTaxCategoryCode();
+      BigDecimal rate = product.getVATPercent();
+      if (rate == null && DutyTaxFeeCategory.Z.getCode()
+                                              .equals(code)) {
+        rate = BigDecimal.ZERO;
+      }
+      if (rate == null && !DutyTaxFeeCategory.O.getCode()
+                                               .equals(code)) {
+        var subtype = subtype(item);
+        if (!extended || subtype == null || subtype.counts()) {
+          throw new IllegalArgumentException("The VAT rate (BT-152) of " + name + " is missing for the VAT category " + (code == null ?
+                                                                                                                         "S" :
+                                                                                                                         code) + "; only a GROUP or INFORMATION line of the profile EXTENDED may omit it");
+        }
+        lost("IZUGFeRDExportableProduct.getTaxExemptionReason",
+             product.getTaxExemptionReason(),
+             "the VAT exemption reason of " + name + " needs a VAT rate");
+        lost("IZUGFeRDExportableProduct.getTaxExemptionReasonCode",
+             product.getTaxExemptionReasonCode(),
+             "the VAT exemption reason code of " + name + " needs a VAT rate");
+        return null;
+      }
+      return tax(code,
+                 rate,
+                 product.getTaxExemptionReason(),
+                 product.getTaxExemptionReasonCode());
     }
 
     private static TaxCategory tax(String code,
