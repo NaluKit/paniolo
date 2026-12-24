@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paniolo library comparison</title>
-<meta name="description" content="Comparison matrix of Paniolo 2.0.0 with Java libraries for e-invoicing (Paniolo updated on 24 December 2026).">
+<meta name="description" content="Comparison matrix of Paniolo 1.6.0 with Java libraries for e-invoicing (Paniolo updated on 11 December 2026).">
 <link rel="alternate" hreflang="de" href="index.html">
 <style>
 :root{
@@ -63,10 +63,10 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <body>
 <header>
   <h1>Paniolo compared with Java libraries for e-invoicing</h1>
-  <p class="sub">Paniolo updated on 24 December 2026 · Paniolo 2.0.0 · Mustangproject 2.27.0 · Documentation and source comparison · separate Mustang performance study</p>
+  <p class="sub">Paniolo updated on 11 December 2026 · Paniolo 1.6.0 · Mustangproject 2.27.0 · Comparison of documentation and sources; no new joint runtime or conformance test</p>
   <p>Paniolo covers a large part of invoice processing. The clearest gaps are additional national formats, a broader validation catalogue and general PDF functions. Its strengths are the invoice model, direct UBL and CII writers, traceable import handling and the browser viewer.</p>
   <nav class="nav" aria-label="Sections">
-    <a href="catalogue.md">Full catalogue (German)</a><a href="#releasing">CI/CD</a><a href="#release">New in 2.0.0</a><a href="#matrix">Feature matrix</a><a href="#others">Other libraries</a><a href="#gaps">Missing capabilities</a>
+    <a href="catalogue.md">Full catalogue (German)</a><a href="#releasing">CI/CD</a><a href="#release">New in 1.6.0</a><a href="#matrix">Feature matrix</a><a href="#others">Other libraries</a><a href="#gaps">Missing capabilities</a>
     <a href="#differences">Technical differences</a><a href="#strengths">Strengths</a><a href="#limits">Limits</a>
     <a href="index.html" hreflang="de" lang="de">Deutsch</a>
   </nav>
@@ -74,27 +74,15 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <main>
 
 <section id="release">
-  <h2>Paniolo 2.0.0 and Mustangproject 2.27.0</h2>
+  <h2>Paniolo 1.6.0 and Mustangproject 2.27.0</h2>
   <ul class="l">
-    <li><b>Factur-X release:</b> 1.10.0 / ZUGFeRD 2.6 is now the default. <code>facturXVersion(FacturXVersion.ZUGFERD_2_5)</code> selects both writer and rules for 2.5.2. A custom rule directory replaces rules only. The new package states an effective date of 4 January 2027.</li>
-    <li><b>EXTENDED prices:</b> Prices including VAT and old/new gross and net price groups are read, written and shown in PDF/viewer line details. Writing for 2.5 rejects the new price fields. This does not establish full field parity with Mustang.</li>
-    <li><b>Additional EN check:</b> <code>en16931Check(true)</code> or <code>--en16931-check</code> adds EN 16931 rules for BASIC and EN 16931. It is off by default. A profile warning may also produce an EN error; MINIMUM, BASIC WL and EXTENDED are outside this additional check.</li>
-    <li><b>Import and sizes:</b> Ambiguous PDFs with several different invoices, decimal exponents and numbers longer than 64 characters are rejected. Standalone XML defaults to 20 MiB; further fixed and configurable limits are documented.</li>
-    <li><b>Mustang adapter:</b> Built/tested against 2.27.0; corrects cash-discount bases, duplicate text/list discounts and the documented products without VAT rate. Values that cannot be mapped unambiguously still produce <code>MappingLoss</code>.</li>
-    <li><b>Other libraries:</b> ESJ 1.3.0 adds Factur-X 1.10 profile rules but omits GROUP/INFORMATION lines with diagnostics. Newer phive-rules, ebInterface, Peppol converter and Swiss QR Bill baselines are listed in the <a href="catalogue.md">full catalogue</a>.</li>
+    <li><b>Both:</b> ZUGFeRD 2.6 / Factur-X 1.10.0. Paniolo selects the new rules explicitly with <code>FacturXRules.zugferd26()</code>; the default remains 1.09.2 / 2.5.2. Effective date of the new package: 4 January 2027.</li>
+    <li><b>Paniolo:</b> effective EXTENDED net prices, partial EXTENDED parties without postal addresses, stable automatic module names, IDs for id-less Schematron findings, proprietary Mustang 2.27 payment accounts and a documented XSLT optimization for large invoices.</li>
+    <li><b>Mustang:</b> new CII HTML/PDF visualization, a fail-on-warnings option and import/export fixes. The reported visualization script injection is fixed according to the 2.27.0 release notes.</li>
+    <li><b>Order-X:</b> Paniolo also extracts all 24 documents formerly counted as additional Mustang extractions, with byte-identical XML. No disadvantage from those files; a historical recheck, not a fresh run of these releases.</li>
   </ul>
-  <details id="migration">
-    <summary>Migration from 1.6.0 to 2.0.0</summary>
-    <ul class="l">
-      <li><code>LineExtension</code> has three new record components: adapt direct constructor calls and record patterns. Already compiled old constructor calls fail at runtime. Use its builder. <code>GrossPriceAdjustment</code> keeps its old constructor, but its record patterns change.</li>
-      <li>Review new rule IDs, severities and GROUP/INFORMATION VAT totals, or explicitly select ZUGFeRD 2.5. Header taxes other than VAT (<code>OtherTax</code>) are rejected by 1.10.</li>
-      <li>2.0.0 reads JSON of 1.6.0. The reverse fails when new JSON contains a <code>LineExtension</code> with <code>priceVariants</code>.</li>
-      <li>Account for document limits, stricter input and escaped control characters in CLI text; use JSON for machine-readable findings. The <a href="../performance-comparison.md">2.0.0 performance study</a> distinguishes the 20 MiB default from explicitly configured large-invoice runs.</li>
-    </ul>
-    <p><a href="https://github.com/NaluKit/paniolo/blob/2.0.0/CHANGELOG.md#migration-to-200">Complete migration notes</a> · <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/README.md#document-sizes-and-system-properties">Document sizes and system properties</a></p>
-  </details>
-  <p>Mustang 2.27.0 also supports ZUGFeRD 2.6 and CII HTML/PDF rendering. The separate <a href="../performance-comparison.md">performance and load study of 24 December</a> measures Paniolo 2.0.0 and Mustang 2.27.0 anew and repeats the 24 byte-equal Order-X extractions. Settings and new limits are stated there. The other candidates have no joint runtime or conformance test here; ZUGFeRD 2.6 does not mean EN 16931:2026 support.</p>
-  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/CHANGELOG.md">Paniolo 2.0.0</a>, <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/docs/api/2.0.0.md">API</a>, <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/paniolo/docs/validation.md">validation</a>, <a href="https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0">Mustang 2.27.0</a>, <a href="https://github.com/bsnsoft/esj/releases/tag/v1.3.0">ESJ 1.3.0</a>, <a href="sources-2026-12-24.json">source register</a>.</p>
+  <p>New candidates include ESJ for broad invoice workflows, phlox for templates/PDF/UA, and additional converters, SDKs and transport components. The <a href="catalogue.md">full Markdown catalogue (German)</a> distinguishes local libraries, native Java wrappers, service clients and legacy projects. No fresh load or performance study of 1.6.0/2.27.0 accompanies this update.</p>
+  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.6.0/CHANGELOG.md">Paniolo 1.6.0</a>, <a href="https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0">Mustang 2.27.0</a>, <a href="../performance-comparison.md">dated extraction recheck and measurements</a>, <a href="sources-2026-12-11.json">source register</a>.</p>
 </section>
 
 <section id="matrix">
@@ -111,7 +99,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <label><input type="checkbox" id="diff"> only rows where Paniolo has no ✓</label></div>
   <div class="wrap"><table class="matrix" id="t1"></table></div>
   <p class="src">Count = number of ✓ out of 23 rows; it says nothing about quality or field coverage. Profile names do not prove complete field parity.
-  Sources: <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>, <a href="https://github.com/bsnsoft/esj/blob/v1.3.0/README.md">ESJ 1.3.0</a>.</p>
+  Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.6.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>, <a href="https://github.com/bsnsoft/esj/blob/v1.0.2/README.md">ESJ 1.0.2</a>.</p>
   <ul class="l">
     <li>Order-X, delivery notes, calculation, validation and PDF rendering are <b>not exclusive</b> to Paniolo; Mustang offers them as well.</li>
     <li>invoice4j lists Peppol and digital signatures as planned in its <a href="https://github.com/jcodeforge/invoice4j#roadmap">roadmap</a>; they do not count as an existing advantage.</li>
@@ -153,7 +141,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <section id="limits">
   <h2>6. Further limits of Paniolo</h2>
   <ul class="l">
-    <li><b>Known import boundaries in 2.0.0:</b> The published 386-file corpus documents four valid files that cannot be imported (VAT category B and three ZUGFeRD 1 COMFORT cases without a line VAT block). The rule baseline now has 291 accepted and 95 rejected files; fidelity exceptions include empty attachments and cross-syntax exports. <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/test-paniolo-invoice-corpus/README.md">Corpus and limits</a>.</li>
+    <li><b>Known import boundaries in 1.6.0:</b> The published 386-file corpus documents four valid files that cannot be imported (VAT category B and three ZUGFeRD 1 COMFORT cases without a line VAT block). EXTENDED line attachments are a fidelity exception. <a href="https://github.com/NaluKit/paniolo/blob/1.6.0/test-paniolo-invoice-corpus/README.md">Corpus and limits</a>.</li>
 
     <li><b>No complete model of every valid document:</b> for example, tax category <b>B</b> is currently not supported. Successful XML validation and successful model import are different checks.</li>
     <li><b>Order-X EXTENDED</b> is written with the COMFORT content, not with all EXTENDED fields.</li>
@@ -162,22 +150,22 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <li><b>EN 16931:2026 / XRechnung 4.0</b> are not supported. Technical support for new schemas in other libraries is not the same as complete business rule validation.</li>
     <li><b>The browser viewer</b> displays validation results but does not run invoice validation in the browser itself.</li>
   </ul>
-  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/README.md#scope">Paniolo scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/paniolo-rules/README.md">rules documentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/paniolo-visualizer/README.md">viewer</a>.</p>
+  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/1.6.0/README.md#scope">Paniolo scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.6.0/paniolo-rules/README.md">rules documentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/1.6.0/paniolo-visualizer/README.md">viewer</a>.</p>
 </section>
 <section id="releasing">
   <h2>7. Release engineering and CI/CD</h2>
-  <p>Paniolo 2.0.0 was published by successful push run 51565105358. Java 21/25 verification with the invoice corpus, the separate viewer/browser job, script checks, release dry run, dependency scan and deployment passed. The PR/scheduled jobs were conditionally skipped in that push run. Mustang also has Java 11/Maven CI; an equivalent evidence chain is not established by tag 2.27.0.</p>
-  <p>The outer checksums and all <b>735 file hashes</b> of the freshly downloaded test archive agree: <b>1,971 individual cases</b> per Java version, no errors/failures and one conditional SBOM test skipped; the viewer/browser job has <b>52 cases</b> without errors/failures/skips. Job counts are not added as unique tests. These are published release results, not a new local product test run. SBOMs now also inventory bundled fonts, rule archives and embedded components.</p>
-  <p class="src"><a href="https://github.com/NaluKit/paniolo/blob/2.0.0/.github/workflows/build.yaml">Paniolo workflow</a>, <a href="https://github.com/NaluKit/paniolo/actions/runs/51565105358">successful release run</a>, <a href="https://github.com/NaluKit/paniolo/releases/tag/2.0.0">release evidence</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/.github/workflows/maven.yml">Mustang CI</a>, <a href="catalogue.md#release-prozess-und-cicd">detailed comparison</a>.</p>
+  <p>Paniolo has a substantially broader documented release automation chain: Java 21/25 checks with the invoice corpus, browser tests, release dry run, dependency scan, Maven publication, SBOMs, SHA-256, permanent test evidence and build provenance. Mustang also has CI: Java 11 Maven verify on push/PR; an equivalent gate/evidence chain is not established by tag 2.27.0.</p>
+  <p>For 1.6.0 the GitHub assets were published by a <b>manually dispatched recovery workflow</b>. Its successful run includes Central comparisons, evidence collection, attestation and release creation. A differing Javadoc JAR was transparently taken from Central. This is stronger traceability, not proof of a fully unattended release.</p>
+  <p class="src"><a href="https://github.com/NaluKit/paniolo/blob/1.6.0/.github/workflows/build.yaml">Paniolo workflow</a>, <a href="https://github.com/NaluKit/paniolo/actions/runs/48811780197">successful assets run</a>, <a href="https://github.com/NaluKit/paniolo/releases/tag/1.6.0">release evidence</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/.github/workflows/maven.yml">Mustang CI</a>, <a href="catalogue.md#release-prozess-und-cicd">detailed comparison (German)</a>.</p>
 </section>
 </main>
 <footer>
   A <b>?</b> is not proof that a capability is impossible. The libraries have different purposes (XML building block, validation engine, complete invoice processing); the comparison does not rate their quality.
-  Reviewed on 24 December 2026: published Paniolo 2.0.0 and Mustangproject 2.27.0, with a fresh documentation review of other candidates. Release/source baselines are in the source register. New runtime measurements with Mustang are in the separate performance report.
+  Reviewed on 11 December 2026: published Paniolo 1.6.0 and Mustangproject 2.27.0, with a fresh documentation review of other candidates. Release/source baselines are in the source register. No new joint runtime or conformance test.
 </footer>
 
 <script>
-const LIBS=["Paniolo 2.0.0","Mustang 2.27.0","invoice4j 0.5.0","Imixs 1.0.3","Gallop","Konik (EOL)","ESJ 1.3.0"];
+const LIBS=["Paniolo 1.6.0","Mustang 2.27.0","invoice4j 0.5.0","Imixs 1.0.3","Gallop","Konik (EOL)","ESJ 1.0.2"];
 const Y=["y"],N=["n"],U=["u"];
 const T=n=>["t",n],I=(n)=>["o",n],UN=n=>["u",n];
 const M=[
@@ -203,7 +191,7 @@ const M=[
 ["JSON processing",Y,Y,U,U,U,U,Y],
 ["Embeddable interactive browser component for XML/PDF",Y,T("HTML rendering; equivalent component not documented"),U,N,N,U,T("Browser view; embedding not equated")],
 ["Polish KSeF FA(3) read and write",N,U,U,Y,N,N,U],
-["Factur-X 1.10 / ZUGFeRD 2.6",["y","1.10 default; 1.09.2 selectable"],Y,U,U,U,N,["y","profile rules; GROUP/INFORMATION omitted"]]
+["Factur-X 1.10 / ZUGFeRD 2.6",["y","explicit selection; default 1.09.2"],Y,U,U,U,N,U]
 ];
 const SYM={y:"✓",t:"T",n:"–",u:"?",o:"i"};
 const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
@@ -226,7 +214,7 @@ function scores(){
 const OTHER=[
 ["ph-ubl","https://github.com/phax/ph-ubl","Read, write and process UBL at schema level","UBL 2.0 to 2.5; far broader document families and national extensions","Business invoice model, calculation, integrated profile workflows, hybrid PDFs, viewer"],
 ["ph-cii","https://github.com/phax/ph-cii","Read and write CII through generated Java/JAXB models","CII D16A.1, D16B, D22B and D25A","Calculation, business model, profile handling, PDF, viewer"],
-["ph-ebinterface 8.2.0","https://github.com/phax/ph-ebinterface","Read, write and visualise Austrian ebInterface invoices; verify signatures","ebInterface including several older versions","UBL/CII, XRechnung, Factur-X and further business documents"],
+["ph-ebinterface","https://github.com/phax/ph-ebinterface","Read, write and visualise Austrian ebInterface invoices; verify signatures","ebInterface including several older versions","UBL/CII, XRechnung, Factur-X and further business documents"],
 ["ph-fatturapa","https://github.com/phax/ph-fatturapa","Read and write Italian FatturaPA invoices","The FatturaPA format family","German/European workflows including hybrid PDFs"],
 ["en16931-cii2ubl","https://github.com/phax/en16931-cii2ubl","Convert CII to UBL","Also CII D25A → UBL 2.5","Both directions through one model, calculation, PDF, rendering"],
 ["en16931-ubl2cii","https://github.com/phax/en16931-ubl2cii","Convert UBL to CII","Also UBL 2.5 → CII D25A","Additional invoice workflows and the opposite direction"],
@@ -238,18 +226,18 @@ const OTHER=[
 ["Aspose.PDF for Java","https://docs.aspose.com/pdf/java/working-with-zugferd/","PDF creation, editing, attachments, conversion, signatures","General PDF conversion and extensive PDF editing","Business invoice functions, structured profile handling"],
 ["DevExpress PDF Document API","https://docs.devexpress.com/OfficeFileApiJava/406014/pdf-document-api/accessibility-and-compliance/generate-zugferd-compliant-invoices","PDF processing and embedding ZUGFeRD XML","General PDF functions, PDF/A conversion, signatures","Invoice model, calculation, XML business rules"],
 ["InvoiceXML Java SDK","https://www.invoicexml.com/docs/sdk","Creation, validation, rendering, extraction through an external service","Ready-made service interface, rules maintained server-side, document recognition in the service","Local processing without a service; own Java model, business document workflows"],
-["java-en16931 / SMETOOLS","https://github.com/invinet/java-en16931/blob/master/README.rst","README.rst now accessible; explicitly a proof of concept","External validation/transmission services; no confirmed current binary release","Broader model; that project lacks credit notes, attachments, delivery data and line allowances/charges"],
+["java-en16931 / SMETOOLS","https://interoperable-europe.ec.europa.eu/collection/portal-support/solution/smetools-einvoice-en-16931-libraries/distribution/java-einvoice-library","Described historically as an EN 16931 read/write library","Current functional advantage cannot be verified","No reliable detailed comparison possible; linked repository not reachable"],
 ["klst-de/e-invoice", "https://github.com/klst-de/e-invoice/releases/tag/v4.0.0", "XML generation API with UBL/CII scope; release 4.0.0 from 2021", "Historical API; current profile support not established", "Calculation, packaged rules, PDF and viewer"],
 ["Ponyproject", "https://github.com/toherrmann/ponyproject", "JAXB bindings for ZUGFeRD 2.3.2 EN16931; source, Java 26 build", "Small schema-oriented XML generator", "Business workflows and other document families"],
 ["phlox 0.7.0", "https://github.com/phax/phlox/releases/tag/phlox-parent-pom-0.7.0", "UBL/CII visualization: HTML, text, PDF/A, PDF/UA, hybrid PDF", "Replaceable templates, five languages, PDF/A-3a and PDF/UA-1", "Calculation, invoice XML writers and business-rule validation"],
 ["en16931-basics 1.0.5", "https://github.com/phax/en16931-basics", "Edition detection, code lists and standard metadata", "Shared foundations for 2017/2026 bindings", "Model, calculation, XML/PDF workflows"],
-["en16931-purifier 2.0.0", "https://github.com/phax/en16931-purifier", "Remove non-core EN content from UBL/CII", "Intentional reduction within the same syntax", "Original-preserving import rather than intentional content removal"],
+["en16931-purifier 1.1.0", "https://github.com/phax/en16931-purifier", "Remove non-core EN content from UBL/CII", "Intentional reduction within the same syntax", "Original-preserving import rather than intentional content removal"],
 ["en16931-update 0.9.0", "https://github.com/phax/en16931-update/releases/tag/en16931-update-parent-pom-0.9.0", "Upgrade 2017 to 2026 within the same syntax", "UBL 2.1→2.5 / CII D16B→D25A; not full 2026 Schematron validation", "Integrated current invoice workflows"],
 ["ebinterface-xrechnung-mapping", "https://github.com/austriapro/ebinterface-xrechnung-mapping", "Convert ebInterface and XRechnung", "Connect the Austrian national format", "Other document types, PDF, business calculation"],
 ["vgupta-git/en16931-ubl2cii", "https://github.com/vgupta-git/en16931-ubl2cii", "Older UBL 2.1→CII D16B converter; Java 8+", "Separate converter, not the phax project", "Rule packages, PDF and business workflows; current binary status open"],
 ["VEFA Validator", "https://github.com/anskaffelser/vefa-validator", "Embeddable eProcurement validation engine, no built-in rules", "Configurable validation; authenticated GitHub Packages distribution", "Invoice generation, calculation and PDF"],
-["zugferd-to-peppol-bis 2.0.0", "https://github.com/phax/zugferd-to-peppol-bis", "Hybrid PDF to Peppol UBL; suitable CII document types may stay CII", "Ready conversion with the original PDF attached", "Other business models; converter has no AS4 transport"],
-["peppol-bis-to-zugferd 2.0.0", "https://github.com/phax/peppol-bis-to-zugferd", "Peppol UBL to CII and rendered hybrid PDF", "Composed XRECHNUNG PDF workflow with attachments", "Other profiles/business documents; no access point in converter"],
+["zugferd-to-peppol-bis 1.0.1", "https://github.com/phax/zugferd-to-peppol-bis", "Hybrid PDF to Peppol UBL; suitable CII document types may stay CII", "Ready conversion with the original PDF attached", "Other business models; converter has no AS4 transport"],
+["peppol-bis-to-zugferd 1.0.0", "https://github.com/phax/peppol-bis-to-zugferd", "Peppol UBL to CII and rendered hybrid PDF", "Composed XRECHNUNG PDF workflow with attachments", "Other profiles/business documents; no access point in converter"],
 ["PDFlib / PDI / pCOS", "https://www.pdflib.com/pdflib-cookbook/pdfa/zugferd2_invoice_pdfa3b/", "Native PDF engine with Java bindings, layout, embedding/extraction", "General PDF layout and processing", "Invoice business model and rules"],
 ["Pdftools SDK", "https://api-reference.pdf-tools.com/pdfsdk/1.10/javadoc/com/pdftools/pdfa/conversion/Converter.html", "Native PDF/A conversion with Java API and addInvoiceXml", "General PDF/A conversion", "Business calculation and invoice rules"],
 ["Lpdf Java SDK", "https://github.com/lpdfio/lpdf-java", "PDF from XML/code; PDF/A, PDF/UA, Factur-X; own license", "Flexible layout and additional PDF profiles; Java 17+", "Business rules/model parity not established for SDK"],
@@ -257,7 +245,7 @@ const OTHER=[
 ["phase4", "https://github.com/phax/phase4", "Embeddable AS4 client/server, including Peppol", "Send/receive via AS4", "Invoice model, calculation, business rules and PDF"],
 ["Oxalis-NG", "https://github.com/OxalisCommunity/oxalis-ng", "Java Peppol access point; original Oxalis is frozen", "Access point, CLI and API integration", "Invoice generation, calculation and layout"],
 ["ksef-client-java (CIRFMF)", "https://github.com/CIRFMF/ksef-client-java", "Official KSeF API client, Java 11 SDK; MIT", "Connect to the Polish tax platform", "Shared UBL/CII/PDF processing"],
-["Swiss QR Bill 4.0.0", "https://github.com/manuelbl/SwissQRBill", "Generate/read Swiss QR payment slips, validate data; MIT", "Swiss payment format", "Structured EN16931 invoices and hybrid PDFs"],
+["Swiss QR Bill", "https://github.com/manuelbl/SwissQRBill", "Generate/read Swiss QR payment slips, validate data; MIT", "Swiss payment format", "Structured EN16931 invoices and hybrid PDFs"],
 ["Dokmatiq DocGen Java SDK", "https://github.com/dokmatiq/docgen-sdks/tree/main/java", "HTTP client for document, e-invoice and PDF service", "Ready service interface; processing on the server", "Local processing without an API service"],
 ["Kontelio Java SDK", "https://github.com/Balmer-Systeme/kontelio-sdk/tree/main/java", "Java 17+ client for invoicing/bookkeeping platform", "Customer/invoice API including XRechnung/ZUGFeRD", "Local engine without service dependency"],
 ["easybill Validatoren", "https://github.com/easybill/en16931-validator", "Java/Docker HTTP validation services, Peppol separate", "Self-hosted REST validation", "Embedded model, creation, calculation and PDF"]
@@ -271,7 +259,7 @@ function renderOther(){
 }
 const G=[
 ["Read and write KSeF FA(3)","Imixs","o","Not named as a goal or exclusion. Paniolo covers EN 16931 in UBL 2.1/CII D16B. Transmission to KSeF would be a separate function; transmission is generally excluded."],
-["Read and write ebInterface","ph-ebinterface 8.2.0","o","Not documented; outside the stated format scope."],
+["Read and write ebInterface","ph-ebinterface","o","Not documented; outside the stated format scope."],
 ["Read and write FatturaPA","ph-fatturapa, EeISI","o","Not documented; outside the stated format scope."],
 ["Broader UBL versions and document types (2.0–2.5)","ph-ubl","o","The scope names UBL 2.1 explicitly; no reason and no plan for other versions documented."],
 ["General CII models for several schema revisions (e.g. D25A)","ph-cii","o","The scope names CII D16B; no statement on other revisions."],
@@ -285,7 +273,7 @@ const G=[
 ["PDF/A-2, PDF/A-4, PDF/A-3a (tagged)","phlox (2/3a), Aspose, DevExpress","g","pdf-layout.md: PDF/A-4 is not supported, no PDF/A-3a, no PDF/A-2; Factur-X requires PDF/A-3."],
 ["Digitally sign PDFs","iText, Aspose.PDF, DevExpress","o","Named neither as a goal nor as an exclusion in the project documentation."],
 ["Recognise data in unstructured PDFs or scans","InvoiceXML (service)","o","Not named; Paniolo processes structured invoice XML."],
-["Ready-made HTTP service","KoSIT, ESJ (preview), InvoiceXML","o","Not included. The README recommends the CLI or your own small HTTP endpoint; the CLI module exists."],
+["Ready-made HTTP service","KoSIT, InvoiceXML","o","Not included. The README recommends the CLI or your own small HTTP endpoint; the CLI module exists."],
 ["Transmission (Peppol access point, e-mail, ZRE/OZG-RE)","phase4 / Oxalis-NG (AS4)","b","README “Not included”: transmission."],
 ["Write new ZUGFeRD 1.0 invoices","Mustang, Konik","b","README: ZUGFeRD 1.0 does not meet EN 16931 and is no longer accepted as an e-invoice; reading, validation and migration exist."],
 ["Support Java 11/17","Imixs (11), Mustang (11), ph-ubl/ph-cii (17)","b","README: Java 21 is required (records, among others); a backport is not planned. Alternative: a separate service on Java 21 or a runtime upgrade."],
@@ -293,7 +281,7 @@ const G=[
 ["Delivery note: dangerous goods, packaging, transport details; CIDA validation","Mustang (partly)","g","Documented field limits; no schema is published for CIDA."],
 ["Tax category B (Italian split payment)","—","b","The model knows only S, Z, E, AE, K, G, O, L and M and rejects B. It does not map B to another category because that would change the VAT calculation (README “Not included”, TaxCategory). A reason for not implementing B is not documented."],
 ["XRechnung extension in CII/UBL CreditNote (sub lines, third-party payments)","—","b","README: KoSIT defines them for UBL Invoice only."],
-["Line period descriptions, allowance/charge sequences in EXTENDED","—","b","These remain excluded by the README. Prices including VAT are supported for Factur-X 1.10 since 2.0.0 and are no longer a gap."],
+["Prices including VAT, line periods, allowance/charge sequences in EXTENDED","—","b","README: the Factur-X rules do not allow them."],
 ["Run invoice validation in the browser","—","b","The viewer “displays data; it does not execute invoice validation in the browser”; reports are displayed."]
 ];
 const CAT={b:["Deliberate","s-b"],z:["Postponed","s-t"],g:["Limit","s-o"],o:["Open","s-u"]};
