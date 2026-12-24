@@ -8,7 +8,11 @@ reference in `docs/api/<version>.md`.
 
 ## [2.0.0] - 2026-12-24
 
-See the [API reference for 2.0.0](docs/api/2.0.0.md).
+Makes Factur-X 1.10.0 (ZUGFeRD 2.6) the default, with ZUGFeRD 2.5 selectable, supports its prices
+including VAT and its old and new prices, checks the profiles BASIC and EN 16931 against EN 16931 on
+request, and reads documents more strictly, with documented limits. It is a major release because the
+record `LineExtension` has new components and defaults change; see
+[Migration to 2.0.0](CHANGELOG.md#migration-to-200) and the [API reference for 2.0.0](docs/api/2.0.0.md).
 
 ### Migration to 2.0.0
 
