@@ -1,7 +1,7 @@
 # Jackson version of Paniolo
 
-Status: decided 2026-11-14. Trigger: Mustang issue 1346 asks for Jackson 3. That issue is an
-upgrade request; it does not show a defect in Paniolo.
+Status: decided 2026-11-14, version policy updated 2026-12-24. Trigger: Mustang issue 1346 asks for
+Jackson 3. That issue is an upgrade request; it does not show a defect in Paniolo.
 
 ## Decision
 
@@ -9,8 +9,11 @@ upgrade request; it does not show a defect in Paniolo.
    `tools.jackson:jackson-bom`. The switch is made before the first final release, while the API is
    still a release candidate (1.0.0-rc01 used Jackson 2), so the 1.x line does not need a later
    major version for it.
-2. **Version policy:** a Paniolo release is built on an open Jackson 3 LTS branch, currently 3.1
-   (3.1.8). Newer non-LTS branches (3.3) are taken only for a needed fix.
+2. **Version policy:** a Paniolo release is built on the latest released Jackson 3 branch, currently
+   3.3 (3.3.1), whether or not it is an LTS branch. Jackson closes a non-LTS branch when the next
+   minor version is released, so Paniolo follows to that version. Every update is checked by the
+   full build with the JSON tests and the invoice corpus. 1.0.0 was built on the LTS branch 3.1
+   (3.1.8), the releases from 1.0.1 on use 3.3.
 3. **No Jackson 2 API.** `PanioloJson.configure` and `PanioloJsonModule` exist only for Jackson 3.
    Paniolo does not ship a second Jackson 2 variant.
 4. **The JSON storage format does not change.** JSON written by 1.0.0-rc01 loads unchanged and is
@@ -54,8 +57,8 @@ uses it only for its own report output (`org.verapdf.processor`: `JsonHandler`,
 `FeaturesNodeSerializer`, `VeraPDFExceptionSerializer`); `paniolo-pdfa` uses the foundry, the
 flavours, the test assertions, and the JavaScript evaluator of the validation, not the processor.
 `paniolo-pdfa` therefore excludes that dependency, so Paniolo and its executable JAR carry one
-Jackson major only, and the Jackson 3 BOM's `jackson-annotations` 2.21 does not meet a Jackson 2.22
-databind.
+Jackson major only, and the `jackson-annotations` of the Jackson 3 BOM (2.21 with 3.1.8, 2.23 with
+3.3.1) do not meet the Jackson 2.22 databind of veraPDF.
 
 Risk: a later veraPDF version may need Jackson on a path Paniolo uses; a missing class would show
 as `NoClassDefFoundError` for `com.fasterxml.jackson.*`. Every veraPDF update is therefore checked

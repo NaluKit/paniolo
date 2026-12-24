@@ -1678,9 +1678,9 @@ ZUGFeRD 1.0 validation and migration (`migrate-zugferd1` of the [command line](#
 in a separate batch job with its own heap instead of in the web application: it is the single
 most expensive rule set.
 
-**5. Container and JVM settings.** The container limit must cover more than the heap: the study's
-`-Xmx512m` runs reached a peak resident set of 842 MiB, and the `-Xmx2g` runs 1,402 MiB, because
-metaspace, code cache, thread stacks and native libraries come on top.
+**5. Container and JVM settings.** The container limit must cover more than the heap: in the
+1.6.0 study the `-Xmx512m` load runs reached a peak resident set of 740 MiB, and the `-Xmx2g` runs
+1,182 MiB, because metaspace, code cache, thread stacks and native libraries come on top.
 
 ```text
 # Small service, XRechnung only; container limit 1 GiB

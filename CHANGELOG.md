@@ -460,8 +460,8 @@ that small heaps are sufficient, and adds a performance comparison and a heap si
   scenarios or a Factur-X level) is compiled on first use and occupies 15 to 140 MiB; before, an
   instance kept all of them, which needed a larger heap for many different profiles. When the heap
   runs short, the JVM now reclaims validators that are not in use, and they are compiled again on
-  their next use, which takes 0.4 to 4 seconds. Results do not change. Reuse one `Paniolo` instance and size the heap for the
-  profiles you use.
+  their next use, which takes 0.4 to 4 seconds. Results do not change. Reuse one `Paniolo` instance
+  and size the heap for the profiles you use.
 - The UBL reader ignored the structured due date `PaymentTerms/PaymentDueDate` of invoices and
   credit notes: a valid document (the official rule `UBL-CR-463` only warns) was imported with
   `dueDate() == null` and without any message. The date is now read in all read modes. Stated twice
@@ -590,8 +590,8 @@ attachments, and corrections in the UBL, CII and ZUGFeRD 1.0 readers. See the
   with more or larger attachments, which were read before, are now rejected with an
   `IllegalArgumentException` (exit code 3 in the CLI).
 - Embedded files are read with the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength and their
-  usual parameters; a file with another filter or other parameters is rejected. A filter that is listed twice is applied
-  once, as PDFBox does. XMP metadata over 20 MiB counts as missing.
+  usual parameters; a file with another filter or other parameters is rejected. A filter that is
+  listed twice is applied once, as PDFBox does. XMP metadata over 20 MiB counts as missing.
 
 ## [1.0.0] - 2026-11-18
 
@@ -954,8 +954,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
   (`https:`, `mailto:`), protocol-relative links, and anchors stay unchanged
   (`scripts/release/test-release-notes.sh`).
 
-- PDFs whose list of embedded files cannot be read are reported with a message: `attachments` throws an
-  `IllegalArgumentException`, `probe` answers empty, and `validate` reports the damaged container.
+- PDFs whose list of embedded files cannot be read are reported with a message: `attachments` throws
+  an `IllegalArgumentException`, `probe` answers empty, and `validate` reports the damaged container.
 - The visualizer shows dates that do not exist (30 February, hour 25) and years before 1000 as written
   in the document instead of shifting them, reads the CII date-time format 204 with seconds, and keeps
   every digit of amounts, prices, and quantities with more than 20 decimals or a very large integer part.
