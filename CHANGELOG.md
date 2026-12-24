@@ -6,6 +6,16 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation: repeat the complete performance study with Paniolo 2.0.0 and
+  Mustangproject 2.27.0 (24 December 2026), measuring both official releases anew: 72 JMH
+  measurement JVMs, 36 load JVMs, both corpus heaps and both large invoices. The fixed XML
+  corpus and load bytes remain independent of current PDF extraction. Document the new
+  Factur-X default and 20 MiB XML limit; comparable large runs explicitly use 256 MiB
+  XML while keeping the 12 GiB heap and 300-s process limit. The 58.29 MiB invoice is
+  valid in 20.324 s with that setting. Dated CSVs and earlier studies remain available.
+
 ## [2.0.0] - 2026-12-24
 
 Makes Factur-X 1.10.0 (ZUGFeRD 2.6) the default, with ZUGFeRD 2.5 selectable, supports its prices
