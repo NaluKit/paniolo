@@ -53,12 +53,6 @@ public final class XmlElement {
   public static final int MAX_DECIMAL_LENGTH = 64;
 
   /**
-   * The lexical form of {@code xs:decimal}: ASCII digits, an optional sign, and an optional point; no
-   * exponent.
-   */
-  private static final Pattern DECIMAL = Pattern.compile("[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)");
-
-  /**
    * Most characters of a value and of a location that a message about a decimal quotes.
    */
   private static final int MAX_QUOTED_VALUE    = 80;
@@ -310,14 +304,34 @@ public final class XmlElement {
       throw invalidDecimal(text,
                            text.length() + " characters, at most " + MAX_DECIMAL_LENGTH + " are allowed");
     }
-    if (!DECIMAL.matcher(text)
-                .matches()) {
+    if (!isDecimal(text)) {
       throw invalidDecimal(text,
                            text.contains(",") ?
                            "a comma is no decimal separator, a point is" :
                            "only digits, an optional sign, and a point as decimal separator are allowed");
     }
     return new BigDecimal(text);
+  }
+
+  /**
+   * Whether the text has the lexical form of {@code xs:decimal}: ASCII digits, an optional sign, and
+   * an optional point; no exponent. A loop instead of a regular expression, because a document has
+   * several decimals per line.
+   */
+  private static boolean isDecimal(String text) {
+    boolean digit = false;
+    boolean point = false;
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c >= '0' && c <= '9') {
+        digit = true;
+      } else if (c == '.' && !point) {
+        point = true;
+      } else if (i > 0 || c != '+' && c != '-') {
+        return false;
+      }
+    }
+    return digit;
   }
 
   private IllegalArgumentException invalidDecimal(String text,

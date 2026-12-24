@@ -8,6 +8,11 @@ reference in `docs/api/<version>.md`.
 
 ### Changed
 
+- `Paniolo.extractXml(byte[])` and reading a PDF decode the embedded invoice once instead of twice if the
+  PDF has only one invoice file. Since 2.0.0 it was also decoded to look for different invoices. PDFs
+  with several different invoices are rejected as before.
+- Reading CII looks up the price groups of a line once, and reading CII and UBL checks decimals without a
+  regular expression. What is accepted and the result do not change.
 - Documentation: repeat the complete performance study with Paniolo 2.0.0 and
   Mustangproject 2.27.0 (24 December 2026), measuring both official releases anew: 72 JMH
   measurement JVMs, 36 load JVMs, both corpus heaps and both large invoices. The fixed XML

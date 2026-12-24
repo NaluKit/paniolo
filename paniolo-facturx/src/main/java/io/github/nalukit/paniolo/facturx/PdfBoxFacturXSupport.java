@@ -475,11 +475,16 @@ public final class PdfBoxFacturXSupport
    */
   private static java.util.Set<String> differentInvoices(PDDocumentCatalog catalog)
       throws IOException {
+    var files = invoiceContents(catalog);
+    // One file has nothing to differ from; the usual PDF is not decoded a second time for that.
+    if (files.size() < 2) {
+      return java.util.Set.of();
+    }
     var     names     = new java.util.TreeSet<String>();
     byte[]  first     = null;
     boolean different = false;
     var     contents  = new InvoiceContents();
-    for (var file : invoiceContents(catalog)) {
+    for (var file : files) {
       byte[] content = contents.read(file);
       if (content != null && !mayBeInvoice(content)) {
         continue;

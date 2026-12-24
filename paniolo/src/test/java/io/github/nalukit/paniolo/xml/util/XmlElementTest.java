@@ -190,6 +190,48 @@ class XmlElementTest {
   }
 
   @Test
+  void decimalAcceptsTheLexicalFormOfXsDecimalOnly()
+      throws Exception {
+    for (String valid : List.of("0",
+                                "12.50",
+                                "-3",
+                                "+3.",
+                                ".5",
+                                "-.5",
+                                "007",
+                                " 1.0 ",
+                                "9".repeat(XmlElement.MAX_DECIMAL_LENGTH))) {
+      assertEquals(new java.math.BigDecimal(valid.strip()),
+                   dateRoot(null,
+                            valid).decimal("a:Date"),
+                   valid);
+    }
+    for (String invalid : List.of(".",
+                                  "+",
+                                  "-",
+                                  "-.",
+                                  "+-1",
+                                  "1-",
+                                  "1+2",
+                                  "1..2",
+                                  "1.2.3",
+                                  "1,5",
+                                  "1 000",
+                                  "1E3",
+                                  "1e-3",
+                                  "0x10",
+                                  "NaN",
+                                  "\u0661",
+                                  "9".repeat(XmlElement.MAX_DECIMAL_LENGTH + 1))) {
+      var root = dateRoot(null,
+                          invalid);
+      org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                                                    () -> root.decimal("a:Date"),
+                                                    invalid);
+    }
+  }
+
+  @Test
   void dateOfDateTimeChecksTheTimePart()
       throws Exception {
     assertEquals(java.time.LocalDate.of(2026,

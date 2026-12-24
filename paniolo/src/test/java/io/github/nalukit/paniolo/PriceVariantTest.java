@@ -34,6 +34,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -130,6 +131,51 @@ class PriceVariantTest {
                        .validate(exported.getBytes(StandardCharsets.UTF_8),
                                  FacturXProfile.EXTENDED)
                        .isValid());
+  }
+
+  @Test
+  void findsTheAppliedPriceBehindTheOldAndNewPriceGroups() {
+    String input = withPriceVariants();
+    String moved = appliedPriceLast(appliedPriceLast(input,
+                                                     "ram:GrossPriceProductTradePrice"),
+                                    "ram:NetPriceProductTradePrice");
+    assertNotEquals(input,
+                    moved);
+    assertEquals(PANIOLO.read(input),
+                 PANIOLO.read(moved));
+  }
+
+  /**
+   * Moves the first group with the name, the applied price, behind the last one.
+   */
+  private static String appliedPriceLast(String xml,
+                                         String name) {
+    String end     = "</" + name + ">";
+    int    start   = xml.indexOf("<" + name + ">");
+    int    after   = xml.indexOf(end,
+                                 start) + end.length();
+    int    last    = xml.lastIndexOf(end) + end.length();
+    return xml.substring(0,
+                         start) + xml.substring(after,
+                                                last) + xml.substring(start,
+                                                                      after) + xml.substring(last);
+  }
+
+  @Test
+  void rejectsAnInvalidAmountInAFurtherPriceGroup() {
+    // Also with a code that is no price type and in a second group without code.
+    for (String code : List.of("<ram:TypeCode>AAL</ram:TypeCode>",
+                               "<ram:TypeCode>XXX</ram:TypeCode>",
+                               "")) {
+      String input = withPriceVariants().replace("<ram:TypeCode>AAL</ram:TypeCode><ram:ChargeAmount>19.00</ram:ChargeAmount>",
+                                                 code + "<ram:ChargeAmount>1E3</ram:ChargeAmount>");
+      var e = assertThrows(IllegalArgumentException.class,
+                           () -> PANIOLO.read(input),
+                           code);
+      assertTrue(e.getMessage()
+                  .contains("1E3"),
+                 e.getMessage());
+    }
   }
 
   @Test
