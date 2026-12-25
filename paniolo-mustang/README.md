@@ -84,6 +84,15 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   are paired one to one with the equal entries of `getCashDiscounts`, which Mustang's import fills
   from the same lines, so each cash discount is written once; a line that names a cash discount but
   is not readable as one stays in the text and is reported.
+- **Accounts next to a direct debit.** Mustang's import keeps the accounts of an invoice with a direct
+  debit at the recipient (`TradeParty.getBankDetails`, not part of the export interfaces): the
+  debited account (BT-91) as well as accounts of the payee (BG-17), without stating which is which.
+  The adapter takes the debited account from the direct debit and reports every other account, with
+  its name and BIC, as loss; it does not guess a BG-17 account. If an invoice names both accounts,
+  Mustang 2.27.0 can state the account of the payee as the debited account, which the adapter cannot
+  detect: read such an invoice with Paniolo instead.
+- **Delivery.** An invoice with neither a delivery date nor a ship-to party is mapped without delivery
+  information (BG-13).
 - **Field reference.** `MustangInvoiceAdapter.FIELDS` lists every getter of Mustang's export
   interfaces with its EN 16931 business term, Paniolo field, and status: `MAPPED`, `EXTENDED`
   (EXTENDED only), `DECISION` (changed representation), or `LOST`.
@@ -113,7 +122,7 @@ and handles newer versions explicitly:
   price adjustments carry the amount only; a single allowance without reason is the plain price
   discount (BT-147), as when reading.
 - Settlements other than credit transfers and direct debits are reported as loss; EN 16931 has
-  one payment means per invoice, so a second one is reported as well.
+  one payment means per invoice, so a second one, also a second direct debit, is reported as well.
 - Mustang's XML fragments (`getSettlementXML`, `getPaymentXML`, `getAsCII`) are not used.
 
 ## Tests
@@ -128,6 +137,8 @@ and handles newer versions explicitly:
 
 `MissingVatRateTest` checks lines without VAT rate against Mustang's own EXTENDED export,
 `PaymentTermsTest` checks the payment terms against Mustang's own EXTENDED export,
+`DirectDebitTest` checks direct debits, also one read by Mustang's own import, and the accounts next
+to them, `MissingDeliveryTest` checks invoices without delivery date and ship-to party,
 `NewerMustangVersionTest` reproduces newer Mustang versions with sub-interfaces (mapped newer
 getters, an unknown getter with value is reported), and `MustangLatestTest` checks the newer data
 on the real classes of a newer Mustang version against Mustang's own export (skipped with 2.26.0).

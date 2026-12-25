@@ -21,6 +21,19 @@ reference in `docs/api/<version>.md`.
   XML while keeping the 12 GiB heap and 300-s process limit. The 58.29 MiB invoice is
   valid in 20.324 s with that setting. Dated CSVs and earlier studies remain available.
 
+### Fixed
+
+- `paniolo-mustang`: a Mustang invoice with neither a delivery date nor a ship-to party, e.g. for
+  services billed for a period, was refused with "Delivery information must not be empty". It is now
+  mapped without delivery information (BG-13). Values of a ship-to party that has neither name nor
+  street (`getShipToOrganisationID`, `getShipToZIP`, `getShipToLocation`, `getShipToCountry`) are
+  reported as `MappingLoss`.
+- `paniolo-mustang`: values next to a direct debit were dropped without a `MappingLoss`, so
+  `toInvoice` accepted the invoice. Reported are now every further direct debit, and the bank accounts
+  that Mustang's import keeps at the recipient (`TradeParty.getBankDetails`), except for the debited
+  account itself. They are not mapped to accounts of the payee (BG-17), because Mustang does not state
+  whose accounts they are.
+
 ## [2.0.0] - 2026-12-24
 
 Makes Factur-X 1.10.0 (ZUGFeRD 2.6) the default, with ZUGFeRD 2.5 selectable, supports its prices
