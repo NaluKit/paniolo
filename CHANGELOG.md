@@ -8,7 +8,9 @@ reference in `docs/api/<version>.md`.
 
 ## [2.0.1] - 2026-12-25
 
-See the [API reference for 2.0.1](docs/api/2.0.1.md).
+Patch release, mainly for performance: it removes extra work that 2.0.0 had added to reading invoices
+from PDF, CII and UBL. It also corrects the mapping of Mustang invoices without delivery information
+and with a direct debit. See the [API reference for 2.0.1](docs/api/2.0.1.md).
 
 ### Changed
 
