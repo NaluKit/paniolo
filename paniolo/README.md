@@ -156,8 +156,9 @@ Paniolo paniolo = Paniolo.builder()
   instance. A validator that was dropped because the heap ran short is compiled again on its next
   use (0.1 to 4 seconds); results do not change. See
   [memory and heap sizing](../README.md#memory-and-heap-sizing).
-- **Document sizes**: XML may have up to 20 MiB, a rendered document up to 2,000,000 characters of
-  text. The system properties `paniolo.xml.maxBytes` and `paniolo.pdf.maxTextLength` change this;
+- **Document sizes**: XML may have up to 20 MiB, a PDF up to 100 MiB, a rendered document up to
+  2,000,000 characters of text. The system properties `paniolo.xml.maxBytes`, `paniolo.pdf.maxBytes`,
+  and `paniolo.pdf.maxTextLength` change this;
   see [document sizes and system properties](../README.md#document-sizes-and-system-properties).
 - **Numbers and PDFs**: amounts and quantities must have the form of `xs:decimal`, and a PDF must
   contain exactly one unambiguous invoice.

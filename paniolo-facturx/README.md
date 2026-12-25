@@ -146,7 +146,7 @@ The profile comes from `ConformanceLevel` of that generation, otherwise from the
 name `xrechnung.xml` or the specification identifier (BT-24) of the invoice, including the
 ZUGFeRD 2.0 identifiers such as `urn:zugferd.de:2p0:basic`. ZUGFeRD 1.0 (`ZUGFeRD-invoice.xml`) is
 read and can be migrated, see below. The embedded XML may have up to 20 MiB; the system property
-`paniolo.xml.maxBytes` changes this
+`paniolo.xml.maxBytes` changes this. The PDF itself may have up to 100 MiB (`paniolo.pdf.maxBytes`)
 ([document sizes](../README.md#document-sizes-and-system-properties)).
 
 A PDF must contain exactly one unambiguous invoice. Several files with the same content are one

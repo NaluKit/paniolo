@@ -253,7 +253,12 @@ import java.util.function.Supplier;
  *       (20 MiB), for a byte array, a string (counted in UTF-8), a stream, and the XML in a PDF.
  *       Attachments inside the XML count. The system property {@value #MAX_XML_BYTES} changes the
  *       value, e.g. {@code -Dpaniolo.xml.maxBytes=52428800} for 50 MiB. Elements may be nested up to
- *       256 levels deep. The setting does not apply to the file size of a PDF.</li>
+ *       256 levels deep.</li>
+ *   <li><b>File size of a PDF:</b> up to {@link #maxPdfBytes()} bytes, by default
+ *       {@value #DEFAULT_MAX_PDF_BYTES} (100 MiB), for a byte array and a stream; the system property
+ *       {@value #MAX_PDF_BYTES} changes the value. A larger PDF is not parsed. Of a stream, at most one
+ *       byte more is read. {@link #validate(byte[])} reports the {@code FATAL} finding
+ *       {@code PANIOLO-PDF-SIZE}, and {@link #probe(byte[])} returns an empty result.</li>
  *   <li><b>Numbers:</b> amounts and quantities have the form of {@code xs:decimal}, i.e. no exponent,
  *       and up to 64 characters. {@link #validate(byte[])} reports a longer one as {@code FATAL}
  *       finding {@code PANIOLO-NUMBER-LENGTH}. Writing XML rejects a number of the model that has more
@@ -270,8 +275,12 @@ import java.util.function.Supplier;
  *       read, and {@link #validate(byte[])} reports {@code FX-MULTIPLE-INVOICES}. Reading and the PDF/A
  *       check support PDFs with the extent of business documents; a PDF whose structure, contents,
  *       fonts, or metadata are far more extensive is rejected or reported as {@code PDFA-PARSE}.</li>
- *   <li><b>Findings:</b> the validation ends after 1,000 findings of the XML schema with the
- *       {@code FATAL} finding {@code PANIOLO-FINDINGS}. A report as PDF shows at most 1,000 findings,
+ *   <li><b>Findings:</b> the validation ends after 1,000 findings of the XML schema, or after
+ *       {@value #DEFAULT_MAX_FINDINGS} findings of the Schematron rules (system property
+ *       {@value #MAX_FINDINGS}), whatever their severity, with the {@code FATAL} finding
+ *       {@code PANIOLO-FINDINGS}: the findings before it are listed, further ones are unknown. It also
+ *       ends if the texts of the findings of the rules have more than 1,000 characters for each finding
+ *       allowed. A report as PDF shows at most 1,000 findings,
  *       chosen by severity, shortens very long ones, and says so.</li>
  *   <li><b>Rules:</b> if the rules cannot be evaluated for the values of a document, for example because
  *       an amount is stated twice, the validation reports the {@code FATAL} finding
@@ -337,6 +346,15 @@ public final class Paniolo
    */
   public static final  int                                  DEFAULT_MAX_XML_BYTES               = XmlDocuments.DEFAULT_MAX_BYTES;
   /**
+   * System property with the largest PDF that is read, in bytes; default
+   * {@value #DEFAULT_MAX_PDF_BYTES}. It is read for every document.
+   */
+  public static final  String                               MAX_PDF_BYTES                       = "paniolo.pdf.maxBytes";
+  /**
+   * Default of {@link #MAX_PDF_BYTES}: 100 MiB.
+   */
+  public static final  int                                  DEFAULT_MAX_PDF_BYTES               = 100 * 1024 * 1024;
+  /**
    * System property with the most characters that all texts of a document may have together to be
    * rendered as PDF; default {@value #DEFAULT_MAX_PDF_TEXT_LENGTH}. It is read for every document.
    */
@@ -364,6 +382,20 @@ public final class Paniolo
    * Default of {@link #MAX_VAT_COMPARISONS}, e.g. 40 breakdowns and 5,000 lines.
    */
   public static final  int                                  DEFAULT_MAX_VAT_COMPARISONS         = 200_000;
+  /**
+   * System property with the most findings of the Schematron rules for one document; default
+   * {@value #DEFAULT_MAX_FINDINGS}. The texts of the findings may have 1,000 characters each on
+   * average. It is read for every document.
+   */
+  public static final  String                               MAX_FINDINGS                        = "paniolo.validation.maxFindings";
+  /**
+   * Default of {@link #MAX_FINDINGS}.
+   */
+  public static final  int                                  DEFAULT_MAX_FINDINGS                = 10_000;
+  /**
+   * The largest limit of a stream; an array cannot have {@link Integer#MAX_VALUE} elements.
+   */
+  private static final int                                  LARGEST_ARRAY                       = Integer.MAX_VALUE - 16;
   /**
    * The PDF header may follow up to 1024 bytes of leading garbage.
    */
@@ -579,8 +611,8 @@ public final class Paniolo
   }
 
   /**
-   * The content of a stream. Of XML, at most one byte more than {@link #maxXmlBytes()} is read, so
-   * that the parser reports the limit like for a byte array; a PDF is read completely.
+   * The content of a stream. At most one byte more than {@link #maxXmlBytes()} or
+   * {@link #maxPdfBytes()} is read, so that the limit is reported like for a byte array.
    */
   private static byte[] readAll(InputStream input) {
     Objects.requireNonNull(input,
@@ -590,11 +622,12 @@ public final class Paniolo
       if (start.length < PDF_HEADER_RANGE) {
         return start;
       }
-      byte[] rest = isPdf(start) ?
-                    input.readAllBytes() :
-                    input.readNBytes(Math.max(0,
-                                              Math.min(maxXmlBytes(),
-                                                       Integer.MAX_VALUE - 16) + 1 - start.length));
+      int limit = Math.min(isPdf(start) ?
+                           maxPdfBytes() :
+                           maxXmlBytes(),
+                           LARGEST_ARRAY);
+      byte[] rest = input.readNBytes(Math.max(0,
+                                              limit + 1 - start.length));
       byte[] content = Arrays.copyOf(start,
                                      start.length + rest.length);
       System.arraycopy(rest,
@@ -606,6 +639,40 @@ public final class Paniolo
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /**
+   * Refuses a PDF beyond {@link #maxPdfBytes()} before it is parsed.
+   *
+   * @throws NullPointerException     if the PDF is null
+   * @throws IllegalArgumentException if the PDF is too large
+   */
+  private static byte[] checkedPdf(byte[] pdf) {
+    if (isTooLarge(Objects.requireNonNull(pdf,
+                                          "pdf"))) {
+      throw new IllegalArgumentException(pdfTooLarge());
+    }
+    return pdf;
+  }
+
+  private static boolean isTooLarge(byte[] pdf) {
+    return pdf.length > maxPdfBytes();
+  }
+
+  private static String pdfTooLarge() {
+    return "The PDF is larger than " + maxPdfBytes() + " bytes (system property " + MAX_PDF_BYTES + ")";
+  }
+
+  /**
+   * The result of a PDF beyond {@link #maxPdfBytes()}, which is not parsed.
+   */
+  private ValidationResult pdfNotChecked(String name) {
+    return new ValidationResult(name,
+                                List.of(new ValidationMessage("PANIOLO-PDF-SIZE",
+                                                              Severity.FATAL,
+                                                              pdfTooLarge() + "; it was not checked",
+                                                              "",
+                                                              ValidationMessage.Stage.HYBRID))).withStatistics(noStatistics());
   }
 
   /**
@@ -1101,6 +1168,9 @@ public final class Paniolo
    * embedded invoice XML.
    */
   private ValidationResult validateHybrid(byte[] pdf) {
+    if (isTooLarge(pdf)) {
+      return pdfNotChecked("Factur-X");
+    }
     var support  = facturX();
     var messages = new ArrayList<ValidationMessage>(support.checkContainer(pdf));
     var pdfa     = pdfa(pdf);
@@ -1438,7 +1508,7 @@ public final class Paniolo
                            "xml");
     PanioloStopWatch watch = super.logStart("Paniolo.read");
     ReadResult result = read(isPdf(xml) ?
-                             facturX().extract(xml)
+                             facturX().extract(checkedPdf(xml))
                                       .xml() :
                              xml,
                              null,
@@ -1451,7 +1521,8 @@ public final class Paniolo
    * Reads an invoice from a stream of XML or a Factur-X / ZUGFeRD PDF; the format is detected from
    * the content.
    *
-   * <p>The stream is read into memory, XML only up to {@link #maxXmlBytes()}, and then handled like
+   * <p>The stream is read into memory, up to {@link #maxXmlBytes()} for XML and
+   * {@link #maxPdfBytes()} for a PDF, and then handled like
    * {@link #read(byte[])}. The stream is <em>not</em> closed; the caller keeps ownership:
    *
    * <pre>{@code
@@ -1476,7 +1547,8 @@ public final class Paniolo
   /**
    * Reads an invoice from a stream of XML or a Factur-X / ZUGFeRD PDF in the given mode.
    *
-   * <p>The stream is read, XML only up to {@link #maxXmlBytes()}, and handled like
+   * <p>The stream is read, up to {@link #maxXmlBytes()} for XML and {@link #maxPdfBytes()} for a PDF,
+   * and handled like
    * {@link #read(byte[], ReadMode)}; see {@link #read(String, ReadMode)} for the modes. The stream is <em>not</em> closed.
    *
    * @param xml  the stream with the invoice XML or PDF; must not be {@code null}
@@ -1537,7 +1609,7 @@ public final class Paniolo
                            "document");
     PanioloStopWatch watch = super.logStart("Paniolo.importInvoice");
     byte[] xml = isPdf(document) ?
-                 facturX().extract(document)
+                 facturX().extract(checkedPdf(document))
                           .xml() :
                  document;
     ImportResult result = invoiceReader(xml).importXml(xml,
@@ -1686,7 +1758,8 @@ public final class Paniolo
    *
    * @param xmlOrPdf invoice XML or PDF; must not be {@code null}
    * @return the document type, or empty if the content is no electronic invoice (also for malformed
-   * XML, unreadable or encrypted PDFs, ZUGFeRD 1.0, and the profiles MINIMUM and BASIC WL)
+   * XML, PDFs that are unreadable, encrypted, or larger than {@link #maxPdfBytes()}, ZUGFeRD 1.0, and
+   * the profiles MINIMUM and BASIC WL)
    * @throws IllegalStateException if the content is a PDF and {@code paniolo-facturx} is missing
    */
   public Optional<ValidationProfile.Syntax> probe(byte[] xmlOrPdf) {
@@ -1694,6 +1767,8 @@ public final class Paniolo
                            "xmlOrPdf");
     PanioloStopWatch watch = super.logStart("Paniolo.probe");
     ValidationProfile.Syntax result = isPdf(xmlOrPdf) ?
+                                      isTooLarge(xmlOrPdf) ?
+                                      null :
                                       facturX().probeInvoice(xmlOrPdf,
                                                              Paniolo::probeXml) :
                                       probeXml(new ByteArrayInputStream(xmlOrPdf));
@@ -1997,7 +2072,8 @@ public final class Paniolo
   /**
    * Validates invoice XML or a Factur-X / ZUGFeRD PDF read from a stream.
    *
-   * <p>The stream is read into memory, XML only up to {@link #maxXmlBytes()}, and handled like
+   * <p>The stream is read into memory, up to {@link #maxXmlBytes()} for XML and
+   * {@link #maxPdfBytes()} for a PDF, and handled like
    * {@link #validate(byte[])}. The stream is <em>not</em> closed; the caller keeps ownership:
    *
    * <pre>{@code
@@ -2227,7 +2303,7 @@ public final class Paniolo
     checkFacturXProfile(invoice,
                         profile);
     PanioloStopWatch watch = super.logStart("Paniolo.toFacturX");
-    byte[] result = facturX().embed(pdf,
+    byte[] result = facturX().embed(checkedPdf(pdf),
                                     toBytes(invoice,
                                             InvoiceSyntax.CII),
                                     profile,
@@ -2320,7 +2396,7 @@ public final class Paniolo
                                           "none" :
                                           specificationId));
     }
-    byte[] result = facturX().embed(pdf,
+    byte[] result = facturX().embed(checkedPdf(pdf),
                                     content,
                                     profile,
                                     List.copyOf(attachments));
@@ -2616,8 +2692,7 @@ public final class Paniolo
    */
   public PdfProducer producer(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.producer");
-    PdfProducer result = facturX().producer(Objects.requireNonNull(pdf,
-                                                                   "pdf"));
+    PdfProducer result = facturX().producer(checkedPdf(pdf));
     super.logStop(watch);
     return result;
   }
@@ -2650,8 +2725,7 @@ public final class Paniolo
    */
   public List<PdfAttachment> attachments(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.attachments");
-    List<PdfAttachment> result = facturX().attachments(Objects.requireNonNull(pdf,
-                                                                              "pdf"));
+    List<PdfAttachment> result = facturX().attachments(checkedPdf(pdf));
     super.logStop(watch);
     return result;
   }
@@ -2678,8 +2752,7 @@ public final class Paniolo
    */
   public byte[] extractXml(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.extractXml");
-    byte[] result = facturX().extract(Objects.requireNonNull(pdf,
-                                                             "pdf"))
+    byte[] result = facturX().extract(checkedPdf(pdf))
                              .xml();
     super.logStop(watch);
     return result;
@@ -2696,8 +2769,7 @@ public final class Paniolo
    */
   public byte[] extractOrderXml(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.extractOrderXml");
-    byte[] result = facturX().extractOrder(Objects.requireNonNull(pdf,
-                                                                  "pdf"));
+    byte[] result = facturX().extractOrder(checkedPdf(pdf));
     super.logStop(watch);
     return result;
   }
@@ -2713,8 +2785,7 @@ public final class Paniolo
    */
   public byte[] extractDespatchAdviceXml(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.extractDespatchAdviceXml");
-    byte[] result = facturX().extractDespatchAdvice(Objects.requireNonNull(pdf,
-                                                                           "pdf"));
+    byte[] result = facturX().extractDespatchAdvice(checkedPdf(pdf));
     super.logStop(watch);
     return result;
   }
@@ -2848,8 +2919,7 @@ public final class Paniolo
     Objects.requireNonNull(order,
                            "order");
     PanioloStopWatch watch = super.logStart("Paniolo.toOrderXPdf");
-    byte[] result = facturX().embedOrder(Objects.requireNonNull(pdf,
-                                                                "pdf"),
+    byte[] result = facturX().embedOrder(checkedPdf(pdf),
                                          toOrderXBytes(order),
                                          order.profile(),
                                          order.typeCode(),
@@ -3015,7 +3085,7 @@ public final class Paniolo
                            "xmlOrPdf");
     PanioloStopWatch watch = super.logStart("Paniolo.readOrder");
     Order result = ORDER_READER.fromBytes(isPdf(xmlOrPdf) ?
-                                          facturX().extractOrder(xmlOrPdf) :
+                                          facturX().extractOrder(checkedPdf(xmlOrPdf)) :
                                           xmlOrPdf);
     super.logStop(watch);
     return result;
@@ -3049,7 +3119,7 @@ public final class Paniolo
     Order result = ignoreUnsupported ?
                    OrderXReader.lenient()
                                .fromBytes(isPdf(xmlOrPdf) ?
-                                          facturX().extractOrder(xmlOrPdf) :
+                                          facturX().extractOrder(checkedPdf(xmlOrPdf)) :
                                           xmlOrPdf) :
                    readOrder(xmlOrPdf);
     super.logStop(watch);
@@ -3110,6 +3180,9 @@ public final class Paniolo
    * Validates an Order-X PDF: PDF/A conformance and the embedded XML.
    */
   private ValidationResult validateOrderPdf(byte[] xmlOrPdf) {
+    if (isTooLarge(xmlOrPdf)) {
+      return pdfNotChecked("Order-X PDF");
+    }
     var pdfa     = pdfa(xmlOrPdf);
     var messages = new ArrayList<>(pdfa.messages());
     var result   = validateOrderXml(facturX().extractOrder(xmlOrPdf));
@@ -3264,8 +3337,7 @@ public final class Paniolo
     Objects.requireNonNull(advice,
                            "advice");
     PanioloStopWatch watch = super.logStart("Paniolo.toDespatchAdvicePdf");
-    byte[] result = facturX().embedDespatchAdvice(Objects.requireNonNull(pdf,
-                                                                         "pdf"),
+    byte[] result = facturX().embedDespatchAdvice(checkedPdf(pdf),
                                                   toCiiDespatchAdviceBytes(advice),
                                                   List.copyOf(attachments));
     super.logStop(watch);
@@ -3415,7 +3487,7 @@ public final class Paniolo
     if (isPdf(xmlOrPdf)) {
       result = (ignoreUnsupported ?
                 CiiDespatchAdviceReader.lenient() :
-                CIDA_READER).fromBytes(facturX().extractDespatchAdvice(xmlOrPdf));
+                CIDA_READER).fromBytes(facturX().extractDespatchAdvice(checkedPdf(xmlOrPdf)));
     } else if (isCida(xmlOrPdf)) {
       result = (ignoreUnsupported ?
                 CiiDespatchAdviceReader.lenient() :
@@ -3535,6 +3607,9 @@ public final class Paniolo
     var     messages = new ArrayList<ValidationMessage>();
     boolean pdf      = isPdf(xmlOrPdf);
     ValidationStatistics statistics = null;
+    if (pdf && isTooLarge(xmlOrPdf)) {
+      return pdfNotChecked("CIDA despatch advice");
+    }
     if (pdf) {
       var pdfa = pdfa(xmlOrPdf);
       messages.addAll(pdfa.messages());
@@ -3647,7 +3722,7 @@ public final class Paniolo
     PanioloStopWatch watch = super.logStart("Paniolo.migrateZugferd1");
     boolean          pdf   = isPdf(document);
     byte[] xml = pdf ?
-                 facturX().extract(document)
+                 facturX().extract(checkedPdf(document))
                           .xml() :
                  document;
     if (!isZugferd1(xml)) {
@@ -3762,6 +3837,9 @@ public final class Paniolo
                                       ValidationResult result) {
     byte[] xml = document;
     if (isPdf(document)) {
+      if (isTooLarge(document)) {
+        return result;
+      }
       try {
         xml = facturX().extractForValidation(document)
                        .xml();
@@ -4019,7 +4097,7 @@ public final class Paniolo
                                           Function<InvoiceValidator, ValidationResult> validation) {
     if (profile.messages()
                .stream()
-               .anyMatch(message -> message.stage() != ValidationMessage.Stage.SCHEMATRON && invalidates(message.severity()))) {
+               .anyMatch(message -> (message.stage() != ValidationMessage.Stage.SCHEMATRON || InvoiceValidator.FINDINGS.equals(message.ruleId())) && invalidates(message.severity()))) {
       return profile;
     }
     var reported = new HashMap<String, Severity>();
@@ -4166,6 +4244,18 @@ public final class Paniolo
    */
   public static int maxXmlBytes() {
     return XmlDocuments.maxBytes();
+  }
+
+  /**
+   * The largest PDF that is read, in bytes; see the section on document sizes in the class
+   * documentation and {@link #MAX_PDF_BYTES}.
+   *
+   * @return the limit in bytes, inclusive
+   * @throws IllegalArgumentException if the system property is not a positive integer
+   */
+  public static int maxPdfBytes() {
+    return XmlDocuments.positiveProperty(MAX_PDF_BYTES,
+                                         DEFAULT_MAX_PDF_BYTES);
   }
 
   /**

@@ -1546,16 +1546,21 @@ XML of up to 50 MiB:
 | System property                           | Default               | Meaning                                                                                                  |
 |-------------------------------------------|-----------------------|----------------------------------------------------------------------------------------------------------|
 | `paniolo.xml.maxBytes`                    | 20971520 (20 MiB)     | Largest XML in bytes, standalone or in a PDF, attachments inside the XML included; `Paniolo.maxXmlBytes()` |
+| `paniolo.pdf.maxBytes`                    | 104857600 (100 MiB)   | Largest PDF in bytes that is read, validated, or used as visual document; `Paniolo.maxPdfBytes()`        |
 | `paniolo.pdf.maxTextLength`               | 2000000               | Most characters of all texts of a rendered document, about 300 pages; `Paniolo.maxPdfTextLength()`       |
 | `paniolo.validation.maxVatBreakdowns`     | 200                   | Most VAT breakdowns of a document to validate                                                            |
 | `paniolo.validation.maxVatComparisons`    | 200000                | With more than 10 VAT breakdowns: most breakdowns multiplied by lines, allowances, and charges           |
+| `paniolo.validation.maxFindings`          | 10000                 | Most findings of the Schematron rules for a document, with 1,000 characters each on average              |
 | `paniolo.validatorCache.capacity`         | by heap, 4 to 32      | Compiled rule sets that are kept; see [memory and heap sizing](#memory-and-heap-sizing)                  |
 | `paniolo.validatorCache.compilationLimit` | 1                     | Rule sets that are compiled at the same time                                                             |
-| `paniolo.cli.maxFileBytes`                | 536870912 (512 MiB)   | Largest file other than XML that the [command line](paniolo-cli/README.md) reads                         |
+| `paniolo.cli.maxFileBytes`                | 536870912 (512 MiB)   | Largest file other than XML that the [command line](paniolo-cli/README.md) reads; `paniolo.pdf.maxBytes` applies to PDFs as well |
 
 The properties of the cache are read once, when `Paniolo` is loaded, the others for every document.
 Reading and rendering reject a larger document with an `IllegalArgumentException` that names the
-value; `validate` reports it as a finding. Nothing is shortened silently. The number of invoice lines
+value; `validate` reports it as a finding. A stream is read up to one byte beyond the limit; reading a
+PDF from a stream needs up to twice its size as heap for a moment. A document with more findings than
+allowed is invalid, even if all findings listed are warnings, because the rules were not evaluated
+completely. Nothing is shortened silently. The number of invoice lines
 is not limited. The class documentation of
 [`Paniolo`](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java) describes the supported
 documents in detail.
@@ -1632,10 +1637,10 @@ but spends its time compiling rules instead of validating.
 
 Both properties are read once, when `Paniolo` is loaded.
 
-The [performance comparison](docs/performance-comparison.md) with Paniolo 2.0.0 and Mustangproject
-2.27.0 (24 December 2026) measures both official releases anew on fixed inputs. Eight separate
-Paniolo instances in one 512 MiB JVM validate 4,133.5 documents/s,
-P95 7.59 ms. Cache diagnostics and earlier release/SNAPSHOT
+The [performance comparison](docs/performance-comparison.md) with Paniolo 2.0.1 and Mustangproject
+2.27.0 (25 December 2026) measures both official releases anew on fixed inputs. Eight separate
+Paniolo instances in one 512 MiB JVM validate 4,072.5 documents/s,
+P95 7.74 ms. Cache diagnostics and earlier release/SNAPSHOT
 observations retain their own dates and configurations.
 
 ### Recommended configuration
@@ -1813,9 +1818,9 @@ dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versio
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
 `benchmark`). The [performance comparison](docs/performance-comparison.md) measures Paniolo
-2.0.0 and Mustangproject 2.27.0 anew (24 December 2026): import, validation, PDF embedding and
+2.0.1 and Mustangproject 2.27.0 anew (25 December 2026): import, validation, PDF embedding and
 extraction, parallel load, the fixed XML corpus and very large invoices. The 58.29 MiB invoice
-is valid in 20.324 s with Paniolo when the XML limit is explicitly raised to 256 MiB;
+is valid in 20.316 s with Paniolo when the XML limit is explicitly raised to 256 MiB;
 the default is 20 MiB. The 300-s process limit, native phase timings and default-limit
 checks are documented separately. Historical studies remain dated.
 

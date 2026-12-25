@@ -70,6 +70,7 @@ class RuleLimitsTest {
   void restoreTheDefaults() {
     System.clearProperty(Paniolo.MAX_VAT_BREAKDOWNS);
     System.clearProperty(Paniolo.MAX_VAT_COMPARISONS);
+    System.clearProperty(Paniolo.MAX_FINDINGS);
   }
 
   private static ValidationResult validated(Duration limit,
@@ -410,5 +411,72 @@ class RuleLimitsTest {
                        .size());
     assertFalse(has(result,
                     "PANIOLO-FINDINGS"));
+  }
+
+  /**
+   * An invoice whose lines all violate a rule: the unit code is unknown.
+   */
+  private static String linesWithFindings(InvoiceSyntax syntax,
+                                          int lines) {
+    String name  = syntax == InvoiceSyntax.CII ?
+                   CII_LINE :
+                   "cac:InvoiceLine";
+    String xml   = LimitSamples.invoice(syntax)
+                               .replaceAll("unitCode=\"[^\"]*\"",
+                                           "unitCode=\"UNKNOWN\"");
+    int    start = xml.indexOf("<" + name + ">");
+    int    end   = xml.indexOf("</" + name + ">") + name.length() + 3;
+    return xml.substring(0,
+                         start) + xml.substring(start,
+                                                end)
+                                     .repeat(lines) + xml.substring(end);
+  }
+
+  @ParameterizedTest
+  @EnumSource(InvoiceSyntax.class)
+  void theCheckOfTheRulesEndsAfterManyFindings(InvoiceSyntax syntax) {
+    var all = validated(LARGE,
+                        linesWithFindings(syntax,
+                                          30));
+    assertFalse(has(all,
+                    "PANIOLO-FINDINGS"));
+    int count = all.messages()
+                   .size();
+    assertTrue(count > 30,
+               () -> all.messages()
+                        .toString());
+    System.setProperty(Paniolo.MAX_FINDINGS,
+                       "20");
+    var some = validated(LARGE,
+                         linesWithFindings(syntax,
+                                           30));
+    assertFalse(some.isValid());
+    // The findings before the limit are the same, in the same order.
+    assertEquals(all.messages()
+                    .subList(0,
+                             20),
+                 some.messages()
+                     .subList(0,
+                              20));
+    assertEquals(21,
+                 some.messages()
+                     .size());
+    assertEquals("PANIOLO-FINDINGS",
+                 some.messages()
+                     .get(20)
+                     .ruleId());
+  }
+
+  @Test
+  void theDefaultLimitsTheFindingsOfALargeDocument() {
+    var result = validated(LARGE,
+                           linesWithFindings(InvoiceSyntax.UBL,
+                                             8_000));
+    assertFalse(result.isValid());
+    assertEquals(Paniolo.DEFAULT_MAX_FINDINGS + 1,
+                 result.messages()
+                       .size());
+    assertTrue(has(result,
+                   "PANIOLO-FINDINGS"));
   }
 }

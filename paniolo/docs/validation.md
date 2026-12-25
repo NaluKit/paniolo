@@ -320,7 +320,8 @@ official rule applies:
 | `PANIOLO-NUMBER-LENGTH`       | fatal    | A number has more than 64 characters                                                          |
 | `PANIOLO-VAT-BREAKDOWNS`      | fatal    | The document has more VAT breakdowns than configured                                          |
 | `PANIOLO-LINE-DEPTH`          | fatal    | Sub-lines are nested more than 100 levels deep                                                |
-| `PANIOLO-FINDINGS`            | fatal    | The check against the schema ended after 1,000 findings                                       |
+| `PANIOLO-PDF-SIZE`            | fatal    | The PDF is larger than `paniolo.pdf.maxBytes` and was not checked                             |
+| `PANIOLO-FINDINGS`            | fatal    | The check ended after 1,000 findings of the schema, or 10,000 of the rules (`paniolo.validation.maxFindings`); further findings are not listed |
 | `PANIOLO-RULES`               | fatal    | The rules cannot be evaluated for the values of the document, e.g. an amount is stated twice  |
 | `PANIOLO-PRICE-INCL-VAT-DE`   | warning  | A seller in Germany states a price including VAT (Factur-X 1.10.0)                            |
 | `PANIOLO-CALC-*`              | warning, information | [Calculation check](../../README.md#optional-calculation-check)                   |

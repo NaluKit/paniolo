@@ -6,8 +6,31 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `Paniolo.MAX_PDF_BYTES`, `Paniolo.maxPdfBytes()`, and `Paniolo.MAX_FINDINGS` with the system properties
+  `paniolo.pdf.maxBytes` and `paniolo.validation.maxFindings`, see below.
+
 ### Changed
 
+- Documentation: repeat the complete performance study with Paniolo 2.0.1 and
+  Mustangproject 2.27.0 (25 December 2026), measuring both official releases anew: 72 JMH
+  measurement JVMs, 36 load JVMs, both corpus heaps and both large invoices. The fixed XML
+  corpus and load bytes remain independent of current PDF extraction. Retain the 2.0.0
+  Factur-X defaults and 20 MiB XML limit; comparable large runs explicitly use 256 MiB
+  XML while keeping the 12 GiB heap and 300-s process limit. The 58.29 MiB invoice is
+  valid in 20.316 s with that setting. Dated CSVs and earlier studies remain available.
+
+- **A PDF may have up to 100 MiB** when it is read, validated, or used as visual document, from a byte
+  array or a stream. A larger one is rejected with an `IllegalArgumentException` before it is parsed;
+  the validation reports the new `FATAL` finding `PANIOLO-PDF-SIZE`, and `probe` returns an empty result.
+  Set `paniolo.pdf.maxBytes` for larger PDFs. The limit also applies on the command line, in addition to
+  `paniolo.cli.maxFileBytes`.
+- **The validation ends after 10,000 findings of the Schematron rules** (`paniolo.validation.maxFindings`),
+  counted for all stylesheets of a rule set together, or when their texts have more than 1,000 characters
+  for each finding allowed. The result is then invalid with the `FATAL` finding `PANIOLO-FINDINGS`, even
+  if the findings listed are warnings, because the rules were not evaluated completely. Up to the limit,
+  findings and their order do not change.
 - `paniolo-json`: `PanioloJson.read` no longer quotes the JSON in its messages, so that names, bank
   accounts, or amounts of a document do not get into logs. The property path, line, and column stay;
   unknown property names, unknown codes, and invalid dates are still named, codes and dates with up to 40
@@ -18,6 +41,11 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- `Paniolo.read(InputStream)`, `read(InputStream, ReadMode)`, and `validate(InputStream)` read a PDF
+  without a limit, so a stream without end used up the memory. They now stop one byte beyond
+  `Paniolo.maxPdfBytes()`.
+- A document that violates a rule in very many places could use up the memory, because all findings were
+  collected.
 - A short number with a huge exponent, e.g. `8E+200000000` in JSON or in a model built in Java, kept
   reading, calculating, or writing an invoice busy for minutes or used up the memory. It is now rejected
   with an `IllegalArgumentException` at once.

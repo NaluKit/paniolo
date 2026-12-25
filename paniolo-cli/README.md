@@ -136,8 +136,11 @@ case-insensitive (`--profile en16931`).
   JSON as object `statistics`, XML as element `statistics`. Slower; meant for audits.
 - **Size of files**: XML may have at most 20 MiB, like in the library; the system property
   `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, an attachment, or
-  the list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). Both are set in bytes, e.g.
-  `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML. `validate` reports larger XML as `invalid` with the finding `XML-PARSE`;
+  the list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). A PDF that is read,
+  validated, or used as visual document may in addition have at most 100 MiB, like in the library
+  (`paniolo.pdf.maxBytes`); for a PDF of more than 512 MiB, raise both. They are set in bytes, e.g.
+  `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML. `validate` reports larger XML as `invalid` with the finding `XML-PARSE`
+  and a PDF of more than 100 MiB with `PANIOLO-PDF-SIZE`;
   a larger list of `--expectations` is wrong usage with exit code `2`, and any other larger file a
   processing error with exit code `3`.
 - **Text output**: control characters in values of a document are shown as Unicode escapes; written
