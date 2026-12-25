@@ -12,12 +12,12 @@ invoice. The Paniolo core does not depend on Mustang; only this module does.
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-mustang</artifactId>
-  <version>2.0.0</version>
+  <version>2.0.1</version>
 </dependency>
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>            <!-- to write and validate the mapped invoice -->
-  <version>2.0.0</version>
+  <version>2.0.1</version>
 </dependency>
 ```
 

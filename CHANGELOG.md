@@ -6,6 +6,10 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-25
+
+See the [API reference for 2.0.1](docs/api/2.0.1.md).
+
 ### Changed
 
 - `Paniolo.extractXml(byte[])` and reading a PDF decode the embedded invoice once instead of twice if the
@@ -1244,7 +1248,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/2.0.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/2.0.1...HEAD
+[2.0.1]: https://github.com/NaluKit/paniolo/releases/tag/2.0.1
 [2.0.0]: https://github.com/NaluKit/paniolo/releases/tag/2.0.0
 [1.6.0]: https://github.com/NaluKit/paniolo/releases/tag/1.6.0
 [1.5.0]: https://github.com/NaluKit/paniolo/releases/tag/1.5.0
