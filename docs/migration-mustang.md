@@ -307,7 +307,6 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | --- | --- | --- | --- |
 | `ExportableTransaction.getTradeSettlementPayment` | mapped | BG-16 PaymentInstruction, BG-17 CreditTransfer | one payment means per invoice; every account becomes a CreditTransfer |
 | `ExportableTransaction.getTradeSettlement` | decision | BG-19 DirectDebit | used if there is no credit transfer; EN 16931 has one payment means code per invoice; a further direct debit is lost |
-| `TradeParty.getBankDetails` of the recipient | decision | - | not part of the export interfaces; next to a direct debit, Mustang's import keeps the debited account and accounts of the payee there without their role: every account other than the debited one is lost |
 | `ExportableTransaction.getCreditorReferenceID` | mapped | BT-90 DirectDebit.creditorId | only together with a direct debit |
 | `ExportableTransaction.getPaymentReference` | mapped | BT-83 PaymentInstruction.remittanceInformation |  |
 | `ExportableTransaction.getPaymentTermDescription` | mapped | BT-20 Invoice.paymentTerms | #SKONTO# lines become Invoice.cashDiscounts, paired one to one with equal entries of getCashDiscounts; unreadable ones stay in the text and are reported |
@@ -333,6 +332,8 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `PaymentDiscountTerms.getBasePeriodUnitCode` | decision | CashDiscount.days | only days (DAY); other units are lost |
 | `CashDiscount.getAsXRechnung` | mapped | Invoice.cashDiscounts | CashDiscount.parse |
 | `CashDiscount.getAsCII` | lost | - | the same discount as text; not needed |
+
+`TradeParty.getBankDetails()` of the recipient is not part of the export interfaces. Next to a direct debit, Mustang's import keeps the debited account and accounts of the payee there without their role. The adapter reports every account other than the debited one as loss.
 
 ### References
 
