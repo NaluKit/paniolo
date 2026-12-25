@@ -45,17 +45,22 @@ import io.github.nalukit.paniolo.model.extended.LineExtension;
 import io.github.nalukit.paniolo.model.extended.OtherTax;
 import io.github.nalukit.paniolo.model.extended.PaymentTerm;
 import io.github.nalukit.paniolo.model.extended.PaymentTermsAdjustment;
+import io.github.nalukit.paniolo.model.extended.TaxExchangeRate;
 import io.github.nalukit.paniolo.model.order.OrderTypeCode;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -63,6 +68,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PanioloJsonTest {
@@ -562,6 +568,147 @@ class PanioloJsonTest {
                                              Invoice.class));
     assertEquals("postalCode must not be blank (Address)",
                  model.getMessage());
+  }
+
+  /**
+   * Reads a changed invoice from a string, bytes, and a stream; every way must fail with the same
+   * message, and nothing a log would show may contain the secret. Returns the message.
+   */
+  private static String failureOf(String json) {
+    String text = null;
+    for (var read : List.<Supplier<Invoice>>of(() -> JSON.read(json,
+                                                               Invoice.class),
+                                               () -> JSON.read(json.getBytes(StandardCharsets.UTF_8),
+                                                               Invoice.class),
+                                               () -> JSON.read(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
+                                                               Invoice.class))) {
+      var error = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                                            () -> assertThrows(IllegalArgumentException.class,
+                                                               read::get));
+      if (text == null) {
+        text = error.getMessage();
+      }
+      // Jackson counts the column in characters for a string, otherwise in bytes.
+      assertEquals(text.replaceAll("column \\d+",
+                                   "column"),
+                   error.getMessage()
+                        .replaceAll("column \\d+",
+                                    "column"));
+      var log = new StringWriter();
+      error.printStackTrace(new PrintWriter(log,
+                                            true));
+      assertFalse(log.toString()
+                     .contains("SECRET"),
+                  log::toString);
+      assertFalse(log.toString()
+                     .contains("DE89370400440532013000"),
+                  log::toString);
+    }
+    return text;
+  }
+
+  @Test
+  void rejectsDecimalsThatAreTooLongWithoutExponent() {
+    String stored = fixture("invoice.json");
+    for (String number : List.of("8E+200000000",
+                                 "8E200000000",
+                                 "8E-200000000",
+                                 "\"8E+200000000\"",
+                                 "0E-200000000",
+                                 "1E+64",
+                                 "1".repeat(65),
+                                 "\"" + "1".repeat(65) + "\"",
+                                 "-" + "1".repeat(64),
+                                 "0." + "1".repeat(63))) {
+      String message = failureOf(stored.replace("\"quantity\":2.5",
+                                                "\"quantity\":" + number));
+      assertTrue(message.startsWith("Invalid Paniolo JSON: A number has ") &&
+                 message.contains(" characters without exponent, at most 64 are allowed at ") &&
+                 message.contains("[\"quantity\"]"),
+                 () -> number + ": " + message);
+    }
+    // Amounts at the top level and rates deep in the model.
+    assertTrue(failureOf(stored.replace("\"paidAmount\":0.00",
+                                        "\"paidAmount\":1E+200000000")).contains("[\"paidAmount\"]"));
+    assertTrue(failureOf(stored.replace("\"rate\":19",
+                                        "\"rate\":1E+200000000")).contains("[\"rate\"]"));
+    var rate = assertThrows(IllegalArgumentException.class,
+                            () -> JSON.read("{\"rate\":1E+400000000}",
+                                            TaxExchangeRate.class));
+    assertTrue(rate.getMessage()
+                   .contains("[\"rate\"]"),
+               rate::getMessage);
+    // The own mapper of an application has the same limit.
+    var mapper = PanioloJson.configure(tools.jackson.databind.json.JsonMapper.builder())
+                            .build();
+    assertThrows(tools.jackson.core.JacksonException.class,
+                 () -> mapper.readValue("{\"rate\":1E+400000000}",
+                                        TaxExchangeRate.class));
+  }
+
+  @Test
+  void keepsDecimalsUpToTheLimit() {
+    for (String number : List.of("1.0843",
+                                 "\"1.0843\"",
+                                 "12E-1",
+                                 "1E+2",
+                                 "1".repeat(64),
+                                 "0." + "1".repeat(62))) {
+      var expected = new BigDecimal(number.replace("\"",
+                                                   ""));
+      var rate = JSON.read("{\"rate\":" + number + "}",
+                           TaxExchangeRate.class);
+      assertEquals(expected,
+                   rate.rate());
+      assertEquals(0,
+                   expected.compareTo(JSON.read(JSON.toJson(rate),
+                                                TaxExchangeRate.class)
+                                          .rate()),
+                   number);
+    }
+  }
+
+  @Test
+  void messagesDoNotQuoteTheDocument() {
+    String stored = fixture("invoice.json");
+    // Syntax: the position, but nothing of the text before or after it.
+    String syntax = failureOf(stored.replace("\"iban\":\"DE89370400440532013000\"",
+                                             "\"iban\":\"SECRET\" X"));
+    assertTrue(syntax.contains("Unexpected character ('X'") &&
+               syntax.contains("(line 1, column "),
+               syntax);
+    String token = failureOf(stored.replace("\"iban\":\"DE89370400440532013000\"",
+                                            "\"iban\":SECRET"));
+    assertTrue(token.contains("The JSON is malformed at ") &&
+               token.contains("[\"creditTransfers\"]") &&
+               token.contains("(line 1, column "),
+               token);
+    assertTrue(failureOf("SECRET").startsWith("Invalid Paniolo JSON: The JSON is malformed at line 1"));
+    // Types: the property and the expected type, but not the value.
+    String number = failureOf(stored.replace("\"quantity\":2.5",
+                                             "\"quantity\":\"SECRET\""));
+    assertTrue(number.startsWith("Invalid Paniolo JSON: The value is no valid BigDecimal at ") && number.contains("[\"quantity\"]"),
+               number);
+    String object = failureOf(stored.replaceFirst("\"contact\":\\{[^}]*}",
+                                                  "\"contact\":\"SECRET\""));
+    assertTrue(object.startsWith("Invalid Paniolo JSON: The value is no valid Contact at ") && object.contains("[\"contact\"]"),
+               object);
+    String content = failureOf(stored.replace("\"content\":\"AQID\"",
+                                              "\"content\":\"SECRET-1?\""));
+    assertTrue(content.contains("[\"content\"]"),
+               content);
+    // Model checks and codes keep their message; a code is quoted up to 40 characters.
+    assertEquals("postalCode must not be blank (Address)",
+                 failureOf(stored.replace("\"postalCode\":\"10115\",",
+                                          "\"postalCode\":\" \",")));
+    String country = failureOf(stored.replace("\"country\":\"DE\"",
+                                              "\"country\":\"XX\""));
+    assertTrue(country.startsWith("Invalid Paniolo JSON: Unknown Country: XX at "),
+               country);
+    String unit = failureOf(stored.replace("\"HUR\"",
+                                           "\"" + "U".repeat(1_000) + "\""));
+    assertTrue(unit.contains("Unknown unit code: " + "U".repeat(40) + "... at "),
+               unit);
   }
 
   @Test

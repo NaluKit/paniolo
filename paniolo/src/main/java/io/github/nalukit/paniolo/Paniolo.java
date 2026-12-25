@@ -256,7 +256,8 @@ import java.util.function.Supplier;
  *       256 levels deep. The setting does not apply to the file size of a PDF.</li>
  *   <li><b>Numbers:</b> amounts and quantities have the form of {@code xs:decimal}, i.e. no exponent,
  *       and up to 64 characters. {@link #validate(byte[])} reports a longer one as {@code FATAL}
- *       finding {@code PANIOLO-NUMBER-LENGTH}.</li>
+ *       finding {@code PANIOLO-NUMBER-LENGTH}. Writing XML rejects a number of the model that has more
+ *       characters without exponent.</li>
  *   <li><b>VAT breakdowns:</b> up to {@value #DEFAULT_MAX_VAT_BREAKDOWNS} in a document to validate
  *       (system property {@value #MAX_VAT_BREAKDOWNS}). With more than 10, their number multiplied by
  *       the number of lines, allowances, and charges may be up to

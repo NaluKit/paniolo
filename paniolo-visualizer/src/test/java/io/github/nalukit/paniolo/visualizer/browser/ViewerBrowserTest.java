@@ -142,6 +142,9 @@ class ViewerBrowserTest {
                            } else if (path.startsWith("/pdf/")) {
                              body = pdfVariant(path.substring(5));
                              type = "application/pdf";
+                           } else if (path.startsWith("/invoices/")) {
+                             body = invoicesPdf(path.substring(10));
+                             type = "application/pdf";
                            } else if (path.startsWith("/budget/")) {
                              body = budgetPdf(path.substring(8));
                              type = "application/pdf";
@@ -468,6 +471,200 @@ class ViewerBrowserTest {
       out.write(("6 0 obj\n" + data.length + "\nendobj\n").getBytes(StandardCharsets.ISO_8859_1));
     }
     out.write("trailer\n<</Root 1 0 R/Size 10>>\n%%EOF\n".getBytes(StandardCharsets.ISO_8859_1));
+    return out.toByteArray();
+  }
+
+  /**
+   * An embedded file: its key in the name tree, its file name, the content for /UF, and the content for
+   * /F, which is the same stream if null.
+   */
+  private record Embedded(String key,
+                          String name,
+                          byte[] content,
+                          byte[] other) {
+    static Embedded of(String name,
+                       byte[] content) {
+      return new Embedded(name,
+                          name,
+                          content,
+                          null);
+    }
+  }
+
+  private static byte[] invoice(String number) throws IOException {
+    return new String(resource("/samples/invoice-ubl.xml"),
+                      StandardCharsets.UTF_8).replace("<cbc:ID>000008.24.06</cbc:ID>",
+                                                      "<cbc:ID>" + number + "</cbc:ID>")
+                                             .getBytes(StandardCharsets.UTF_8);
+  }
+
+  /**
+   * PDFs with several embedded files. The expected results are those of Paniolo.read for the same
+   * structure, see InvoiceFilesLimitsTest of paniolo-facturx.
+   */
+  private static byte[] invoicesPdf(String kind) throws IOException {
+    byte[] a     = invoice("INV-A");
+    byte[] b     = invoice("INV-B");
+    byte[] note  = "<?xml version=\"1.0\"?><!-- <Invoice> --><note/>".getBytes(StandardCharsets.UTF_8);
+    byte[] order = resource("/samples/order-x.xml");
+    return switch (kind) {
+      case "different" -> embeddedPdf(Embedded.of("factur-x.xml",
+                                                  a),
+                                      Embedded.of("xrechnung.xml",
+                                                  b));
+      case "different-swapped" -> embeddedPdf(Embedded.of("xrechnung.xml",
+                                                          b),
+                                              Embedded.of("factur-x.xml",
+                                                          a));
+      case "same-name" -> embeddedPdf(Embedded.of("factur-x.xml",
+                                                  a),
+                                      Embedded.of("factur-x.xml",
+                                                  b));
+      case "uf-and-f" -> embeddedPdf(new Embedded("factur-x.xml",
+                                                  "factur-x.xml",
+                                                  a,
+                                                  b));
+      case "key-only" -> embeddedPdf(new Embedded("xrechnung.xml",
+                                                  "data.xml",
+                                                  b,
+                                                  null),
+                                     Embedded.of("factur-x.xml",
+                                                 a));
+      case "unreadable-copy" -> replaced(embeddedPdf(Embedded.of("factur-x.xml",
+                                                                 a),
+                                                     Embedded.of("xrechnung.xml",
+                                                                 "UNREADABLE".getBytes(StandardCharsets.ISO_8859_1))),
+                                         "/Length 10>>",
+                                         "/Filter/DCTDecode/Length 10>>");
+      case "unnamed" -> embeddedPdf(Embedded.of("a.xml",
+                                                a),
+                                    Embedded.of("b.xml",
+                                                b));
+      case "too-many" -> {
+        var files = new Embedded[11];
+        java.util.Arrays.fill(files,
+                              Embedded.of("factur-x.xml",
+                                          a));
+        yield embeddedPdf(files);
+      }
+      case "copies" -> embeddedPdf(Embedded.of("factur-x.xml",
+                                               a),
+                                   Embedded.of("xrechnung.xml",
+                                               a),
+                                   new Embedded("ZUGFeRD-invoice.xml",
+                                                "ZUGFeRD-invoice.xml",
+                                                a,
+                                                a.clone()));
+      case "attachments" -> embeddedPdf(Embedded.of("another-invoice.xml",
+                                                    b),
+                                        Embedded.of("note.xml",
+                                                    note),
+                                        Embedded.of("factur-x.xml",
+                                                    a));
+      case "no-invoice" -> embeddedPdf(Embedded.of("xrechnung.xml",
+                                                   note),
+                                       Embedded.of("factur-x.xml",
+                                                   a));
+      case "order" -> embeddedPdf(Embedded.of("a.xml",
+                                              a),
+                                  Embedded.of("order-x.xml",
+                                              order),
+                                  Embedded.of("b.xml",
+                                              b));
+      case "damaged" -> embeddedPdf(Embedded.of("factur-x.xml",
+                                                "<Invoice><broken></Invoice>".getBytes(StandardCharsets.UTF_8)),
+                                    Embedded.of("another-invoice.xml",
+                                                b));
+      case "revision" -> revised(embeddedPdf(Embedded.of("factur-x.xml",
+                                                         b)),
+                                 a,
+                                 false);
+      case "revision-object-stream" -> revised(embeddedPdf(Embedded.of("factur-x.xml",
+                                                                       b)),
+                                               a,
+                                               true);
+      default -> null;
+    };
+  }
+
+  private static byte[] replaced(byte[] pdf,
+                                 String text,
+                                 String replacement) {
+    return new String(pdf,
+                      StandardCharsets.ISO_8859_1).replace(text,
+                                                           replacement)
+                                                  .getBytes(StandardCharsets.ISO_8859_1);
+  }
+
+  private static void stream(java.io.ByteArrayOutputStream out,
+                             int number,
+                             String entries,
+                             byte[] data) throws IOException {
+    out.write((number + " 0 obj\n<<" + entries + "/Length " + data.length + ">>\nstream\n").getBytes(StandardCharsets.ISO_8859_1));
+    out.write(data);
+    out.write("\nendstream\nendobj\n".getBytes(StandardCharsets.ISO_8859_1));
+  }
+
+  private static byte[] embeddedPdf(Embedded... files) throws IOException {
+    var out   = new java.io.ByteArrayOutputStream();
+    var names = new StringBuilder();
+    for (int i = 0; i < files.length; i++) {
+      names.append("(")
+           .append(files[i].key())
+           .append(") ")
+           .append(10 + 3 * i)
+           .append(" 0 R ");
+    }
+    out.write(("%PDF-1.7\n1 0 obj\n<</Type/Catalog/Pages 2 0 R/Names<</EmbeddedFiles 3 0 R>>>>\nendobj\n" +
+               "2 0 obj\n<</Type/Pages/Kids[]/Count 0>>\nendobj\n3 0 obj\n<</Kids[4 0 R]>>\nendobj\n" +
+               "4 0 obj\n<</Names[" + names + "]>>\nendobj\n").getBytes(StandardCharsets.ISO_8859_1));
+    for (int i = 0; i < files.length; i++) {
+      int    number = 10 + 3 * i;
+      String name   = files[i].name();
+      out.write((number + " 0 obj\n<</Type/Filespec/F(" + name + ")/UF(" + name + ")/EF<</UF " + (number + 1) + " 0 R/F " + (files[i].other() == null ?
+                                                                                                                             number + 1 :
+                                                                                                                             number + 2) +
+                 " 0 R>>>>\nendobj\n").getBytes(StandardCharsets.ISO_8859_1));
+      stream(out,
+             number + 1,
+             "/Type/EmbeddedFile/Subtype/text#2Fxml",
+             files[i].content());
+      if (files[i].other() != null) {
+        stream(out,
+               number + 2,
+               "/Type/EmbeddedFile/Subtype/text#2Fxml",
+               files[i].other());
+      }
+    }
+    out.write("trailer\n<</Root 1 0 R/Size 100>>\n%%EOF\n".getBytes(StandardCharsets.ISO_8859_1));
+    return out.toByteArray();
+  }
+
+  /**
+   * Appends an update that names another invoice, as programs do that save a PDF incrementally. The
+   * file of the earlier revision stays in the document.
+   */
+  private static byte[] revised(byte[] pdf,
+                                byte[] invoice,
+                                boolean objectStream) throws IOException {
+    var out = new java.io.ByteArrayOutputStream();
+    out.write(pdf);
+    String names = "<</Names[(factur-x.xml) 50 0 R]>>";
+    String spec  = "<</Type/Filespec/F(factur-x.xml)/UF(factur-x.xml)/EF<</F 51 0 R/UF 51 0 R>>>>";
+    if (objectStream) {
+      String numbers = "4 0 50 " + (names.length() + 1) + " ";
+      stream(out,
+             52,
+             "/Type/ObjStm/N 2/First " + numbers.length(),
+             (numbers + names + " " + spec).getBytes(StandardCharsets.ISO_8859_1));
+    } else {
+      out.write(("4 0 obj\n" + names + "\nendobj\n50 0 obj\n" + spec + "\nendobj\n").getBytes(StandardCharsets.ISO_8859_1));
+    }
+    stream(out,
+           51,
+           "/Type/EmbeddedFile/Subtype/text#2Fxml",
+           invoice);
+    out.write("trailer\n<</Root 1 0 R/Size 100>>\n%%EOF\n".getBytes(StandardCharsets.ISO_8859_1));
     return out.toByteArray();
   }
 
@@ -1895,6 +2092,79 @@ class ViewerBrowserTest {
     assertEquals(0L,
                  page.locator("paniolo-viewer [role=alert]")
                      .count());
+    assertNoProblems();
+  }
+
+  private Object loadInvoices(String kind) {
+    return page.evaluate("url => window.loadUrl(url)",
+                         base + "/invoices/" + kind);
+  }
+
+  @Test
+  void severalDifferentInvoicesAreRefusedLikeInJava() {
+    var messages = Map.of("de",
+                          "mehrere unterschiedliche Rechnungen",
+                          "en",
+                          "several different invoices",
+                          "fr",
+                          "plusieurs factures différentes");
+    for (String kind : List.of("different",
+                               "different-swapped",
+                               "same-name",
+                               "uf-and-f",
+                               "key-only",
+                               "unreadable-copy",
+                               "unnamed",
+                               "too-many")) {
+      assertEquals("error:multipleInvoices",
+                   loadInvoices(kind),
+                   kind);
+      for (var message : messages.entrySet()) {
+        page.evaluate("lang => document.getElementById('v').setAttribute('lang', lang)",
+                      message.getKey());
+        String shown = page.locator("paniolo-viewer [role=alert]")
+                           .innerText();
+        assertTrue(shown.contains(message.getValue()),
+                   kind + ": " + shown);
+      }
+      // Nothing of any of the invoices is shown.
+      assertFalse(viewerText().contains("INV-") || viewerText().contains("DE02120300000000202051"),
+                  kind);
+      assertEquals(0,
+                   page.locator("paniolo-viewer [role=tab]")
+                       .count(),
+                   kind);
+    }
+    assertEquals("ok",
+                 load("invoice-facturx.pdf"));
+    assertNoProblems();
+  }
+
+  @Test
+  void oneInvoiceIsShownWhateverElseThePdfContains() {
+    for (String kind : List.of("copies",
+                               "attachments",
+                               "no-invoice",
+                               "revision",
+                               "revision-object-stream")) {
+      assertEquals("ok",
+                   loadInvoices(kind),
+                   kind);
+      assertEquals("INV-A",
+                   page.evaluate("() => document.getElementById('v').model.number"),
+                   kind);
+      assertEquals("factur-x.xml",
+                   page.evaluate("() => document.getElementById('v').model.xmlFileName"),
+                   kind);
+    }
+    // An order is shown, also with invoices as attachments.
+    assertEquals("ok",
+                 loadInvoices("order"));
+    assertEquals("order-x.xml",
+                 page.evaluate("() => document.getElementById('v').model.xmlFileName"));
+    // A damaged invoice is not replaced by another file.
+    assertEquals("error:xml",
+                 loadInvoices("damaged"));
     assertNoProblems();
   }
 }

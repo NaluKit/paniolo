@@ -362,6 +362,10 @@ public record InvoiceLine(String id, String name, BigDecimal quantity, UnitCode 
                                            BigDecimal netUnitPrice,
                                            BigDecimal priceBaseQuantity,
                                            List<LineAdjustment> adjustments) {
+    ModelChecks.calculable(quantity,
+                           "The quantity");
+    ModelChecks.calculable(netUnitPrice,
+                           "The net price");
     BigDecimal amount = quantity.multiply(netUnitPrice)
                                 .divide(priceBaseQuantity,
                                         10,

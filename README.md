@@ -912,7 +912,8 @@ stay open. Documents with a document type declaration (DTD), which no invoice sy
 accepted. The UBL reader accepts `Invoice` and `CreditNote`.
 
 Amounts, quantities, and rates must have the form of `xs:decimal`: digits with an optional sign and
-decimal point, no exponent, no thousands separators, and up to 64 characters.
+decimal point, no exponent, no thousands separators, and up to 64 characters. The same length applies to
+numbers in JSON and to the numbers of a model that is written as XML, both counted without exponent.
 
 Readers map the elements the model supports. Depending on the content, unsupported values are
 reported as warnings, rejected, or ignored; a successful read alone does not prove lossless import. Because the model

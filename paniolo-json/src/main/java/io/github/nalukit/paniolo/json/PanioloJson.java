@@ -30,11 +30,15 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.core.exc.JacksonIOException;
+import tools.jackson.core.exc.StreamConstraintsException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.exc.ValueInstantiationException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -42,6 +46,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
@@ -106,7 +111,8 @@ public final class PanioloJson {
                   .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
                   .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                   .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-                  .enable(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION)
+                  // Messages must not quote the document; line and column are known without it.
+                  .disable(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION)
                   // Properties in the order of the record components, as in the stored JSON.
                   .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
                   // Enums without own serializer, e.g. countries, by their constant name.
@@ -133,7 +139,9 @@ public final class PanioloJson {
   }
 
   /**
-   * Model checks fail inside the record constructors; their message is the useful one.
+   * Model checks fail inside the record constructors; their message is the useful one. A failure of
+   * Jackson is not passed on as cause: its message may quote the document, and applications log the
+   * messages of all causes.
    */
   private static RuntimeException failure(JacksonException e) {
     if (e instanceof ValueInstantiationException instantiation && instantiation.getCause() instanceof IllegalArgumentException cause) {
@@ -149,23 +157,68 @@ public final class PanioloJson {
     if (e instanceof JacksonIOException io && io.getCause() instanceof IOException cause) {
       return new UncheckedIOException(cause);
     }
-    return new IllegalArgumentException("Invalid Paniolo JSON: " + e.getOriginalMessage() + " at " + path(e),
-                                        e);
+    return new IllegalArgumentException("Invalid Paniolo JSON: " + problem(e) + " at " + place(e));
   }
 
-  private static String path(JacksonException e) {
-    if (!e.getPath()
-          .isEmpty()) {
-      return e.getPathReference();
+  /**
+   * What is wrong, without values of the document except for codes and dates. Only messages of Jackson
+   * that are known to quote none are used; the others are replaced.
+   */
+  private static String problem(JacksonException e) {
+    String message = String.valueOf(e.getOriginalMessage());
+    if (e instanceof InvalidValueException || e instanceof UnrecognizedPropertyException || e instanceof ValueInstantiationException || e instanceof StreamConstraintsException) {
+      return message;
     }
-    return e.getLocation() == null ?
-           "unknown location" :
-           "line " +
-           e.getLocation()
-            .getLineNr() +
-           ", column " +
-           e.getLocation()
-            .getColumnNr();
+    if (e instanceof InvalidFormatException format) {
+      Class<?> type = format.getTargetType();
+      return type != null && type.isEnum() ?
+             "Unknown " + type.getSimpleName() + ": " + PanioloJsonModule.shortened(String.valueOf(format.getValue())) :
+             "The value is no valid " + name(type);
+    }
+    if (e instanceof MismatchedInputException mismatch) {
+      return startsWithOneOf(message,
+                             "Cannot deserialize value of type",
+                             "Trailing token",
+                             "No content to map") ?
+             message :
+             "The value is no valid " + name(mismatch.getTargetType());
+    }
+    return startsWithOneOf(message,
+                           "Unexpected character (",
+                           "Unexpected end-of-input") ?
+           message :
+           "The JSON is malformed";
+  }
+
+  private static boolean startsWithOneOf(String message,
+                                         String... beginnings) {
+    return Arrays.stream(beginnings)
+                 .anyMatch(message::startsWith);
+  }
+
+  private static String name(Class<?> type) {
+    return type == null ?
+           "value of the model" :
+           type.getSimpleName();
+  }
+
+  /**
+   * The path of the property, line and column, or both, as far as they are known.
+   */
+  private static String place(JacksonException e) {
+    var    location = e.getLocation();
+    String position = location == null || location.getLineNr() < 1 ?
+                      null :
+                      "line " + location.getLineNr() + ", column " + location.getColumnNr();
+    if (e.getPath()
+         .isEmpty()) {
+      return position == null ?
+             "unknown location" :
+             position;
+    }
+    return position == null ?
+           e.getPathReference() :
+           e.getPathReference() + " (" + position + ")";
   }
 
   /**

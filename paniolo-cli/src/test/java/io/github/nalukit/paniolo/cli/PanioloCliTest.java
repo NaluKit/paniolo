@@ -1757,4 +1757,60 @@ class PanioloCliTest {
 
   record Result(int exitCode, String out, String err) {
   }
+
+  @Test
+  void errorsOfJsonDoNotShowTheInvoice()
+      throws IOException {
+    String json = Files.readString(invoiceJson);
+    assertTrue(json.contains("\"typeCode\""),
+               json);
+    String secret = json.replaceFirst("\\{",
+                                      "{\"paymentTerms\": \"SECRET-1\",\"dueDate\": SECRET-2,");
+    for (String[] options : new String[][] { {},
+                                             { "--verbose" } }) {
+      var args = new java.util.ArrayList<>(java.util.List.of("to-xml",
+                                                             "-s",
+                                                             "CII",
+                                                             "-"));
+      args.addAll(1,
+                  java.util.List.of(options));
+      var result = run(new ByteArrayInputStream(secret.getBytes(StandardCharsets.UTF_8)),
+                       args.toArray(String[]::new));
+      assertEquals(3,
+                   result.exitCode(),
+                   result.err());
+      assertTrue(result.err()
+                       .contains("Invalid Paniolo JSON: The JSON is malformed at ") &&
+                 result.err()
+                       .contains("line 1, column "),
+                 result.err());
+      assertTrue(!result.err()
+                        .contains("SECRET") &&
+                 !result.out()
+                        .contains("SECRET"),
+                 result.err());
+    }
+  }
+
+  @Test
+  void aNumberWithAHugeExponentEndsAtOnce()
+      throws IOException {
+    String json = Files.readString(invoiceJson)
+                       .replaceFirst("(\"quantity\"\\s*:\\s*)[0-9.]+",
+                                     "$18E+200000000");
+    assertTrue(json.contains("8E+200000000"),
+               json);
+    var result = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(10),
+                                                                            () -> run(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8)),
+                                                                                      "to-xml",
+                                                                                      "-s",
+                                                                                      "CII",
+                                                                                      "-"));
+    assertEquals(3,
+                 result.exitCode(),
+                 result.err());
+    assertTrue(result.err()
+                     .contains("A number has 200000001 characters without exponent, at most 64 are allowed"),
+               result.err());
+  }
 }

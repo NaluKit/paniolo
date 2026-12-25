@@ -25,7 +25,85 @@ import java.util.Objects;
  * Shared structural checks; business rules are checked by the XML validator.
  */
 public final class ModelChecks {
+  /**
+   * Most characters of a decimal of a document when it is written out, i.e. with sign, decimal point,
+   * and all zeros but without exponent; far above any amount, quantity, or rate.
+   */
+  public static final  int MAX_DECIMAL_LENGTH    = 64;
+  /**
+   * Most characters of a decimal that is calculated with. A product of values of a document may have
+   * more digits than the values, but never as many as this.
+   */
+  private static final int MAX_CALCULATED_LENGTH = 1_000;
+
   private ModelChecks() {
+  }
+
+  /**
+   * The number of characters of a decimal when it is written out like by
+   * {@link BigDecimal#toPlainString()}. It is calculated from precision and scale: a number such as
+   * {@code 1E+400000000} is short in memory, but its text would need hundreds of megabytes.
+   *
+   * @param value the decimal; must not be null
+   * @return the number of characters
+   */
+  public static long plainLength(BigDecimal value) {
+    long digits = value.precision();
+    long scale  = value.scale();
+    long length;
+    if (scale <= 0) {
+      length = value.signum() == 0 ?
+               1 :
+               digits - scale;
+    } else {
+      length = Math.max(digits,
+                        scale + 1) + 1;
+    }
+    return value.signum() < 0 ?
+           length + 1 :
+           length;
+  }
+
+  /**
+   * Rejects a decimal that is too long to be written into a document.
+   *
+   * @param value the decimal; must not be null
+   * @param name  name of the value for the error message
+   * @return the decimal
+   * @throws IllegalArgumentException if it has more than {@link #MAX_DECIMAL_LENGTH} characters
+   */
+  public static BigDecimal decimal(BigDecimal value,
+                                   String name) {
+    return limited(value,
+                   name,
+                   MAX_DECIMAL_LENGTH);
+  }
+
+  private static BigDecimal limited(BigDecimal value,
+                                    String name,
+                                    int limit) {
+    long length = plainLength(value);
+    if (length > limit) {
+      throw new IllegalArgumentException(name + " has " + length + " characters without exponent, at most " + limit + " are allowed");
+    }
+    return value;
+  }
+
+  /**
+   * Rejects a number whose exponent is so large that calculating with it would take minutes or all
+   * memory. The limit is far above {@link #MAX_DECIMAL_LENGTH}, because results may have more digits
+   * than the values of a document.
+   *
+   * @param value the number; must not be null
+   * @param name  name of the value for the error message
+   * @return the number
+   * @throws IllegalArgumentException if it has more than 1,000 characters without exponent
+   */
+  public static BigDecimal calculable(BigDecimal value,
+                                      String name) {
+    return limited(value,
+                   name,
+                   MAX_CALCULATED_LENGTH);
   }
 
   /**
@@ -45,13 +123,13 @@ public final class ModelChecks {
   }
 
   /**
-   * Rejects a null or negative number.
+   * Rejects a null or negative number and one that is not {@link #calculable calculable}.
    *
    * @param value the number
    * @param name  name of the value for the error message
    * @return the number
    * @throws NullPointerException     if the number is null
-   * @throws IllegalArgumentException if the number is negative
+   * @throws IllegalArgumentException if the number is negative or its exponent is too large
    */
   public static BigDecimal nonNegative(BigDecimal value,
                                        String name) {
@@ -60,7 +138,8 @@ public final class ModelChecks {
     if (value.signum() < 0) {
       throw new IllegalArgumentException(name + " must not be negative");
     }
-    return value;
+    return calculable(value,
+                      name);
   }
 
   /**
@@ -68,10 +147,12 @@ public final class ModelChecks {
    *
    * @param value the amount; must not be null
    * @return the amount with two decimal places
+   * @throws IllegalArgumentException if the exponent of the amount is too large to calculate with it
    */
   public static BigDecimal money(BigDecimal value) {
-    return value.setScale(2,
-                          RoundingMode.HALF_UP);
+    return calculable(value,
+                      "The amount").setScale(2,
+                                             RoundingMode.HALF_UP);
   }
 
   /**
@@ -84,11 +165,20 @@ public final class ModelChecks {
    * @param priceBaseQuantity the quantity the price refers to; must be positive
    * @param adjustment        line charges minus line allowances; must not be null
    * @return the line net amount with two decimal places
+   * @throws IllegalArgumentException if the exponent of a value is too large to calculate with it
    */
   public static BigDecimal lineNetAmount(BigDecimal quantity,
                                          BigDecimal netUnitPrice,
                                          BigDecimal priceBaseQuantity,
                                          BigDecimal adjustment) {
+    calculable(quantity,
+               "The quantity");
+    calculable(netUnitPrice,
+               "The net price");
+    calculable(priceBaseQuantity,
+               "The price base quantity");
+    calculable(adjustment,
+               "The sum of the line allowances and charges");
     return quantity.multiply(netUnitPrice)
                    .add(adjustment.multiply(priceBaseQuantity))
                    .divide(priceBaseQuantity,

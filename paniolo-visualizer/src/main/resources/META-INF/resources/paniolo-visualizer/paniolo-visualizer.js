@@ -1147,6 +1147,17 @@ const PDF_KEYWORD = /[^\s()<>[\]{}/%]+/y;
 const INVOICE_FILE_NAMES = ['factur-x.xml', 'zugferd-invoice.xml', 'zugferd_invoice.xml', 'xrechnung.xml',
     'order-x.xml', 'cida.xml'];
 
+/**
+ * The names under which paniolo-facturx looks for the invoice of a PDF, and the root elements of an
+ * invoice. The viewer and the Java API must agree on whether a PDF has one invoice or several.
+ */
+const RESERVED_INVOICE_NAMES = ['factur-x.xml', 'xrechnung.xml', 'zugferd-invoice.xml', 'ZUGFeRD-invoice.xml'];
+const INVOICE_ROOTS = ['CrossIndustryInvoice', 'CrossIndustryDocument', 'Invoice', 'CreditNote'];
+/** Most embedded streams with the name of an invoice; a valid document has one. */
+const MAX_INVOICE_FILES = 10;
+/** Deepest name tree of embedded files that is followed. */
+const MAX_NAME_TREE_DEPTH = 32;
+
 class PdfParser {
     constructor(source, position) {
         this.s = source;
@@ -1402,6 +1413,13 @@ function isTooLarge(e) {
 /** How often the characters of a document may be read on average; damaged objects are read again. */
 const PDF_READS = 8;
 
+/**
+ * Reads the embedded files of a PDF.
+ *
+ * @returns files: every embedded file, wherever it is; attached: the files that the catalog of the
+ *          document names, unlike those of an earlier revision; invoices: the embedded streams that the
+ *          catalog names as an invoice, as {name, data, file}, without data if it cannot be decoded
+ */
 async function readPdf(bytes) {
     const s = latin1(bytes);
     const budget = {remaining: pdfLimits.documentBytes, characters: PDF_READS * s.length};
@@ -1503,10 +1521,10 @@ async function readPdf(bytes) {
                     end--;
                 }
             }
-            objects.set(Number(match[1]), {value, data: bytes.subarray(start, end)});
+            objects.set(Number(match[1]), {value, data: bytes.subarray(start, end), at: match.index});
             header.lastIndex = end;
         } else {
-            objects.set(Number(match[1]), {value});
+            objects.set(Number(match[1]), {value, at: match.index});
             header.lastIndex = parser.p;
         }
     }
@@ -1543,9 +1561,11 @@ async function readPdf(bytes) {
             budget.characters += PDF_READS * data.length;
             // no more objects than the stream names
             for (let i = 0; i < count && 2 * i + 1 < numbers.length; i++) {
-                if (!objects.has(numbers[2 * i])) {
+                // an update of the document is appended, so the last definition of an object counts
+                const known = objects.get(numbers[2 * i]);
+                if (!known || known.at < object.at) {
                     try {
-                        objects.set(numbers[2 * i], {value: new PdfParser(data, first + numbers[2 * i + 1]).read(budget)});
+                        objects.set(numbers[2 * i], {value: new PdfParser(data, first + numbers[2 * i + 1]).read(budget), at: object.at});
                     } catch (e) {
                         if (isTooLarge(e)) {
                             throw e;
@@ -1597,32 +1617,162 @@ async function readPdf(bytes) {
         }
     }
 
+    // every stream is decoded once, whatever number of specifications refers to it
+    const decoded = new Map();
+    const contentOf = async ref => {
+        if (!decoded.has(ref)) {
+            const object = objects.get(ref);
+            let data;
+            try {
+                data = object && object.data ? await decode(object) : undefined;
+            } catch (e) {
+                if (isTooLarge(e)) {
+                    throw e;
+                }
+                // a damaged stream has no content
+            }
+            decoded.set(ref, data);
+        }
+        return decoded.get(ref);
+    };
+
     const files = [];
+    const fileOf = new Map();
     for (const {spec, ref} of specs) {
         const object = objects.get(ref);
-        if (!object || !object.data) {
-            continue;
-        }
-        let data;
-        try {
-            data = await decode(object);
-        } catch (e) {
-            if (isTooLarge(e)) {
-                throw e;
-            }
+        const data = await contentOf(ref);
+        if (!data) {
             continue;
         }
         const mime = nameOf(object.value.dict.get('Subtype'));
-        files.push(clean({
+        const file = clean({
             source: 'pdf',
             name: pdfText(resolve(spec.get('UF'))) || pdfText(resolve(spec.get('F'))) || 'attachment-' + ref,
             description: pdfText(resolve(spec.get('Desc'))),
             relationship: nameOf(spec.get('AFRelationship')),
             mime: mime && mime.includes('/') ? mime : undefined,
             data
-        }));
+        });
+        files.push(file);
+        fileOf.set(ref, file);
     }
-    return files;
+
+    // What the catalog names: its associated files (/AF) and its name tree of embedded files. As in
+    // paniolo-facturx, a specification is an invoice by its key in the tree, by /UF, or by /F, and it may
+    // hold one stream for /UF and another one for /F; software may read either.
+    const root = sections.filter(section => section.dict.has('Root')).sort((a, b) => b.at - a.at)[0];
+    const catalog = root && resolve(root.dict.get('Root'));
+    const attached = new Set();
+    const invoices = [];
+    for (const {key, spec} of catalog && catalog.dict ? catalogFiles(catalog.dict, resolve) : []) {
+        const embedded = resolve(spec.get('EF'));
+        const refs = [...new Set(['UF', 'F'].map(name => embedded && embedded.dict && embedded.dict.get(name))
+            .filter(ref => ref && ref.ref !== undefined).map(ref => ref.ref))];
+        refs.filter(ref => fileOf.has(ref)).forEach(ref => attached.add(fileOf.get(ref)));
+        const name = [key, pdfText(resolve(spec.get('UF'))), pdfText(resolve(spec.get('F')))].find(n => RESERVED_INVOICE_NAMES.includes(n));
+        if (!name) {
+            continue;
+        }
+        for (const ref of refs.length ? refs : [undefined]) {
+            if (ref !== undefined && invoices.some(invoice => invoice.ref === ref)) {
+                continue;
+            }
+            if (invoices.length === MAX_INVOICE_FILES) {
+                throw new PanioloError('multipleInvoices', 'more than ' + MAX_INVOICE_FILES + ' files with the name of an invoice');
+            }
+            invoices.push({name, ref, data: ref === undefined ? undefined : await contentOf(ref), file: fileOf.get(ref)});
+        }
+    }
+    return {files, attached, invoices};
+}
+
+/** The file specifications that a catalog names, each once, with the key of the name tree if it has one. */
+function catalogFiles(catalog, resolve) {
+    const result = new Map();
+    const add = (value, key) => {
+        const spec = resolve(value);
+        if (spec && spec.dict && !(result.get(spec.dict) || {}).key) {
+            result.set(spec.dict, {key, spec: spec.dict});
+        }
+    };
+    const associated = resolve(catalog.get('AF'));
+    if (Array.isArray(associated)) {
+        associated.forEach(value => add(value));
+    }
+    const visited = new Set();
+    const walk = (value, depth) => {
+        const node = resolve(value);
+        if (!node || !node.dict || visited.has(node) || depth > MAX_NAME_TREE_DEPTH) {
+            return;
+        }
+        visited.add(node);
+        const names = resolve(node.dict.get('Names'));
+        if (Array.isArray(names)) {
+            for (let i = 0; i + 1 < names.length; i += 2) {
+                add(names[i + 1], pdfText(resolve(names[i])));
+            }
+        }
+        const kids = resolve(node.dict.get('Kids'));
+        if (Array.isArray(kids)) {
+            kids.forEach(kid => walk(kid, depth + 1));
+        }
+    };
+    const names = resolve(catalog.get('Names'));
+    walk(names && names.dict && names.dict.get('EmbeddedFiles'), 1);
+    return [...result.values()];
+}
+
+/** The local name of the root element, read without parsing the document, or null if there is none. */
+function rootNameOf(data) {
+    let text;
+    try {
+        text = decodeText(data);
+    } catch (e) {
+        return null;
+    }
+    let at = 0;
+    for (; ;) {
+        at = text.indexOf('<', at);
+        if (at < 0) {
+            return null;
+        }
+        // the start of a comment is not written in one piece, so that this script can be inlined in HTML
+        const end = text.startsWith('<?', at) ? '?>' : text.startsWith('<!' + '--', at) ? '-->' : null;
+        if (!end) {
+            const name = /^<(?:[^\s<>\/:!]+:)?([^\s<>\/:!]+)/.exec(text.substr(at, 1000));
+            return name && name[1];
+        }
+        const close = text.indexOf(end, at + 2);
+        if (close < 0) {
+            return null;
+        }
+        at = close + end.length;
+    }
+}
+
+function sameBytes(a, b) {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
+/**
+ * The invoice that a PDF names, or null if it names none. Copies with the same content are one invoice.
+ * A file that is readable but no invoice does not count; a file that cannot be read counts, because
+ * nothing is known about it. Several different invoices are an error, as in paniolo-facturx: the
+ * document does not say which one applies.
+ */
+function namedInvoice(invoices) {
+    if (invoices.length < 2) {
+        return invoices[0] || null;
+    }
+    const candidates = invoices.filter(({data}) => {
+        const root = data && rootNameOf(data);
+        return !root || INVOICE_ROOTS.includes(root);
+    });
+    const first = candidates[0];
+    if (candidates.some(other => other !== first && !(first.data && other.data && sameBytes(first.data, other.data)))) {
+        throw new PanioloError('multipleInvoices', [...new Set(candidates.map(({name}) => name))].join(', '));
+    }
+    return first || invoices[0];
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1701,12 +1851,28 @@ export async function parse(input) {
         throw new PanioloError('empty');
     }
     if (isPdf(bytes)) {
-        let files;
+        let pdf;
         try {
-            files = await readPdf(bytes);
+            pdf = await readPdf(bytes);
         } catch (e) {
             throw e instanceof PanioloError ? e : new PanioloError('pdf', e.message);
         }
+        const {files, attached} = pdf;
+        const show = (model, file) => {
+            model.container = 'PDF';
+            model.pdf = bytes;
+            model.xmlFileName = file.name;
+            model.attachments = [...(model.attachments || []), ...files.filter(f => f !== file)];
+            return model;
+        };
+        const invoice = namedInvoice(pdf.invoices);
+        if (invoice) {
+            if (!invoice.data) {
+                throw new PanioloError('pdf', invoice.name + ' cannot be read');
+            }
+            return show(fromXml(decodeText(invoice.data)), invoice.file || invoice);
+        }
+        // No file has the name of an invoice, e.g. an order, a despatch advice, or a PDF of other software.
         const candidates = [...files.filter(f => INVOICE_FILE_NAMES.includes(f.name.toLowerCase())),
             ...files.filter(f => /xml/i.test(f.mime || '') || /\.xml$/i.test(f.name))];
         let damaged = null;
@@ -1719,11 +1885,14 @@ export async function parse(input) {
                 damaged = damaged || (e instanceof PanioloError && e.code === 'xml' && /sequence|encoding/.test(e.detail || '') ? e : null);
                 continue;
             }
-            model.container = 'PDF';
-            model.pdf = bytes;
-            model.xmlFileName = file.name;
-            model.attachments = [...(model.attachments || []), ...files.filter(f => f !== file)];
-            return model;
+            if (INVOICE_ROOTS.includes(rootNameOf(file.data))) {
+                const other = candidates.find(f => f !== file && (attached.has(f) || !attached.has(file)) &&
+                    INVOICE_ROOTS.includes(rootNameOf(f.data)) && !sameBytes(f.data, file.data));
+                if (other) {
+                    throw new PanioloError('multipleInvoices', file.name + ', ' + other.name);
+                }
+            }
+            return show(model, file);
         }
         throw damaged || new PanioloError('pdfNoXml');
     }
@@ -1977,6 +2146,7 @@ const TEXTS = {
             pdfEncrypted: 'Das PDF ist verschlüsselt und kann nicht gelesen werden.',
             pdfTooLarge: 'Das PDF enthält zu große komprimierte Daten und wird nicht gelesen.',
             pdfNoXml: 'Das PDF enthält keine eingebettete E-Rechnung (Factur-X / ZUGFeRD).',
+            multipleInvoices: 'Das PDF enthält mehrere unterschiedliche Rechnungen. Es ist nicht eindeutig, welche gilt; deshalb wird keine angezeigt.',
             fetch: 'Das Dokument konnte nicht geladen werden.',
             unknown: 'Das Dokument kann nicht angezeigt werden.'
         }
@@ -2071,6 +2241,7 @@ const TEXTS = {
             pdfEncrypted: 'The PDF is encrypted and cannot be read.',
             pdfTooLarge: 'The PDF contains too much compressed data and is not read.',
             pdfNoXml: 'The PDF contains no embedded e-invoice (Factur-X / ZUGFeRD).',
+            multipleInvoices: 'The PDF contains several different invoices. It is ambiguous which one applies, so none is shown.',
             fetch: 'The document could not be loaded.',
             unknown: 'The document cannot be shown.'
         }
@@ -2166,6 +2337,7 @@ const TEXTS = {
             pdfEncrypted: 'Le PDF est chiffré et ne peut pas être lu.',
             pdfTooLarge: "Le PDF contient trop de données compressées et n'est pas lu.",
             pdfNoXml: 'Le PDF ne contient pas de facture électronique intégrée (Factur-X / ZUGFeRD).',
+            multipleInvoices: "Le PDF contient plusieurs factures différentes. Il n'est pas clair laquelle s'applique ; aucune n'est affichée.",
             fetch: 'Le document n’a pas pu être chargé.',
             unknown: 'Le document ne peut pas être affiché.'
         }

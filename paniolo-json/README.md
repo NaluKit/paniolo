@@ -56,7 +56,7 @@ complete XRechnung example (business-rule validation is separate):
   currencies, and the other enums use their constant names, which are their
   codes. Dates are ISO 8601.
 - Amounts are JSON numbers with their scale (`100.00`) and without exponent; on loading, numbers
-  and strings (`"100.00"`) are read exactly as `BigDecimal`.
+  and strings (`"100.00"`) are read exactly as `BigDecimal`, with up to 64 characters without exponent.
 - Attachments are Base64. `null` values are left out; on loading, missing lists are empty.
   Components added to the model later, such as the payee identifier schemes
   (`identifierSchemeId`, `legalRegistrationSchemeId`), are therefore simply absent in older JSON
@@ -80,7 +80,8 @@ complete XRechnung example (business-rule validation is separate):
   `postalCode must not be blank (Address)`. The model requires only the country for an invoice
   address; city, post code, and other profile requirements are checked by XML validation.
 - Unknown properties, unknown codes, malformed JSON, and trailing content raise an
-  `IllegalArgumentException` that names the property or position.
+  `IllegalArgumentException` that names the property or position. Its message does not quote the JSON,
+  except for unknown property names, unknown codes, and invalid dates.
 - The JSON is a storage format of Paniolo, not a standard for electronic invoices: exchange
   invoices as XRechnung or Factur-X. The property names follow the model and change with it.
 - `PanioloJson` is immutable and thread-safe. Register `PanioloJsonModule` once when building a

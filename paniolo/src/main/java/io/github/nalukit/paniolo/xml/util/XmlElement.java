@@ -17,6 +17,7 @@
  */
 package io.github.nalukit.paniolo.xml.util;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -50,7 +51,7 @@ public final class XmlElement {
   /**
    * Longest text of a decimal, far above any amount, quantity, or rate of a document.
    */
-  public static final int MAX_DECIMAL_LENGTH = 64;
+  public static final int MAX_DECIMAL_LENGTH = ModelChecks.MAX_DECIMAL_LENGTH;
 
   /**
    * Most characters of a value and of a location that a message about a decimal quotes.

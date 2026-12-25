@@ -124,7 +124,7 @@ All events bubble and cross the shadow boundary.
 | Event           | `detail`                                                                                                                                                                                                                        |
 |-----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `paniolo-load`  | `{ model, title }`, e.g. title `Invoice R-2026-001` in English                                                                                                                                                                  |
-| `paniolo-error` | `{ error, code, message }`; codes: `empty`, `input`, `xml`, `unknownRoot`, `isReport`, `notReport`, `lineHierarchy`, `invalidBoolean`, `pdf`, `pdfEncrypted`, `pdfNoXml`, `pdfTooLarge`, `fetch`; `unknown` for any other error |
+| `paniolo-error` | `{ error, code, message }`; codes: `empty`, `input`, `xml`, `unknownRoot`, `isReport`, `notReport`, `lineHierarchy`, `invalidBoolean`, `pdf`, `pdfEncrypted`, `pdfNoXml`, `multipleInvoices`, `pdfTooLarge`, `fetch`; `unknown` for any other error |
 | `paniolo-tab`   | `{ tab }`                                                                                                                                                                                                                       |
 
 ### Styling
@@ -196,6 +196,13 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
 ## Limits
 
 - Encrypted PDFs are not read. PDF streams with filters other than `FlateDecode` are skipped.
+- A PDF with several different invoices is not shown; it ends with the error code `multipleInvoices`, as
+  the Java API rejects it. Files with the name of an invoice (`factur-x.xml`, `xrechnung.xml`,
+  `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml`) are compared by content: copies are one invoice, and a
+  file with another root element, such as an attachment, does not count. The viewer finds the objects of
+  a PDF by scanning it, not with its cross-reference table, so for a PDF that was manipulated on purpose
+  it may still find another invoice than other software. Validate documents of unknown origin on the
+  server.
 - A PDF may have up to 64 MiB of decoded content per stream and 256 MiB per document. A larger or a
   badly damaged PDF is not read in part; it ends with the error code `pdfTooLarge`. The exported
   object `pdfLimits` of the module (`streamBytes`, `documentBytes`, in bytes) changes the sizes before

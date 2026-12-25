@@ -6,6 +6,27 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- `paniolo-json`: `PanioloJson.read` no longer quotes the JSON in its messages, so that names, bank
+  accounts, or amounts of a document do not get into logs. The property path, line, and column stay;
+  unknown property names, unknown codes, and invalid dates are still named, codes and dates with up to 40
+  characters. Jackson's exception is no longer the cause of the `IllegalArgumentException`. The CLI option
+  `--verbose` no longer shows the beginning of the JSON either.
+- Numbers of more than 64 characters without exponent are rejected when JSON is read and when a model is
+  written as XML, as they already were when XML is read. `1E+3` in JSON is still accepted.
+
+### Fixed
+
+- A short number with a huge exponent, e.g. `8E+200000000` in JSON or in a model built in Java, kept
+  reading, calculating, or writing an invoice busy for minutes or used up the memory. It is now rejected
+  with an `IllegalArgumentException` at once.
+- `paniolo-visualizer`: a PDF with several different invoices is no longer shown with one of them. The
+  viewer reports the new error code `multipleInvoices`, as the Java API rejects such a PDF. Identical
+  copies and other attachments are not affected.
+- `paniolo-visualizer`: in a PDF that was saved incrementally, the viewer could show the invoice of an
+  earlier revision. It now uses the last definition of an object.
+
 ## [2.0.1] - 2026-12-25
 
 Patch release, mainly for performance: it removes extra work that 2.0.0 had added to reading invoices
