@@ -33,6 +33,11 @@ import java.util.function.Function;
  * Service provider for Factur-X / ZUGFeRD PDF handling, implemented by {@code paniolo-facturx}
  * and found with {@link java.util.ServiceLoader}. Keeps PDF libraries out of the facade.
  * Implementations must be thread-safe.
+ *
+ * <p>The methods that embed or replace XML take the given PDF over into their result. They reject a PDF
+ * with active content, such as JavaScript or actions that start by themselves, with an
+ * {@link IllegalArgumentException}. They read whether the PDF declares PDF/A; whether it conforms is the
+ * task of {@link PdfaSupport}.
  */
 public interface FacturXSupport {
 

@@ -806,6 +806,58 @@ class PanioloCliTest {
   }
 
   @Test
+  void strictTemplatesWriteOnlyPdfA()
+      throws IOException {
+    Path strict = dir.resolve("strict.pdf");
+    var created = run("to-facturx",
+                      invoiceJson.toString(),
+                      "--pdf",
+                      visualPdf.toString(),
+                      "--profile",
+                      "en16931",
+                      "--strict-pdf-templates",
+                      "-o",
+                      strict.toString());
+    assertEquals(PanioloCli.EXIT_OK,
+                 created.exitCode(),
+                 created.err());
+
+    // The metadata still declare PDF/A, but a page uses a font that is not embedded.
+    Path declaredOnly = dir.resolve("declared-only.pdf");
+    try (var document = org.apache.pdfbox.Loader.loadPDF(visualPdf.toFile())) {
+      var page = document.getPage(0);
+      try (var content = new org.apache.pdfbox.pdmodel.PDPageContentStream(document,
+                                                                           page,
+                                                                           org.apache.pdfbox.pdmodel.PDPageContentStream.AppendMode.APPEND,
+                                                                           true,
+                                                                           true)) {
+        content.beginText();
+        content.setFont(new org.apache.pdfbox.pdmodel.font.PDType1Font(org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA),
+                        10);
+        content.showText("x");
+        content.endText();
+      }
+      document.save(declaredOnly.toFile());
+    }
+    Path refused = dir.resolve("refused.pdf");
+    var rejected = run("to-facturx",
+                       invoiceJson.toString(),
+                       "--pdf",
+                       declaredOnly.toString(),
+                       "--profile",
+                       "en16931",
+                       "--strict-pdf-templates",
+                       "-o",
+                       refused.toString());
+    assertEquals(PanioloCli.EXIT_ERROR,
+                 rejected.exitCode());
+    assertTrue(rejected.err()
+                       .contains("The PDF does not conform to PDF/A: PDFA-"),
+               rejected.err());
+    assertTrue(Files.notExists(refused));
+  }
+
+  @Test
   void embedsExistingXmlUnchanged()
       throws IOException {
     Path xml = dir.resolve("received.xml");

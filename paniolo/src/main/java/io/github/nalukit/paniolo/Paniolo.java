@@ -104,6 +104,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * Single entry point (facade) for writing, reading, converting and validating electronic business
@@ -202,6 +203,28 @@ import java.util.function.Supplier;
  *       {@code PDFA-NOT-CHECKED}.</li>
  * </ul>
  *
+ * <h2>PDFs of your own</h2>
+ *
+ * <p>The methods that embed XML into a given PDF ({@code toFacturX}, {@code embedXml},
+ * {@code toOrderXPdf}, {@code toDespatchAdvicePdf}) and {@link #migrateZugferd1(byte[])} take its pages
+ * and everything that belongs to them over into the result:
+ * <ul>
+ *   <li><b>Active content is rejected</b> with an {@link IllegalArgumentException} that names it and its
+ *       location: JavaScript, actions that start by themselves, for example when the document is opened
+ *       or printed, actions that start programs, open other files, send or change forms, or play media,
+ *       every unknown type of action, XFA forms, and annotations with sound, video, or 3D. Links and
+ *       bookmarks to a place in the document or to a web address are allowed, as is a place to show
+ *       when the document is opened. Files embedded in the PDF and attachments are not looked into.</li>
+ *   <li><b>PDF/A is only read from the metadata.</b> The PDF must declare PDF/A-1, -2, or -3; whether it
+ *       conforms is not checked. This is meant for PDFs from a source you trust. For others, use
+ *       {@link Builder#strictPdfTemplates(boolean)}, which checks the PDF and the result.</li>
+ * </ul>
+ *
+ * <p>Pass on a result only if its validation says that it is valid: {@link #validate(byte[])} for an
+ * invoice, {@link #validateOrder(byte[])}, {@link #validateDespatchAdvice(byte[])}, or for
+ * {@code embedXml} the {@link FacturXResult}. Have {@code paniolo-pdfa} on the classpath: without the
+ * module the result can be valid although PDF/A was not checked ({@code PDFA-NOT-CHECKED}).
+ *
  * <h2>Rules</h2>
  *
  * <p>The official KoSIT XRechnung validator configuration (which also contains the EN 16931 rules and
@@ -215,7 +238,8 @@ import java.util.function.Supplier;
  * <p>The {@link Builder} switches on behavior that is off by default: an additional recalculation
  * of invoice amounts ({@link Builder#calculationCheck(boolean)}), the rules of EN 16931 in addition
  * to those of the Factur-X profiles BASIC and EN 16931 ({@link Builder#en16931Check(boolean)}),
- * execution statistics of the rules for audits ({@link Builder#ruleStatistics(boolean)}), and a
+ * execution statistics of the rules for audits ({@link Builder#ruleStatistics(boolean)}), the PDF/A
+ * check of PDFs into which XML is embedded ({@link Builder#strictPdfTemplates(boolean)}), and a
  * compatibility mode that reports documents of unknown type as invalid instead of throwing
  * ({@link Builder#unknownDocuments(UnknownDocumentHandling)}). Only the check against EN 16931 can
  * make a supported document invalid that is valid without it.
@@ -430,6 +454,7 @@ public final class Paniolo
   private final        boolean                              calculationCheck;
   private final        boolean                              en16931Check;
   private final        boolean                              ruleStatistics;
+  private final        boolean                              strictPdfTemplates;
   private final        UnknownDocumentHandling              unknownDocuments;
   private final        PdfaScriptCache                      pdfaScriptCache;
   private final        String                               xrechnungRelease;
@@ -464,6 +489,7 @@ public final class Paniolo
                   boolean calculationCheck,
                   boolean en16931Check,
                   boolean ruleStatistics,
+                  boolean strictPdfTemplates,
                   UnknownDocumentHandling unknownDocuments,
                   PdfaScriptCache pdfaScriptCache,
                   String xrechnungRelease,
@@ -485,6 +511,7 @@ public final class Paniolo
     this.calculationCheck    = calculationCheck;
     this.en16931Check        = en16931Check;
     this.ruleStatistics      = ruleStatistics;
+    this.strictPdfTemplates  = strictPdfTemplates;
     this.unknownDocuments    = unknownDocuments;
     this.pdfaScriptCache     = pdfaScriptCache;
     this.xrechnungRelease    = xrechnungRelease;
@@ -2226,8 +2253,10 @@ public final class Paniolo
    * totals ({@code Invoice.Builder.statedTotals}). In Germany both are only booking aids, not
    * invoices in the sense of the VAT law; use BASIC or higher for real invoices.
    *
-   * <p>The result is not validated. Check it with {@link #validate(byte[])}, ideally with
-   * {@code paniolo-pdfa} on the classpath to cover the PDF/A conformance as well.
+   * <p>The result is not validated. Check it with {@link #validate(byte[])} before you pass it on,
+   * with {@code paniolo-pdfa} on the classpath to cover the PDF/A conformance as well. A PDF with active
+   * content such as JavaScript is rejected. If the PDF comes from somebody else, use
+   * {@link Builder#strictPdfTemplates(boolean)}; see <em>PDFs of your own</em> in {@link Paniolo}.
    *
    * <p>The embedded XML is compressed and the PDF is saved with object streams; the streams of
    * {@code pdf} are taken as they are, so pass a compressed PDF to get a small file.
@@ -2239,7 +2268,8 @@ public final class Paniolo
    * @return the Factur-X PDF/A-3 document
    * @throws IllegalArgumentException if the specification identifier does not match the profile, the
    *                                  invoice content does not fit the profile, or the PDF is not
-   *                                  PDF/A, encrypted, or already contains an invoice
+   *                                  PDF/A, encrypted, has active content, or already contains an
+   *                                  invoice
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    * @see #toFacturX(Invoice, byte[], FacturXProfile, List)
    */
@@ -2284,7 +2314,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the Factur-X PDF/A-3 document
    * @throws IllegalArgumentException if the specification identifier does not match the profile, the
-   *                                  PDF is not PDF/A, encrypted or already contains an invoice, or
+   *                                  PDF is not PDF/A, encrypted, has active content, or already
+   *                                  contains an invoice, or
    *                                  an attachment name is used twice or already in the PDF
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
@@ -2303,11 +2334,13 @@ public final class Paniolo
     checkFacturXProfile(invoice,
                         profile);
     PanioloStopWatch watch = super.logStart("Paniolo.toFacturX");
-    byte[] result = facturX().embed(checkedPdf(pdf),
-                                    toBytes(invoice,
-                                            InvoiceSyntax.CII),
-                                    profile,
-                                    List.copyOf(attachments));
+    byte[] xml = toBytes(invoice,
+                         InvoiceSyntax.CII);
+    byte[] result = embedChecked(pdf,
+                                 template -> facturX().embed(template,
+                                                             xml,
+                                                             profile,
+                                                             List.copyOf(attachments)));
     super.logStop(watch);
     return result;
   }
@@ -2322,17 +2355,19 @@ public final class Paniolo
    *
    * <pre>{@code
    * FacturXResult result = paniolo.embedXml(pdfA, Files.readAllBytes(xml), FacturXProfile.EN16931);
-   * if (!result.isValid()) {
-   *   result.validation().messages().forEach(System.out::println);
+   * if (result.isValid()) {
+   *   Files.write(target, result.pdf());
+   * } else {
+   *   result.validation().messages().forEach(System.out::println);   // do not pass the PDF on
    * }
-   * Files.write(target, result.pdf());
    * }</pre>
    *
    * <p><b>Checked before embedding</b> &ndash; rejected with an {@link IllegalArgumentException}:
    * <ul>
    *   <li>the profile can be embedded into a PDF ({@link FacturXProfile#isPdfWritable()}),</li>
-   *   <li>the PDF is a PDF; the container checks of embedding reject PDFs that are not PDF/A, are
-   *       encrypted, or already contain an invoice,</li>
+   *   <li>the PDF is a PDF; the container checks of embedding reject PDFs that do not declare PDF/A,
+   *       are encrypted, have active content such as JavaScript, or already contain an invoice; with
+   *       {@link Builder#strictPdfTemplates(boolean)} also PDFs that do not conform to PDF/A,</li>
    *   <li>the XML is a well-formed UN/CEFACT CII {@code CrossIndustryInvoice}; UBL and ZUGFeRD 1.0
    *       cannot be embedded as Factur-X,</li>
    *   <li>the specification identifier (BT-24) of the XML belongs to the profile.</li>
@@ -2341,7 +2376,8 @@ public final class Paniolo
    * <p><b>Checked after embedding</b> &ndash; reported in {@link FacturXResult#validation()}, like
    * {@link #validate(byte[])} for a PDF: the container, PDF/A conformance if {@code paniolo-pdfa} is
    * present, and the XML with the rules of the profile. An invalid XML is embedded anyway, so the
-   * caller decides what to do with the findings. The validation does not check that the visual PDF
+   * caller decides what to do with the findings: an invalid result still has a PDF, which is meant for
+   * examining the findings and must not be sent as invoice. The validation does not check that the visual PDF
    * shows the content of the XML.
    *
    * <p>As with {@link #toFacturX(Invoice, byte[], FacturXProfile)}, the embedded XML is compressed
@@ -2353,7 +2389,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the Factur-X PDF/A-3 document and its validation
    * @throws IllegalArgumentException if the profile cannot be embedded, the PDF is no PDF/A, is
-   *                                  encrypted or already contains an invoice, the XML is not CII,
+   *                                  encrypted, has active content, or already contains an invoice,
+   *                                  the XML is not CII,
    *                                  or its specification identifier does not match the profile
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    * @see #embedXml(byte[], byte[], FacturXProfile)
@@ -2396,11 +2433,16 @@ public final class Paniolo
                                           "none" :
                                           specificationId));
     }
-    byte[] result = facturX().embed(checkedPdf(pdf),
-                                    content,
-                                    profile,
-                                    List.copyOf(attachments));
+    byte[] result = embedTemplate(pdf,
+                                  template -> facturX().embed(template,
+                                                              content,
+                                                              profile,
+                                                              List.copyOf(attachments)));
     var validation = validate(result);
+    if (strictPdfTemplates) {
+      requirePdfa("The PDF with the embedded XML",
+                  validation.messages(ValidationMessage.Stage.PDF_A));
+    }
     super.logStop(watch);
     return new FacturXResult(result,
                              validation);
@@ -2877,7 +2919,7 @@ public final class Paniolo
    * @param pdf   PDF/A-1, -2 or -3 document with the visual order; must not be {@code null}
    * @return the Order-X PDF/A-3 document
    * @throws IllegalArgumentException if the order does not fit its profile, or the PDF is not PDF/A,
-   *                                  encrypted, or already contains an order
+   *                                  encrypted, has active content, or already contains an order
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    * @see #toOrderXPdf(Order, byte[], List)
    */
@@ -2919,11 +2961,12 @@ public final class Paniolo
     Objects.requireNonNull(order,
                            "order");
     PanioloStopWatch watch = super.logStart("Paniolo.toOrderXPdf");
-    byte[] result = facturX().embedOrder(checkedPdf(pdf),
-                                         toOrderXBytes(order),
-                                         order.profile(),
-                                         order.typeCode(),
-                                         List.copyOf(attachments));
+    byte[] result = embedChecked(pdf,
+                                 template -> facturX().embedOrder(template,
+                                                                  toOrderXBytes(order),
+                                                                  order.profile(),
+                                                                  order.typeCode(),
+                                                                  List.copyOf(attachments)));
     super.logStop(watch);
     return result;
   }
@@ -3337,9 +3380,10 @@ public final class Paniolo
     Objects.requireNonNull(advice,
                            "advice");
     PanioloStopWatch watch = super.logStart("Paniolo.toDespatchAdvicePdf");
-    byte[] result = facturX().embedDespatchAdvice(checkedPdf(pdf),
-                                                  toCiiDespatchAdviceBytes(advice),
-                                                  List.copyOf(attachments));
+    byte[] result = embedChecked(pdf,
+                                 template -> facturX().embedDespatchAdvice(template,
+                                                                           toCiiDespatchAdviceBytes(advice),
+                                                                           List.copyOf(attachments)));
     super.logStop(watch);
     return result;
   }
@@ -3681,8 +3725,8 @@ public final class Paniolo
    *
    * @param document the ZUGFeRD 1.0 XML or PDF; must not be {@code null}
    * @return the migrated CII XML or Factur-X PDF
-   * @throws IllegalArgumentException if the document is not ZUGFeRD 1.0 or has content the model or
-   *                                  the target profile cannot carry
+   * @throws IllegalArgumentException if the document is not ZUGFeRD 1.0, has content the model or
+   *                                  the target profile cannot carry, or is a PDF with active content
    * @throws IllegalStateException    if the document is a PDF and {@code paniolo-facturx} is missing
    */
   public byte[] migrateZugferd1(byte[] document) {
@@ -3737,9 +3781,10 @@ public final class Paniolo
     byte[] migrated = toBytes(invoice,
                               InvoiceSyntax.CII);
     byte[] result = pdf ?
-                    facturX().replaceInvoice(document,
-                                             migrated,
-                                             profile) :
+                    embedChecked(document,
+                                 template -> facturX().replaceInvoice(template,
+                                                                      migrated,
+                                                                      profile)) :
                     migrated;
     super.logStop(watch);
     return result;
@@ -4306,6 +4351,63 @@ public final class Paniolo
                                                                                                  ValidationMessage.Stage.PDF_A))));
   }
 
+  /**
+   * Embeds into a PDF like {@link #embedTemplate(byte[], UnaryOperator)}; with
+   * {@link Builder#strictPdfTemplates(boolean)}, the result must be PDF/A as well.
+   */
+  private byte[] embedChecked(byte[] pdf,
+                              UnaryOperator<byte[]> embedding) {
+    byte[] result = embedTemplate(pdf,
+                                  embedding);
+    if (strictPdfTemplates) {
+      requirePdfa("The PDF with the embedded XML",
+                  pdfa(result).messages());
+    }
+    return result;
+  }
+
+  /**
+   * Embeds into a PDF of the caller; with {@link Builder#strictPdfTemplates(boolean)}, the PDF must
+   * conform to the part of PDF/A that it declares.
+   */
+  private byte[] embedTemplate(byte[] pdf,
+                               UnaryOperator<byte[]> embedding) {
+    byte[] template = checkedPdf(pdf);
+    if (!strictPdfTemplates) {
+      return embedding.apply(template);
+    }
+    if (PdfaHolder.SUPPORT.isEmpty()) {
+      throw new IllegalStateException("Strict PDF templates require the dependency io.github.nalukit:paniolo-pdfa");
+    }
+    // The embedding refuses what can be told without the PDF/A check, which is slower.
+    byte[] result = embedding.apply(template);
+    requirePdfa("The PDF",
+                pdfa(template).messages()
+                              .stream()
+                              // Part 1 or 2 is allowed for the template.
+                              .filter(message -> !"PDFA-PART".equals(message.ruleId()))
+                              .toList());
+    return result;
+  }
+
+  private static void requirePdfa(String document,
+                                  List<ValidationMessage> findings) {
+    var violations = findings.stream()
+                             .filter(message -> message.severity() == Severity.ERROR || message.severity() == Severity.FATAL)
+                             .toList();
+    if (!violations.isEmpty()) {
+      var first = violations.get(0);
+      throw new IllegalArgumentException(document +
+                                         " does not conform to PDF/A: " +
+                                         first.ruleId() +
+                                         ": " +
+                                         first.message() +
+                                         (violations.size() > 1 ?
+                                          " (and " + (violations.size() - 1) + " more)" :
+                                          ""));
+    }
+  }
+
   private record XrechnungSelection(String version, XrechnungScenario scenario) {
   }
 
@@ -4466,6 +4568,7 @@ public final class Paniolo
     private boolean calculationCheck;
     private boolean en16931Check;
     private boolean ruleStatistics;
+    private boolean strictPdfTemplates;
     private UnknownDocumentHandling unknownDocuments = UnknownDocumentHandling.THROW;
     private PdfaScriptCache         pdfaScriptCache  = PdfaScriptCache.REUSE;
 
@@ -4618,6 +4721,44 @@ public final class Paniolo
      */
     public Builder en16931Check(boolean enabled) {
       this.en16931Check = enabled;
+      return this;
+    }
+
+    /**
+     * Requires that a PDF into which XML is embedded really is PDF/A. Meant for a visual PDF that comes
+     * from somebody else, e.g. an upload. Needs {@code paniolo-pdfa}.
+     *
+     * <pre>{@code
+     * Paniolo paniolo = Paniolo.builder()
+     *                          .strictPdfTemplates(true)
+     *                          .build();
+     * byte[] facturX = paniolo.toFacturX(invoice, upload, FacturXProfile.EN16931);   // PDF/A-3, checked
+     * }</pre>
+     *
+     * <p>Without it, embedding only reads from the metadata that the PDF <em>declares</em> PDF/A, which
+     * is sufficient for PDFs of your own that are known to conform. With it, two more checks run:
+     * <ul>
+     *   <li>the given PDF must conform to the part of PDF/A it declares,</li>
+     *   <li>the PDF with the embedded files must conform to PDF/A-3.</li>
+     * </ul>
+     *
+     * <p>A PDF that fails, or that cannot be checked because of its extent, is rejected with an
+     * {@link IllegalArgumentException}; without {@code paniolo-pdfa}, every embedding throws an
+     * {@link IllegalStateException}. This concerns {@code toFacturX}, {@code embedXml},
+     * {@code toOrderXPdf}, {@code toDespatchAdvicePdf}, also with a rendered page, and
+     * {@code migrateZugferd1} for a PDF. The invoice itself is not checked: {@code embedXml} still
+     * returns the findings of the rules, and the other results can be passed to the validation methods.
+     * Each check takes about as long as the PDF/A check of a
+     * validation. Off by default.
+     *
+     * <p>PDFs with active content, such as JavaScript, are rejected in any case; see
+     * <em>PDFs of your own</em> in the documentation of {@link Paniolo}.
+     *
+     * @param enabled whether PDFs are checked for PDF/A before and after embedding
+     * @return this builder
+     */
+    public Builder strictPdfTemplates(boolean enabled) {
+      this.strictPdfTemplates = enabled;
       return this;
     }
 
@@ -4849,6 +4990,7 @@ public final class Paniolo
                          calculationCheck,
                          en16931Check,
                          ruleStatistics,
+                         strictPdfTemplates,
                          unknownDocuments,
                          pdfaScriptCache,
                          configured == null ?

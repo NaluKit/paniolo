@@ -121,6 +121,8 @@ public final class PanioloCli {
   boolean en16931Check;
   @Option(names = "--rule-statistics", scope = ScopeType.INHERIT, description = "Add execution statistics to validation reports: per Schematron stylesheet the active patterns, fired rules, failed asserts, and successful reports, per PDF/A check the checks and failures per rule. Slower; for audits and diagnosis.")
   boolean ruleStatistics;
+  @Option(names = "--strict-pdf-templates", scope = ScopeType.INHERIT, description = "Check that a PDF into which XML is embedded conforms to PDF/A, before and after embedding, and write nothing if it does not. Meant for PDFs of unknown origin; without it, only the PDF/A declaration in the metadata is read.")
+  boolean strictPdfTemplates;
   @Option(names = "--unknown-documents", paramLabel = "MODE", defaultValue = "THROW", scope = ScopeType.INHERIT, description = "Documents whose type validate cannot detect (malformed XML, unsupported root element): ${COMPLETION-CANDIDATES}. THROW (default) reports them as processing error (exit code 3); REPORT_INVALID, the Mustang compatible mode, as invalid with a FATAL finding XML-PARSE or PANIOLO-UNKNOWN-DOCUMENT (exit code 1).")
   UnknownDocumentHandling unknownDocuments;
   @Option(names = { "-v",
@@ -351,6 +353,7 @@ public final class PanioloCli {
            description = { "Creates a Factur-X / ZUGFeRD PDF/A-3 from existing CII XML: embeds the XML byte for byte into a PDF/A document.",
                            "Unlike to-facturx, the XML is not read and written again. Profile and XML are checked before embedding; " +
                            "the result is validated (container, PDF/A, XML) and the findings are printed to standard error. " +
+                           "The PDF is also written if it is invalid (exit code 1); do not pass it on then. " +
                            "Valid means valid XML and container, not that the PDF shows the same content." })
   int embedXml(
       @Option(names = "--pdf", required = true, paramLabel = "FILE", description = "PDF/A-1, -2, or -3 document with the visual representation of the invoice.") Path pdf,
@@ -562,6 +565,7 @@ public final class PanioloCli {
       paniolo = builder.calculationCheck(calculationCheck)
                        .en16931Check(en16931Check)
                        .ruleStatistics(ruleStatistics)
+                       .strictPdfTemplates(strictPdfTemplates)
                        .unknownDocuments(unknownDocuments)
                        .build();
     }

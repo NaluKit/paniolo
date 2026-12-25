@@ -10,6 +10,10 @@ reference in `docs/api/<version>.md`.
 
 - `Paniolo.MAX_PDF_BYTES`, `Paniolo.maxPdfBytes()`, and `Paniolo.MAX_FINDINGS` with the system properties
   `paniolo.pdf.maxBytes` and `paniolo.validation.maxFindings`, see below.
+- `Paniolo.Builder.strictPdfTemplates(boolean)` and the CLI option `--strict-pdf-templates` for PDFs from
+  others: a PDF into which XML is embedded must really conform to PDF/A, and so must the result; otherwise
+  embedding fails. Needs `paniolo-pdfa`. By default, only the PDF/A declaration in the metadata is read, as
+  before.
 
 ### Changed
 
@@ -26,6 +30,12 @@ reference in `docs/api/<version>.md`.
   the validation reports the new `FATAL` finding `PANIOLO-PDF-SIZE`, and `probe` returns an empty result.
   Set `paniolo.pdf.maxBytes` for larger PDFs. The limit also applies on the command line, in addition to
   `paniolo.cli.maxFileBytes`.
+- **PDFs with active content are rejected** when XML is embedded into them (`toFacturX`, `embedXml`,
+  `toOrderXPdf`, `toDespatchAdvicePdf`) and when a ZUGFeRD 1.0 PDF is migrated: JavaScript, actions that
+  start by themselves, every action other than going to a place or a web address, XFA forms, and
+  annotations with sound, video, or 3D. So far they were taken over into the result. The
+  `IllegalArgumentException` names the content and its location. Reading and validating such PDFs does not
+  change. See [PDFs from others](paniolo-facturx/README.md#pdfs-from-others).
 - **The validation ends after 10,000 findings of the Schematron rules** (`paniolo.validation.maxFindings`),
   counted for all stylesheets of a rule set together, or when their texts have more than 1,000 characters
   for each finding allowed. The result is then invalid with the `FATAL` finding `PANIOLO-FINDINGS`, even
@@ -38,6 +48,11 @@ reference in `docs/api/<version>.md`.
   `--verbose` no longer shows the beginning of the JSON either.
 - Numbers of more than 64 characters without exponent are rejected when JSON is read and when a model is
   written as XML, as they already were when XML is read. `1E+3` in JSON is still accepted.
+
+- Build: `download-maven-plugin` 2.2.0 instead of 1.13.0, now with the group ID
+  `io.github.download-maven-plugin`, and `maven-source-plugin` 3.5.0 instead of 3.4.0.
+- Documentation: the examples of `embedXml` and `embed-xml` pass the PDF on only if the result is valid. An
+  invalid result still contains the PDF, for examining the findings.
 
 ### Fixed
 

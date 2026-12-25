@@ -23,6 +23,7 @@ import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.config.PdfAttachment;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.verapdf.pdfa.flavours.PDFAFlavour;
@@ -121,6 +122,29 @@ class EmbedXmlTest {
                  PANIOLO.attachments(result.pdf())
                         .get(0)
                         .fileName());
+  }
+
+  /**
+   * This module does not have paniolo-pdfa, so the strict mode cannot keep its promise.
+   */
+  @Test
+  void strictTemplatesNeedThePdfaModule() {
+    var strict = Paniolo.builder()
+                        .strictPdfTemplates(true)
+                        .build();
+    var invoice = FacturXInvoices.invoice(FacturXProfile.EN16931,
+                                          InvoiceTypeCode.CODE_380)
+                                 .build();
+    for (Executable call : List.<Executable>of(() -> strict.embedXml(TestPdfs.pdfA2b(),
+                                                                     foreignXml(FacturXProfile.EN16931),
+                                                                     FacturXProfile.EN16931),
+                                               () -> strict.toFacturX(invoice,
+                                                                      TestPdfs.pdfA2b(),
+                                                                      FacturXProfile.EN16931))) {
+      assertEquals("Strict PDF templates require the dependency io.github.nalukit:paniolo-pdfa",
+                   assertThrows(IllegalStateException.class,
+                                call).getMessage());
+    }
   }
 
   @Test

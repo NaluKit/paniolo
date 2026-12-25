@@ -124,6 +124,11 @@ case-insensitive (`--profile en16931`).
   PDFs, against the rules of EN 16931 as well (`Paniolo.Builder.en16931Check(true)`); their errors make
   the invoice invalid (exit code `1`). See
   [EN 16931 check](../paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well).
+- **PDFs from others**: `--strict-pdf-templates` checks that the PDF given with `--pdf`, or a ZUGFeRD 1.0
+  PDF to migrate, really conforms to PDF/A, and the PDF written as well
+  (`Paniolo.Builder.strictPdfTemplates(true)`). If not, nothing is written and the exit code is `3`.
+  Without it, only the declaration in the metadata is read. PDFs with active content, such as
+  JavaScript, are always rejected; see [PDFs from others](../paniolo-facturx/README.md#pdfs-from-others).
 - **Unknown documents**: `--unknown-documents THROW|REPORT_INVALID` selects what `validate` does with
   a document whose type it cannot detect (`Paniolo.Builder.unknownDocuments`). `THROW` (default)
   lists it as `error` with exit code `3`; `REPORT_INVALID`, the Mustang compatible mode, as
@@ -293,8 +298,12 @@ paniolo to-xml invoice.json --syntax UBL -o invoice.xml
 paniolo to-facturx invoice.json --pdf layout.pdf --profile XRECHNUNG --attach timesheet.pdf -o factur-x.pdf
 paniolo validate factur-x.pdf
 
-# Embed XML of another system unchanged; findings on stderr, exit code 1 if invalid
-paniolo embed-xml received.xml --pdf layout.pdf --profile EN16931 -o factur-x.pdf
+# Embed XML of another system unchanged; findings on stderr, exit code 1 if invalid.
+# The PDF is written in this case, too: pass it on only after exit code 0
+paniolo embed-xml received.xml --pdf layout.pdf --profile EN16931 -o factur-x.pdf && cp factur-x.pdf outbox/
+
+# The same with a visual PDF from somebody else: it must really conform to PDF/A
+paniolo embed-xml received.xml --pdf upload.pdf --profile EN16931 --strict-pdf-templates -o factur-x.pdf
 
 # Factur-X without a PDF of your own: Paniolo renders the page
 paniolo to-facturx invoice.json --profile XRECHNUNG --logo logo.png --footer "Amtsgericht Berlin HRB 12345 B" -o factur-x.pdf

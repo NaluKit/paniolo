@@ -598,8 +598,8 @@ paniolo validate corpus/negative -r --expect invalid --summary      # regression
 paniolo inventory archive -r --summary-only                         # formats, profiles, producers
 ```
 
-The global options `--calculation-check`, `--en16931-check`, `--rule-statistics`, and
-`--unknown-documents` switch on the optional behavior of the [configuration](#configuration). See the
+The global options `--calculation-check`, `--en16931-check`, `--rule-statistics`,
+`--strict-pdf-templates`, and `--unknown-documents` switch on the optional behavior of the [configuration](#configuration). See the
 [module README](paniolo-cli/README.md) for all commands, report formats, and exit codes.
 
 ### Configuration
@@ -630,6 +630,7 @@ Paniolo paniolo = Paniolo.builder()
 | `calculationCheck(true)`         | Invoice validations also recalculate the amounts (stage `CALCULATION`, warnings only)                    | Official rules only                                                                 |
 | `en16931Check(true)`             | CII of the Factur-X profiles BASIC and EN 16931 is also checked against the rules of EN 16931, whose errors make it invalid; see [EN 16931 check](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well) | Rules of the profile only |
 | `ruleStatistics(true)`           | Results carry `statistics()`: fired rules per Schematron stylesheet, PDF/A checks; slower, for audits    | `statistics()` is null                                                              |
+| `strictPdfTemplates(true)`       | A PDF into which XML is embedded must really conform to PDF/A, before and after embedding; for PDFs from others, needs `paniolo-pdfa` | Only the PDF/A declaration in the metadata is read |
 | `pdfaScriptCache(CLEAR_AFTER_CHECK)` | The PDF/A check releases the rules veraPDF compiled for the validating thread after every check; see [`paniolo-pdfa`](paniolo-pdfa/README.md#compiled-rules-per-thread) | `REUSE`: kept per thread for later checks; `Paniolo.releasePdfaScriptCache()` releases them on demand |
 | `unknownDocuments(REPORT_INVALID)` | Undetectable documents give an invalid result (`XML-PARSE`, `PANIOLO-UNKNOWN-DOCUMENT`), as in Mustang | `IllegalArgumentException` (`THROW`)                                                |
 
@@ -1382,16 +1383,37 @@ invoice model, and the result is validated right away.
 
 ```java
 FacturXResult result = paniolo.embedXml(pdfA, xml, FacturXProfile.EN16931);
-Files.write(target, result.pdf());          // extractXml(result.pdf()) returns exactly xml
-result.validation().messages();             // container, PDF/A (with paniolo-pdfa), XML rules
+if (result.isValid()) {                     // container, PDF/A (with paniolo-pdfa), XML rules
+  Files.write(target, result.pdf());        // extractXml(result.pdf()) returns exactly xml
+} else {
+  result.validation().messages().forEach(System.out::println);   // do not pass the PDF on
+}
 ```
 
 Before embedding, `embedXml` rejects a profile that cannot be embedded (`EXTENDED_CTC_FR`), input
-that is no PDF, a PDF that is not PDF/A, encrypted, or already contains an invoice, XML that is
+that is no PDF, a PDF that is not PDF/A, encrypted, has active content, or already contains an invoice, XML that is
 not CII (UBL, ZUGFeRD 1.0, malformed XML), and a specification identifier (BT-24) of another
 profile, each with an `IllegalArgumentException` naming the problem. XML that violates the rules
 of its profile is embedded anyway and reported in `result.validation()`. A valid result means a
 valid XML and container; whether the visual PDF shows the same content is not checked.
+`result.pdf()` also returns the PDF of an invalid result, for examining the findings; do not send or
+archive it as invoice. `toFacturX`, `toOrderXPdf`, and `toDespatchAdvicePdf` return only the PDF:
+check it with `validate`, `validateOrder`, or `validateDespatchAdvice` before you pass it on. Without
+`paniolo-pdfa`, a result can be valid although PDF/A was not checked (`PDFA-NOT-CHECKED`).
+
+**PDFs from others.** Everything on the pages of the given PDF gets into the result. A PDF with
+active content is therefore rejected: JavaScript, actions that start by themselves or that start
+programs, open files, or send forms, XFA forms, and sound, video, or 3D. Links to a place in the
+document or to a web address are allowed. Whether the PDF really conforms to PDF/A is not checked by
+default; Paniolo only reads the declaration in its metadata. If you do not know the source of the
+PDF, for example for an upload, require the check with `paniolo-pdfa` on the classpath:
+
+```java
+Paniolo strict = Paniolo.builder().strictPdfTemplates(true).build();
+byte[] facturX = strict.toFacturX(invoice, upload, FacturXProfile.EN16931);
+// IllegalArgumentException: the PDF or the result does not conform to PDF/A
+// IllegalStateException:    paniolo-pdfa is missing
+```
 
 A PDF passed to `toFacturX(invoice, pdf, profile)` must already be PDF/A (part 1, 2, or 3) and
 show the invoice; Paniolo does not convert arbitrary PDFs to PDF/A. The embedded files are

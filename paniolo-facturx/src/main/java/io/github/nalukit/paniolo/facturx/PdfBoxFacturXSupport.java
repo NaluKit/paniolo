@@ -1803,6 +1803,8 @@ public final class PdfBoxFacturXSupport
       } else if (!invoiceFiles(catalog).isEmpty() || allFiles(catalog).containsKey(ORDER_FILE) || allFiles(catalog).containsKey(DESPATCH_FILE)) {
         throw new IllegalArgumentException("The PDF already contains an embedded invoice, order, or despatch advice XML");
       }
+      ActiveContent.refuse(document.getDocument()
+                                   .getTrailer());
       Calendar now = new GregorianCalendar();
       now.set(Calendar.MILLISECOND,
               0);

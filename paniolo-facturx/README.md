@@ -53,7 +53,8 @@ var result = paniolo.validate(facturX);
 
 `toFacturX` rejects an invoice whose specification identifier (BT-24) does not match the
 profile, an invoice with lines for MINIMUM or BASIC WL (and one without lines for the other
-profiles), a PDF that is not PDF/A, an encrypted PDF, and a PDF that already contains an invoice;
+profiles), a PDF that is not PDF/A, an encrypted PDF, a PDF with [active content](#pdfs-from-others),
+and a PDF that already contains an invoice;
 ZUGFeRD 1.0 PDFs are converted with `migrateZugferd1`. MINIMUM and BASIC WL are embedded with the
 relationship `Data`, the other profiles with `Alternative`, as required in Germany. See
 [profiles without lines](../README.md#profiles-without-lines-minimum-and-basic-wl) for building such
@@ -65,6 +66,49 @@ that BT-24 matches the profile. Business-rule violations do not prevent embeddin
 `FacturXResult` carries the PDF and its validation (container, optional PDF/A, XML), which the
 caller must inspect.
 `extractXml` returns exactly the embedded bytes.
+
+```java
+FacturXResult result = paniolo.embedXml(pdfA, xml, FacturXProfile.EN16931);
+if (!result.isValid()) {
+  // result.pdf() exists, but only for examining the findings: do not send or archive it as invoice
+  throw new IllegalStateException("Not sent: " + result.validation().messages());
+}
+send(result.pdf());
+```
+
+## PDFs from others
+
+The pages of the given PDF, and everything that belongs to them, are taken over into the result. This
+applies to `toFacturX`, `embedXml`, `toOrderXPdf`, `toDespatchAdvicePdf`, and `migrateZugferd1`.
+
+**Active content** is rejected with an `IllegalArgumentException` that names it and its location, e.g.
+`The PDF has active content that is not taken over: an action JavaScript that starts by itself at
+/Root/OpenAction; remove it from the PDF before embedding`. Paniolo does not remove it by itself.
+
+| Rejected                                                                                                                       | Allowed                                                                  |
+|--------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| JavaScript, in the document or in an action                                                                                    |                                                                          |
+| Actions that start by themselves, e.g. when the document is opened or printed, a page is shown, or a field is changed (`/OpenAction`, `/AA`) | `/OpenAction` with a place in the document                               |
+| Every other type of action, also after another one (`/Next`), e.g. `Launch`, `GoToR`, `GoToE`, `SubmitForm`, `ImportData`, `Hide` | On a click: `GoTo`, `Thread`, `URI`, and `Named` for the next, previous, first, and last page |
+| XFA forms; annotations `Screen`, `Movie`, `Sound`, `3D`, and `RichMedia`                                                       | Other annotations and forms                                              |
+
+Files embedded in the PDF and attachments are not looked into.
+
+**PDF/A** is by default only read from the metadata: a PDF that declares PDF/A-1, -2, or -3 is
+accepted, whether it conforms or not. That is sufficient for PDFs of your own that are known to
+conform. For a PDF from somebody else, require the check:
+
+```java
+Paniolo strict = Paniolo.builder()
+                        .strictPdfTemplates(true)   // needs paniolo-pdfa
+                        .build();
+byte[] facturX = strict.toFacturX(invoice, upload, FacturXProfile.EN16931);
+```
+
+The given PDF must then conform to the part of PDF/A it declares, and the result to PDF/A-3;
+otherwise an `IllegalArgumentException` names the first violation and nothing is returned. Without
+`paniolo-pdfa`, an `IllegalStateException` is thrown. The option does not check the invoice: inspect
+the result of `embedXml`, or validate the PDF, before you pass it on.
 
 ## What is written
 
