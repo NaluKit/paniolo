@@ -220,9 +220,10 @@ function isPdf(bytes) {
 }
 
 /** Decodes strictly: a damaged sequence is an error, not a replacement character. */
-function strictDecode(label, bytes) {
+function strictDecode(label, bytes, partial) {
     try {
-        return new TextDecoder(label, {fatal: true}).decode(bytes);
+        // the start of a document may end within a character
+        return new TextDecoder(label, {fatal: true}).decode(bytes, {stream: partial});
     } catch (e) {
         throw new PanioloError('xml', 'invalid ' + label + ' sequence');
     }
@@ -236,22 +237,22 @@ function utf8Declaration(xml) {
     return xml.replace(/^(\s*<\?xml[^>]*?\bencoding\s*=\s*)(["'])[^"']*\2/, '$1$2UTF-8$2');
 }
 
-function decodeText(bytes) {
+function decodeText(bytes, partial = false) {
     if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
-        return strictDecode('utf-8', bytes);
+        return strictDecode('utf-8', bytes, partial);
     }
     if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-        return strictDecode('utf-16be', bytes);
+        return strictDecode('utf-16be', bytes, partial);
     }
     if (bytes[0] === 0xff && bytes[1] === 0xfe) {
-        return strictDecode('utf-16le', bytes);
+        return strictDecode('utf-16le', bytes, partial);
     }
     // without BOM the first characters '<?' reveal UTF-16 (XML 1.0, appendix F)
     if (bytes[0] === 0x3c && bytes[1] === 0x00 && bytes[2] === 0x3f && bytes[3] === 0x00) {
-        return strictDecode('utf-16le', bytes);
+        return strictDecode('utf-16le', bytes, partial);
     }
     if (bytes[0] === 0x00 && bytes[1] === 0x3c && bytes[2] === 0x00 && bytes[3] === 0x3f) {
-        return strictDecode('utf-16be', bytes);
+        return strictDecode('utf-16be', bytes, partial);
     }
     const head = latin1(bytes.subarray(0, 256));
     const declared = /^\s*<\?xml[^>]*encoding\s*=\s*["']([A-Za-z0-9._-]+)["']/.exec(head);
@@ -261,7 +262,7 @@ function decodeText(bytes) {
     } catch (e) {
         throw new PanioloError('xml', 'unsupported encoding ' + label);
     }
-    return strictDecode(label, bytes);
+    return strictDecode(label, bytes, partial);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1221,6 +1222,8 @@ function mapRoot(root) {
     return null;
 }
 
+const REPORT_ROOTS = ['report', 'schematron-output'];
+
 function isReportRoot(root) {
     return (root.localName === 'report' && /paniolo:validation-report|xoev\.de\/de\/validator\/varl/.test(root.namespaceURI || '')) ||
         root.localName === 'schematron-output';
@@ -1726,12 +1729,12 @@ async function readPdf(bytes) {
     const catalog = root && resolve(root.dict.get('Root'));
     const attached = new Set();
     const invoices = [];
-    for (const {key, spec} of catalog && catalog.dict ? catalogFiles(catalog.dict, resolve) : []) {
+    for (const {keys, spec} of catalog && catalog.dict ? catalogFiles(catalog.dict, resolve) : []) {
         const embedded = resolve(spec.get('EF'));
         const refs = [...new Set(['UF', 'F'].map(name => embedded && embedded.dict && embedded.dict.get(name))
             .filter(ref => ref && ref.ref !== undefined).map(ref => ref.ref))];
         refs.filter(ref => fileOf.has(ref)).forEach(ref => attached.add(fileOf.get(ref)));
-        const name = [key, pdfText(resolve(spec.get('UF'))), pdfText(resolve(spec.get('F')))].find(n => RESERVED_INVOICE_NAMES.includes(n));
+        const name = [...keys, pdfText(resolve(spec.get('UF'))), pdfText(resolve(spec.get('F')))].find(n => RESERVED_INVOICE_NAMES.includes(n));
         if (!name) {
             continue;
         }
@@ -1748,13 +1751,18 @@ async function readPdf(bytes) {
     return {files, attached, invoices};
 }
 
-/** The file specifications that a catalog names, each once, with the key of the name tree if it has one. */
+/** The file specifications that a catalog names, each once, with all its keys in the name tree. */
 function catalogFiles(catalog, resolve) {
     const result = new Map();
     const add = (value, key) => {
         const spec = resolve(value);
-        if (spec && spec.dict && !(result.get(spec.dict) || {}).key) {
-            result.set(spec.dict, {key, spec: spec.dict});
+        if (spec && spec.dict) {
+            const entry = result.get(spec.dict) || {keys: [], spec: spec.dict};
+            result.set(spec.dict, entry);
+            if (key) {
+                // several keys may lead to the same file, and any of them may be the name of an invoice
+                entry.keys.push(key);
+            }
         }
     };
     const associated = resolve(catalog.get('AF'));
@@ -1784,11 +1792,15 @@ function catalogFiles(catalog, resolve) {
     return [...result.values()];
 }
 
-/** The local name of the root element, read without parsing the document, or null if there is none. */
-function rootNameOf(data) {
+/**
+ * The local name of the root element, read without parsing the document, or null if there is none.
+ *
+ * @param partial whether the data is only the start of the document; null then also means not yet found
+ */
+function rootNameOf(data, partial = false) {
     let text;
     try {
-        text = decodeText(data);
+        text = decodeText(data, partial);
     } catch (e) {
         return null;
     }
@@ -1802,7 +1814,7 @@ function rootNameOf(data) {
         const end = text.startsWith('<?', at) ? '?>' : text.startsWith('<!' + '--', at) ? '-->' : null;
         if (!end) {
             const name = /^<(?:[^\s<>\/:!]+:)?([^\s<>\/:!]+)/.exec(text.substr(at, 1000));
-            return name && name[1];
+            return name && !(partial && at + name[0].length === text.length) ? name[1] : null;
         }
         const close = text.indexOf(end, at + 2);
         if (close < 0) {
@@ -1810,6 +1822,26 @@ function rootNameOf(data) {
         }
         at = close + end.length;
     }
+}
+
+/**
+ * Whether a file is a validation report, told by its root element. No more is read than needed, and never
+ * more than the limit.
+ *
+ * @returns true, false, or null if there is no root element up to the limit
+ */
+async function isReportFile(file, limit) {
+    for (const size of [Math.min(1 << 16, limit), limit]) {
+        const start = new Uint8Array(await file.slice(0, size).arrayBuffer());
+        if (isPdf(start)) {
+            return false;
+        }
+        const root = rootNameOf(start, true);
+        if (root) {
+            return REPORT_ROOTS.includes(root);
+        }
+    }
+    return null;
 }
 
 function sameBytes(a, b) {
@@ -4518,6 +4550,22 @@ export class PanioloViewer extends Base {
         let documentFile = null;
         let reportFile = null;
         for (const file of files) {
+            if (file.size > reportBytes) {
+                const report = await isReportFile(file, reportBytes);
+                if (selection !== this._selection) {
+                    return;
+                }
+                if (report) {
+                    // not read any further: loading it reports the size and keeps the document
+                    reportFile = file;
+                    continue;
+                }
+                if (report === null) {
+                    this._select();
+                    this._fail(tooLarge(file.name, reportBytes));
+                    return;
+                }
+            }
             const bytes = new Uint8Array(await file.arrayBuffer());
             if (selection !== this._selection) {
                 return;

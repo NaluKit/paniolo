@@ -205,8 +205,8 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
 - Encrypted PDFs are not read. PDF streams with filters other than `FlateDecode` are skipped.
 - A PDF with several different invoices is not shown; it ends with the error code `multipleInvoices`, as
   the Java API rejects it. Files with the name of an invoice (`factur-x.xml`, `xrechnung.xml`,
-  `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml`) are compared by content: copies are one invoice, and a
-  file with another root element, such as an attachment, does not count. The viewer finds the objects of
+  `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml`) are compared by content, whichever of
+  several names of a file it is: copies are one invoice, and a file with another root element, such as an attachment, does not count. The viewer finds the objects of
   a PDF by scanning it, not with its cross-reference table, so for a PDF that was manipulated on purpose
   it may still find another invoice than other software. Validate documents of unknown origin on the
   server.
@@ -215,8 +215,9 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
   files, and standalone HTML. The size is checked before the input is read or converted; a response is read
   up to the limit, whatever length it announces. Text counts in UTF-8, Base64 with the bytes it stands for.
   Files that are dropped or chosen together may have the sum of both limits, and each of them the limit of a
-  document, because only the content tells which one is the report. Anything larger ends with the error code
-  `tooLarge`. The exported object `inputLimits` (`documentBytes`, `reportBytes`, in bytes) changes the limits
+  document, because only the content tells which one is the report. Of a file larger than a report may be,
+  the viewer first reads the start, up to the root element; if it is a report, the rest is not read.
+  Anything larger ends with the error code `tooLarge`. The exported object `inputLimits` (`documentBytes`, `reportBytes`, in bytes) changes the limits
   before a document is loaded:
 
   ```js

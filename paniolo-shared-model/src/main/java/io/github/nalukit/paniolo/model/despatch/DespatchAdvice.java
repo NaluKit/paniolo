@@ -22,6 +22,7 @@ import io.github.nalukit.paniolo.model.common.Address;
 import io.github.nalukit.paniolo.model.common.InvoicePeriod;
 import io.github.nalukit.paniolo.model.common.Party;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.UnitCode;
 
 import java.math.BigDecimal;
@@ -124,16 +125,17 @@ public record DespatchAdvice(String number, LocalDate issueDate, String note, Li
     ModelChecks.required(profileId,
                          "profileId");
     if (lines == null || lines.isEmpty()) {
-      throw new IllegalArgumentException("A despatch advice requires at least one line");
+      throw new ModelException("A despatch advice requires at least one line");
     }
     var ids = new HashSet<String>();
     for (DespatchLine line : lines) {
       if (!ids.add(line.id())) {
-        throw new IllegalArgumentException("Duplicate despatch line id: " + line.id());
+        throw ModelException.of("Duplicate despatch line id: {}",
+                                line.id());
       }
     }
     if ((grossWeight == null) != (grossWeightUnit == null) || (grossVolume == null) != (grossVolumeUnit == null)) {
-      throw new IllegalArgumentException("Gross weight and volume need their unit");
+      throw new ModelException("Gross weight and volume need their unit");
     }
     orderReferences     = orderReferences == null ?
                           List.of() :

@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.DutyTaxFeeCategory;
 
 import java.math.BigDecimal;
@@ -51,21 +52,21 @@ public record TaxCategory(DutyTaxFeeCategory code, BigDecimal rate, String exemp
     Objects.requireNonNull(code,
                            "tax category code");
     if (!code.isAllowanceRelated()) {
-      throw new IllegalArgumentException("Unsupported VAT category: " + code + "; Paniolo supports the categories S, Z, E, AE, K, G, O, L and M. Other codes of the EN 16931 code list, e.g. category B of the Italian split payment, are not implemented, and the model does not replace the category stated by the document with another one, as that would change the VAT calculation");
+      throw new ModelException("Unsupported VAT category: " + code + "; Paniolo supports the categories S, Z, E, AE, K, G, O, L and M. Other codes of the EN 16931 code list, e.g. category B of the Italian split payment, are not implemented, and the model does not replace the category stated by the document with another one, as that would change the VAT calculation");
     }
     if (code == DutyTaxFeeCategory.O) {
       if (rate != null) {
-        throw new IllegalArgumentException("Outside-scope VAT must not have a rate");
+        throw new ModelException("Outside-scope VAT must not have a rate");
       }
     } else {
       rate = ModelChecks.nonNegative(rate,
                                      "tax rate")
                         .stripTrailingZeros();
       if (code == DutyTaxFeeCategory.S && rate.signum() == 0) {
-        throw new IllegalArgumentException("Standard VAT requires a positive rate");
+        throw new ModelException("Standard VAT requires a positive rate");
       }
       if (code != DutyTaxFeeCategory.S && code != DutyTaxFeeCategory.L && code != DutyTaxFeeCategory.M && rate.signum() != 0) {
-        throw new IllegalArgumentException("This VAT category requires a zero rate");
+        throw new ModelException("This VAT category requires a zero rate");
       }
     }
   }

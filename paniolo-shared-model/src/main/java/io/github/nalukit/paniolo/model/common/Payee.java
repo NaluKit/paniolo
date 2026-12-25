@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 /**
  * Payee (BG-10), only used when the payee differs from the seller.
@@ -39,14 +40,14 @@ public record Payee(String name, String identifier, String identifierSchemeId, S
     ModelChecks.required(name,
                          "payee name");
     if (identifierSchemeId != null && identifier == null) {
-      throw new IllegalArgumentException("identifierSchemeId requires identifier");
+      throw new ModelException("identifierSchemeId requires identifier");
     }
     // In UBL the scheme SEPA marks the creditor identifier (BT-90) of the payee party.
     if ("SEPA".equals(identifierSchemeId)) {
-      throw new IllegalArgumentException("Payee identifier scheme SEPA is reserved for the bank assigned creditor identifier (BT-90)");
+      throw new ModelException("Payee identifier scheme SEPA is reserved for the bank assigned creditor identifier (BT-90)");
     }
     if (legalRegistrationSchemeId != null && legalRegistrationId == null) {
-      throw new IllegalArgumentException("legalRegistrationSchemeId requires legalRegistrationId");
+      throw new ModelException("legalRegistrationSchemeId requires legalRegistrationId");
     }
   }
 

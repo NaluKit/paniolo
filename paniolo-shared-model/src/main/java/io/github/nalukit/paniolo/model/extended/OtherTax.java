@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -64,7 +65,8 @@ public record OtherTax(String typeCode, String categoryCode, BigDecimal rate, Bi
     Objects.requireNonNull(typeCode,
                            "typeCode");
     if (!SUPPORTED.contains(typeCode)) {
-      throw new IllegalArgumentException("Unsupported tax type " + typeCode + "; the model keeps the tax types " + SUPPORTED);
+      throw ModelException.of("Unsupported tax type {}; the model keeps the tax types " + SUPPORTED,
+                              typeCode);
     }
     ModelChecks.required(categoryCode,
                          "tax category code");

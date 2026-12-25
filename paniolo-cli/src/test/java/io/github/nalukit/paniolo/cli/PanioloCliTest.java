@@ -1845,6 +1845,36 @@ class PanioloCliTest {
   }
 
   @Test
+  void errorsOfTheModelDoNotShowTheInvoiceInJson()
+      throws IOException {
+    String json = Files.readString(invoiceJson);
+    String secret = json.replaceFirst("\"netUnitPrice\"\\s*:\\s*[0-9.]+",
+                                      "\"netUnitPrice\": -98765.43");
+    assertTrue(!secret.equals(json));
+    for (String[] options : new String[][] { {},
+                                             { "--verbose" } }) {
+      var args = new java.util.ArrayList<>(java.util.List.of("to-xml",
+                                                             "-s",
+                                                             "CII",
+                                                             "-"));
+      args.addAll(1,
+                  java.util.List.of(options));
+      var result = run(new ByteArrayInputStream(secret.replaceAll("(\"lines\"\\s*:\\s*\\[\\s*\\{\\s*\"id\"\\s*:\\s*)\"[^\"]*\"",
+                                                                  "$1\"SECRET-1\"")
+                                                      .getBytes(StandardCharsets.UTF_8)),
+                       args.toArray(String[]::new));
+      assertEquals(3,
+                   result.exitCode(),
+                   result.err());
+      assertTrue(result.err()
+                       .contains("Line ...: netUnitPrice must not be negative (BR-27)"),
+                 result.err());
+      assertTrue(!(result.err() + result.out()).contains("SECRET") && !(result.err() + result.out()).contains("98765"),
+                 result.err());
+    }
+  }
+
+  @Test
   void aNumberWithAHugeExponentEndsAtOnce()
       throws IOException {
     String json = Files.readString(invoiceJson)

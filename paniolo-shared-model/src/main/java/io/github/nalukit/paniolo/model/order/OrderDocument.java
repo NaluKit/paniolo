@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.order;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 /**
  * Further document referenced by an Order-X order (COMFORT), e.g. a technical specification of a
  * line or a product sheet, as {@code ram:AdditionalReferencedDocument} or, for a product,
@@ -37,7 +39,7 @@ public record OrderDocument(String id, String uri, String lineId, String typeCod
    */
   public OrderDocument {
     if (id == null && uri == null && name == null) {
-      throw new IllegalArgumentException("A referenced document needs an identifier, a location, or a name");
+      throw new ModelException("A referenced document needs an identifier, a location, or a name");
     }
   }
 }

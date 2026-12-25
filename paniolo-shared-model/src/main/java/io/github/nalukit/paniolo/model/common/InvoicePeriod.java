@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.common;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 import java.time.LocalDate;
 
 /**
@@ -33,10 +35,10 @@ public record InvoicePeriod(LocalDate startDate, LocalDate endDate) {
    */
   public InvoicePeriod {
     if (startDate == null && endDate == null) {
-      throw new IllegalArgumentException("An invoicing period requires a start or end date");
+      throw new ModelException("An invoicing period requires a start or end date");
     }
     if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
-      throw new IllegalArgumentException("Invoicing period end date must not be before its start date");
+      throw new ModelException("Invoicing period end date must not be before its start date");
     }
   }
 

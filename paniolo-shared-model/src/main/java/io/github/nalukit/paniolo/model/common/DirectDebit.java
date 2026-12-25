@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 /**
  * SEPA direct debit (BG-19); XRechnung requires all three identifiers, the model at least one.
@@ -36,7 +37,7 @@ public record DirectDebit(String mandateReference, String creditorId, String deb
     // XRechnung requires all three (BR-DE-29 to BR-DE-31), which validation checks; EN 16931 and the
     // documents of others state them separately, so the model needs one of them only.
     if (mandateReference == null && creditorId == null && debitedAccountId == null) {
-      throw new IllegalArgumentException("A direct debit requires the mandate reference (BT-89), the bank assigned creditor identifier (BT-90), or the debited account identifier (BT-91)");
+      throw new ModelException("A direct debit requires the mandate reference (BT-89), the bank assigned creditor identifier (BT-90), or the debited account identifier (BT-91)");
     }
     if (mandateReference != null) {
       ModelChecks.required(mandateReference,

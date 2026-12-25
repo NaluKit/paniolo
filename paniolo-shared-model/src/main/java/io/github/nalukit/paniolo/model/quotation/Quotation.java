@@ -25,6 +25,7 @@ import io.github.nalukit.paniolo.model.common.InvoiceNote;
 import io.github.nalukit.paniolo.model.common.InvoiceTotals;
 import io.github.nalukit.paniolo.model.common.Party;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.CurrencyCode;
 import io.github.nalukit.paniolo.model.extended.DocumentReference;
 
@@ -76,7 +77,9 @@ public record Quotation(String number, LocalDate issueDate, LocalDate validUntil
     Objects.requireNonNull(issueDate,
                            "issueDate");
     if (validUntil != null && validUntil.isBefore(issueDate)) {
-      throw new IllegalArgumentException("validUntil " + validUntil + " is before the issue date " + issueDate);
+      throw ModelException.of("validUntil {} is before the issue date {}",
+                              validUntil,
+                              issueDate);
     }
     Objects.requireNonNull(currencyCode,
                            "currencyCode");
@@ -95,14 +98,14 @@ public record Quotation(String number, LocalDate issueDate, LocalDate validUntil
     adjustments = List.copyOf(adjustments);
     if (lines.stream()
              .allMatch(QuotationLine::optional)) {
-      throw new IllegalArgumentException("A quotation requires at least one line that is not optional");
+      throw new ModelException("A quotation requires at least one line that is not optional");
     }
     var ids = new HashSet<String>();
     for (QuotationLine line : lines) {
       if (!ids.add(line.line()
                        .id())) {
-        throw new IllegalArgumentException("Duplicate quotation line id: " + line.line()
-                                                                                .id());
+        throw ModelException.of("Duplicate quotation line id: {}",
+                                line.line().id());
       }
     }
   }
@@ -212,7 +215,8 @@ public record Quotation(String number, LocalDate issueDate, LocalDate validUntil
                .noneMatch(line -> line.optional() && line.line()
                                                           .id()
                                                           .equals(id))) {
-        throw new IllegalArgumentException("Line " + id + " is not an optional line of the quotation");
+        throw ModelException.of("Line {} is not an optional line of the quotation",
+                                id);
       }
     }
     var builder = Invoice.create()

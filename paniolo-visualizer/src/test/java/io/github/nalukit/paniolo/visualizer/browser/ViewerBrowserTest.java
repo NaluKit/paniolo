@@ -40,8 +40,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
                          import java.nio.file.Files;
@@ -127,11 +130,10 @@ class ViewerBrowserTest {
       """;
 
   /**
-   * Answers of {@code /endless} that have ended because the browser did not want more, and the bytes
-   * written to the last one.
+   * The answers without end by their path. Every test uses paths of its own.
    */
-  private static final AtomicInteger ENDED   = new AtomicInteger();
-  private static final AtomicLong    WRITTEN = new AtomicLong();
+  private static final Map<String, Endless> ENDLESS = new ConcurrentHashMap<>();
+  private static final AtomicInteger        PATHS   = new AtomicInteger();
 
   private static ExecutorService threads;
 
@@ -160,8 +162,9 @@ class ViewerBrowserTest {
                              exchange.close();
                              return;
                            }
-                           if (path.equals("/endless")) {
-                             endless(exchange);
+                           if (path.startsWith("/endless/")) {
+                             ENDLESS.get(path)
+                                    .answer(exchange);
                              return;
                            }
                            if (path.equals("/")) {
@@ -280,33 +283,64 @@ class ViewerBrowserTest {
   }
 
   /**
-   * XML without end and without a length, until the browser ends the connection.
+   * An answer without a length that goes on until the browser ends the connection.
    */
-  private static void endless(HttpExchange exchange) {
-    WRITTEN.set(0);
-    byte[] block = " ".repeat(1 << 16)
-                      .getBytes(StandardCharsets.US_ASCII);
-    try {
-      exchange.sendResponseHeaders(200,
-                                   0);
-      for (int i = 0; i < 1 << 14; i++) {
-        exchange.getResponseBody()
-                .write(block);
-        WRITTEN.addAndGet(block.length);
-      }
-    } catch (IOException e) {
-      ENDED.incrementAndGet();
-    } finally {
-      exchange.close();
-    }
-  }
+  private static final class Endless {
+    /**
+     * Sent as fast as possible; what follows is sent slowly, so that no buffer gets full.
+     */
+    private static final int            FAST    = 8 << 20;
+    private final        String         path    = "/endless/" + PATHS.incrementAndGet();
+    private final        CountDownLatch started = new CountDownLatch(1);
+    private final        CountDownLatch ended   = new CountDownLatch(1);
+    private final        AtomicLong     written = new AtomicLong();
 
-  private static void awaitEnded(int count) throws InterruptedException {
-    for (int i = 0; i < 100 && ENDED.get() < count; i++) {
-      Thread.sleep(100);
+    static Endless create() {
+      var answer = new Endless();
+      ENDLESS.put(answer.path,
+                  answer);
+      return answer;
     }
-    assertEquals(count,
-                 ENDED.get());
+
+    private static void await(CountDownLatch event,
+                              String name) throws InterruptedException {
+      assertTrue(event.await(30,
+                             TimeUnit.SECONDS),
+                 name);
+    }
+
+    void answer(HttpExchange exchange) {
+      byte[] block = " ".repeat(1 << 16)
+                        .getBytes(StandardCharsets.US_ASCII);
+      try {
+        exchange.sendResponseHeaders(200,
+                                     0);
+        while (true) {
+          exchange.getResponseBody()
+                  .write(block);
+          started.countDown();
+          if (written.addAndGet(block.length) > FAST) {
+            Thread.sleep(5);
+          }
+        }
+      } catch (IOException e) {
+        ended.countDown();
+      } catch (InterruptedException e) {
+        // the server is stopped
+      } finally {
+        exchange.close();
+      }
+    }
+
+    void awaitStart() throws InterruptedException {
+      await(started,
+            "the browser requests " + path);
+    }
+
+    void awaitEnd() throws InterruptedException {
+      await(ended,
+            "the browser ends " + path);
+    }
   }
 
   /**
@@ -2458,18 +2492,21 @@ class ViewerBrowserTest {
 
   @Test
   void anAnswerWithoutLengthEndsAtTheLimit() throws InterruptedException {
-    int ended = ENDED.get();
+    var document = Endless.create();
     page.evaluate("() => window.setLimits(1048576, 1048576)");
-    page.evaluate("() => document.getElementById('v').setAttribute('src', '/endless')");
+    page.evaluate("url => document.getElementById('v').setAttribute('src', url)",
+                  document.path);
     page.waitForFunction("window.events.includes('error:tooLarge')");
-    awaitEnded(ended + 1);
+    document.awaitEnd();
     // The buffers of the connection hold some more than the viewer reads.
-    assertTrue(WRITTEN.get() < 64L << 20,
-               "" + WRITTEN.get());
+    assertTrue(document.written.get() < 64L << 20,
+               "" + document.written.get());
 
-    page.evaluate("() => document.getElementById('v').setAttribute('report-src', '/endless')");
+    var report = Endless.create();
+    page.evaluate("url => document.getElementById('v').setAttribute('report-src', url)",
+                  report.path);
     page.waitForFunction("window.events.filter(e => e === 'error:tooLarge').length === 2");
-    awaitEnded(ended + 2);
+    report.awaitEnd();
     assertEquals("ok",
                  load("invoice-ubl.xml"));
     assertNoProblems();
@@ -2483,11 +2520,12 @@ class ViewerBrowserTest {
                          "async v => window.drop(v, new File([await window.invoice('NEW')], 'new.xml'))" };
     page.evaluate("() => window.setLimits(1e12, 1e12)");
     for (String choice : choices) {
-      int ended = ENDED.get();
-      page.evaluate("() => { const v = document.getElementById('v'); v.removeAttribute('src'); v.clear(); window.events.length = 0; v.setAttribute('src', '/endless'); }");
-      page.waitForTimeout(100);
+      var download = Endless.create();
+      page.evaluate("url => { const v = document.getElementById('v'); v.removeAttribute('src'); v.clear(); window.events.length = 0; v.setAttribute('src', url); }",
+                    download.path);
+      download.awaitStart();
       page.evaluate("async () => (" + choice + ")(document.getElementById('v'))");
-      awaitEnded(ended + 1);
+      download.awaitEnd();
       if (!choice.contains("clear")) {
         page.waitForFunction("window.events.length > 0");
         assertTrue(String.valueOf(page.evaluate("() => window.events.join()"))
@@ -2500,13 +2538,127 @@ class ViewerBrowserTest {
     }
     // Another report, or none, ends the download of a report, but not that of the document.
     for (String choice : new String[] { "async v => v.loadReport(await window.reportOf('NEW'))", "v => v.loadReport(null)" }) {
-      int ended = ENDED.get();
-      page.evaluate("async () => { const v = document.getElementById('v'); await v.load(await window.invoice('DOC')); window.events.length = 0; v.removeAttribute('report-src'); v.setAttribute('report-src', '/endless'); }");
-      page.waitForTimeout(100);
+      var download = Endless.create();
+      page.evaluate("async url => { const v = document.getElementById('v'); await v.load(await window.invoice('DOC')); window.events.length = 0; v.removeAttribute('report-src'); v.setAttribute('report-src', url); }",
+                    download.path);
+      download.awaitStart();
       page.evaluate("async () => { await (" + choice + ")(document.getElementById('v')); }");
-      awaitEnded(ended + 1);
+      download.awaitEnd();
       assertEquals("|DOC",
                    page.evaluate("() => window.events.join() + '|' + document.getElementById('v').model.number"));
+    }
+    assertNoProblems();
+  }
+
+  /**
+   * The size of a report is known before it is read; only its start is read to tell what it is.
+   */
+  @Test
+  void aLargeReportFileIsRefusedBeforeItIsRead() {
+    for (String kind : new String[] { "plain", "utf16", "late-root", "no-root" }) {
+      assertEquals("true|0|tooLarge|INVOICE-Q|GOOD",
+                   page.evaluate("""
+                                 async kind => {
+                                   const v = document.getElementById('v');
+                                   await window.setLimits(10000000, 1000000);
+                                   v.clear();
+                                   await v.load(await window.invoice('INVOICE-Q'));
+                                   window.events.length = 0;
+                                   const text = new TextDecoder().decode(await window.reportOf('LARGE'));
+                                   const at = text.indexOf('<report');
+                                   const parts = {
+                                     plain: () => [text, ' '.repeat(3000000)],
+                                     utf16: () => [Uint8Array.of(0xff, 0xfe), new Uint8Array(Uint16Array.from(text.replace('UTF-8', 'UTF-16'), c => c.charCodeAt(0)).buffer),
+                                                   new Uint8Array(Uint16Array.from(' '.repeat(1500000), c => c.charCodeAt(0)).buffer)],
+                                     // the 65536th byte is within a character
+                                     'late-root': () => [text.slice(0, at), '<!' + '--' + '\u20ac'.repeat(100000) + '-->', text.slice(at), ' '.repeat(3000000)],
+                                     'no-root': () => [text.slice(0, at), '<!' + '--' + ' '.repeat(3000000) + '-->', text.slice(at)]
+                                   }[kind]();
+                                   let read = 0;
+                                   let parsed = 0;
+                                   const arrayBuffer = Blob.prototype.arrayBuffer;
+                                   const parseFromString = DOMParser.prototype.parseFromString;
+                                   Blob.prototype.arrayBuffer = function () {
+                                     read += this.size;
+                                     return arrayBuffer.call(this);
+                                   };
+                                   DOMParser.prototype.parseFromString = function (...args) {
+                                     parsed++;
+                                     return parseFromString.apply(this, args);
+                                   };
+                                   window.drop(v, new File(parts, 'report.xml'));
+                                   for (let i = 0; i < 100 && !window.events.length; i++) {
+                                     await window.tick();
+                                   }
+                                   Blob.prototype.arrayBuffer = arrayBuffer;
+                                   DOMParser.prototype.parseFromString = parseFromString;
+                                   const codes = window.events.map(e => e.replace('error:', '')).join();
+                                   const small = kind === 'plain' ? read <= 65536 : read <= 65536 + 1000000;
+                                   // the document is still there if the file is known to be a report
+                                   if (kind === 'no-root') {
+                                     await v.load(await window.invoice('INVOICE-Q'));
+                                   }
+                                   await v.loadReport(await window.reportOf('GOOD'));
+                                   return [small, parsed, codes, v.model.number, v.report.profile].join('|');
+                                 }
+                                 """,
+                                 kind),
+                   kind);
+    }
+    assertNoProblems();
+  }
+
+  @Test
+  void aLargeReportFileDoesNotHideTheDocumentChosenWithIt() {
+    assertEquals("tooLarge|INVOICE-T|LARGE",
+                 page.evaluate("""
+                               async () => {
+                                 const v = document.getElementById('v');
+                                 const report = await window.reportOf('LARGE');
+                                 const invoice = await window.invoice('INVOICE-T');
+                                 await window.setLimits(1000000, report.length - 1);
+                                 window.events.length = 0;
+                                 window.drop(v, new File([report], 'report.xml'), new File([invoice], 'invoice.xml'));
+                                 await window.tick();
+                                 const codes = window.events.map(e => e.replace('error:', '')).join();
+                                 await window.setLimits(1000000, report.length);
+                                 await v.loadReport(report);
+                                 return [codes, v.model.number, v.report.profile].join('|');
+                               }
+                               """));
+    // A document may be larger than a report.
+    assertEquals("load:INVOICE-U",
+                 page.evaluate("""
+                               async () => {
+                                 const v = document.getElementById('v');
+                                 await window.setLimits(1000000, 1000);
+                                 window.events.length = 0;
+                                 window.drop(v, new File([await window.invoice('INVOICE-U')], 'invoice.xml'));
+                                 await window.tick();
+                                 return window.events.join();
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  /**
+   * The files are read by InvoiceNamesTest of paniolo-facturx with the same results.
+   */
+  @Test
+  void aFileWithSeveralNamesIsAnInvoiceByAnyOfThem() {
+    for (String order : new String[] { "1", "2" }) {
+      page.evaluate("() => document.getElementById('v').clear()");
+      assertEquals("error:multipleInvoices",
+                   load("two-names-different-" + order + ".pdf"),
+                   order);
+      assertFalse(viewerText().contains("INV-"),
+                  order);
+      assertEquals("ok",
+                   load("two-names-attachment-" + order + ".pdf"),
+                   order);
+      assertEquals("INV-A",
+                   page.evaluate("() => document.getElementById('v').model.number"),
+                   order);
     }
     assertNoProblems();
   }

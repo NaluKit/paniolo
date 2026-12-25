@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.common;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 import java.time.LocalDate;
 
 /**
@@ -36,10 +38,10 @@ public record DeliveryInformation(String partyName, String locationId, LocalDate
    */
   public DeliveryInformation {
     if (partyName == null && locationId == null && actualDeliveryDate == null && address == null) {
-      throw new IllegalArgumentException("Delivery information must not be empty");
+      throw new ModelException("Delivery information must not be empty");
     }
     if (locationSchemeId != null && locationId == null) {
-      throw new IllegalArgumentException("locationSchemeId requires locationId");
+      throw new ModelException("locationSchemeId requires locationId");
     }
   }
 

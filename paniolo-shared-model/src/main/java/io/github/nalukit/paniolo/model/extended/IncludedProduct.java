@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.UnitCode;
 
 import java.math.BigDecimal;
@@ -45,7 +46,7 @@ public record IncludedProduct(String name, String id, String sellerItemId, Strin
     ModelChecks.required(name,
                          "included product name");
     if ((quantity == null) != (unitCode == null)) {
-      throw new IllegalArgumentException("An included product quantity and its unit must be set together");
+      throw new ModelException("An included product quantity and its unit must be set together");
     }
   }
 

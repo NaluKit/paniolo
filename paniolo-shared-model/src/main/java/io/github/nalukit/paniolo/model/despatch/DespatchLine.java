@@ -20,6 +20,7 @@ package io.github.nalukit.paniolo.model.despatch;
 import io.github.nalukit.paniolo.model.common.ItemAttribute;
 import io.github.nalukit.paniolo.model.common.ItemClassification;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.UnitCode;
 
 import java.math.BigDecimal;
@@ -73,13 +74,16 @@ public record DespatchLine(String id, String note, BigDecimal deliveredQuantity,
     ModelChecks.required(itemName,
                          "item name");
     if (standardItemId != null && (standardItemSchemeId == null || standardItemSchemeId.isBlank())) {
-      throw new IllegalArgumentException("Line " + id + ": standardItemId requires standardItemSchemeId");
+      throw ModelException.of("Line {}: standardItemId requires standardItemSchemeId",
+                              id);
     }
     if (outstandingReason != null && outstandingQuantity == null) {
-      throw new IllegalArgumentException("Line " + id + ": an outstanding reason requires the outstanding quantity");
+      throw ModelException.of("Line {}: an outstanding reason requires the outstanding quantity",
+                              id);
     }
     if (handlingUnitTypeCode != null && handlingUnitId == null) {
-      throw new IllegalArgumentException("Line " + id + ": a handling unit type requires the handling unit id");
+      throw ModelException.of("Line {}: a handling unit type requires the handling unit id",
+                              id);
     }
     classifications = classifications == null ?
                       List.of() :
@@ -188,7 +192,8 @@ public record DespatchLine(String id, String note, BigDecimal deliveredQuantity,
     public Builder unitCode(String unitCode) {
       this.unitCode = UnitCode.of(unitCode);
       if (this.unitCode == null) {
-        throw new IllegalArgumentException("Unknown unit code: " + unitCode);
+        throw ModelException.of("Unknown unit code: {}",
+                                unitCode);
       }
       return this;
     }

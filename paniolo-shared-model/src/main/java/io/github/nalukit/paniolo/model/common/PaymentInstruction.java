@@ -17,6 +17,7 @@
  */
 package io.github.nalukit.paniolo.model.common;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.PaymentMeansCode;
 
 import java.util.ArrayList;
@@ -52,7 +53,7 @@ public record PaymentInstruction(PaymentMeansCode meansCode, String meansText, S
                            "meansCode");
     creditTransfers = List.copyOf(creditTransfers);
     if ((meansCode == PaymentMeansCode.CODE_30 || meansCode == PaymentMeansCode.CODE_58) && creditTransfers.isEmpty()) {
-      throw new IllegalArgumentException("Credit transfer requires at least one account (BR-61)");
+      throw new ModelException("Credit transfer requires at least one account (BR-61)");
     }
   }
 

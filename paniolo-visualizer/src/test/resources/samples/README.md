@@ -8,3 +8,8 @@ licensed under the Apache License, Version 2.0, taken unmodified.
 `invoice-extended-display.xml` carries the EXTENDED information the views show (further parties,
 logistics service charges, financial adjustments, product and reference details); it is the invoice of
 `ExtendedDisplayLayoutTest` in `paniolo-facturx`, written with Paniolo.
+
+The PDFs `two-names-*.pdf` contain two invoices (INV-A and INV-B), and the name tree lists the first one
+under two names in different order. `two-names-different-*.pdf` name both as invoice and are refused;
+`two-names-attachment-*.pdf` name one, the other is an attachment. `InvoiceNamesTest` in `paniolo-facturx` and
+`ViewerBrowserTest` read the same files and expect the same result.

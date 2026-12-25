@@ -192,6 +192,63 @@ class PdfSizeLimitsTest {
     }
   }
 
+  /**
+   * The limits are below the range in which the header of a PDF is searched.
+   */
+  @Test
+  void aSmallLimitIsKeptWhileTheFormatIsDetected() {
+    for (int limit : List.of(4,
+                             5,
+                             512,
+                             1_027,
+                             1_028,
+                             1_029,
+                             1_030)) {
+      limit(limit);
+      for (var call : List.<Function<InputStream, Object>>of(PANIOLO::read,
+                                                             in -> PANIOLO.read(in,
+                                                                                ReadMode.LENIENT))) {
+        var stream = new Counting(INVOICE,
+                                  false);
+        assertRejected(limit,
+                       () -> call.apply(stream));
+        assertEquals(limit + 1,
+                     stream.read);
+        assertFalse(stream.closed);
+      }
+      var stream = new Counting(INVOICE,
+                                false);
+      assertReported(limit,
+                     PANIOLO.validate(stream));
+      assertEquals(limit + 1,
+                   stream.read);
+      assertFalse(stream.closed);
+    }
+  }
+
+  /**
+   * The limit ends before the header, so the format is not known yet and the range is read.
+   */
+  @Test
+  void aHeaderBeyondASmallLimitIsFound() {
+    limit(100);
+    var stream = new Counting((" ".repeat(200) + "%PDF-1.7").getBytes(StandardCharsets.ISO_8859_1),
+                              true);
+    assertReported(100,
+                   PANIOLO.validate(stream));
+    assertEquals(1_029,
+                 stream.read);
+  }
+
+  @Test
+  void aSmallLimitForPdfsDoesNotApplyToXml() {
+    byte[] xml = PANIOLO.extractXml(INVOICE);
+    limit(100);
+    assertEquals(PANIOLO.read(xml),
+                 PANIOLO.read(new Counting(xml,
+                                           false)));
+  }
+
   @Test
   void theHeaderMayFollowOtherBytes() {
     // The last position that is accepted; the limit is that of a PDF, not of XML.

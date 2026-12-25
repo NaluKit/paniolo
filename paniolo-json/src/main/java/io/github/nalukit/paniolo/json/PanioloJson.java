@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import io.github.nalukit.paniolo.model.Invoice;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.despatch.DespatchAdvice;
 import io.github.nalukit.paniolo.model.order.Order;
 import io.github.nalukit.paniolo.model.quotation.Quotation;
@@ -52,12 +53,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Stores invoices, orders, quotations, and despatch advices of the Paniolo model as JSON and loads them again,
  * e.g. for drafts, queues, or REST interfaces. The JSON mirrors the record components of the model;
  * loading runs the same structural checks as the builders and rejects values that violate them
- * with the message of the model. XML schema and business rule validation are separate operations.
+ * with the message of the model, without the values it names. XML schema and business rule validation are separate operations.
  * Calculated values such as totals are not stored; explicit stated amounts remain part of the
  * model and are stored.
  *
@@ -74,6 +76,11 @@ import java.util.Objects;
  * <p>Instances are immutable and thread-safe; create one and share it.
  */
 public final class PanioloJson {
+  /**
+   * How the checks of the model name a missing property, e.g. {@code quantity (BT-129)}.
+   */
+  private static final Pattern PROPERTY_NAME = Pattern.compile("[A-Za-z][A-Za-z ]*( \\(B[TG]-[0-9]+\\))?");
+
   private final ObjectMapper mapper;
   private final ObjectMapper pretty;
   private final JsonLimits   limits;
@@ -197,19 +204,19 @@ public final class PanioloJson {
   }
 
   /**
-   * Model checks fail inside the record constructors; their message is the useful one. A failure of
-   * Jackson is not passed on as cause: its message may quote the document, and applications log the
-   * messages of all causes.
+   * Model checks fail inside the record constructors; their message is the useful one, without the values
+   * it names. Neither the failure of the model nor that of Jackson is passed on as cause: its message may
+   * quote the document, and applications log the messages of all causes.
    */
   private RuntimeException failure(JacksonException e) {
-    if (e instanceof ValueInstantiationException instantiation && instantiation.getCause() instanceof IllegalArgumentException cause) {
-      return new IllegalArgumentException(cause.getMessage() +
+    if (e instanceof ValueInstantiationException instantiation) {
+      return new IllegalArgumentException(modelProblem(instantiation.getCause()) +
                                           " (" +
                                           instantiation.getType()
                                                        .getRawClass()
                                                        .getSimpleName() +
-                                          ")",
-                                          cause);
+                                          ") at " +
+                                          place(e));
     }
     // Only a failing stream is an I/O problem; everything else is an invalid document.
     if (e instanceof JacksonIOException io && io.getCause() instanceof IOException cause) {
@@ -226,12 +233,34 @@ public final class PanioloJson {
   }
 
   /**
+   * What a constructor of the model rejects, without values of the document. Only messages that are known
+   * to contain none are used.
+   */
+  private static String modelProblem(Throwable cause) {
+    if (cause instanceof ModelException model) {
+      return model.messageWithoutValues();
+    }
+    if (cause instanceof NullPointerException && cause.getMessage() != null) {
+      // The name of the property, sometimes after the line: "Line 1: quantity (BT-129)".
+      String name = cause.getMessage()
+                         .substring(cause.getMessage()
+                                         .lastIndexOf(": ") + 1)
+                         .strip();
+      if (PROPERTY_NAME.matcher(name)
+                       .matches()) {
+        return name + " is missing";
+      }
+    }
+    return "The value violates a check of the model";
+  }
+
+  /**
    * What is wrong, without values of the document except for codes and dates. Only messages of Jackson
    * that are known to quote none are used; the others are replaced.
    */
   private static String problem(JacksonException e) {
     String message = String.valueOf(e.getOriginalMessage());
-    if (e instanceof InvalidValueException || e instanceof UnrecognizedPropertyException || e instanceof ValueInstantiationException || e instanceof StreamConstraintsException) {
+    if (e instanceof InvalidValueException || e instanceof UnrecognizedPropertyException || e instanceof StreamConstraintsException) {
       return message;
     }
     if (e instanceof InvalidFormatException format) {

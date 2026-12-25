@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.Party;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -114,7 +115,7 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
    */
   public LineExtension {
     if (taxDueDateTypeCode != null && taxDueDateTypeCode.isBlank()) {
-      throw new IllegalArgumentException("taxDueDateTypeCode must not be blank");
+      throw new ModelException("taxDueDateTypeCode must not be blank");
     }
     // The item seller is not checked: French sub-invoice lines state it partially (BR-FR-MV-03).
     // Nor are the manufacturer and the deliver-to parties of the line: the schema (TradePartyType)
@@ -136,12 +137,12 @@ public record LineExtension(String parentLineId, LineSubtype subtype, String sta
     }
     if (effectiveNetPriceBaseQuantity != null) {
       if (effectiveNetUnitPrice == null) {
-        throw new IllegalArgumentException("effectiveNetPriceBaseQuantity requires effectiveNetUnitPrice");
+        throw new ModelException("effectiveNetPriceBaseQuantity requires effectiveNetUnitPrice");
       }
       if (ModelChecks.nonNegative(effectiveNetPriceBaseQuantity,
                                   "effectiveNetPriceBaseQuantity")
                      .signum() == 0) {
-        throw new IllegalArgumentException("effectiveNetPriceBaseQuantity must be positive");
+        throw new ModelException("effectiveNetPriceBaseQuantity must be positive");
       }
     }
     // Prices including VAT follow the sign rules of the prices without VAT only in part: the

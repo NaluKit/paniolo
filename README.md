@@ -1584,7 +1584,8 @@ XML of up to 50 MiB:
 The properties of the cache are read once, when `Paniolo` is loaded, those of JSON when a `PanioloJson` is
 created, and the others for every document.
 Reading and rendering reject a larger document with an `IllegalArgumentException` that names the
-value; `validate` reports it as a finding. A stream is read up to one byte beyond the limit; reading a
+value; `validate` reports it as a finding. A stream is read up to one byte beyond the limit, or up to
+1,029 bytes if a smaller limit for PDFs ends before the header `%PDF-`; reading a
 PDF from a stream needs up to twice its size as heap for a moment. A document with more findings than
 allowed is invalid, even if all findings listed are warnings, because the rules were not evaluated
 completely. Nothing is shortened silently. The number of invoice lines

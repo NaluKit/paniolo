@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.TextSubjectQualifier;
 
 import java.util.regex.Pattern;
@@ -46,7 +47,8 @@ public record InvoiceNote(String subjectCode, String text, String contentCode) {
     if (subjectCode != null &&
         !CODE.matcher(subjectCode)
              .matches()) {
-      throw new IllegalArgumentException("Note subject code must be a UNTDID 4451 code: " + subjectCode);
+      throw ModelException.of("Note subject code must be a UNTDID 4451 code: {}",
+                              subjectCode);
     }
     if (contentCode != null) {
       ModelChecks.required(contentCode,

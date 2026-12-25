@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.order;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.UnitCode;
 
 import java.math.BigDecimal;
@@ -40,7 +41,7 @@ public record PackageDimensions(BigDecimal width, UnitCode widthUnit, BigDecimal
    */
   public PackageDimensions {
     if (width == null && length == null && height == null) {
-      throw new IllegalArgumentException("Package dimensions need a width, length, or height");
+      throw new ModelException("Package dimensions need a width, length, or height");
     }
     check(width,
           widthUnit,
@@ -57,7 +58,7 @@ public record PackageDimensions(BigDecimal width, UnitCode widthUnit, BigDecimal
                             UnitCode unit,
                             String name) {
     if ((value == null) != (unit == null)) {
-      throw new IllegalArgumentException("The package " + name + " and its unit must be set together");
+      throw new ModelException("The package " + name + " and its unit must be set together");
     }
     if (value != null) {
       ModelChecks.nonNegative(value,

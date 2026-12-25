@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.order;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 /**
  * Product the seller offers instead of the ordered one, e.g. in an order response (Order-X COMFORT).
  *
@@ -35,10 +37,10 @@ public record SubstitutedProduct(String name, String sellerItemId, String buyerI
    */
   public SubstitutedProduct {
     if (name == null && sellerItemId == null && buyerItemId == null && standardItemId == null) {
-      throw new IllegalArgumentException("A substituted product needs a name or identifier");
+      throw new ModelException("A substituted product needs a name or identifier");
     }
     if ((standardItemId == null) != (standardItemSchemeId == null)) {
-      throw new IllegalArgumentException("A substituted product's standard identifier and scheme must be set together");
+      throw new ModelException("A substituted product's standard identifier and scheme must be set together");
     }
   }
 }

@@ -87,16 +87,17 @@ the format explicitly:
 `PanioloJson.read` still throws `IllegalArgumentException` for unknown codes, unknown properties,
 malformed JSON, trailing content, and model violations. The message starts with
 `Invalid Paniolo JSON:` and names the property path (`…["lines"]->…["unitCode"]`), line and column, or
-both; a model violation keeps the message of the model, e.g.
-`postalCode must not be blank (Address)`. A failing input stream raises `UncheckedIOException` with
-the original `IOException`.
+both; a model violation keeps the message of the model without its values, with type and location, e.g.
+`postalCode must not be blank (Address) at …["address"] (line 1, column 514)`. A failing input
+stream raises `UncheckedIOException` with the original `IOException`.
 
 The messages are made for logs: they do not quote the JSON, except for an unknown property name and the
 first 40 characters of an unknown code or an invalid date. A value of the wrong type is reported as
 `The value is no valid BigDecimal`, and malformed JSON as `The JSON is malformed` or with the unexpected
 character. Jackson's exception is not the cause of the exception, because its message may contain values
-of the document. Messages of the model name the value they reject where that is needed to find it, e.g.
-a line id or a stated VAT amount.
+of the document. Messages of the model name the values they reject, e.g. a line id or a stated VAT amount;
+`read` uses `ModelException.messageWithoutValues()`, which has `...` in
+their place, and does not pass on the exception of the model as cause.
 
 A decimal may have up to 64 characters when it is written without exponent, as in XML; `1E+3` is read,
 `1E+200000000` is an error. This also applies to numbers in strings.

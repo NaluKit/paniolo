@@ -25,6 +25,7 @@ import io.github.nalukit.paniolo.model.common.Contact;
 import io.github.nalukit.paniolo.model.common.AccountIdType;
 import io.github.nalukit.paniolo.model.common.CreditTransfer;
 import io.github.nalukit.paniolo.model.common.DeliveryInformation;
+import io.github.nalukit.paniolo.model.common.DocumentTotals;
 import io.github.nalukit.paniolo.model.common.ElectronicAddress;
 import io.github.nalukit.paniolo.model.common.InvoiceLine;
 import io.github.nalukit.paniolo.model.common.Party;
@@ -566,8 +567,13 @@ class PanioloJsonTest {
                                                             "\"postalCode\":\" \",")
                                                    .getBytes(StandardCharsets.UTF_8),
                                              Invoice.class));
-    assertEquals("postalCode must not be blank (Address)",
-                 model.getMessage());
+    assertTrue(model.getMessage()
+                    .startsWith("postalCode must not be blank (Address) at ") &&
+               model.getMessage()
+                    .contains("[\"seller\"]") &&
+               model.getMessage()
+                    .contains("[\"address\"] (line 1, column "),
+               model::getMessage);
   }
 
   /**
@@ -603,8 +609,66 @@ class PanioloJsonTest {
       assertFalse(log.toString()
                      .contains("DE89370400440532013000"),
                   log::toString);
+      assertFalse(log.toString()
+                     .contains("98765"),
+                  log::toString);
+      assertNull(error.getCause());
     }
     return text;
+  }
+
+  /**
+   * The model names the values it rejects; the JSON says the same without them, with the type, path, and
+   * position.
+   */
+  @Test
+  void messagesOfTheModelDoNotQuoteTheDocument() {
+    String stored = fixture("invoice.json").replace("{\"id\":\"1\"",
+                                                    "{\"id\":\"SECRET: 1\"");
+    assertTrue(stored.contains("SECRET"));
+    var changes = List.of(List.of("\"netUnitPrice\":100.10",
+                                  "\"netUnitPrice\":-98765.43",
+                                  "Line ...: netUnitPrice must not be negative (BR-27); only the Factur-X profiles EXTENDED and EXTENDED-CTC-FR allow negative prices (Invoice) at line 1, column "),
+                          List.of("\"netUnitPrice\":100.10",
+                                  "\"netUnitPrice\":100.10,\"statedNetAmount\":98765.43",
+                                  "Line ...: stated net amount ... differs from quantity x net price by more than the rounding of the net price explains (InvoiceLine) at "),
+                          List.of("\"unitCode\":\"HUR\",",
+                                  "",
+                                  "unitCode (BT-130) is missing (Invoice) at "),
+                          List.of("\"quantity\":2.5,",
+                                  "",
+                                  "quantity (BT-129) is missing (InvoiceLine) at "),
+                          List.of("\"mimeCode\":\"application/pdf\"",
+                                  "\"mimeCode\":\"SECRET\"",
+                                  "Unsupported attachment MIME code: ... (Attachment) at "),
+                          List.of("\"notes\":[]",
+                                  "\"notes\":[{\"subjectCode\":\"SECRET\",\"text\":\"SECRET\"}]",
+                                  "Note subject code must be a UNTDID 4451 code: ... (InvoiceNote) at "));
+    for (var change : changes) {
+      assertTrue(stored.contains(change.get(0)),
+                 change.get(0));
+      String message = failureOf(stored.replace(change.get(0),
+                                                change.get(1)));
+      assertTrue(message.startsWith(change.get(2)),
+                 message);
+    }
+    // Without JSON, the message names the values.
+    assertEquals("Line SECRET: 1: quantity (BT-129)",
+                 assertThrows(NullPointerException.class,
+                              () -> InvoiceLine.create()
+                                               .id("SECRET: 1")
+                                               .name("Beratung")
+                                               .netUnitPrice(java.math.BigDecimal.ONE)
+                                               .build()).getMessage());
+    var totals = assertThrows(IllegalArgumentException.class,
+                              () -> JSON.read("""
+                                              {"lineTotal": 1, "taxBasisTotal": 1, "taxTotal": 98765.43,
+                                               "vatBreakdowns": [{"tax": {"code": "S", "rate": 19}, "taxableAmount": 1, "taxAmount": 0.19}]}
+                                              """,
+                                              DocumentTotals.class));
+    assertTrue(totals.getMessage()
+                     .startsWith("Total VAT amount ... differs from the sum of the VAT breakdown ... (BR-CO-14) (DocumentTotals) at "),
+               totals::getMessage);
   }
 
   @Test
@@ -698,9 +762,10 @@ class PanioloJsonTest {
     assertTrue(content.contains("[\"content\"]"),
                content);
     // Model checks and codes keep their message; a code is quoted up to 40 characters.
-    assertEquals("postalCode must not be blank (Address)",
-                 failureOf(stored.replace("\"postalCode\":\"10115\",",
-                                          "\"postalCode\":\" \",")));
+    String blank = failureOf(stored.replace("\"postalCode\":\"10115\",",
+                                            "\"postalCode\":\" \","));
+    assertTrue(blank.startsWith("postalCode must not be blank (Address) at ") && blank.contains("[\"address\"]"),
+               blank);
     String country = failureOf(stored.replace("\"country\":\"DE\"",
                                               "\"country\":\"XX\""));
     assertTrue(country.startsWith("Invalid Paniolo JSON: Unknown Country: XX at "),

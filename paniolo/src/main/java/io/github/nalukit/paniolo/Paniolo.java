@@ -281,7 +281,8 @@ import java.util.function.UnaryOperator;
  *   <li><b>File size of a PDF:</b> up to {@link #maxPdfBytes()} bytes, by default
  *       {@value #DEFAULT_MAX_PDF_BYTES} (100 MiB), for a byte array and a stream; the system property
  *       {@value #MAX_PDF_BYTES} changes the value. A larger PDF is not parsed. Of a stream, at most one
- *       byte more is read. {@link #validate(byte[])} reports the {@code FATAL} finding
+ *       byte more is read; only if the header {@code %PDF-} does not begin and end within that range, up to
+ *       1,029 bytes are read to find it. {@link #validate(byte[])} reports the {@code FATAL} finding
  *       {@code PANIOLO-PDF-SIZE}, and {@link #probe(byte[])} returns an empty result.</li>
  *   <li><b>Numbers:</b> amounts and quantities have the form of {@code xs:decimal}, i.e. no exponent,
  *       and up to 64 characters. {@link #validate(byte[])} reports a longer one as {@code FATAL}
@@ -639,33 +640,54 @@ public final class Paniolo
 
   /**
    * The content of a stream. At most one byte more than {@link #maxXmlBytes()} or
-   * {@link #maxPdfBytes()} is read, so that the limit is reported like for a byte array.
+   * {@link #maxPdfBytes()} is read, so that the limit is reported like for a byte array. Only the first
+   * {@value #PDF_HEADER_RANGE} bytes are read in any case if there is no PDF header within the limits,
+   * because they tell the format.
    */
   private static byte[] readAll(InputStream input) {
     Objects.requireNonNull(input,
                            "input");
     try {
-      byte[] start = input.readNBytes(PDF_HEADER_RANGE);
-      if (start.length < PDF_HEADER_RANGE) {
-        return start;
+      int pdfLimit = Math.min(maxPdfBytes(),
+                              LARGEST_ARRAY);
+      byte[] start = input.readNBytes(Math.min(PDF_HEADER_RANGE,
+                                               pdfLimit + 1));
+      if (!isPdf(start)) {
+        // Without a header so far it may be XML, or a PDF whose header follows later.
+        start = readUpTo(input,
+                         start,
+                         PDF_HEADER_RANGE);
       }
-      int limit = Math.min(isPdf(start) ?
-                           maxPdfBytes() :
-                           maxXmlBytes(),
-                           LARGEST_ARRAY);
-      byte[] rest = input.readNBytes(Math.max(0,
-                                              limit + 1 - start.length));
-      byte[] content = Arrays.copyOf(start,
-                                     start.length + rest.length);
-      System.arraycopy(rest,
-                       0,
-                       content,
-                       start.length,
-                       rest.length);
-      return content;
+      return readUpTo(input,
+                      start,
+                      (isPdf(start) ?
+                       pdfLimit :
+                       Math.min(maxXmlBytes(),
+                                LARGEST_ARRAY)) + 1);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /**
+   * The start of a stream and what follows, up to the given length in total.
+   */
+  private static byte[] readUpTo(InputStream input,
+                                 byte[] start,
+                                 int length)
+      throws IOException {
+    if (start.length >= length) {
+      return start;
+    }
+    byte[] rest = input.readNBytes(length - start.length);
+    byte[] content = Arrays.copyOf(start,
+                                   start.length + rest.length);
+    System.arraycopy(rest,
+                     0,
+                     content,
+                     start.length,
+                     rest.length);
+    return content;
   }
 
   /**

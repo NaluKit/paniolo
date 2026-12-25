@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.extended;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 /**
  * Contact of a party in the Factur-X profile EXTENDED, with department, contact type, and fax.
  *
@@ -35,7 +37,7 @@ public record ExtendedContact(String name, String department, String typeCode, S
    */
   public ExtendedContact {
     if (name == null && department == null && telephone == null && fax == null && email == null) {
-      throw new IllegalArgumentException("A contact requires a name, department, telephone, fax, or e-mail");
+      throw new ModelException("A contact requires a name, department, telephone, fax, or e-mail");
     }
   }
 

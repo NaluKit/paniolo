@@ -22,6 +22,7 @@ import io.github.nalukit.paniolo.model.common.ItemClassification;
 import io.github.nalukit.paniolo.model.common.LineAdjustment;
 import io.github.nalukit.paniolo.model.common.TaxCategory;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.Country;
 import io.github.nalukit.paniolo.model.common.value.UnitCode;
 import io.github.nalukit.paniolo.model.extended.DocumentReference;
@@ -103,14 +104,16 @@ public record OrderLine(String id, String name, BigDecimal quantity, BigDecimal 
     if (ModelChecks.nonNegative(priceBaseQuantity,
                                 "priceBaseQuantity")
                    .signum() == 0) {
-      throw new IllegalArgumentException("priceBaseQuantity must be positive");
+      throw new ModelException("priceBaseQuantity must be positive");
     }
     // A line of a response may name only the product offered instead.
     if (name == null && sellerItemId == null && buyerItemId == null && standardItemId == null && substitutedProduct == null) {
-      throw new IllegalArgumentException("Line " + id + ": an order line needs an item name, an identifier, or a substituted product");
+      throw ModelException.of("Line {}: an order line needs an item name, an identifier, or a substituted product",
+                              id);
     }
     if (standardItemId != null && (standardItemSchemeId == null || standardItemSchemeId.isBlank())) {
-      throw new IllegalArgumentException("Line " + id + ": standardItemId requires standardItemSchemeId");
+      throw ModelException.of("Line {}: standardItemId requires standardItemSchemeId",
+                              id);
     }
     if (grossPrice != null) {
       ModelChecks.nonNegative(grossPrice,
@@ -118,23 +121,28 @@ public record OrderLine(String id, String name, BigDecimal quantity, BigDecimal 
     }
     // Order-X knows VAT category and rate only.
     if (tax != null && (tax.exemptionReason() != null || tax.exemptionReasonCode() != null)) {
-      throw new IllegalArgumentException("Line " + id + ": Order-X has no VAT exemption reason");
+      throw ModelException.of("Line {}: Order-X has no VAT exemption reason",
+                              id);
     }
     if (priceDiscount != null && grossPrice == null) {
-      throw new IllegalArgumentException("Line " + id + ": priceDiscount requires grossPrice");
+      throw ModelException.of("Line {}: priceDiscount requires grossPrice",
+                              id);
     }
     // Order-X characteristics carry a text value, no measure.
     if (characteristics != null &&
         characteristics.stream()
                        .anyMatch(characteristic -> characteristic.measure() != null)) {
-      throw new IllegalArgumentException("Line " + id + ": Order-X product characteristics have no measured value");
+      throw ModelException.of("Line {}: Order-X product characteristics have no measured value",
+                              id);
     }
     for (DocumentReference reference : new DocumentReference[] { buyerOrderReference,
                                                                  quotationReference,
                                                                  catalogueReference,
                                                                  blanketOrderReference }) {
       if (reference != null && reference.issueDate() != null) {
-        throw new IllegalArgumentException("Line " + id + ": Order-X references carry no date: " + reference.id());
+        throw ModelException.of("Line {}: Order-X references carry no date: {}",
+                                id,
+                                reference.id());
       }
     }
     if (details != null && details.isEmpty()) {
@@ -142,14 +150,17 @@ public record OrderLine(String id, String name, BigDecimal quantity, BigDecimal 
     }
     if (details != null) {
       if (details.noteSubjectCode() != null && note == null) {
-        throw new IllegalArgumentException("Line " + id + ": a note subject code requires the note");
+        throw ModelException.of("Line {}: a note subject code requires the note",
+                                id);
       }
       if (!details.priceAdjustments()
                   .isEmpty() && (grossPrice == null || priceDiscount != null)) {
-        throw new IllegalArgumentException("Line " + id + ": price adjustments require grossPrice and replace priceDiscount");
+        throw ModelException.of("Line {}: price adjustments require grossPrice and replace priceDiscount",
+                                id);
       }
       if (details.packageQuantityUnit() != null && packageQuantity == null) {
-        throw new IllegalArgumentException("Line " + id + ": a package quantity unit requires the package quantity");
+        throw ModelException.of("Line {}: a package quantity unit requires the package quantity",
+                                id);
       }
     }
     adjustments     = adjustments == null ?
@@ -312,7 +323,8 @@ public record OrderLine(String id, String name, BigDecimal quantity, BigDecimal 
     public Builder unitCode(String unitCode) {
       this.unitCode = UnitCode.of(unitCode);
       if (this.unitCode == null) {
-        throw new IllegalArgumentException("Unknown unit code: " + unitCode);
+        throw ModelException.of("Unknown unit code: {}",
+                                unitCode);
       }
       return this;
     }

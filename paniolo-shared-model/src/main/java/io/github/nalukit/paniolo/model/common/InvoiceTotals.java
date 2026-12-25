@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.Invoice;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -115,8 +116,9 @@ public record InvoiceTotals(BigDecimal lineTotal, BigDecimal allowanceTotal, Big
     for (var vatAmount : invoice.vatAmounts()) {
       if (!hasAmounts(invoice,
                       vatAmount.tax())) {
-        throw new IllegalArgumentException("Stated VAT amount " + vatAmount.amount()
-                                                                           .toPlainString() + " of category " + describe(vatAmount.tax()) + " has no line, allowance, or charge of that category");
+        throw ModelException.of("Stated VAT amount {} of category {} has no line, allowance, or charge of that category",
+                                vatAmount.amount().toPlainString(),
+                                describe(vatAmount.tax()));
       }
     }
     Map<TaxCategory, BigDecimal> bases      = new LinkedHashMap<>();
@@ -174,7 +176,7 @@ public record InvoiceTotals(BigDecimal lineTotal, BigDecimal allowanceTotal, Big
                                 .getCode() + ":" + category.rate() + (subInvoices ?
                                                                        "#" + category.subInvoiceNumber() :
                                                                        ""))) {
-        throw new IllegalArgumentException("Conflicting exemption information for VAT category/rate");
+        throw new ModelException("Conflicting exemption information for VAT category/rate");
       }
       BigDecimal amount = category.rate() == null ?
                           ModelChecks.money(BigDecimal.ZERO) :
@@ -189,8 +191,11 @@ public record InvoiceTotals(BigDecimal lineTotal, BigDecimal allowanceTotal, Big
         if (stated.subtract(amount)
                   .abs()
                   .compareTo(tolerance) > 0) {
-          throw new IllegalArgumentException("Stated VAT amount " + stated.toPlainString() + " of category " + describe(category) + " differs from " + amount.toPlainString() +
-                                             " by more than the rounding of its amounts, " + tolerance.toPlainString() + " (0.01 per line, allowance, and charge)");
+          throw ModelException.of("Stated VAT amount {} of category {} differs from {} by more than the rounding of its amounts, {} (0.01 per line, allowance, and charge)",
+                                  stated.toPlainString(),
+                                  describe(category),
+                                  amount.toPlainString(),
+                                  tolerance.toPlainString());
         }
         amount = stated;
       }

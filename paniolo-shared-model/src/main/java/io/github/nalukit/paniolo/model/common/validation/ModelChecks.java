@@ -84,7 +84,7 @@ public final class ModelChecks {
                                     int limit) {
     long length = plainLength(value);
     if (length > limit) {
-      throw new IllegalArgumentException(name + " has " + length + " characters without exponent, at most " + limit + " are allowed");
+      throw new ModelException(name + " has " + length + " characters without exponent, at most " + limit + " are allowed");
     }
     return value;
   }
@@ -117,7 +117,7 @@ public final class ModelChecks {
   public static String required(String value,
                                 String name) {
     if (value == null || value.isBlank()) {
-      throw new IllegalArgumentException(name + " must not be blank");
+      throw new ModelException(name + " must not be blank");
     }
     return value;
   }
@@ -136,7 +136,7 @@ public final class ModelChecks {
     Objects.requireNonNull(value,
                            name);
     if (value.signum() < 0) {
-      throw new IllegalArgumentException(name + " must not be negative");
+      throw new ModelException(name + " must not be negative");
     }
     return calculable(value,
                       name);

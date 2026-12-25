@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.despatch;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 import java.time.LocalDate;
 
 /**
@@ -36,10 +38,10 @@ public record DespatchItemInstance(String serialId, String lotNumber, LocalDate 
    */
   public DespatchItemInstance {
     if (serialId == null && lotNumber == null && expiryDate == null && bestBeforeDate == null && manufactureDate == null) {
-      throw new IllegalArgumentException("An item instance needs a serial number, lot, or date");
+      throw new ModelException("An item instance needs a serial number, lot, or date");
     }
     if (expiryDate != null && lotNumber == null) {
-      throw new IllegalArgumentException("An expiry date belongs to a lot number");
+      throw new ModelException("An expiry date belongs to a lot number");
     }
   }
 

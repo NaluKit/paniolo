@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.extended.PartyExtension;
 
 import java.util.ArrayList;
@@ -175,10 +176,10 @@ public record Party(String name, Address address, String vatId, String taxId, El
                            "party name");
     }
     if (identifierSchemeId != null && identifier == null) {
-      throw new IllegalArgumentException("identifierSchemeId requires identifier");
+      throw new ModelException("identifierSchemeId requires identifier");
     }
     if (legalRegistrationSchemeId != null && legalRegistrationId == null) {
-      throw new IllegalArgumentException("legalRegistrationSchemeId requires legalRegistrationId");
+      throw new ModelException("legalRegistrationSchemeId requires legalRegistrationId");
     }
     // Empty EXTENDED information is the same as none, so readers and writers agree.
     if (extended != null && extended.isEmpty()) {
@@ -186,13 +187,13 @@ public record Party(String name, Address address, String vatId, String taxId, El
     }
     // CII allows one contact per party (CII-SR-465).
     if (contact != null && extended != null && extended.contact() != null) {
-      throw new IllegalArgumentException("Set either Party.contact or the EXTENDED contact, not both");
+      throw new ModelException("Set either Party.contact or the EXTENDED contact, not both");
     }
     additionalIdentifiers = additionalIdentifiers == null ?
                             List.of() :
                             List.copyOf(additionalIdentifiers);
     if (!additionalIdentifiers.isEmpty() && identifier == null) {
-      throw new IllegalArgumentException("additionalIdentifiers require identifier");
+      throw new ModelException("additionalIdentifiers require identifier");
     }
     // Blank representatives are ignored; the label falls back to the language default.
     representatives = representatives == null ?
@@ -316,7 +317,7 @@ public record Party(String name, Address address, String vatId, String taxId, El
         (party.address() == null ||
          party.address()
               .isCountryOnly())) {
-      throw new IllegalArgumentException("The " + role + " requires a postal address with more than the country, e.g. city and post code");
+      throw new ModelException("The " + role + " requires a postal address with more than the country, e.g. city and post code");
     }
     return party;
   }
@@ -337,7 +338,7 @@ public record Party(String name, Address address, String vatId, String taxId, El
     requireName(party,
                 role);
     if (party != null && party.address() == null) {
-      throw new IllegalArgumentException("The " + role + " requires a postal address with at least the country");
+      throw new ModelException("The " + role + " requires a postal address with at least the country");
     }
     return party;
   }
@@ -353,7 +354,7 @@ public record Party(String name, Address address, String vatId, String taxId, El
   public static Party requireName(Party party,
                                   String role) {
     if (party != null && party.name() == null) {
-      throw new IllegalArgumentException("The " + role + " requires a name");
+      throw new ModelException("The " + role + " requires a name");
     }
     return party;
   }
@@ -373,7 +374,7 @@ public record Party(String name, Address address, String vatId, String taxId, El
         party.electronicAddress() != null &&
         party.electronicAddress()
              .schemeId() == null) {
-      throw new IllegalArgumentException("The electronic address of the " + role + " requires a scheme");
+      throw new ModelException("The electronic address of the " + role + " requires a scheme");
     }
     return party;
   }

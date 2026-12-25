@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.Address;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 /**
  * Party information of the Factur-X profile EXTENDED and of Order-X.
@@ -37,11 +38,11 @@ public record PartyExtension(String roleCode, Address legalAddress, ExtendedCont
    */
   public PartyExtension {
     if ((globalId == null) != (globalIdSchemeId == null)) {
-      throw new IllegalArgumentException("A global identifier and its scheme must be set together");
+      throw new ModelException("A global identifier and its scheme must be set together");
     }
     // Readers map a contact with EN 16931 fields only to Party.contact.
     if (contact != null && contact.isPlain()) {
-      throw new IllegalArgumentException("Use Party.contact for a contact without department, type, or fax");
+      throw new ModelException("Use Party.contact for a contact without department, type, or fax");
     }
   }
 

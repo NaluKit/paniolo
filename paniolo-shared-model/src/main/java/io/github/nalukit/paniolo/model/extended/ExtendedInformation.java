@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.Party;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.Country;
 
 import java.time.LocalDate;
@@ -80,7 +81,7 @@ public record ExtendedInformation(Party salesAgent, Party buyerAgent, Party buye
     // The parties need no postal address: the schema (TradePartyType) allows them with name and
     // identifier only, and validation checks what the rules of the profile require.
     if (buyerTaxRepresentative != null && buyerTaxRepresentative.vatId() == null) {
-      throw new IllegalArgumentException("The buyer's tax representative requires a VAT identifier");
+      throw new ModelException("The buyer's tax representative requires a VAT identifier");
     }
     if (deliveryTermsCode != null) {
       ModelChecks.required(deliveryTermsCode,

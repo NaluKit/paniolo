@@ -17,6 +17,9 @@ reference in `docs/api/<version>.md`.
 - `paniolo-json`: `JsonLimits`, `PanioloJson.create(JsonLimits)`, and
   `PanioloJson.configure(JsonFactoryBuilder, JsonLimits)` for own mappers, with the system properties
   `paniolo.json.maxBytes` and `paniolo.json.maxTokens`, see below.
+- `paniolo-shared-model`: `ModelException`, an `IllegalArgumentException` that the checks of the model now
+  throw. Its message is the same as before; `messageWithoutValues()` returns it without the values of the
+  document, for logs.
 - `paniolo-visualizer`: the exported object `inputLimits` of the module, the error code `tooLarge`, and the
   system properties `paniolo.visualizer.maxDocumentBytes` and `paniolo.visualizer.maxReportBytes`, see below.
 
@@ -62,6 +65,9 @@ reference in `docs/api/<version>.md`.
   unknown property names, unknown codes, and invalid dates are still named, codes and dates with up to 40
   characters. Jackson's exception is no longer the cause of the `IllegalArgumentException`. The CLI option
   `--verbose` no longer shows the beginning of the JSON either.
+  Violations of the model are named without values either, e.g.
+  `Line ...: netUnitPrice must not be negative (BR-27)`, now with the property path, line, and column, and
+  without the exception of the model as cause. Code that builds the model without JSON still gets the values.
 - Numbers of more than 64 characters without exponent are rejected when JSON is read and when a model is
   written as XML, as they already were when XML is read. `1E+3` in JSON is still accepted.
 
@@ -81,8 +87,9 @@ reference in `docs/api/<version>.md`.
   reading, calculating, or writing an invoice busy for minutes or used up the memory. It is now rejected
   with an `IllegalArgumentException` at once.
 - `paniolo-visualizer`: a PDF with several different invoices is no longer shown with one of them. The
-  viewer reports the new error code `multipleInvoices`, as the Java API rejects such a PDF. Identical
-  copies and other attachments are not affected.
+  viewer reports the new error code `multipleInvoices`, as the Java API rejects such a PDF, also if a file
+  has several names and only one of them is that of an invoice. Identical copies and other attachments are
+  not affected.
 - `paniolo-visualizer`: in a PDF that was saved incrementally, the viewer could show the invoice of an
   earlier revision. It now uses the last definition of an object.
 

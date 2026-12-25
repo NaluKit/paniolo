@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -66,17 +67,22 @@ public record DocumentTotals(BigDecimal lineTotal, BigDecimal taxBasisTotal, Big
                        breakdown.tax()
                                 .rate();
         if (!groups.add(group)) {
-          throw new IllegalArgumentException("Duplicate VAT breakdown for category and rate " + group);
+          throw ModelException.of("Duplicate VAT breakdown for category and rate {}",
+                                  group);
         }
         bases = bases.add(breakdown.taxableAmount());
         taxes = taxes.add(breakdown.taxAmount());
       }
       // BR-CO-14: the total VAT amount is the sum of the VAT category tax amounts.
       if (taxes.compareTo(taxTotal) != 0) {
-        throw new IllegalArgumentException("Total VAT amount " + taxTotal.toPlainString() + " differs from the sum of the VAT breakdown " + taxes.toPlainString() + " (BR-CO-14)");
+        throw ModelException.of("Total VAT amount {} differs from the sum of the VAT breakdown {} (BR-CO-14)",
+                                taxTotal.toPlainString(),
+                                taxes.toPlainString());
       }
       if (bases.compareTo(taxBasisTotal) != 0) {
-        throw new IllegalArgumentException("Total amount without VAT " + taxBasisTotal.toPlainString() + " differs from the sum of the VAT taxable amounts " + bases.toPlainString());
+        throw ModelException.of("Total amount without VAT {} differs from the sum of the VAT taxable amounts {}",
+                                taxBasisTotal.toPlainString(),
+                                bases.toPlainString());
       }
     }
   }

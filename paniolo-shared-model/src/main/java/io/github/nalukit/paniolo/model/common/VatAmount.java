@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -45,11 +46,13 @@ public record VatAmount(TaxCategory tax, BigDecimal amount) {
                            "tax");
     if (tax.rate() == null || tax.rate()
                                  .signum() <= 0) {
-      throw new IllegalArgumentException("A stated VAT amount requires a VAT rate above zero, not category " + tax.code()
-                                                                                                                 .getCode() + " " + (tax.rate() == null ?
-                                                                                                                                     "without rate" :
-                                                                                                                                     tax.rate()
-                                                                                                                                        .toPlainString() + " %"));
+      throw ModelException.of("A stated VAT amount requires a VAT rate above zero, not category {} {}",
+                              tax.code()
+                                 .getCode(),
+                              tax.rate() == null ?
+                              "without rate" :
+                              tax.rate()
+                                 .toPlainString() + " %");
     }
     amount = ModelChecks.money(Objects.requireNonNull(amount,
                                                       "amount"));

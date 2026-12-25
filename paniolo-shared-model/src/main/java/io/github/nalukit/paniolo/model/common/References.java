@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.common;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 /**
  * Optional document references BT-11 to BT-19; the buyer reference BT-10 lives on the invoice.
  *
@@ -40,7 +42,7 @@ public record References(String projectReference, String contractReference, Stri
    */
   public References {
     if (invoicedObjectSchemeId != null && invoicedObjectId == null) {
-      throw new IllegalArgumentException("invoicedObjectSchemeId requires invoicedObjectId");
+      throw new ModelException("invoicedObjectSchemeId requires invoicedObjectId");
     }
   }
 

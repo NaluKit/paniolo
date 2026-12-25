@@ -104,8 +104,10 @@ complete XRechnung example (business-rule validation is separate):
   required values such as `typeCode`, `currencyCode`, `processControl`, and `paidAmount` must be
   supplied explicitly. Missing lists are empty as described above.
 - Loading runs the checks of the model, like the builders: a blank address value or inconsistent
-  stated totals is rejected with the message of the model, e.g.
-  `postalCode must not be blank (Address)`. The model requires only the country for an invoice
+  stated totals is rejected with the message of the model, the type, and the location, e.g.
+  `postalCode must not be blank (Address) at …["seller"]->…["address"] (line 1, column 514)`. Values that the
+  model names, such as amounts and line ids, are replaced by `...`:
+  `Total VAT amount ... differs from the sum of the VAT breakdown ... (BR-CO-14)`. The model requires only the country for an invoice
   address; city, post code, and other profile requirements are checked by XML validation.
 - Unknown properties, unknown codes, malformed JSON, and trailing content raise an
   `IllegalArgumentException` that names the property or position. Its message does not quote the JSON,
