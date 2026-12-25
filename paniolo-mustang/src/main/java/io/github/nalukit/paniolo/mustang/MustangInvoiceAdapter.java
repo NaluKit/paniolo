@@ -66,6 +66,7 @@ import io.github.nalukit.paniolo.model.extended.TaxExchangeRate;
 import io.github.nalukit.paniolo.model.extended.TypedDocumentReference;
 import org.mustangproject.FileAttachment;
 import org.mustangproject.IncludedNote;
+import org.mustangproject.TradeParty;
 import org.mustangproject.ZUGFeRD.IAbsoluteValueProvider;
 import org.mustangproject.ZUGFeRD.IExportableTransaction;
 import org.mustangproject.ZUGFeRD.IReferencedDocument;
@@ -577,6 +578,10 @@ public final class MustangInvoiceAdapter {
                                          .build();
     }
 
+    /**
+     * The delivery (BG-13), or null if the invoice has neither a delivery date nor a ship-to party,
+     * e.g. for services billed for a period.
+     */
     private DeliveryInformation delivery() {
       var builder = DeliveryInformation.create()
                                        .actualDeliveryDate(date(t.getDeliveryDate()));
@@ -622,6 +627,23 @@ public final class MustangInvoiceAdapter {
                                 t.getShipToZIP(),
                                 t.getShipToLocation(),
                                 t.getShipToCountry()));
+      } else {
+        String reason = "a ship-to party needs a name or a street";
+        lost("IExportableTransaction.getShipToOrganisationID",
+             t.getShipToOrganisationID(),
+             reason);
+        lost("IExportableTransaction.getShipToZIP",
+             t.getShipToZIP(),
+             reason);
+        lost("IExportableTransaction.getShipToLocation",
+             t.getShipToLocation(),
+             reason);
+        lost("IExportableTransaction.getShipToCountry",
+             t.getShipToCountry(),
+             reason);
+        if (t.getDeliveryDate() == null) {
+          return null;
+        }
       }
       return builder.build();
     }
@@ -1209,12 +1231,69 @@ public final class MustangInvoiceAdapter {
       unsupported(debit,
                   IZUGFeRDTradeSettlementDebit.class,
                   "the direct debit");
+      for (var other : debits.subList(1,
+                                      debits.size())) {
+        lost("IExportableTransaction.getTradeSettlement",
+             firstOf(other.getMandate(),
+                     other.getIBAN()),
+             "EN 16931 has one direct debit per invoice; the first one is used");
+      }
+      recipientAccounts(debit);
       return builder.meansCode(PaymentMeansCode.of(debit.getPaymentMeansCode()))
                     .meansText(debit.getPaymentMeansInformation())
                     .directDebit(new DirectDebit(debit.getMandate(),
                                                  t.getCreditorReferenceID(),
                                                  debit.getIBAN()))
                     .build();
+    }
+
+    /**
+     * Reports the accounts that Mustang's import keeps at the recipient of an invoice with a direct
+     * debit. The list is not part of the export interfaces and mixes both roles: the debited account
+     * (BT-91) of a CII invoice as well as an account of the payee (BG-17). An account other than the
+     * debited one is therefore reported and not mapped.
+     */
+    private void recipientAccounts(IZUGFeRDTradeSettlementDebit debit) {
+      if (!(t.getRecipient() instanceof TradeParty recipient) || recipient.getBankDetails() == null) {
+        return;
+      }
+      String subject = "a bank account of the recipient " + recipient.getName();
+      String reason  = "Mustang's import keeps the debited account and accounts of the payee at the recipient without their role; only the debited account of the direct debit is used";
+      for (var account : recipient.getBankDetails()) {
+        if (account == null) {
+          continue;
+        }
+        if (!sameAccount(account.getOwnIBAN(),
+                         debit.getIBAN())) {
+          lost("TradeParty.getBankDetails.getOwnIBAN",
+               account.getOwnIBAN(),
+               subject,
+               reason);
+        }
+        lost("TradeParty.getBankDetails.getProprietaryID",
+             newer(account,
+                   IZUGFeRDTradeSettlementPayment.class,
+                   "getProprietaryID",
+                   String.class),
+             subject,
+             reason);
+        lost("TradeParty.getBankDetails.getAccountName",
+             account.getAccountName(),
+             subject,
+             reason);
+        lost("TradeParty.getBankDetails.getOwnBIC",
+             account.getOwnBIC(),
+             subject,
+             reason);
+      }
+    }
+
+    private static boolean sameAccount(String first,
+                                       String second) {
+      return first != null && second != null && first.replaceAll("\\s",
+                                                                 "")
+                                                     .equalsIgnoreCase(second.replaceAll("\\s",
+                                                                                         ""));
     }
 
     private void terms(Invoice.Builder builder,

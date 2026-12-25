@@ -671,13 +671,16 @@ public final class CiiInvoiceReader
                                          Map<String, TaxCategory> categories,
                                          ReadContext exemptions,
                                          ReadContext context) {
-    var quantity   = item.find("ram:SpecifiedLineTradeDelivery/ram:BilledQuantity");
-    var price      = appliedPrice(item.find("ram:SpecifiedLineTradeAgreement"),
-                                      "ram:NetPriceProductTradePrice");
-    var gross      = appliedPrice(item.find("ram:SpecifiedLineTradeAgreement"),
-                                      "ram:GrossPriceProductTradePrice");
-    var settlement = item.find("ram:SpecifiedLineTradeSettlement");
-    var product    = item.find("ram:SpecifiedTradeProduct");
+    var quantity    = item.find("ram:SpecifiedLineTradeDelivery/ram:BilledQuantity");
+    var agreement   = item.find("ram:SpecifiedLineTradeAgreement");
+    var netPrices   = PriceGroups.of(agreement,
+                                     "ram:NetPriceProductTradePrice");
+    var grossPrices = PriceGroups.of(agreement,
+                                     "ram:GrossPriceProductTradePrice");
+    var price       = netPrices.applied();
+    var gross       = grossPrices.applied();
+    var settlement  = item.find("ram:SpecifiedLineTradeSettlement");
+    var product     = item.find("ram:SpecifiedTradeProduct");
     String lineId = item.text("ram:AssociatedDocumentLineDocument/ram:LineID");
     var lineOtherTaxes = new ArrayList<OtherTax>();
     var lineTaxes = settlement == null ?
@@ -802,6 +805,8 @@ public final class CiiInvoiceReader
       builder.buyerAccountingReference(settlement.text("ram:ReceivableSpecifiedTradeAccountingAccount/ram:ID"));
     }
     builder.extended(lineExtension(item,
+                                   netPrices,
+                                   grossPrices,
                                    lineOtherTaxes,
                                    context));
     return context.netAmount(builder.build(),
@@ -834,30 +839,42 @@ public final class CiiInvoiceReader
   }
 
   /**
-   * Returns the price group without price type code: the applied price. Factur-X 1.10.0 allows up to
-   * three groups, the applied one and an old and a new price with the codes AAL and AAK.
+   * The gross or the net price groups of a line. Factur-X 1.10.0 allows up to three, the applied
+   * price without price type code and an old and a new price with the codes AAL and AAK.
+   *
+   * @param applied the first group without price type code, or null
+   * @param others  all other groups, none for most lines
    */
-  private static XmlElement appliedPrice(XmlElement agreement,
-                                         String name) {
-    if (agreement == null) {
-      return null;
-    }
-    for (var group : agreement.children(name)) {
-      if (group.text("ram:TypeCode") == null) {
-        return group;
+  private record PriceGroups(XmlElement applied,
+                             List<XmlElement> others) {
+    static PriceGroups of(XmlElement agreement,
+                          String name) {
+      var others = agreement == null ?
+                   new ArrayList<XmlElement>() :
+                   new ArrayList<>(agreement.children(name));
+      for (int i = 0; i < others.size(); i++) {
+        if (others.get(i)
+                  .text("ram:TypeCode") == null) {
+          return new PriceGroups(others.remove(i),
+                                 others);
+        }
       }
+      return new PriceGroups(null,
+                             others);
     }
-    return null;
   }
 
   /**
    * Reads the old and new price groups, those with the price type code AAL or AAK.
    */
-  private static List<PriceVariant> priceVariants(XmlElement agreement,
-                                                  String name,
+  private static List<PriceVariant> priceVariants(PriceGroups groups,
                                                   boolean gross) {
+    if (groups.others()
+              .isEmpty()) {
+      return List.of();
+    }
     var variants = new ArrayList<PriceVariant>();
-    for (var group : agreement.children(name)) {
+    for (var group : groups.others()) {
       PriceType type = PriceType.ofCode(group.text("ram:TypeCode"));
       BigDecimal amount = group.decimal("ram:ChargeAmount");
       if (type != null && amount != null) {
@@ -880,6 +897,8 @@ public final class CiiInvoiceReader
    * Reads the line information of the profile EXTENDED.
    */
   private static LineExtension lineExtension(XmlElement item,
+                                             PriceGroups netPrices,
+                                             PriceGroups grossPrices,
                                              List<OtherTax> otherTaxes,
                                              ReadContext context) {
     var document = item.find("ram:AssociatedDocumentLineDocument");
@@ -957,8 +976,7 @@ public final class CiiInvoiceReader
               .contractReference(documentReference(agree.find("ram:ContractReferencedDocument")))
               .itemSeller(party(agree.find("ram:ItemSellerTradeParty"),
                     context));
-      var gross = appliedPrice(agree,
-                               "ram:GrossPriceProductTradePrice");
+      var gross = grossPrices.applied();
       if (gross != null) {
         // Already reported with the line.
         var adjustments = grossPriceAdjustments(gross,
@@ -973,19 +991,16 @@ public final class CiiInvoiceReader
       for (var order : agree.children("ram:UltimateCustomerOrderReferencedDocument")) {
         extended.addUltimateCustomerOrderReference(documentReference(order));
       }
-      var appliedNet = appliedPrice(agree,
-                                    "ram:NetPriceProductTradePrice");
+      var appliedNet = netPrices.applied();
       extended.grossUnitPriceInclVat(gross == null ?
                                      null :
                                      gross.decimal("ram:IncludedTradeTax/ram:GrandTotalAmount"))
               .netUnitPriceInclVat(appliedNet == null ?
                                    null :
                                    appliedNet.decimal("ram:IncludedTradeTax/ram:GrandTotalAmount"));
-      priceVariants(agree,
-                    "ram:GrossPriceProductTradePrice",
+      priceVariants(grossPrices,
                     true).forEach(extended::addPriceVariant);
-      priceVariants(agree,
-                    "ram:NetPriceProductTradePrice",
+      priceVariants(netPrices,
                     false).forEach(extended::addPriceVariant);
       var effective = agree.find("ram:EffectiveNetProductTradePrice");
       if (effective != null) {

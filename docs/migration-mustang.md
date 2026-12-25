@@ -211,7 +211,7 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `ExportableTransaction.getNumber` | mapped | BT-1 Invoice.number |  |
 | `ExportableTransaction.getIssueDate` | mapped | BT-2 Invoice.issueDate | java.util.Date to LocalDate in the time zone of the application |
 | `ExportableTransaction.getDueDate` | mapped | BT-9 Invoice.dueDate | PaymentTerms.getDueDate if not set |
-| `ExportableTransaction.getDeliveryDate` | mapped | BT-72 DeliveryInformation.actualDeliveryDate |  |
+| `ExportableTransaction.getDeliveryDate` | mapped | BT-72 DeliveryInformation.actualDeliveryDate | without delivery date and ship-to party no DeliveryInformation |
 | `ExportableTransaction.getCurrency` | mapped | BT-5 Invoice.currencyCode | CurrencyCode.of(code) |
 | `ExportableTransaction.getBusinessProcessId` | mapped | BT-23 ProcessControl.businessProcessId | if null, the one of the target profile (XRechnung requires BT-23); BT-24 comes from the target profile |
 | `ExportableTransaction.getReferenceNumber` | mapped | BT-10 Invoice.buyerReference | Leitweg-ID for XRechnung |
@@ -306,7 +306,7 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | Mustang getter | Status | Paniolo | Note |
 | --- | --- | --- | --- |
 | `ExportableTransaction.getTradeSettlementPayment` | mapped | BG-16 PaymentInstruction, BG-17 CreditTransfer | one payment means per invoice; every account becomes a CreditTransfer |
-| `ExportableTransaction.getTradeSettlement` | decision | BG-19 DirectDebit | used if there is no credit transfer; EN 16931 has one payment means code per invoice |
+| `ExportableTransaction.getTradeSettlement` | decision | BG-19 DirectDebit | used if there is no credit transfer; EN 16931 has one payment means code per invoice; a further direct debit is lost |
 | `ExportableTransaction.getCreditorReferenceID` | mapped | BT-90 DirectDebit.creditorId | only together with a direct debit |
 | `ExportableTransaction.getPaymentReference` | mapped | BT-83 PaymentInstruction.remittanceInformation |  |
 | `ExportableTransaction.getPaymentTermDescription` | mapped | BT-20 Invoice.paymentTerms | #SKONTO# lines become Invoice.cashDiscounts, paired one to one with equal entries of getCashDiscounts; unreadable ones stay in the text and are reported |
@@ -332,6 +332,8 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `PaymentDiscountTerms.getBasePeriodUnitCode` | decision | CashDiscount.days | only days (DAY); other units are lost |
 | `CashDiscount.getAsXRechnung` | mapped | Invoice.cashDiscounts | CashDiscount.parse |
 | `CashDiscount.getAsCII` | lost | - | the same discount as text; not needed |
+
+`TradeParty.getBankDetails()` of the recipient is not part of the export interfaces. Next to a direct debit, Mustang's import keeps the debited account and accounts of the payee there without their role. The adapter reports every account other than the debited one as loss.
 
 ### References
 

@@ -6,6 +6,40 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-25
+
+Patch release, mainly for performance: it removes extra work that 2.0.0 had added to reading invoices
+from PDF, CII and UBL. It also corrects the mapping of Mustang invoices without delivery information
+and with a direct debit. See the [API reference for 2.0.1](docs/api/2.0.1.md).
+
+### Changed
+
+- `Paniolo.extractXml(byte[])` and reading a PDF decode the embedded invoice once instead of twice if the
+  PDF has only one invoice file. Since 2.0.0 it was also decoded to look for different invoices. PDFs
+  with several different invoices are rejected as before.
+- Reading CII looks up the price groups of a line once, and reading CII and UBL checks decimals without a
+  regular expression. What is accepted and the result do not change.
+- Documentation: repeat the complete performance study with Paniolo 2.0.0 and
+  Mustangproject 2.27.0 (24 December 2026), measuring both official releases anew: 72 JMH
+  measurement JVMs, 36 load JVMs, both corpus heaps and both large invoices. The fixed XML
+  corpus and load bytes remain independent of current PDF extraction. Document the new
+  Factur-X default and 20 MiB XML limit; comparable large runs explicitly use 256 MiB
+  XML while keeping the 12 GiB heap and 300-s process limit. The 58.29 MiB invoice is
+  valid in 20.324 s with that setting. Dated CSVs and earlier studies remain available.
+
+### Fixed
+
+- `paniolo-mustang`: a Mustang invoice with neither a delivery date nor a ship-to party, e.g. for
+  services billed for a period, was refused with "Delivery information must not be empty". It is now
+  mapped without delivery information (BG-13). Values of a ship-to party that has neither name nor
+  street (`getShipToOrganisationID`, `getShipToZIP`, `getShipToLocation`, `getShipToCountry`) are
+  reported as `MappingLoss`.
+- `paniolo-mustang`: values next to a direct debit were dropped without a `MappingLoss`, so
+  `toInvoice` accepted the invoice. Reported are now every further direct debit, and the bank accounts
+  that Mustang's import keeps at the recipient (`TradeParty.getBankDetails`), except for the debited
+  account itself. They are not mapped to accounts of the payee (BG-17), because Mustang does not state
+  whose accounts they are.
+
 ## [2.0.0] - 2026-12-24
 
 Makes Factur-X 1.10.0 (ZUGFeRD 2.6) the default, with ZUGFeRD 2.5 selectable, supports its prices
@@ -1216,7 +1250,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/2.0.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/2.0.1...HEAD
+[2.0.1]: https://github.com/NaluKit/paniolo/releases/tag/2.0.1
 [2.0.0]: https://github.com/NaluKit/paniolo/releases/tag/2.0.0
 [1.6.0]: https://github.com/NaluKit/paniolo/releases/tag/1.6.0
 [1.5.0]: https://github.com/NaluKit/paniolo/releases/tag/1.5.0
