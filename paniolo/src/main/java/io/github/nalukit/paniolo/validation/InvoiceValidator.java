@@ -22,9 +22,11 @@ import io.github.nalukit.paniolo.xml.util.XmlDocuments;
 import io.github.nalukit.paniolo.xml.util.XmlElement;
 import net.sf.saxon.Configuration;
 import net.sf.saxon.TransformerFactoryImpl;
+import net.sf.saxon.jaxp.TransformerImpl;
 import net.sf.saxon.lib.Feature;
 import net.sf.saxon.om.NodeInfo;
 import net.sf.saxon.trans.XPathException;
+import net.sf.saxon.tree.util.Navigator;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -45,6 +47,7 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.sax.SAXResult;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
+import javax.xml.validation.Validator;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -107,6 +110,10 @@ public final class InvoiceValidator {
                                                                     "FOCA",
                                                                     "FODT");
   private static final int                 MAX_ERROR_LENGTH = 300;
+  /**
+   * Property of the schema validator with the element it checks, if the document is a tree.
+   */
+  private static final String              CURRENT_ELEMENT  = "http://apache.org/xml/properties/dom/current-element-node";
   private final        ValidationProfile   profile;
   private final        Schema              schema;
   private final        List<Templates>     rules;
@@ -299,6 +306,49 @@ public final class InvoiceValidator {
                           MAX_ERROR_LENGTH) + "...";
   }
 
+  /**
+   * The node for which a rule failed, as far as Saxon tells it.
+   */
+  private static String location(XPathException e) {
+    var context = e.getXPathContext();
+    return context != null && context.getContextItem() instanceof NodeInfo node ?
+           Navigator.getPath(node) :
+           "";
+  }
+
+  /**
+   * The element that the validator checks at the moment, or null if it does not tell.
+   */
+  private static Element currentElement(Validator validator) {
+    try {
+      return validator.getProperty(CURRENT_ELEMENT) instanceof Element element ?
+             element :
+             null;
+    } catch (SAXException e) {
+      return null;
+    }
+  }
+
+  /**
+   * Adds the locations of their elements to the findings of the schema: a document tree has no lines.
+   */
+  private static void locate(List<ValidationMessage> messages,
+                             List<Element> elements) {
+    var locations = XmlElement.locations(elements);
+    for (int i = 0; i < elements.size(); i++) {
+      String location = locations.get(elements.get(i));
+      if (location != null) {
+        var message = messages.get(i);
+        messages.set(i,
+                     new ValidationMessage(message.ruleId(),
+                                           message.severity(),
+                                           message.message(),
+                                           location,
+                                           message.stage()));
+      }
+    }
+  }
+
   private static String location(SAXParseException e) {
     // Without a position, e.g. when the XML is too large.
     return e.getLineNumber() < 0 ?
@@ -425,6 +475,8 @@ public final class InvoiceValidator {
     }
     if (schema != null) {
       var validator = schema.newValidator();
+      // The findings of the schema are the first ones; their elements in the same order.
+      var elements  = new ArrayList<Element>();
       validator.setErrorHandler(new ErrorHandler() {
         @Override
         public void warning(SAXParseException e)
@@ -463,6 +515,7 @@ public final class InvoiceValidator {
                                              e.getMessage(),
                                              location(e),
                                              ValidationMessage.Stage.XSD));
+          elements.add(currentElement(validator));
         }
       });
       try {
@@ -480,6 +533,8 @@ public final class InvoiceValidator {
         throw new ValidationException("Cannot validate XML schema",
                                       e);
       }
+      locate(messages,
+             elements);
     }
     var statistics = new ArrayList<SchematronStatistics>();
     if (!result(messages,
@@ -503,8 +558,14 @@ public final class InvoiceValidator {
       try {
         var transformer = rule.newTransformer();
         transformer.setURIResolver(this::lookupDocument);
-        transformer.setErrorListener(new UnlessExceeded(budget,
-                                                        transformer.getErrorListener()));
+        // Saxon would print errors and messages to the error output, with values of the document. An
+        // error that matters ends the transformation and is a finding or an exception.
+        transformer.setErrorListener(new Silent());
+        if (transformer instanceof TransformerImpl saxon) {
+          saxon.getUnderlyingController()
+               .setMessageHandler(message -> {
+               });
+        }
         var report = new SvrlHandler(budget);
         try {
           transformer.transform(invoice,
@@ -556,7 +617,7 @@ public final class InvoiceValidator {
         messages.add(new ValidationMessage("PANIOLO-RULES",
                                            Severity.FATAL,
                                            "The rules " + ruleNames.get(index) + " cannot be evaluated for this document: " + shortened(e.getMessage()),
-                                           "",
+                                           location((XPathException) e),
                                            ValidationMessage.Stage.SCHEMATRON));
       }
     }
@@ -667,33 +728,20 @@ public final class InvoiceValidator {
 
 
   /**
-   * Passes errors on, except for the end of a transformation that exceeds the budget: Saxon would
-   * print it to the error output, but it is a finding.
+   * Prints nothing.
    */
-  private record UnlessExceeded(FindingBudget budget, ErrorListener listener)
+  private static final class Silent
       implements ErrorListener {
     @Override
-    public void warning(TransformerException e)
-        throws TransformerException {
-      if (!budget.exceeded && listener != null) {
-        listener.warning(e);
-      }
+    public void warning(TransformerException e) {
     }
 
     @Override
-    public void error(TransformerException e)
-        throws TransformerException {
-      if (!budget.exceeded && listener != null) {
-        listener.error(e);
-      }
+    public void error(TransformerException e) {
     }
 
     @Override
-    public void fatalError(TransformerException e)
-        throws TransformerException {
-      if (!budget.exceeded && listener != null) {
-        listener.fatalError(e);
-      }
+    public void fatalError(TransformerException e) {
     }
   }
 

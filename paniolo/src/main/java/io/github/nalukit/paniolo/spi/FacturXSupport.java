@@ -27,6 +27,7 @@ import io.github.nalukit.paniolo.validation.ValidationMessage;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
 /**
@@ -40,6 +41,11 @@ import java.util.function.Function;
  * task of {@link PdfaSupport}.
  */
 public interface FacturXSupport {
+  /**
+   * Most bytes that the contents of a PDF whose PDF/A conformance is checked may expand to, images
+   * excepted: 512 MiB. The PDF documents embedded in it count as well.
+   */
+  long MAX_PDFA_CONTENTS = 512L * 1024 * 1024;
 
   /**
    * Embeds the CII XML into a PDF/A document and returns the Factur-X PDF/A-3 document.
@@ -214,6 +220,21 @@ public interface FacturXSupport {
    */
   default List<ValidationMessage> checkBeforePdfa(byte[] pdf) {
     return List.of();
+  }
+
+  /**
+   * Checks like {@link #checkBeforePdfa(byte[])} a PDF that is checked together with others, such as a
+   * document and those embedded in it, within one limit for all of them. The default does not share
+   * the limit.
+   *
+   * @param pdf  the PDF document
+   * @param left the bytes the contents may still expand to, {@link #MAX_PDFA_CONTENTS} for the first
+   *             document; what this document needs is subtracted
+   * @return the fatal finding, or an empty list, like {@link #checkBeforePdfa(byte[])}
+   */
+  default List<ValidationMessage> checkBeforePdfa(byte[] pdf,
+                                                  AtomicLong left) {
+    return checkBeforePdfa(pdf);
   }
 
   /**

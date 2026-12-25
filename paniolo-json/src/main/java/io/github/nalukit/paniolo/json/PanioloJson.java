@@ -28,6 +28,7 @@ import io.github.nalukit.paniolo.model.despatch.DespatchAdvice;
 import io.github.nalukit.paniolo.model.order.Order;
 import io.github.nalukit.paniolo.model.quotation.Quotation;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
 import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.StreamWriteFeature;
@@ -80,6 +81,11 @@ public final class PanioloJson {
    * How the checks of the model name a missing property, e.g. {@code quantity (BT-129)}.
    */
   private static final Pattern PROPERTY_NAME = Pattern.compile("[A-Za-z][A-Za-z ]*( \\(B[TG]-[0-9]+\\))?");
+
+  /**
+   * How Jackson begins the message for a property that an object has twice; its name follows.
+   */
+  private static final String  DUPLICATE     = "Duplicate Object property \"";
 
   private final ObjectMapper mapper;
   private final ObjectMapper pretty;
@@ -154,7 +160,7 @@ public final class PanioloJson {
    * Applies the settings Paniolo JSON uses to a mapper builder: the {@link PanioloJsonModule},
    * record components as the only properties in the order of the record, no {@code null} values,
    * missing lists as empty lists, exact decimals without exponent, and rejection of unknown
-   * properties and trailing content. Settings whose default changed between Jackson 2 and 3 are
+   * properties, of properties that an object has twice, and of trailing content. Settings whose default changed between Jackson 2 and 3 are
    * set explicitly, so the JSON stays the same whatever the defaults of the builder are. The size of
    * the documents is limited by {@link #configure(JsonFactoryBuilder, JsonLimits)}.
    *
@@ -176,6 +182,8 @@ public final class PanioloJson {
                   .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
                   .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                   .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                  // Another parser may take the first of two values and this one the last.
+                  .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
                   // Messages must not quote the document; line and column are known without it.
                   .disable(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION)
                   // Properties in the order of the record components, as in the stored JSON.
@@ -263,6 +271,14 @@ public final class PanioloJson {
     if (e instanceof InvalidValueException || e instanceof UnrecognizedPropertyException || e instanceof StreamConstraintsException) {
       return message;
     }
+    if (message.startsWith(DUPLICATE)) {
+      int end = message.lastIndexOf('"');
+      return "The property \"" +
+             PanioloJsonModule.shortened(message.substring(DUPLICATE.length(),
+                                                           Math.max(DUPLICATE.length(),
+                                                                    end))) +
+             "\" is given more than once";
+    }
     if (e instanceof InvalidFormatException format) {
       Class<?> type = format.getTargetType();
       return type != null && type.isEnum() ?
@@ -300,7 +316,11 @@ public final class PanioloJson {
    * The path of the property, line and column, or both, as far as they are known.
    */
   private static String place(JacksonException e) {
-    var    location = e.getLocation();
+    var location = e.getLocation();
+    if ((location == null || location.getLineNr() < 1) && e.processor() instanceof JsonParser parser) {
+      // Jackson does not state the location of a duplicate property.
+      location = parser.currentLocation();
+    }
     String position = location == null || location.getLineNr() < 1 ?
                       null :
                       "line " + location.getLineNr() + ", column " + location.getColumnNr();

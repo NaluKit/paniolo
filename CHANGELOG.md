@@ -20,6 +20,11 @@ reference in `docs/api/<version>.md`.
 - `paniolo-shared-model`: `ModelException`, an `IllegalArgumentException` that the checks of the model now
   throw. Its message is the same as before; `messageWithoutValues()` returns it without the values of the
   document, for logs.
+- `ValidationMessage.toLogString()`, `ValidationMessage.withoutText()`, and `ValidationResult.withoutTexts()`:
+  findings for logs and responses, with severity, rule, and location, but without the messages, which may
+  quote the document. See [findings in logs](paniolo/docs/validation.md#findings-in-logs-and-responses).
+- `FacturXSupport.checkBeforePdfa(byte[], AtomicLong)` and `FacturXSupport.MAX_PDFA_CONTENTS` for the limits
+  that a PDF shares with the documents embedded in it.
 - `paniolo-visualizer`: the exported object `inputLimits` of the module, the error code `tooLarge`, and the
   system properties `paniolo.visualizer.maxDocumentBytes` and `paniolo.visualizer.maxReportBytes`, see below.
 
@@ -68,6 +73,18 @@ reference in `docs/api/<version>.md`.
   Violations of the model are named without values either, e.g.
   `Line ...: netUnitPrice must not be negative (BR-27)`, now with the property path, line, and column, and
   without the exception of the model as cause. Code that builds the model without JSON still gets the values.
+- **`paniolo-json` rejects a property that an object has twice**, also in an own mapper with
+  `PanioloJson.configure`. So far the last value was used, while other software may use the first one. JSON
+  that Paniolo wrote is not affected.
+- **A PDF beyond a limit of the PDF/A check has the new `FATAL` finding `PDFA-LIMIT`** instead of
+  `PDFA-PARSE`, which remains for PDFs that cannot be parsed. The conformance of such a PDF is unknown.
+- `paniolo-pdfa` depends on `paniolo-facturx`, which checks the extent of a PDF before veraPDF reads it. A
+  direct call of `PdfaSupport` without it returns the `FATAL` finding `PDFA-NOT-CHECKED`, and
+  `paniolo.pdf.maxBytes` applies to direct calls as well.
+- The findings of the XML schema state the path of the element as location, which was empty so far.
+  `PANIOLO-RULES` states it if the location is known.
+- Errors and messages of the Schematron rules are no longer printed to the error output by Saxon, because
+  they may quote the document. The findings do not change.
 - Numbers of more than 64 characters without exponent are rejected when JSON is read and when a model is
   written as XML, as they already were when XML is read. `1E+3` in JSON is still accepted.
 
@@ -81,6 +98,9 @@ reference in `docs/api/<version>.md`.
 - `Paniolo.read(InputStream)`, `read(InputStream, ReadMode)`, and `validate(InputStream)` read a PDF
   without a limit, so a stream without end used up the memory. They now stop one byte beyond
   `Paniolo.maxPdfBytes()`.
+- A small PDF with many embedded PDF documents, whose contents expand to a lot each, kept `validate` and the
+  PDF/A check busy for a long time: 20 seconds for 84 KB. The embedded documents now share the limits of the
+  PDF.
 - A document that violates a rule in very many places could use up the memory, because all findings were
   collected.
 - A short number with a huge exponent, e.g. `8E+200000000` in JSON or in a model built in Java, kept

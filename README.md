@@ -345,9 +345,14 @@ if (result.isValid()) {
   byte[] xml = PANIOLO.toBytes(invoice, InvoiceSyntax.UBL);     // or InvoiceSyntax.CII
   send(xml);
 } else {
-  result.messages().forEach(m -> log.error("{} {}: {}", m.severity(), m.ruleId(), m.message()));
+  result.messages().forEach(m -> log.error(m.toLogString()));   // e.g. FATAL BR-DE-15 at /Invoice[1]
 }
 ```
+
+The messages of the findings may quote the invoice, such as amounts, names, or bank accounts.
+`toLogString()` therefore has only severity, rule, and location. Show `m.message()` and `result.toXml()` to
+those who may see the invoice, and use `result.withoutTexts()` for the response to others; see
+[findings in logs](paniolo/docs/validation.md#findings-in-logs-and-responses).
 
 The model's defaults are EUR, invoice type `380`, and the XRechnung 3 process identifiers.
 Validation checks whether the completed invoice satisfies the XRechnung rules. Both syntaxes are

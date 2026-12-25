@@ -112,5 +112,17 @@ class OwnMapperTest {
     assertTrue(unknown.getMessage()
                       .contains("topic"),
                unknown::getMessage);
+    for (String twice : new String[] { json.replace("\"queue\":\"drafts\"",
+                                                    "\"queue\":\"SECRET\",\"queue\":\"drafts\""),
+                                       json.replace("\"number\":",
+                                                    "\"number\":\"SECRET\",\"number\":") }) {
+      var duplicate = assertThrows(JacksonException.class,
+                                   () -> mapper.readValue(twice,
+                                                          Message.class));
+      assertTrue(duplicate.getMessage()
+                          .contains("Duplicate Object property") && !duplicate.getMessage()
+                                                                              .contains("SECRET"),
+                 duplicate::getMessage);
+    }
   }
 }

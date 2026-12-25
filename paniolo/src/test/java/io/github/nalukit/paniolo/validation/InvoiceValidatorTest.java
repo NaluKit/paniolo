@@ -290,6 +290,52 @@ class InvoiceValidatorTest {
   }
 
   @Test
+  void theFindingsOfTheSchemaTellTheirElement() {
+    var validator = new InvoiceValidator(profile);
+    var result    = validator.validate("<Invoice><ID>1</ID><Other/></Invoice>");
+    assertEquals(List.of("/Invoice/Other"),
+                 result.messages()
+                       .stream()
+                       .map(ValidationMessage::location)
+                       .toList());
+    assertEquals(List.of("/Invoice/ID"),
+                 validator.validate("<Invoice><ID><Other/></ID></Invoice>")
+                          .messages()
+                          .stream()
+                          .map(ValidationMessage::location)
+                          .distinct()
+                          .toList());
+  }
+
+  /**
+   * Messages of a stylesheet and errors of Saxon may quote the document.
+   */
+  @Test
+  void nothingIsWrittenToTheErrorOutput()
+      throws Exception {
+    var original = System.err;
+    var output   = new java.io.ByteArrayOutputStream();
+    try {
+      System.setErr(new java.io.PrintStream(output,
+                                            true));
+      stylesheet("<xsl:message select='/Invoice/ID'/><svrl:schematron-output/>");
+      assertTrue(new InvoiceValidator(profile).validate("<Invoice><ID>SECRET</ID></Invoice>")
+                                              .isValid());
+      stylesheet("<svrl:schematron-output><xsl:value-of select='xs:decimal(/Invoice/ID)' xmlns:xs='http://www.w3.org/2001/XMLSchema'/></svrl:schematron-output>");
+      assertFalse(new InvoiceValidator(profile).validate("<Invoice><ID>SECRET</ID></Invoice>")
+                                               .isValid());
+      stylesheet("<xsl:message terminate='yes' select='/Invoice/ID'/>");
+      var validator = new InvoiceValidator(profile);
+      assertThrows(ValidationException.class,
+                   () -> validator.validate("<Invoice><ID>SECRET</ID></Invoice>"));
+    } finally {
+      System.setErr(original);
+    }
+    assertEquals("",
+                 output.toString());
+  }
+
+  @Test
   void rejectsNonSvrlResults()
       throws Exception {
     stylesheet("<anything/>");

@@ -304,9 +304,35 @@ execution statistics. Each finding has:
 
 - The original rule identifier, where available.
 - Severity: `INFO`, `WARNING`, `ERROR`, or `FATAL`.
-- A message and location, where supplied by the parser or rule artifacts.
+- A message and location, where supplied by the parser or rule artifacts. The location of a schema finding
+  is the path of its element; the message starts with the code of the error (`cvc-…`).
 - A stage: `XML`, `XSD`, or `SCHEMATRON`; results of the facade for PDFs also contain `PDF_A`
   and `HYBRID`, and with the calculation check `CALCULATION`.
+
+#### Findings in logs and responses
+
+A message may quote the document: the schema validator names the value that is wrong, e.g. a bank account,
+and rules name amounts. Two methods leave everything out that may contain values:
+
+```java
+result.messages().forEach(finding -> log.warn(finding.toLogString()));
+// ERROR XSD (cvc-datatype-valid.1.2.1) at /rsm:CrossIndustryInvoice/.../ram:LineTotalAmount
+// FATAL BR-DE-15 at /Invoice[1]
+
+String response = result.withoutTexts().toXml();   // same validity, rules, severities, and locations
+```
+
+- `ValidationMessage.toLogString()` is one line with severity, rule identifier, code of a schema error, and
+  location, at most 500 characters of it.
+- `ValidationResult.withoutTexts()` is a copy for responses and reports to callers that must not see the
+  document. Its messages are empty, or the code of a schema error.
+- Names that the document chooses freely are left out of the location: those of embedded files, of fonts in
+  a PDF, and the identifiers of lines. The names of XML elements stay.
+- `message()`, `toString()`, and `toXml()` of the original result keep the complete texts for those who may
+  see the document. Do not write them to logs that others read.
+
+Paniolo does not write errors of the rules to the error output. If a rule cannot be evaluated for a document,
+the finding is `PANIOLO-RULES`, usually with the element for which it failed as location.
 
 #### Finding identifiers of Paniolo
 

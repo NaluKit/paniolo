@@ -62,6 +62,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
 /**
@@ -1866,16 +1867,30 @@ public final class PdfBoxFacturXSupport
 
   @Override
   public List<io.github.nalukit.paniolo.validation.ValidationMessage> checkBeforePdfa(byte[] pdf) {
+    return checkBeforePdfa(pdf,
+                           new AtomicLong(MAX_PDFA_CONTENTS));
+  }
+
+  @Override
+  public List<io.github.nalukit.paniolo.validation.ValidationMessage> checkBeforePdfa(byte[] pdf,
+                                                                                      AtomicLong left) {
     Objects.requireNonNull(pdf,
                            "pdf");
     try {
-      LimitedPdfParser.checkAllStreams(pdf);
+      LimitedPdfParser.checkAllStreams(pdf,
+                                       left);
       return List.of();
     } catch (InvalidPasswordException e) {
       return List.of(new io.github.nalukit.paniolo.validation.ValidationMessage("PDFA-ENCRYPTED",
                                                                                 io.github.nalukit.paniolo.validation.Severity.FATAL,
                                                                                 "Encrypted documents cannot be PDF/A",
                                                                                 "/Encrypt",
+                                                                                io.github.nalukit.paniolo.validation.ValidationMessage.Stage.PDF_A));
+    } catch (StreamTooLargeException e) {
+      return List.of(new io.github.nalukit.paniolo.validation.ValidationMessage("PDFA-LIMIT",
+                                                                                io.github.nalukit.paniolo.validation.Severity.FATAL,
+                                                                                "The PDF/A conformance cannot be checked: " + e.getMessage(),
+                                                                                "",
                                                                                 io.github.nalukit.paniolo.validation.ValidationMessage.Stage.PDF_A));
     } catch (IllegalArgumentException | IOException e) {
       return List.of(new io.github.nalukit.paniolo.validation.ValidationMessage("PDFA-PARSE",

@@ -671,6 +671,46 @@ class PanioloJsonTest {
                totals::getMessage);
   }
 
+  /**
+   * Another parser may take the first of two values, so a document with both is ambiguous.
+   */
+  @Test
+  void rejectsPropertiesThatAreGivenTwice() {
+    String stored = fixture("invoice.json").strip();
+    String number = "\"number\":\"R-2026-1\"";
+    assertTrue(stored.startsWith("{" + number));
+    String root = "Invalid Paniolo JSON: The property \"number\" is given more than once at line 1, column ";
+    for (String json : List.of("{\"number\":\"SECRET\"," + stored.substring(1),
+                               stored.replace(number,
+                                              number + ",\"number\":\"SECRET\""),
+                               stored.substring(0,
+                                                stored.length() - 1) + ",\"number\":\"SECRET\"}",
+                               stored.substring(0,
+                                                stored.length() - 1) + ",\"num\\u0062er\":\"SECRET\"}",
+                               // Also the same value twice, and null.
+                               "{" + number + "," + stored.substring(1),
+                               "{\"number\":null," + stored.substring(1))) {
+      String message = failureOf(json);
+      assertTrue(message.startsWith(root),
+                 message);
+    }
+    String name = "\"name\":\"Muster GmbH\"";
+    assertTrue(stored.contains(name));
+    for (String json : List.of(stored.replaceFirst(name,
+                                                   "\"name\":\"SECRET\"," + name),
+                               stored.replaceFirst(name,
+                                                   name + ",\"name\":\"SECRET\""))) {
+      String message = failureOf(json);
+      assertTrue(message.startsWith("Invalid Paniolo JSON: The property \"name\" is given more than once at ") &&
+                 message.contains("[\"seller\"] (line 1, column "),
+                 message);
+    }
+    String line = failureOf(stored.replace("\"netUnitPrice\":100.10",
+                                           "\"netUnitPrice\":100.10,\"netUnitPrice\":98765.43"));
+    assertTrue(line.contains("[\"lines\"]") && line.contains("The property \"netUnitPrice\""),
+               line);
+  }
+
   @Test
   void rejectsDecimalsThatAreTooLongWithoutExponent() {
     String stored = fixture("invoice.json");

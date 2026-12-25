@@ -132,6 +132,19 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
   }
 
   /**
+   * Copy of this result whose findings do not quote the document, see
+   * {@link ValidationMessage#withoutText()}, e.g. for the response of a service or a report for others.
+   * Validity, the rules, their severity, and the locations are the same.
+   *
+   * @return the copy
+   */
+  public ValidationResult withoutTexts() {
+    return withMessages(messages.stream()
+                                .map(ValidationMessage::withoutText)
+                                .toList());
+  }
+
+  /**
    * Copy of this result with the given statistics.
    *
    * @param statistics execution statistics, or null

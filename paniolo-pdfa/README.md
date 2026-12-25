@@ -4,8 +4,8 @@
 [`Paniolo`](../paniolo/README.md) facade: `validate(pdf)` for Factur-X / ZUGFeRD invoices,
 `validateOrder(pdf)` for Order-X PDFs, and `validateDespatchAdvice(pdf)` for PDF delivery notes.
 It is based on [veraPDF](https://verapdf.org), the reference PDF/A validator, and is found through
-`java.util.ServiceLoader`. It requires Java 21. Reading the PDFs needs
-[`paniolo-facturx`](../paniolo-facturx/README.md) as well.
+`java.util.ServiceLoader`. It requires Java 21. [`paniolo-facturx`](../paniolo-facturx/README.md), which
+reads the PDFs and checks their extent before veraPDF, comes with it as dependency.
 
 ```xml
 <dependency>
@@ -35,8 +35,16 @@ to the container (`HYBRID`) and XML findings; without it the PDF/A stage contain
   `PDFA-NOT-DECLARED` and the document is checked as PDF/A-3b.
 - Each failed veraPDF rule becomes one finding, e.g. `PDFA-3B-6.2.4.3-2`
   (flavour, ISO 19005 clause, test number); repeated failures are counted in the message.
-- Encrypted and unreadable documents raise `PDFA-ENCRYPTED` and `PDFA-PARSE`; a document that is far
-  more extensive than usual business documents raises `PDFA-PARSE` as well. The check of a large PDF
+- Encrypted and unreadable documents raise `PDFA-ENCRYPTED` and `PDFA-PARSE`.
+- A document beyond a limit raises the `FATAL` finding `PDFA-LIMIT` and is not checked; this says nothing
+  about its conformance. The limits are `paniolo.pdf.maxBytes` for the size of the PDF, 512 MiB for what its
+  contents expand to, without images, and the work for its fonts and references. PDF documents that are
+  embedded in a PDF/A-1 or PDF/A-2 document are checked with it and share these limits; there may be 1,000
+  of them.
+- The limits hold for `Paniolo` and for calls of `PdfaSupport` or `VeraPdfaSupport` alike. If
+  `paniolo-facturx` is excluded from the classpath, a direct call checks nothing and returns the `FATAL`
+  finding `PDFA-NOT-CHECKED`.
+- The check of a large PDF
   can need several hundred megabytes of heap. If the memory is not sufficient, it raises
   `PDFA-MEMORY`; the conformance is unknown then.
 - With `Paniolo.builder().ruleStatistics(true)` the result also carries a `PdfaStatistics`: the

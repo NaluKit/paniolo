@@ -299,7 +299,8 @@ import java.util.function.UnaryOperator;
  *   <li><b>PDF:</b> a PDF contains exactly one invoice. If it contains several different ones, it is not
  *       read, and {@link #validate(byte[])} reports {@code FX-MULTIPLE-INVOICES}. Reading and the PDF/A
  *       check support PDFs with the extent of business documents; a PDF whose structure, contents,
- *       fonts, or metadata are far more extensive is rejected or reported as {@code PDFA-PARSE}.</li>
+ *       fonts, or metadata are far more extensive is rejected or reported as {@code PDFA-LIMIT}. PDFs
+ *       embedded in it count as well.</li>
  *   <li><b>Findings:</b> the validation ends after 1,000 findings of the XML schema, or after
  *       {@value #DEFAULT_MAX_FINDINGS} findings of the Schematron rules (system property
  *       {@value #MAX_FINDINGS}), whatever their severity, with the {@code FATAL} finding

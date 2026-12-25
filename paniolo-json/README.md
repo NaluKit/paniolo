@@ -109,9 +109,9 @@ complete XRechnung example (business-rule validation is separate):
   model names, such as amounts and line ids, are replaced by `...`:
   `Total VAT amount ... differs from the sum of the VAT breakdown ... (BR-CO-14)`. The model requires only the country for an invoice
   address; city, post code, and other profile requirements are checked by XML validation.
-- Unknown properties, unknown codes, malformed JSON, and trailing content raise an
-  `IllegalArgumentException` that names the property or position. Its message does not quote the JSON,
-  except for unknown property names, unknown codes, and invalid dates.
+- Unknown properties, properties that an object has twice, unknown codes, malformed JSON, and trailing
+  content raise an `IllegalArgumentException` that names the property or position. Its message does not
+  quote the JSON, except for property names, unknown codes, and invalid dates.
 - A document beyond the [size limits](#size-limits) raises an `IllegalArgumentException`, e.g.
   `The JSON is larger than 104857600 bytes`. A stream is read up to one byte beyond the limit and never
   closed; if it fails, `read` throws an `UncheckedIOException` with the original `IOException`.

@@ -17,6 +17,7 @@
  */
 package io.github.nalukit.paniolo.facturx;
 
+import io.github.nalukit.paniolo.spi.FacturXSupport;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
@@ -66,7 +67,7 @@ final class LimitedPdfParser
    * Most decoded bytes of all streams together of a PDF whose PDF/A conformance is checked, images
    * excepted.
    */
-  static final long MAX_ALL_STREAMS      = 512L * 1024 * 1024;
+  static final long MAX_ALL_STREAMS      = FacturXSupport.MAX_PDFA_CONTENTS;
   /**
    * Most decoded bytes of streams that are used again, such as a font program of several fonts; the
    * first use of a stream does not count. Contents of pages have limits of their own, see
@@ -186,19 +187,31 @@ final class LimitedPdfParser
    * PDF/A check reads them. Images do not count: scans are large, and the check does not expand them.
    * A stream is an image only if it says so and the document uses it nowhere but as an image.
    *
+   * @param left the bytes the document may expand to, at most {@link #MAX_ALL_STREAMS}. Its contents, its
+   *             structure, and the bytes read to locate its streams are subtracted, so that many small
+   *             documents that are checked together cannot use the limits of a single one each
    * @throws StreamTooLargeException if the document exceeds the limit
    * @throws IOException             if the document cannot be read
    */
-  static void checkAllStreams(byte[] pdf)
+  static void checkAllStreams(byte[] pdf,
+                              AtomicLong left)
       throws IOException {
     var parser = new LimitedPdfParser(pdf);
     try (PDDocument document = parser.parse()) {
       parser.quiet = true;
-      checkAllStreams(document);
+      long contents  = checkAllStreams(document,
+                                       Math.min(MAX_ALL_STREAMS,
+                                                left.get()));
+      long structure = MAX_STRUCTURE_TOTAL - ((LimitedDocument) document.getDocument()).left;
+      left.addAndGet(-(contents + structure + parser.readLimit - parser.readLeft));
     }
   }
 
-  private static void checkAllStreams(PDDocument document) {
+  /**
+   * The bytes the streams expand to.
+   */
+  private static long checkAllStreams(PDDocument document,
+                                      long limit) {
     var cos     = document.getDocument();
     var objects = new ArrayList<COSBase>();
     for (COSObjectKey key : new ArrayList<>(cos.getXrefTable()
@@ -213,8 +226,13 @@ final class LimitedPdfParser
                   objects);
     Set<COSBase> images = images(cos,
                                  objects);
-    String tooLarge = "The contents of the PDF expand to more than " + MAX_ALL_STREAMS + " bytes";
-    var pages    = new PageContents(MAX_ALL_STREAMS,
+    String tooLarge = "The contents of the PDF expand to more than " + MAX_ALL_STREAMS + " bytes" + (limit < MAX_ALL_STREAMS ?
+                                                                                                   ", together with other documents" :
+                                                                                                   "");
+    if (limit <= 0) {
+      throw new StreamTooLargeException(tooLarge);
+    }
+    var pages    = new PageContents(limit,
                                     tooLarge);
     var contents = pages.check(cos.getTrailer());
     var uses     = new IdentityHashMap<COSBase, Integer>();
@@ -231,7 +249,7 @@ final class LimitedPdfParser
           counter);
     objects.forEach(object -> visit(object,
                                     counter));
-    long left   = MAX_ALL_STREAMS;
+    long left   = limit;
     long shared = MAX_SHARED_STREAMS;
     for (COSBase object : objects) {
       if (object instanceof COSStream stream && !images.contains(stream)) {
@@ -254,6 +272,7 @@ final class LimitedPdfParser
         }
       }
     }
+    return limit - left;
   }
 
   private static void checkMetadata(COSDocument document,

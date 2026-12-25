@@ -1875,6 +1875,31 @@ class PanioloCliTest {
   }
 
   @Test
+  void aPropertyThatIsGivenTwiceIsRefusedInJson()
+      throws IOException {
+    String json = Files.readString(invoiceJson);
+    for (String twice : new String[] { json.replaceFirst("\\{",
+                                                         "{\"number\":\"SECRET\","),
+                                       json.replaceFirst("\\}\\s*$",
+                                                         ",\"number\":\"SECRET\"}") }) {
+      var result = run(new ByteArrayInputStream(twice.getBytes(StandardCharsets.UTF_8)),
+                       "to-xml",
+                       "--verbose",
+                       "-s",
+                       "CII",
+                       "-");
+      assertEquals(3,
+                   result.exitCode(),
+                   result.err());
+      assertTrue(result.err()
+                       .contains("The property \"number\" is given more than once at line "),
+                 result.err());
+      assertTrue(!(result.err() + result.out()).contains("SECRET"),
+                 result.err());
+    }
+  }
+
+  @Test
   void aNumberWithAHugeExponentEndsAtOnce()
       throws IOException {
     String json = Files.readString(invoiceJson)

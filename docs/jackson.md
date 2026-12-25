@@ -85,7 +85,7 @@ the format explicitly:
 ### Error contract
 
 `PanioloJson.read` still throws `IllegalArgumentException` for unknown codes, unknown properties,
-malformed JSON, trailing content, and model violations. The message starts with
+properties that an object has twice, malformed JSON, trailing content, and model violations. The message starts with
 `Invalid Paniolo JSON:` and names the property path (`…["lines"]->…["unitCode"]`), line and column, or
 both; a model violation keeps the message of the model without its values, with type and location, e.g.
 `postalCode must not be blank (Address) at …["address"] (line 1, column 514)`. A failing input
@@ -109,7 +109,11 @@ loaded and counts characters for a string; Paniolo therefore counts the bytes it
 `InputDecorator`. The limits are set for the factory of each `PanioloJson`, not as defaults of Jackson; an own
 mapper gets them with `PanioloJson.configure(JsonFactoryBuilder, JsonLimits)`.
 
-An own mapper built with `configure` has the same limit for decimals, but throws Jackson's unchecked
+A property that an object has twice is rejected with
+`The property "number" is given more than once` (`StreamReadFeature.STRICT_DUPLICATE_DETECTION`), whether the
+values differ or not. Jackson would take the last value by default, other parsers the first one.
+
+An own mapper built with `configure` has the same limit for decimals and rejects such properties, but throws Jackson's unchecked
 `JacksonException` instead, as Jackson 3 does. Its messages may quote values of the document.
 
 ## Checks
