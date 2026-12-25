@@ -27,10 +27,13 @@ import io.github.nalukit.paniolo.model.despatch.DespatchAdvice;
 import io.github.nalukit.paniolo.model.order.Order;
 import io.github.nalukit.paniolo.model.quotation.Quotation;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.core.exc.StreamConstraintsException;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.core.json.JsonFactoryBuilder;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.ObjectMapper;
@@ -64,26 +67,80 @@ import java.util.Objects;
  * Invoice loaded = json.read(text, Invoice.class);
  * }</pre>
  *
+ * <p>A document may have up to 100 MiB and 5,000,000 tokens by default; {@link JsonLimits} changes the
+ * limits for an instance. A larger one is rejected with an {@link IllegalArgumentException} while it is
+ * read.
+ *
  * <p>Instances are immutable and thread-safe; create one and share it.
  */
 public final class PanioloJson {
   private final ObjectMapper mapper;
   private final ObjectMapper pretty;
+  private final JsonLimits   limits;
 
-  private PanioloJson() {
-    mapper = configure(JsonMapper.builder()).build();
+  private PanioloJson(JsonLimits limits) {
+    this.limits = Objects.requireNonNull(limits,
+                                         "limits");
+    mapper = configure(JsonMapper.builder(configure(JsonFactory.builder(),
+                                                    limits).build())).build();
     pretty = mapper.rebuild()
                    .enable(SerializationFeature.INDENT_OUTPUT)
                    .build();
   }
 
   /**
-   * Creates an instance with the settings of {@link PanioloJson#configure(JsonMapper.Builder)}.
+   * Creates an instance with the settings of {@link PanioloJson#configure(JsonMapper.Builder)} and the
+   * {@linkplain JsonLimits#defaults() default limits}.
    *
    * @return the instance
+   * @throws IllegalArgumentException if a system property of {@link JsonLimits} is no positive integer
    */
   public static PanioloJson create() {
-    return new PanioloJson();
+    return new PanioloJson(JsonLimits.defaults());
+  }
+
+  /**
+   * Creates an instance with the settings of {@link PanioloJson#configure(JsonMapper.Builder)} and own
+   * limits.
+   *
+   * @param limits how large a document may be that is read
+   * @return the instance
+   */
+  public static PanioloJson create(JsonLimits limits) {
+    return new PanioloJson(limits);
+  }
+
+  /**
+   * Applies limits to the factory of an own mapper, as {@link PanioloJson} does for its own. In Jackson
+   * the limits belong to the factory, so {@link #configure(JsonMapper.Builder)} cannot set them:
+   *
+   * <pre>{@code
+   * JsonFactory factory = PanioloJson.configure(JsonFactory.builder(), JsonLimits.defaults())
+   *                                  .build();
+   * JsonMapper mapper = PanioloJson.configure(JsonMapper.builder(factory))
+   *                                .build();
+   * }</pre>
+   *
+   * <p>The limits replace the maximum document length and the maximum number of tokens in the
+   * {@link StreamReadConstraints} of the builder, whose other constraints stay, and its
+   * {@linkplain JsonFactoryBuilder#inputDecorator(tools.jackson.core.io.InputDecorator) input decorator}.
+   * They apply to everything the mapper reads, also to types that are not from Paniolo. A larger document
+   * ends with a {@link StreamConstraintsException}.
+   *
+   * @param builder the factory builder
+   * @param limits  how large a document may be that is read
+   * @return the configured builder
+   */
+  public static JsonFactoryBuilder configure(JsonFactoryBuilder builder,
+                                             JsonLimits limits) {
+    // The builder does not tell its constraints, but a factory does.
+    return builder.streamReadConstraints(builder.build()
+                                                .streamReadConstraints()
+                                                .rebuild()
+                                                .maxDocumentLength(limits.maxBytes())
+                                                .maxTokenCount(limits.maxTokens())
+                                                .build())
+                  .inputDecorator(new LimitedInput(limits.maxBytes()));
   }
 
   /**
@@ -91,7 +148,8 @@ public final class PanioloJson {
    * record components as the only properties in the order of the record, no {@code null} values,
    * missing lists as empty lists, exact decimals without exponent, and rejection of unknown
    * properties and trailing content. Settings whose default changed between Jackson 2 and 3 are
-   * set explicitly, so the JSON stays the same whatever the defaults of the builder are.
+   * set explicitly, so the JSON stays the same whatever the defaults of the builder are. The size of
+   * the documents is limited by {@link #configure(JsonFactoryBuilder, JsonLimits)}.
    *
    * @param builder the mapper builder
    * @return the configured builder
@@ -143,7 +201,7 @@ public final class PanioloJson {
    * Jackson is not passed on as cause: its message may quote the document, and applications log the
    * messages of all causes.
    */
-  private static RuntimeException failure(JacksonException e) {
+  private RuntimeException failure(JacksonException e) {
     if (e instanceof ValueInstantiationException instantiation && instantiation.getCause() instanceof IllegalArgumentException cause) {
       return new IllegalArgumentException(cause.getMessage() +
                                           " (" +
@@ -156,6 +214,13 @@ public final class PanioloJson {
     // Only a failing stream is an I/O problem; everything else is an invalid document.
     if (e instanceof JacksonIOException io && io.getCause() instanceof IOException cause) {
       return new UncheckedIOException(cause);
+    }
+    if (e instanceof JsonTooLargeException) {
+      return new IllegalArgumentException(e.getOriginalMessage());
+    }
+    if (e instanceof StreamConstraintsException && startsWithOneOf(e.getOriginalMessage(),
+                                                                   "Token count (")) {
+      return new IllegalArgumentException("The JSON has more than " + limits.maxTokens() + " tokens");
     }
     return new IllegalArgumentException("Invalid Paniolo JSON: " + problem(e) + " at " + place(e));
   }
@@ -265,8 +330,8 @@ public final class PanioloJson {
    * @param json the JSON
    * @param type the model class, e.g. {@code Invoice.class}
    * @return the model object
-   * @throws IllegalArgumentException if the JSON is malformed, has unknown properties, or violates
-   *                                  a check of the model
+   * @throws IllegalArgumentException if the JSON is malformed, has unknown properties, violates a
+   *                                  check of the model, or exceeds the {@link JsonLimits}
    */
   public <T> T read(String json,
                     Class<T> type) {
@@ -289,8 +354,8 @@ public final class PanioloJson {
    * @param json the JSON
    * @param type the model class, e.g. {@code Invoice.class}
    * @return the model object
-   * @throws IllegalArgumentException if the JSON is malformed, has unknown properties, or violates
-   *                                  a check of the model
+   * @throws IllegalArgumentException if the JSON is malformed, has unknown properties, violates a
+   *                                  check of the model, or exceeds the {@link JsonLimits}
    */
   public <T> T read(byte[] json,
                     Class<T> type) {
@@ -307,14 +372,16 @@ public final class PanioloJson {
   }
 
   /**
-   * Loads a model object from a stream, which is not closed.
+   * Loads a model object from a stream, which is not closed. At most one byte beyond
+   * {@link JsonLimits#maxBytes()} is read from it.
    *
    * @param <T>  the model type
    * @param json the JSON
    * @param type the model class, e.g. {@code Invoice.class}
    * @return the model object
-   * @throws IllegalArgumentException if the JSON is malformed, has unknown properties, or violates
-   *                                  a check of the model
+   * @throws IllegalArgumentException if the JSON is malformed, has unknown properties, violates a
+   *                                  check of the model, or exceeds the {@link JsonLimits}
+   * @throws UncheckedIOException     if the stream cannot be read
    */
   public <T> T read(InputStream json,
                     Class<T> type) {

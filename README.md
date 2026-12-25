@@ -1570,14 +1570,19 @@ XML of up to 50 MiB:
 | `paniolo.xml.maxBytes`                    | 20971520 (20 MiB)     | Largest XML in bytes, standalone or in a PDF, attachments inside the XML included; `Paniolo.maxXmlBytes()` |
 | `paniolo.pdf.maxBytes`                    | 104857600 (100 MiB)   | Largest PDF in bytes that is read, validated, or used as visual document; `Paniolo.maxPdfBytes()`        |
 | `paniolo.pdf.maxTextLength`               | 2000000               | Most characters of all texts of a rendered document, about 300 pages; `Paniolo.maxPdfTextLength()`       |
+| `paniolo.json.maxBytes`                   | 104857600 (100 MiB)   | Largest JSON in bytes that [`PanioloJson`](paniolo-json/README.md#size-limits) reads; `JsonLimits`       |
+| `paniolo.json.maxTokens`                  | 5000000               | Most tokens (names, values, beginnings and ends) of a JSON document; `JsonLimits`                        |
+| `paniolo.visualizer.maxDocumentBytes`     | 104857600 (100 MiB)   | Largest document in a standalone HTML page of [`PanioloVisualizer`](paniolo-visualizer/README.md#limits) |
+| `paniolo.visualizer.maxReportBytes`       | 67108864 (64 MiB)     | Largest validation report in a standalone HTML page                                                      |
 | `paniolo.validation.maxVatBreakdowns`     | 200                   | Most VAT breakdowns of a document to validate                                                            |
 | `paniolo.validation.maxVatComparisons`    | 200000                | With more than 10 VAT breakdowns: most breakdowns multiplied by lines, allowances, and charges           |
 | `paniolo.validation.maxFindings`          | 10000                 | Most findings of the Schematron rules for a document, with 1,000 characters each on average              |
 | `paniolo.validatorCache.capacity`         | by heap, 4 to 32      | Compiled rule sets that are kept; see [memory and heap sizing](#memory-and-heap-sizing)                  |
 | `paniolo.validatorCache.compilationLimit` | 1                     | Rule sets that are compiled at the same time                                                             |
-| `paniolo.cli.maxFileBytes`                | 536870912 (512 MiB)   | Largest file other than XML that the [command line](paniolo-cli/README.md) reads; `paniolo.pdf.maxBytes` applies to PDFs as well |
+| `paniolo.cli.maxFileBytes`                | 536870912 (512 MiB)   | Largest file other than XML that the [command line](paniolo-cli/README.md) reads; `paniolo.pdf.maxBytes` applies to PDFs and `paniolo.json.maxBytes` to JSON as well |
 
-The properties of the cache are read once, when `Paniolo` is loaded, the others for every document.
+The properties of the cache are read once, when `Paniolo` is loaded, those of JSON when a `PanioloJson` is
+created, and the others for every document.
 Reading and rendering reject a larger document with an `IllegalArgumentException` that names the
 value; `validate` reports it as a finding. A stream is read up to one byte beyond the limit; reading a
 PDF from a stream needs up to twice its size as heap for a moment. A document with more findings than

@@ -22,7 +22,9 @@ import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Download;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import io.github.nalukit.paniolo.visualizer.PanioloVisualizer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -36,7 +38,12 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
                          import java.nio.file.Files;
 import java.util.regex.Matcher;
 import java.util.zip.Deflater;
@@ -95,15 +102,38 @@ class ViewerBrowserTest {
         };
         window.later = bytes => {
           let release;
-          const response = new Response('');
-          const body = new Promise(resolve => release = () => resolve(bytes.buffer));
-          response.arrayBuffer = () => body;
-          return {response, release};
+          const body = new ReadableStream({
+            start(controller) {
+              release = () => {
+                controller.enqueue(bytes);
+                controller.close();
+              };
+            }
+          });
+          return {response: new Response(body), release};
+        };
+        window.setLimits = async (documentBytes, reportBytes) => {
+          const m = await import('/paniolo-visualizer.js');
+          Object.assign(m.inputLimits, {documentBytes, reportBytes});
+        };
+        window.drop = (viewer, ...files) => {
+          const transfer = new DataTransfer();
+          files.forEach(f => transfer.items.add(f));
+          viewer.dispatchEvent(new DragEvent('drop', {dataTransfer: transfer, bubbles: true, cancelable: true}));
         };
         window.tick = () => new Promise(resolve => setTimeout(resolve, 50));
         window.ready = true;
       </script></body></html>
       """;
+
+  /**
+   * Answers of {@code /endless} that have ended because the browser did not want more, and the bytes
+   * written to the last one.
+   */
+  private static final AtomicInteger ENDED   = new AtomicInteger();
+  private static final AtomicLong    WRITTEN = new AtomicLong();
+
+  private static ExecutorService threads;
 
   private static HttpServer server;
   private static String     base;
@@ -130,6 +160,10 @@ class ViewerBrowserTest {
                              exchange.close();
                              return;
                            }
+                           if (path.equals("/endless")) {
+                             endless(exchange);
+                             return;
+                           }
                            if (path.equals("/")) {
                              body = PAGE.getBytes(StandardCharsets.UTF_8);
                              type = "text/html; charset=utf-8";
@@ -139,6 +173,9 @@ class ViewerBrowserTest {
                            } else if (path.equals("/samples/xss.xml")) {
                              body = untrusted();
                              type = "application/xml";
+                           } else if (path.startsWith("/standalone/")) {
+                             body = standalone(path.substring(12));
+                             type = "text/html; charset=utf-8";
                            } else if (path.startsWith("/pdf/")) {
                              body = pdfVariant(path.substring(5));
                              type = "application/pdf";
@@ -193,6 +230,9 @@ class ViewerBrowserTest {
                            }
                            exchange.close();
                          });
+    // An answer without end must not keep the other requests waiting.
+    threads = Executors.newCachedThreadPool();
+    server.setExecutor(threads);
     server.start();
     base       = "http://127.0.0.1:" + server.getAddress()
                                              .getPort();
@@ -216,6 +256,7 @@ class ViewerBrowserTest {
     }
     if (server != null) {
       server.stop(0);
+      threads.shutdownNow();
     }
   }
 
@@ -236,6 +277,54 @@ class ViewerBrowserTest {
   @AfterEach
   void close() {
     page.close();
+  }
+
+  /**
+   * XML without end and without a length, until the browser ends the connection.
+   */
+  private static void endless(HttpExchange exchange) {
+    WRITTEN.set(0);
+    byte[] block = " ".repeat(1 << 16)
+                      .getBytes(StandardCharsets.US_ASCII);
+    try {
+      exchange.sendResponseHeaders(200,
+                                   0);
+      for (int i = 0; i < 1 << 14; i++) {
+        exchange.getResponseBody()
+                .write(block);
+        WRITTEN.addAndGet(block.length);
+      }
+    } catch (IOException e) {
+      ENDED.incrementAndGet();
+    } finally {
+      exchange.close();
+    }
+  }
+
+  private static void awaitEnded(int count) throws InterruptedException {
+    for (int i = 0; i < 100 && ENDED.get() < count; i++) {
+      Thread.sleep(100);
+    }
+    assertEquals(count,
+                 ENDED.get());
+  }
+
+  /**
+   * A page of the Java API; its limits are changed in the page, because Java refuses such a page.
+   */
+  private static byte[] standalone(String kind) throws IOException {
+    String html = PanioloVisualizer.create()
+                                   .toHtml(resource("/samples/invoice-ubl.xml"),
+                                           resource("/samples/validation-report.xml"),
+                                           Locale.GERMAN);
+    String page = switch (kind) {
+      case "document" -> html.replace("inputLimits.documentBytes = 104857600;",
+                                      "inputLimits.documentBytes = 100;");
+      case "report" -> html.replace("inputLimits.reportBytes = 67108864;",
+                                    "inputLimits.reportBytes = 100;");
+      default -> html;
+    };
+    return page.getBytes(StandardCharsets.UTF_8);
   }
 
   private static byte[] resource(String name) throws IOException {
@@ -2165,6 +2254,279 @@ class ViewerBrowserTest {
     // A damaged invoice is not replaced by another file.
     assertEquals("error:xml",
                  loadInvoices("damaged"));
+    assertNoProblems();
+  }
+
+  /**
+   * Every kind of input at the limit and one byte beyond; text and Base64 count as the bytes they are.
+   */
+  @Test
+  void everyKindOfInputHasTheLimit() {
+    for (String kind : new String[] { "document", "report" }) {
+      assertEquals("[]",
+                   page.evaluate("""
+                                 async kind => {
+                                   const m = await import('/paniolo-visualizer.js');
+                                   const text = new TextDecoder().decode(kind === 'document' ? await window.invoice('R-\u00e4\u20ac\ud83d\ude00')
+                                                                                             : await window.reportOf('P-\u00e4\u20ac\ud83d\ude00')).trim();
+                                   const bytes = new TextEncoder().encode(text);
+                                   const base64 = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
+                                   const inputs = {
+                                     bytes: () => bytes,
+                                     buffer: () => bytes.buffer.slice(0),
+                                     view: () => new DataView(bytes.buffer.slice(0)),
+                                     blob: () => new Blob([bytes]),
+                                     response: () => new Response(bytes),
+                                     numbers: () => Array.from(bytes, b => b << 24 >> 24),
+                                     text: () => ' ' + text + ' ',
+                                     base64: () => base64,
+                                     lines: () => base64.replace(/.{76}/g, '$&\\r\\n')
+                                   };
+                                   const read = kind === 'document' ? m.parse : m.parseReport;
+                                   const wrong = [];
+                                   for (const [name, input] of Object.entries(inputs)) {
+                                     for (const [less, expected] of [[0, 'ok'], [1, 'tooLarge']]) {
+                                       m.inputLimits[kind + 'Bytes'] = bytes.length - less;
+                                       const result = await read(input()).then(() => 'ok', e => e.code || e.message);
+                                       if (result !== expected) {
+                                         wrong.push(name + ' ' + less + ' ' + result);
+                                       }
+                                     }
+                                   }
+                                   return JSON.stringify(wrong);
+                                 }
+                                 """,
+                                 kind),
+                   kind);
+    }
+    assertNoProblems();
+  }
+
+  @Test
+  void theDefaultLimitsAreThoseOfTheJavaApi() {
+    assertEquals(PanioloVisualizer.DEFAULT_MAX_DOCUMENT_BYTES + "," + PanioloVisualizer.DEFAULT_MAX_REPORT_BYTES,
+                 page.evaluate("""
+                               async () => {
+                                 const {inputLimits} = await import('/paniolo-visualizer.js');
+                                 return inputLimits.documentBytes + ',' + inputLimits.reportBytes;
+                               }
+                               """));
+  }
+
+  /**
+   * Whatever way a large document or report gets into the viewer, it says so and shows the next one.
+   */
+  @Test
+  void everyWayIntoTheViewerHasTheLimit() {
+    for (String way : new String[] { "load", "src", "drop", "choose" }) {
+      assertEquals("Die Datei ist zu groß und wird nicht gelesen.|tooLarge|INVOICE-NEXT",
+                   page.evaluate("""
+                                 async way => {
+                                   const v = document.getElementById('v');
+                                   v.clear();
+                                   window.events.length = 0;
+                                   window.stubFetch();
+                                   const pass = async bytes => {
+                                     const file = new File([bytes], 'invoice.xml');
+                                     if (way === 'load') {
+                                       await v.load(bytes).catch(() => {});
+                                     } else if (way === 'src') {
+                                       const url = '/' + bytes.length + '-' + Math.random();
+                                       v.setAttribute('src', url);
+                                       window.answer(url, bytes);
+                                     } else if (way === 'drop') {
+                                       window.drop(v, file);
+                                     } else {
+                                       const transfer = new DataTransfer();
+                                       transfer.items.add(file);
+                                       const input = v.shadowRoot.querySelector('input[type=file]');
+                                       input.files = transfer.files;
+                                       input.dispatchEvent(new Event('change', {bubbles: true}));
+                                     }
+                                     await window.tick();
+                                   };
+                                   const bytes = await window.invoice('INVOICE-NEXT');
+                                   await window.setLimits(bytes.length - 1, 1000000);
+                                   await pass(bytes);
+                                   const message = v.shadowRoot.querySelector('[role=alert] strong').textContent;
+                                   const codes = window.events.map(e => e.replace('error:', '')).join();
+                                   await window.setLimits(bytes.length, 1000000);
+                                   await pass(bytes);
+                                   window.fetch = window.realFetch;
+                                   return [message, codes, v.model && v.model.number].join('|');
+                                 }
+                                 """,
+                                 way),
+                   way);
+    }
+    assertNoProblems();
+  }
+
+  @Test
+  void aRefusedReportCanBeLoadedAgain() {
+    for (String way : new String[] { "loadReport", "report-src", "drop", "together" }) {
+      assertEquals("tooLarge|INVOICE-Q|REPORT-Q|false",
+                   page.evaluate("""
+                                 async way => {
+                                   const v = document.createElement('paniolo-viewer');
+                                   v.setAttribute('dropzone', '');
+                                   document.body.appendChild(v);
+                                   const codes = [];
+                                   v.addEventListener('paniolo-error', e => codes.push(e.detail.code));
+                                   window.stubFetch();
+                                   const invoice = await window.invoice('INVOICE-Q');
+                                   const report = await window.reportOf('REPORT-Q');
+                                   await window.setLimits(1000000, report.length - 1);
+                                   if (way === 'together') {
+                                     await v.load(invoice, {report}).catch(() => {});
+                                   } else {
+                                     await v.load(invoice);
+                                   }
+                                   if (way === 'loadReport') {
+                                     await v.loadReport(report).catch(() => {});
+                                   } else if (way === 'report-src') {
+                                     v.setAttribute('report-src', '/large');
+                                     window.answer('/large', report);
+                                   } else if (way === 'drop') {
+                                     window.drop(v, new File([report], 'report.xml'));
+                                   }
+                                   await window.tick();
+                                   await window.setLimits(1000000, report.length);
+                                   await v.loadReport(report);
+                                   window.fetch = window.realFetch;
+                                   return [codes.join(), v.shadowRoot.textContent.includes('INVOICE-Q') ? v.model.number : 'missing',
+                                           v.report.profile, !!v.shadowRoot.querySelector('.state.error')].join('|');
+                                 }
+                                 """,
+                                 way),
+                   way);
+    }
+    assertNoProblems();
+  }
+
+  /**
+   * The content tells which file is the report, so all files are read; together they have a limit, too.
+   */
+  @Test
+  void filesDroppedTogetherAreLimitedBeforeTheyAreRead() {
+    assertEquals("tooLarge|3 files: more than 150 bytes|0",
+                 page.evaluate("""
+                               async () => {
+                                 const v = document.getElementById('v');
+                                 await window.setLimits(100, 50);
+                                 let reads = 0;
+                                 let detail = '';
+                                 v.addEventListener('paniolo-error', e => detail = e.detail.code + '|' + e.detail.error.detail);
+                                 const files = [60, 60, 60].map(size => new File([new Uint8Array(size)], 'x.xml'));
+                                 const original = Blob.prototype.arrayBuffer;
+                                 Blob.prototype.arrayBuffer = function () {
+                                   reads++;
+                                   return original.call(this);
+                                 };
+                                 window.drop(v, ...files);
+                                 await window.tick();
+                                 Blob.prototype.arrayBuffer = original;
+                                 return detail + '|' + reads;
+                               }
+                               """));
+  }
+
+  @Test
+  void anAnnouncedLengthBeyondTheLimitIsNotRead() {
+    assertEquals("tooLarge|0|true",
+                 page.evaluate("""
+                               async () => {
+                                 const {parse} = await import('/paniolo-visualizer.js');
+                                 await window.setLimits(1000, 1000);
+                                 let pulled = 0;
+                                 let cancelled = false;
+                                 const body = new ReadableStream({
+                                   pull(controller) {
+                                     pulled++;
+                                     controller.enqueue(new Uint8Array(10));
+                                   },
+                                   cancel() {
+                                     cancelled = true;
+                                   }
+                                 }, {highWaterMark: 0});
+                                 const response = new Response(body, {headers: {'content-length': '1001'}});
+                                 const code = await parse(response).then(() => 'ok', e => e.code);
+                                 return [code, pulled, cancelled].join('|');
+                               }
+                               """));
+  }
+
+  @Test
+  void anAnswerWithoutLengthEndsAtTheLimit() throws InterruptedException {
+    int ended = ENDED.get();
+    page.evaluate("() => window.setLimits(1048576, 1048576)");
+    page.evaluate("() => document.getElementById('v').setAttribute('src', '/endless')");
+    page.waitForFunction("window.events.includes('error:tooLarge')");
+    awaitEnded(ended + 1);
+    // The buffers of the connection hold some more than the viewer reads.
+    assertTrue(WRITTEN.get() < 64L << 20,
+               "" + WRITTEN.get());
+
+    page.evaluate("() => document.getElementById('v').setAttribute('report-src', '/endless')");
+    page.waitForFunction("window.events.filter(e => e === 'error:tooLarge').length === 2");
+    awaitEnded(ended + 2);
+    assertEquals("ok",
+                 load("invoice-ubl.xml"));
+    assertNoProblems();
+  }
+
+  @Test
+  void aNewChoiceAbortsAnOutdatedDownload() throws InterruptedException {
+    String[] choices = { "v => v.setAttribute('src', '/samples/invoice-ubl.xml')",
+                         "async v => v.load(await window.invoice('NEW'))",
+                         "v => v.clear()",
+                         "async v => window.drop(v, new File([await window.invoice('NEW')], 'new.xml'))" };
+    page.evaluate("() => window.setLimits(1e12, 1e12)");
+    for (String choice : choices) {
+      int ended = ENDED.get();
+      page.evaluate("() => { const v = document.getElementById('v'); v.removeAttribute('src'); v.clear(); window.events.length = 0; v.setAttribute('src', '/endless'); }");
+      page.waitForTimeout(100);
+      page.evaluate("async () => (" + choice + ")(document.getElementById('v'))");
+      awaitEnded(ended + 1);
+      if (!choice.contains("clear")) {
+        page.waitForFunction("window.events.length > 0");
+        assertTrue(String.valueOf(page.evaluate("() => window.events.join()"))
+                         .matches("load:[^,]+"),
+                   choice);
+      } else {
+        assertEquals("",
+                     page.evaluate("() => window.events.join()"));
+      }
+    }
+    // Another report, or none, ends the download of a report, but not that of the document.
+    for (String choice : new String[] { "async v => v.loadReport(await window.reportOf('NEW'))", "v => v.loadReport(null)" }) {
+      int ended = ENDED.get();
+      page.evaluate("async () => { const v = document.getElementById('v'); await v.load(await window.invoice('DOC')); window.events.length = 0; v.removeAttribute('report-src'); v.setAttribute('report-src', '/endless'); }");
+      page.waitForTimeout(100);
+      page.evaluate("async () => { await (" + choice + ")(document.getElementById('v')); }");
+      awaitEnded(ended + 1);
+      assertEquals("|DOC",
+                   page.evaluate("() => window.events.join() + '|' + document.getElementById('v').model.number"));
+    }
+    assertNoProblems();
+  }
+
+  @Test
+  void aStandalonePageHasTheLimits() {
+    page.navigate(base + "/standalone/valid");
+    page.waitForFunction("document.querySelector('paniolo-viewer').report !== null");
+    assertEquals(0L,
+                 page.locator("paniolo-viewer [role=alert]")
+                     .count());
+    for (String kind : new String[] { "document", "report" }) {
+      page.navigate(base + "/standalone/" + kind);
+      page.locator("paniolo-viewer [role=alert]")
+          .waitFor();
+      String text = page.locator("paniolo-viewer [role=alert]")
+                        .innerText();
+      assertTrue(text.contains("Die Datei ist zu groß") && text.contains(kind + ": more than 100 bytes"),
+                 text);
+    }
     assertNoProblems();
   }
 }

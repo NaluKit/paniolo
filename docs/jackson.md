@@ -101,6 +101,13 @@ a line id or a stated VAT amount.
 A decimal may have up to 64 characters when it is written without exponent, as in XML; `1E+3` is read,
 `1E+200000000` is an error. This also applies to numbers in strings.
 
+A document may have up to 100 MiB and 5,000,000 tokens (`JsonLimits`). A larger one is rejected with
+`The JSON is larger than … bytes` or `The JSON has more than … tokens`, without a location. Jackson limits
+neither by default, and its own maximum document length is checked only when the next part of the input is
+loaded and counts characters for a string; Paniolo therefore counts the bytes itself, with an
+`InputDecorator`. The limits are set for the factory of each `PanioloJson`, not as defaults of Jackson; an own
+mapper gets them with `PanioloJson.configure(JsonFactoryBuilder, JsonLimits)`.
+
 An own mapper built with `configure` has the same limit for decimals, but throws Jackson's unchecked
 `JacksonException` instead, as Jackson 3 does. Its messages may quote values of the document.
 

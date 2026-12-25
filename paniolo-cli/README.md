@@ -143,7 +143,10 @@ case-insensitive (`--profile en16931`).
   `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, an attachment, or
   the list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). A PDF that is read,
   validated, or used as visual document may in addition have at most 100 MiB, like in the library
-  (`paniolo.pdf.maxBytes`); for a PDF of more than 512 MiB, raise both. They are set in bytes, e.g.
+  (`paniolo.pdf.maxBytes`), and JSON at most 100 MiB and 5,000,000 tokens (`paniolo.json.maxBytes`,
+  `paniolo.json.maxTokens`); for a PDF or JSON of more than 512 MiB, raise both. `visualize` takes documents of
+  up to 100 MiB and reports of up to 64 MiB (`paniolo.visualizer.maxDocumentBytes`,
+  `paniolo.visualizer.maxReportBytes`). They are set in bytes, e.g.
   `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML. `validate` reports larger XML as `invalid` with the finding `XML-PARSE`
   and a PDF of more than 100 MiB with `PANIOLO-PDF-SIZE`;
   a larger list of `--expectations` is wrong usage with exit code `2`, and any other larger file a

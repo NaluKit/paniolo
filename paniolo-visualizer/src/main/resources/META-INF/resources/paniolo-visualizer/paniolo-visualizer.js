@@ -60,44 +60,134 @@ export class PanioloError extends Error {
 // Input
 // ------------------------------------------------------------------------------------------------
 
-async function toBytes(input) {
+/**
+ * Limits for the size of a document (XML or PDF) and of a validation report, whatever way they are
+ * passed. They are checked before the content is read or converted, and while a response arrives. The
+ * values are in bytes and may be lowered or raised before a document is loaded.
+ */
+export const inputLimits = {documentBytes: 100 * 1024 * 1024, reportBytes: 64 * 1024 * 1024};
+
+function tooLarge(name, limit) {
+    return new PanioloError('tooLarge', name + ': more than ' + limit + ' bytes');
+}
+
+/**
+ * Reads a stream up to a limit, then cancels it.
+ *
+ * @param damaged whether an error after the first bytes ends the stream instead of failing
+ * @returns the bytes, or null if there are more than the limit
+ */
+async function collect(reader, limit, damaged) {
+    const chunks = [];
+    let size = 0;
+    try {
+        for (; ;) {
+            const {done, value} = await reader.read();
+            if (done) {
+                break;
+            }
+            size += value.length;
+            if (size > limit) {
+                chunks.length = 0;
+                // not awaited: the source decides when it has ended
+                reader.cancel().catch(() => undefined);
+                return null;
+            }
+            chunks.push(value);
+        }
+    } catch (e) {
+        if (!damaged || !size) {
+            throw e;
+        }
+    }
+    const out = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+        out.set(chunk, offset);
+        offset += chunk.length;
+    }
+    return out;
+}
+
+async function readResponse(response, name, limit) {
+    const cancel = () => response.body && !response.body.locked && response.body.cancel().catch(() => undefined);
+    if (!response.ok) {
+        cancel();
+        throw new PanioloError('fetch', String(response.status));
+    }
+    // The announced length may be missing or wrong; it only saves reading what is too large anyway.
+    if (Number(response.headers.get('content-length')) > limit) {
+        cancel();
+        throw tooLarge(name, limit);
+    }
+    if (!response.body) {
+        return new Uint8Array(0);
+    }
+    let bytes;
+    try {
+        bytes = await collect(response.body.getReader(), limit, false);
+    } catch (e) {
+        throw e && e.name === 'AbortError' ? e : new PanioloError('fetch', e && e.message);
+    }
+    if (!bytes) {
+        throw tooLarge(name, limit);
+    }
+    return bytes;
+}
+
+/**
+ * @param name  what is read, for the message: document or report
+ * @param limit most bytes
+ */
+async function toBytes(input, name, limit) {
+    const check = size => {
+        if (size > limit) {
+            throw tooLarge(name, limit);
+        }
+    };
     if (input == null) {
         throw new PanioloError('empty');
     }
     if (input instanceof Uint8Array) {
+        check(input.length);
         return input;
     }
     if (input instanceof ArrayBuffer) {
+        check(input.byteLength);
         return new Uint8Array(input);
     }
     if (ArrayBuffer.isView(input)) {
+        check(input.byteLength);
         return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
     }
     if (typeof Blob !== 'undefined' && input instanceof Blob) {
+        check(input.size);
         return new Uint8Array(await input.arrayBuffer());
     }
     if (typeof Response !== 'undefined' && input instanceof Response) {
-        if (!input.ok) {
-            throw new PanioloError('fetch', String(input.status));
-        }
-        return new Uint8Array(await input.arrayBuffer());
+        return readResponse(input, name, limit);
     }
     if (Array.isArray(input)) {
         // e.g. a Java byte[] serialized as numbers (signed)
+        check(input.length);
         return Uint8Array.from(input, b => b & 0xff);
     }
     if (typeof input === 'string') {
+        // Base64 has 4 characters for 3 bytes, and some line breaks
+        check(input.length / 2);
         const trimmed = input.trim();
         if (trimmed.startsWith('<')) {
+            check(trimmed.length);
             // already decoded text: the BOM makes decodeText read it as UTF-8, whatever the declaration says
             const text = new TextEncoder().encode(trimmed);
+            check(text.length);
             const bytes = new Uint8Array(text.length + 3);
             bytes.set([0xef, 0xbb, 0xbf]);
             bytes.set(text, 3);
             return bytes;
         }
         if (/^[A-Za-z0-9+/=\s_-]+$/.test(trimmed)) {
-            const bytes = base64(trimmed);
+            const bytes = base64(trimmed, check);
             if (bytes) {
                 return bytes;
             }
@@ -107,9 +197,10 @@ async function toBytes(input) {
     throw new PanioloError('input');
 }
 
-function base64(text) {
+function base64(text, check) {
+    const clean = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    check(Math.floor(clean.replace(/=+$/, '').length * 3 / 4));
     try {
-        const clean = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
         return Uint8Array.from(atob(clean), c => c.charCodeAt(0));
     } catch (e) {
         return null;
@@ -1367,41 +1458,12 @@ export const pdfLimits = {streamBytes: 64 * 1024 * 1024, documentBytes: 256 * 10
 async function inflate(data, budget) {
     const limit = Math.min(pdfLimits.streamBytes, budget.remaining);
     const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'));
-    const reader = stream.getReader();
-    let chunks = [];
-    let size = 0;
-    let exceeded = false;
-    try {
-        for (; ;) {
-            const {done, value} = await reader.read();
-            if (done) {
-                break;
-            }
-            size += value.length;
-            if (size > limit) {
-                exceeded = true;
-                break;
-            }
-            chunks.push(value);
-        }
-    } catch (e) {
-        // trailing bytes after the zlib stream are common; keep what was decoded
-        if (!size) {
-            throw e;
-        }
-    }
-    if (exceeded) {
-        chunks = null;
-        await reader.cancel().catch(() => undefined);
+    // trailing bytes after the zlib stream are common; what was decoded before them is kept
+    const out = await collect(stream.getReader(), limit, true);
+    if (!out) {
         throw new PanioloError('pdfTooLarge', 'more than ' + limit + ' bytes inflated');
     }
-    budget.remaining -= size;
-    const out = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-        out.set(chunk, offset);
-        offset += chunk.length;
-    }
+    budget.remaining -= out.length;
     return out;
 }
 
@@ -1846,7 +1908,7 @@ function mapReport(root) {
  * @returns Promise of the model: kind, syntax, profile, parties, lines, totals, attachments, xml, ...
  */
 export async function parse(input) {
-    const bytes = await toBytes(input);
+    const bytes = await toBytes(input, 'document', inputLimits.documentBytes);
     if (!bytes.length) {
         throw new PanioloError('empty');
     }
@@ -1915,7 +1977,7 @@ function fromXml(text) {
  * Reads a validation report: the Paniolo report (ValidationResult.toXml()), a KoSIT report, or SVRL.
  */
 export async function parseReport(input) {
-    const doc = parseXml(decodeText(await toBytes(input)));
+    const doc = parseXml(decodeText(await toBytes(input, 'report', inputLimits.reportBytes)));
     if (!isReportRoot(doc.documentElement)) {
         throw new PanioloError('notReport', doc.documentElement.localName);
     }
@@ -2144,6 +2206,7 @@ const TEXTS = {
             notReport: 'Dieses XML ist kein Prüfbericht.',
             pdf: 'Das PDF kann nicht gelesen werden.',
             pdfEncrypted: 'Das PDF ist verschlüsselt und kann nicht gelesen werden.',
+            tooLarge: 'Die Datei ist zu groß und wird nicht gelesen.',
             pdfTooLarge: 'Das PDF enthält zu große komprimierte Daten und wird nicht gelesen.',
             pdfNoXml: 'Das PDF enthält keine eingebettete E-Rechnung (Factur-X / ZUGFeRD).',
             multipleInvoices: 'Das PDF enthält mehrere unterschiedliche Rechnungen. Es ist nicht eindeutig, welche gilt; deshalb wird keine angezeigt.',
@@ -2239,6 +2302,7 @@ const TEXTS = {
             notReport: 'This XML is not a validation report.',
             pdf: 'The PDF cannot be read.',
             pdfEncrypted: 'The PDF is encrypted and cannot be read.',
+            tooLarge: 'The file is too large and is not read.',
             pdfTooLarge: 'The PDF contains too much compressed data and is not read.',
             pdfNoXml: 'The PDF contains no embedded e-invoice (Factur-X / ZUGFeRD).',
             multipleInvoices: 'The PDF contains several different invoices. It is ambiguous which one applies, so none is shown.',
@@ -2335,6 +2399,7 @@ const TEXTS = {
             notReport: 'Ce XML n’est pas un rapport de contrôle.',
             pdf: 'Le PDF ne peut pas être lu.',
             pdfEncrypted: 'Le PDF est chiffré et ne peut pas être lu.',
+            tooLarge: "Le fichier est trop volumineux et n'est pas lu.",
             pdfTooLarge: "Le PDF contient trop de données compressées et n'est pas lu.",
             pdfNoXml: 'Le PDF ne contient pas de facture électronique intégrée (Factur-X / ZUGFeRD).',
             multipleInvoices: "Le PDF contient plusieurs factures différentes. Il n'est pas clair laquelle s'applique ; aucune n'est affichée.",
@@ -4154,6 +4219,7 @@ export class PanioloViewer extends Base {
         this._reportSequence = 0;
         this._selection = 0;
         this._errorOfReport = false;
+        this._requests = {document: null, report: null};
         this._root.addEventListener('click', e => this._onClick(e));
         this._root.addEventListener('keydown', e => this._onKey(e));
         this._root.addEventListener('change', e => this._onChange(e));
@@ -4268,6 +4334,8 @@ export class PanioloViewer extends Base {
         const sequence = ++this._sequence;
         this._selection++;
         this._reportSequence++;
+        this._abort('document');
+        this._abort('report');
         this._report = null;
         this._loading = true;
         this._error = null;
@@ -4275,8 +4343,18 @@ export class PanioloViewer extends Base {
         return sequence;
     }
 
+    /** Ends a download of the viewer (src, report-src) that is outdated. */
+    _abort(kind) {
+        const request = this._requests[kind];
+        this._requests[kind] = null;
+        if (request) {
+            request.abort();
+        }
+    }
+
     async _load(input, options, sequence) {
         const reportSequence = this._reportSequence;
+        let ofReport = false;
         try {
             const model = await parse(input);
             let report = null;
@@ -4286,6 +4364,9 @@ export class PanioloViewer extends Base {
                 } catch (error) {
                     // a report that a newer choice has replaced meanwhile neither fails the document nor shows an error
                     if (reportSequence === this._reportSequence) {
+                        // the document is fine: another report, or none, shows it
+                        ofReport = true;
+                        this._setModel(model);
                         throw error;
                     }
                 }
@@ -4293,14 +4374,11 @@ export class PanioloViewer extends Base {
             if (sequence !== this._sequence) {
                 return model;
             }
-            this._revokePreviews();
-            this._model = model;
+            this._setModel(model);
             if (report && reportSequence === this._reportSequence) {
                 this._report = report;
             }
             this._loading = false;
-            const allowed = this._allowedTabs();
-            this._tab = allowed && !allowed.includes('overview') ? allowed[0] : 'overview';
             this._render();
             this.dispatchEvent(new CustomEvent('paniolo-load', {
                 bubbles: true, composed: true, detail: {model, title: this._renderer().title()}
@@ -4308,14 +4386,22 @@ export class PanioloViewer extends Base {
             return model;
         } catch (error) {
             if (sequence === this._sequence) {
-                this._fail(error);
+                this._fail(error, ofReport);
             }
             throw error;
         }
     }
 
+    _setModel(model) {
+        this._revokePreviews();
+        this._model = model;
+        const allowed = this._allowedTabs();
+        this._tab = allowed && !allowed.includes('overview') ? allowed[0] : 'overview';
+    }
+
     /** Loads a validation report for the shown document. */
     async loadReport(input) {
+        this._abort('report');
         if (input == null) {
             this._reportSequence++;
             this._report = null;
@@ -4347,6 +4433,8 @@ export class PanioloViewer extends Base {
 
     /** Removes the document. */
     clear() {
+        this._abort('document');
+        this._abort('report');
         this._sequence++;
         this._selection++;
         this._reportSequence++;
@@ -4387,11 +4475,17 @@ export class PanioloViewer extends Base {
 
     async _fetch(url, report) {
         // the choice counts from the moment of the request, not from the arrival of the answer
+        if (report) {
+            this._abort('report');
+        }
+        const kind = report ? 'report' : 'document';
         const sequence = report ? this._sequence : this._select();
         const reportSequence = report ? ++this._reportSequence : this._reportSequence;
         const current = () => sequence === this._sequence && (!report || reportSequence === this._reportSequence);
+        const request = new AbortController();
+        this._requests[kind] = request;
         try {
-            const response = await fetch(url, {credentials: 'same-origin'});
+            const response = await fetch(url, {credentials: 'same-origin', signal: request.signal});
             if (report) {
                 await this._loadReport(response, sequence, reportSequence);
             } else {
@@ -4402,16 +4496,32 @@ export class PanioloViewer extends Base {
             if (!(error instanceof PanioloError) && current()) {
                 this._fail(new PanioloError('fetch', error.message), report);
             }
+        } finally {
+            if (this._requests[kind] === request) {
+                this._requests[kind] = null;
+            }
         }
     }
 
     async _loadFiles(files) {
         // the choice counts from the selection, not from the end of reading the files
         const selection = ++this._selection;
+        // before anything is read: each file as a document, and all of them together, because the content
+        // tells which one is the report
+        const {documentBytes, reportBytes} = inputLimits;
+        const large = files.find(file => file.size > documentBytes);
+        if (large || files.reduce((sum, file) => sum + file.size, 0) > documentBytes + reportBytes) {
+            this._select();
+            this._fail(large ? tooLarge(large.name, documentBytes) : tooLarge(files.length + ' files', documentBytes + reportBytes));
+            return;
+        }
         let documentFile = null;
         let reportFile = null;
         for (const file of files) {
             const bytes = new Uint8Array(await file.arrayBuffer());
+            if (selection !== this._selection) {
+                return;
+            }
             if (!isPdf(bytes)) {
                 try {
                     if (isReportRoot(parseXml(decodeText(bytes)).documentElement)) {
@@ -4423,9 +4533,6 @@ export class PanioloViewer extends Base {
                 }
             }
             documentFile = documentFile || bytes;
-        }
-        if (selection !== this._selection) {
-            return;
         }
         try {
             if (documentFile) {

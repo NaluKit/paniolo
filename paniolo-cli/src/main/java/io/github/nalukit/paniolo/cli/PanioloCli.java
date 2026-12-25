@@ -102,7 +102,6 @@ public final class PanioloCli {
 
   private final Io          io;
   private final PrintStream err;
-  private final PanioloJson json = PanioloJson.create();
   @Option(names = "--rules", paramLabel = "DIR", scope = ScopeType.INHERIT, description = "Extracted KoSIT XRechnung validator configuration instead of the packaged rules.")
   Path rules;
   @Option(names = "--facturx-version", paramLabel = "VERSION", defaultValue = "ZUGFERD_2_6", scope = ScopeType.INHERIT, description = "Factur-X / ZUGFeRD release to write and validate CII for: ${COMPLETION-CANDIDATES}. ZUGFERD_2_6 (default) is Factur-X 1.10.0; ZUGFERD_2_5, Factur-X 1.09.2, is for receivers that still check against the older rules.")
@@ -129,6 +128,7 @@ public final class PanioloCli {
                     "--verbose" }, scope = ScopeType.INHERIT, description = "Log details and print stack traces of errors to standard error.")
   boolean verbose;
   private       Paniolo     paniolo;
+  private       PanioloJson json;
 
   PanioloCli(InputStream in,
              PrintStream out,
@@ -303,7 +303,7 @@ public final class PanioloCli {
       return EXIT_INVALID;
     }
     io.writeJson(output,
-                 json.toPrettyJson(result.invoice()));
+                 json().toPrettyJson(result.invoice()));
     return EXIT_OK;
   }
 
@@ -576,7 +576,13 @@ public final class PanioloCli {
     return io;
   }
 
+  /**
+   * JSON with the limits of the system properties; created on first use.
+   */
   PanioloJson json() {
+    if (json == null) {
+      json = PanioloJson.create();
+    }
     return json;
   }
 
@@ -591,8 +597,8 @@ public final class PanioloCli {
    */
   private Invoice invoice(byte[] content) {
     return Io.isJson(content) ?
-           json.read(content,
-                     Invoice.class) :
+           json().read(content,
+                       Invoice.class) :
            paniolo().read(content);
   }
 

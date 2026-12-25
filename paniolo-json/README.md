@@ -32,6 +32,34 @@ import tools.jackson.databind.json.JsonMapper;
 JsonMapper mapper = PanioloJson.configure(JsonMapper.builder()).build();
 ```
 
+### Size limits
+
+`PanioloJson` reads documents of up to 100 MiB and 5,000,000 tokens and rejects a larger one with an
+`IllegalArgumentException` while reading it. Every property name, every value, and every beginning and end
+of an object or array is a token; an invoice line has about 25 to 60. `byte[]` and streams count as they
+are, a string as if it were encoded in UTF-8. Change the limits for an instance, or the defaults with the
+system properties `paniolo.json.maxBytes` and `paniolo.json.maxTokens`, which are read when an instance is
+created:
+
+```java
+PanioloJson json = PanioloJson.create(JsonLimits.defaults()
+                                                .withMaxBytes(10 * 1024 * 1024));
+```
+
+In Jackson the limits belong to the factory of a mapper. **An own mapper has them only if its factory is
+configured as well**; otherwise Jackson's own defaults apply, which limit neither the size nor the tokens:
+
+```java
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.databind.json.JsonMapper;
+
+JsonFactory factory = PanioloJson.configure(JsonFactory.builder(), JsonLimits.defaults()).build();
+JsonMapper mapper = PanioloJson.configure(JsonMapper.builder(factory)).build();
+```
+
+The limits then apply to everything this mapper reads. It reports a larger document with Jackson's
+`StreamConstraintsException`. Other mappers of the application are not affected.
+
 ## Format
 
 The JSON mirrors the record components of the model; property names are the component names.
@@ -82,6 +110,9 @@ complete XRechnung example (business-rule validation is separate):
 - Unknown properties, unknown codes, malformed JSON, and trailing content raise an
   `IllegalArgumentException` that names the property or position. Its message does not quote the JSON,
   except for unknown property names, unknown codes, and invalid dates.
+- A document beyond the [size limits](#size-limits) raises an `IllegalArgumentException`, e.g.
+  `The JSON is larger than 104857600 bytes`. A stream is read up to one byte beyond the limit and never
+  closed; if it fails, `read` throws an `UncheckedIOException` with the original `IOException`.
 - The JSON is a storage format of Paniolo, not a standard for electronic invoices: exchange
   invoices as XRechnung or Factur-X. The property names follow the model and change with it.
 - `PanioloJson` is immutable and thread-safe. Register `PanioloJsonModule` once when building a
@@ -111,7 +142,8 @@ mvn -pl paniolo-json -am verify
 ```
 
 Tests cover the format, all codes of all code lists, JSON stored with 1.0.0-rc01, hand-written
-JSON, invalid documents, and an own mapper with an own module (`OwnMapperTest`).
+JSON, invalid documents, the size limits (`JsonLimitsTest`), and an own mapper with an own module
+(`OwnMapperTest`).
 `JsonFixturesTest` in `paniolo-facturx` loads and writes JSON of further documents stored with
 1.0.0-rc01 byte for byte.
 `JsonRoundTripTest` in `paniolo-facturx` stores and loads the test invoices of all Factur-X

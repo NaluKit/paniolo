@@ -14,6 +14,11 @@ reference in `docs/api/<version>.md`.
   others: a PDF into which XML is embedded must really conform to PDF/A, and so must the result; otherwise
   embedding fails. Needs `paniolo-pdfa`. By default, only the PDF/A declaration in the metadata is read, as
   before.
+- `paniolo-json`: `JsonLimits`, `PanioloJson.create(JsonLimits)`, and
+  `PanioloJson.configure(JsonFactoryBuilder, JsonLimits)` for own mappers, with the system properties
+  `paniolo.json.maxBytes` and `paniolo.json.maxTokens`, see below.
+- `paniolo-visualizer`: the exported object `inputLimits` of the module, the error code `tooLarge`, and the
+  system properties `paniolo.visualizer.maxDocumentBytes` and `paniolo.visualizer.maxReportBytes`, see below.
 
 ### Changed
 
@@ -36,6 +41,17 @@ reference in `docs/api/<version>.md`.
   annotations with sound, video, or 3D. So far they were taken over into the result. The
   `IllegalArgumentException` names the content and its location. Reading and validating such PDFs does not
   change. See [PDFs from others](paniolo-facturx/README.md#pdfs-from-others).
+- **JSON may have up to 100 MiB and 5,000,000 tokens** when it is read with `PanioloJson`, also on the command
+  line. A larger document is rejected with an `IllegalArgumentException` while it is read. The limits belong to
+  the instance; other users of Jackson in the application are not affected. An own mapper has them only if its
+  factory is configured, too. See [size limits](paniolo-json/README.md#size-limits).
+- **The visualizer reads documents of up to 100 MiB and validation reports of up to 64 MiB**, whatever way they
+  are passed; a larger one ends with the error code `tooLarge`, and `PanioloVisualizer.toHtml` throws an
+  `IllegalArgumentException`. A response is read up to the limit only, also without a stated length. See
+  [limits](paniolo-visualizer/README.md#limits).
+- Visualizer: a new document or report aborts the downloads of `src` and `report-src` that it replaces. If only
+  the report of `load(document, {report})` cannot be read, the document is kept and shown with the next correct
+  report; the call is still rejected.
 - **The validation ends after 10,000 findings of the Schematron rules** (`paniolo.validation.maxFindings`),
   counted for all stylesheets of a rule set together, or when their texts have more than 1,000 characters
   for each finding allowed. The result is then invalid with the `FATAL` finding `PANIOLO-FINDINGS`, even

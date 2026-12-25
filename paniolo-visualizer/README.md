@@ -108,8 +108,11 @@ viewer.print();
 viewer.clear();
 ```
 
-`load` returns the model and is rejected if the document cannot be read; the component shows the
-error in any case. The module also exports the parser for use without the component:
+`load` returns the model and is rejected if the document or the report cannot be read; the component shows
+the error in any case. If only the report fails, the document is kept: `loadReport` with a correct report,
+or with `null`, shows it. A new document, `clear()`, or a new report ends the downloads of `src` and
+`report-src` that it replaces; a `Response` passed to `load` or `loadReport` belongs to the caller and is
+read to its end or to the [limit](#limits), but no longer shown. The module also exports the parser for use without the component:
 
 ```js
 import {parse, parseReport} from '/paniolo-visualizer/paniolo-visualizer.js';
@@ -124,7 +127,7 @@ All events bubble and cross the shadow boundary.
 | Event           | `detail`                                                                                                                                                                                                                        |
 |-----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `paniolo-load`  | `{ model, title }`, e.g. title `Invoice R-2026-001` in English                                                                                                                                                                  |
-| `paniolo-error` | `{ error, code, message }`; codes: `empty`, `input`, `xml`, `unknownRoot`, `isReport`, `notReport`, `lineHierarchy`, `invalidBoolean`, `pdf`, `pdfEncrypted`, `pdfNoXml`, `multipleInvoices`, `pdfTooLarge`, `fetch`; `unknown` for any other error |
+| `paniolo-error` | `{ error, code, message }`; codes: `empty`, `input`, `xml`, `unknownRoot`, `isReport`, `notReport`, `lineHierarchy`, `invalidBoolean`, `pdf`, `pdfEncrypted`, `pdfNoXml`, `multipleInvoices`, `pdfTooLarge`, `tooLarge`, `fetch`; `unknown` for any other error |
 | `paniolo-tab`   | `{ tab }`                                                                                                                                                                                                                       |
 
 ### Styling
@@ -167,7 +170,10 @@ String withReport = visualizer.toHtml(pdfOrXml,
 String js = visualizer.script();                                    // serve the component yourself
 ```
 
-The page contains the script and the Base64 encoded document and opens offline.
+The page contains the script and the Base64 encoded document and opens offline. `toHtml` rejects a
+document of more than 100 MiB or a report of more than 64 MiB with an `IllegalArgumentException`; the system
+properties `paniolo.visualizer.maxDocumentBytes` and `paniolo.visualizer.maxReportBytes` change these limits,
+also those of the page.
 
 ## Privacy and embedding
 
@@ -185,7 +191,8 @@ The Java tests check the HTML and the script as text. `ViewerBrowserTest` runs t
 `<paniolo-viewer>` in a browser (Playwright for Java, a local HTTP server, no network): UBL, CII, and
 Factur-X PDF load; sub-lines, attachments, and the validation report appear; the language switches
 between German, English, and French; values of an invoice are shown as written; empty, malformed,
-unknown, and broken PDF input end in the error view, after which the viewer loads the next document.
+unknown, broken PDF, and too large input end in the error view, after which the viewer loads the next
+document; an answer without end is read up to the limit, and outdated downloads are aborted.
 It needs a browser and therefore runs with a profile, and in the CI job `visualizer-browser`:
 
 ```sh
@@ -203,6 +210,20 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
   a PDF by scanning it, not with its cross-reference table, so for a PDF that was manipulated on purpose
   it may still find another invoice than other software. Validate documents of unknown origin on the
   server.
+- A document may have up to 100 MiB and a validation report up to 64 MiB, whatever way they get into the
+  viewer or the parser: `load`, `loadReport`, `parse`, `parseReport`, `src`, `report-src`, dropped or chosen
+  files, and standalone HTML. The size is checked before the input is read or converted; a response is read
+  up to the limit, whatever length it announces. Text counts in UTF-8, Base64 with the bytes it stands for.
+  Files that are dropped or chosen together may have the sum of both limits, and each of them the limit of a
+  document, because only the content tells which one is the report. Anything larger ends with the error code
+  `tooLarge`. The exported object `inputLimits` (`documentBytes`, `reportBytes`, in bytes) changes the limits
+  before a document is loaded:
+
+  ```js
+  import {inputLimits} from '/paniolo-visualizer/paniolo-visualizer.js';
+
+  inputLimits.documentBytes = 20 * 1024 * 1024;
+  ```
 - A PDF may have up to 64 MiB of decoded content per stream and 256 MiB per document. A larger or a
   badly damaged PDF is not read in part; it ends with the error code `pdfTooLarge`. The exported
   object `pdfLimits` of the module (`streamBytes`, `documentBytes`, in bytes) changes the sizes before
