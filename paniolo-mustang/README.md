@@ -152,8 +152,13 @@ before an application upgrades Mustang, run them against it:
 mvn install -DskipTests                                    # the Paniolo modules
 scripts/mustang-matrix.sh 2.28.0                           # 2.27.0 and a version from Maven Central
 scripts/mustang-matrix.sh --mustang-checkout ../mustangproject   # 2.27.0 and a local checkout
-mvn test -pl paniolo-mustang -Dmustang.version=2.26.0      # one version only (2.26.0: the two getter-list tests fail, it lacks four getters)
+mvn test -pl paniolo-mustang -Dmustang.version=2.26.0      # one version only
 ```
+
+With 2.26.0, six tests fail as expected, none of them because of the adapter: the two getter-list tests
+of `NewerMustangVersionTest`, because 2.26.0 lacks four getters, and four cases of
+`MissingVatRateTest.mapsStructuralLinesAsMustangExportsThem`, because Mustang 2.26.0's own export, with
+which they compare, ends with a `NullPointerException` for a line without VAT rate.
 
 `--mustang-checkout` builds the library of the checkout in a temporary copy and installs it into
 the local Maven repository under its version (e.g. `HEAD-SNAPSHOT`); the checkout is not changed.
