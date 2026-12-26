@@ -6,6 +6,76 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Migration to 3.0.0
+
+The artifacts, packages and class names are the same as in 2.0.1, and the JSON format of the model does not
+change. Check these points before the update:
+
+- **Record patterns of `ValidationResult`.** The record has the new component `document` at the end, so code
+  that uses it in a record pattern no longer compiles. The constructors of 2.0.1 stay.
+- **XML validation reports** have the new optional element `document`. Systems that check the reports against
+  `validation-report-1.xsd` need the schema of this release, otherwise they reject them. The namespace is the
+  same, and the new schema also accepts older reports.
+- **Verdict in the visualizer.** "Valid" and "Invalid" only appear if the report belongs to the document and the
+  page confirms its source. If you show reports that your own server has created:
+  - Create the report with 3.0.0 and from the same bytes that the viewer shows. Stored reports of earlier
+    versions, KoSIT reports, and SVRL do not state the file they belong to and give no verdict; validate these
+    documents again.
+  - Confirm the source where you pass the report. Do not do this for reports that others can provide:
+
+    ```js
+    await viewer.load(bytes, {report: reportBytes, trusted: true});
+    ```
+
+    With `report-src`, set the attribute `report-trusted`; in Java, call
+    `toHtml(document, report, true, locale)`. On the command line, use `visualize --validate` instead of
+    `visualize --report FILE`.
+  - `model` and `report` of the viewer are copies now. To change what is shown, load another document.
+
+  See [validation reports](paniolo-visualizer/README.md#validation-reports).
+- **PDFs with active content** (e.g. JavaScript, actions that start by themselves, XFA forms) are rejected with an
+  `IllegalArgumentException` when XML is embedded into them or a ZUGFeRD 1.0 PDF is migrated. Remove the
+  content from your PDF templates; the message names it and its location. A PDF that states an invalid PDF/A
+  conformance level is rejected, too. Reading and validating such PDFs does not change. See
+  [PDFs from others](paniolo-facturx/README.md#pdfs-from-others).
+- **New limits.** They are far above usual invoices; the
+  [system properties](README.md#document-sizes-and-system-properties) raise those that can be changed:
+
+  | Limit                                              | Value                                          | System property                           |
+  |----------------------------------------------------|------------------------------------------------|-------------------------------------------|
+  | PDF to read, to validate, or as visual document    | 100 MiB                                        | `paniolo.pdf.maxBytes`                    |
+  | XML to embed into a PDF, also written by Paniolo   | 20 MiB                                         | `paniolo.xml.maxBytes`                    |
+  | Files to embed into a PDF at once                  | 1,000 files, 100 MiB each, 256 MiB together    | –                                         |
+  | JSON                                               | 100 MiB                                        | `paniolo.json.maxBytes`                   |
+  | Tokens of JSON                                     | 5,000,000                                      | `paniolo.json.maxTokens`                  |
+  | Findings of the Schematron rules                   | 10,000                                         | `paniolo.validation.maxFindings`          |
+  | Document in the visualizer                         | 100 MiB                                        | `paniolo.visualizer.maxDocumentBytes` ¹   |
+  | Validation report in the visualizer                | 64 MiB                                         | `paniolo.visualizer.maxReportBytes` ¹     |
+
+  ¹ For `toHtml` and the command line; in a page of your own, set `inputLimits` of the module.
+
+  An own Jackson mapper has the limits for JSON only if its factory is configured with `PanioloJson.configure`
+  as well, see [size limits](paniolo-json/README.md#size-limits).
+- **Findings that name a limit.** A PDF beyond a limit of the PDF/A check has the finding `PDFA-LIMIT` instead of
+  `PDFA-PARSE`; new are `PANIOLO-PDF-SIZE` and, for the Schematron rules, `PANIOLO-FINDINGS`. All are `FATAL`.
+  Review evaluations that name `PDFA-PARSE`. The findings of the XML schema now state a location, which was empty
+  before.
+- **JSON that has a property twice in an object** is rejected; before, the last value was used. This also applies to
+  an own mapper with `PanioloJson.configure`. JSON written by Paniolo is not affected. Numbers of more than 64
+  characters without exponent, and numbers with a huge exponent, are rejected as well.
+- **Error messages quote less of the document.** The messages of `PanioloJson.read` only name unknown properties
+  and codes and invalid dates, those of `embedXml` and the Factur-X methods the rule or the location. Jackson's
+  exception is no longer the cause of the `IllegalArgumentException`. Do not evaluate message texts or the cause.
+- **`MustangInvoiceAdapter.toInvoice` refuses more invoices.** Payment means codes and texts that would be lost are
+  now reported as `MappingLoss`: texts that differ between several credit transfers, and codes or texts of
+  accounts next to a direct debit. Use `map` if you want to accept such losses. If the accounts that Mustang keeps
+  at the recipient are those of the payee, state it with `recipientAccountsAsPayee(true)`.
+- **`paniolo embed-xml` prints the findings without their texts.** Scripts that need the texts get them with
+  `--report FILE`, as XML report.
+- **`paniolo-pdfa` brings `paniolo-facturx` with it** as a runtime dependency. Do not exclude it: without it, the
+  PDF/A check does not run. An own implementation of `FacturXSupport` is used before the PDF/A check only if
+  it enforces the limits and returns `true` from `limitsPdfa()`.
+
 ### Added
 
 - `Paniolo.MAX_PDF_BYTES`, `Paniolo.maxPdfBytes()`, and `Paniolo.MAX_FINDINGS` with the system properties
