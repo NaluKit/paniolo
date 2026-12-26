@@ -371,12 +371,17 @@ public final class InvoiceValidator {
   /**
    * Validates encoded XML. XML that is not well-formed is reported as fatal finding.
    *
-   * @param xml the XML document
-   * @return the findings with the measured duration and the digest of the document
+   * @param xml the XML document; copied, so a later change does not affect the result
+   * @return the findings with the measured duration, and the digest of the document unless it is larger than
+   *         {@link Paniolo#maxXmlBytes()}
    * @throws ValidationException if the validation cannot be executed
    */
   public ValidationResult validate(byte[] xml) {
-    return validate(new ByteArrayInputStream(xml)).withDocument(ValidatedDocument.of(xml));
+    if (xml.length > Paniolo.maxXmlBytes()) {
+      return validate(new ByteArrayInputStream(xml));
+    }
+    byte[] content = xml.clone();
+    return validate(new ByteArrayInputStream(content)).withDocument(ValidatedDocument.of(content));
   }
 
   /**

@@ -36,7 +36,7 @@ import java.util.Set;
  *                                           .rejectOn("PEPPOL-EN16931-R120");   // line net amount
  * AcceptanceDecision decision = policy.evaluate(paniolo.validate(xml));
  * if (!decision.accepted()) {
- *   decision.blockingFindings().forEach(f -> log.warn("{}: {}", f.ruleId(), f.message()));
+ *   decision.blockingFindings().forEach(f -> log.warn(f.toLogString()));
  * }
  * }</pre>
  *

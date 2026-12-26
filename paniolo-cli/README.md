@@ -58,7 +58,7 @@ GitHub token with the `read:packages` scope in a `<server>` entry with the id of
 | `to-xml FILE --syntax UBL\|CII`                                                                                                                                 | `toBytes(invoice, syntax)`                                                                 |
 | `to-facturx FILE --pdf PDF --profile PROFILE [--attach FILE]...`                                                                                                | `toFacturX(invoice, pdfA, profile, attachments)`                                           |
 | `to-facturx FILE --profile PROFILE [layout options]`                                                                                                            | `toFacturX(invoice, profile, layout, attachments)`: renders the page                       |
-| `embed-xml XML --pdf PDF --profile PROFILE [--attach FILE]...`                                                                                                  | `embedXml(pdfA, xml, profile, attachments)`: XML byte for byte, findings on stderr, exit 1 if invalid |
+| `embed-xml XML --pdf PDF --profile PROFILE [--attach FILE]...`                                                                                                  | `embedXml(pdfA, xml, profile, attachments)`: XML byte for byte, findings on stderr without their texts, exit 1 if invalid; `--report FILE` writes the complete report |
 | `to-pdf FILE [--lang de\|en\|fr] [--logo FILE [--logo-position LEFT\|RIGHT]] [--no-sender-address] [--font FILE [--bold-font FILE]] [--accent RGB] [--footer TEXT] [--watermark TEXT] [--pdf-profile PREVIEW\|PREVIEW_2_0\|PDF_A_1B\|PDF_A_3B]` | `toPdf(invoice, layout)` of [`paniolo-facturx`](../paniolo-facturx/docs/pdf-layout.md)        |
 | `extract-xml PDF`                                                                                                                                               | `extractXml(pdf)`                                                                          |
 | `attachments PDF [--extract DIR [--overwrite]]`                                                                                                                               | `attachments(pdf)`                                                                         |
@@ -308,6 +308,10 @@ paniolo validate factur-x.pdf
 # Embed XML of another system unchanged; findings on stderr, exit code 1 if invalid.
 # The PDF is written in this case, too: pass it on only after exit code 0
 paniolo embed-xml received.xml --pdf layout.pdf --profile EN16931 -o factur-x.pdf && cp factur-x.pdf outbox/
+
+# stderr has severity, rule, and location of the findings, e.g. for a log. The texts may quote the invoice,
+# such as amounts or a bank account: they are only in the XML report, for those who may see the invoice
+paniolo embed-xml received.xml --pdf layout.pdf --profile EN16931 --report findings.xml -o factur-x.pdf
 
 # The same with a visual PDF from somebody else: it must really conform to PDF/A
 paniolo embed-xml received.xml --pdf upload.pdf --profile EN16931 --strict-pdf-templates -o factur-x.pdf

@@ -116,7 +116,7 @@ import java.util.function.Predicate;
  * <pre>{@code
  * MustangInvoiceAdapter adapter = MustangInvoiceAdapter.create();             // XRechnung 3
  * MustangMapping mapping = adapter.map(mustangInvoice);
- * mapping.losses().forEach(loss -> log.warn("not carried over: {}", loss));
+ * mapping.losses().forEach(loss -> log.warn("not carried over: {}", loss.getter()));   // the loss has the value
  * byte[] xml = Paniolo.create().toBytes(mapping.invoice(), InvoiceSyntax.UBL);
  *
  * Invoice invoice = adapter.toInvoice(mustangInvoice);   // fails if a value would be lost

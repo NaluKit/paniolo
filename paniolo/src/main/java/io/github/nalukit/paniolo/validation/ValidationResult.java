@@ -262,7 +262,8 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
    *
    * <p>{@code created} is the time the report is written, {@code duration} the time the validation
    * took; it is left out if not measured. {@code document} identifies the {@linkplain #document() file}
-   * that was validated; it is left out if not known. Collected {@link #statistics() statistics} follow the
+   * that was validated, for a PDF with the validated XML in it as element {@code xml}; it is left out if
+   * not known. Collected {@link #statistics() statistics} follow the
    * summary as element {@code statistics}. A character of the document that XML 1.0 cannot contain is
    * written as Unicode escape.
    *
@@ -290,8 +291,18 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
          .attribute("sha256",
                     document.sha256())
          .attribute("size",
-                    document.size())
-         .end();
+                    document.size());
+      if (document.xml() != null) {
+        xml.start("xml")
+           .attribute("sha256",
+                      document.xml()
+                              .sha256())
+           .attribute("size",
+                      document.xml()
+                              .size())
+           .end();
+      }
+      xml.end();
     }
     xml.start("summary")
        .attribute("valid",

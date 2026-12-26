@@ -352,7 +352,8 @@ public final class PanioloCli {
   @Command(name = "embed-xml",
            description = { "Creates a Factur-X / ZUGFeRD PDF/A-3 from existing CII XML: embeds the XML byte for byte into a PDF/A document.",
                            "Unlike to-facturx, the XML is not read and written again. Profile and XML are checked before embedding; " +
-                           "the result is validated (container, PDF/A, XML) and the findings are printed to standard error. " +
+                           "the result is validated (container, PDF/A, XML) and the findings are printed to standard error, " +
+                           "with severity, rule, and location, but without their texts, which may quote the invoice (see --report). " +
                            "The PDF is also written if it is invalid (exit code 1); do not pass it on then. " +
                            "Valid means valid XML and container, not that the PDF shows the same content." })
   int embedXml(
@@ -363,7 +364,10 @@ public final class PanioloCli {
                         "--attach" }, paramLabel = "FILE", description = "Further file to embed, e.g. a time sheet; repeatable.") List<Path> attachments,
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "PDF file; standard output if not given.") Path output,
+      @Option(names = "--report", paramLabel = "FILE", description = "File for the complete XML validation report; its texts may quote the invoice.") Path report,
       @Parameters(paramLabel = "FILE", description = "CII invoice XML; - for standard input.") Path file) {
+    checkReport(report,
+                output);
     byte[] xml = io.readDocument(file);
     // The PDF contains the XML as it is, so it must be complete.
     Io.checkXmlSize(file,
@@ -374,23 +378,37 @@ public final class PanioloCli {
                                               attachments(attachments));
     for (ValidationMessage message : result.validation()
                                            .messages()) {
-      err.println(message.severity()
-                         .name()
-                         .toLowerCase(Locale.ROOT) +
-                  " " +
-                  Printable.value(message.ruleId()) +
-                  (message.location() == null || message.location()
-                                                        .isEmpty() ?
-                   "" :
-                   " at " + Printable.value(message.location())) +
-                  ": " +
-                  Printable.message(message.message()));
+      err.println(Printable.value(message.toLogString()));
+    }
+    if (report != null) {
+      io.write(report,
+               result.validation()
+                     .toXml());
     }
     io.write(output,
              result.pdf());
     return result.isValid() ?
            EXIT_OK :
            EXIT_INVALID;
+  }
+
+  /**
+   * The report needs a file of its own: standard output has the PDF, and the PDF must not replace it.
+   */
+  private static void checkReport(Path report,
+                                  Path output) {
+    if (report == null) {
+      return;
+    }
+    if (Io.isStandardStream(report)) {
+      throw new IllegalArgumentException("--report needs a file");
+    }
+    if (output != null && report.toAbsolutePath()
+                                .normalize()
+                                .equals(output.toAbsolutePath()
+                                              .normalize())) {
+      throw new IllegalArgumentException("--report and --output need different files");
+    }
   }
 
   @Command(name = "to-pdf",

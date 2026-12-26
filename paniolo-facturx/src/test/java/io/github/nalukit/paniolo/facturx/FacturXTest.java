@@ -140,9 +140,15 @@ class FacturXTest {
                                    TestPdfs.pdfA2b(),
                                    FacturXProfile.BASIC);
     var result = PANIOLO.validate(pdf);
-    // The result belongs to the PDF, not only to the XML in it.
-    assertEquals(io.github.nalukit.paniolo.validation.ValidatedDocument.of(pdf),
+    // The result names the PDF and the XML in it that was validated.
+    assertEquals(io.github.nalukit.paniolo.validation.ValidatedDocument.of(pdf)
+                                                                       .withXml(io.github.nalukit.paniolo.validation.ValidatedDocument.of(PANIOLO.extractXml(pdf))),
                  result.document());
+    // Without an invoice, there is no XML to name.
+    byte[] visual = TestPdfs.pdfA2b();
+    assertEquals(io.github.nalukit.paniolo.validation.ValidatedDocument.of(visual),
+                 PANIOLO.validate(visual)
+                        .document());
     assertTrue(result.isValid(),
                () -> result.messages()
                            .toString());

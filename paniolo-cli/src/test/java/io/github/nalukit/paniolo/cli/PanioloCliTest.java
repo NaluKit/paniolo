@@ -929,9 +929,91 @@ class PanioloCliTest {
                  reported.err());
     // The rules of Factur-X 1.10.0 flag the finding fatal, those of 1.09.2 give it no flag (error).
     assertTrue(reported.err()
-                       .contains("error ") || reported.err()
-                                                      .contains("fatal "),
+                       .contains("ERROR ") || reported.err()
+                                                      .contains("FATAL "),
                reported.err());
+  }
+
+  /**
+   * Standard error often ends in a log: it has rule, severity, and location, but no values of the invoice.
+   * The complete report needs an option.
+   */
+  @Test
+  void theFindingsOfEmbeddingDoNotQuoteTheInvoice()
+      throws IOException {
+    Path xml = dir.resolve("quoted.xml");
+    assertEquals(PanioloCli.EXIT_OK,
+                 run("to-xml",
+                     invoiceJson.toString(),
+                     "--syntax",
+                     "CII",
+                     "-o",
+                     xml.toString()).exitCode());
+    String content = Files.readString(xml);
+    String[][] cases = {
+        // schema: the message quotes the value
+        { "schema",
+          content.replaceFirst("<ram:DuePayableAmount>[^<]*",
+                               "<ram:DuePayableAmount>DE00SECRET4711"),
+          "DE00SECRET4711",
+          "XSD (cvc-" },
+        // rules that cannot be evaluated: the message quotes both values
+        { "rules",
+          content.replaceFirst("(<ram:DuePayableAmount>)[^<]*(</ram:DuePayableAmount>)",
+                               "$1471147.11$2$1471147.12$2"),
+          "471147.1",
+          " at /rsm:CrossIndustryInvoice/" } };
+    for (String[] one : cases) {
+      Path invalid = Files.writeString(dir.resolve(one[0] + "-quoted.xml"),
+                                       one[1]);
+      Path report = dir.resolve(one[0] + "-report.xml");
+      var  result = run("embed-xml",
+                        invalid.toString(),
+                        "--pdf",
+                        visualPdf.toString(),
+                        "--profile",
+                        "en16931",
+                        "--report",
+                        report.toString(),
+                        "-o",
+                        dir.resolve(one[0] + ".pdf")
+                           .toString());
+      assertEquals(PanioloCli.EXIT_INVALID,
+                   result.exitCode(),
+                   result.err());
+      assertTrue(!result.err()
+                        .contains(one[2]) && !result.out()
+                                                    .contains(one[2]),
+                 result.err());
+      assertTrue(result.err()
+                       .contains(one[3]),
+                 result.err());
+      String complete = Files.readString(report);
+      assertTrue(complete.contains("<document sha256=") && complete.contains("<xml sha256="),
+                 complete);
+      if (one[0].equals("schema")) {
+        assertTrue(complete.contains(one[2]),
+                   complete);
+      }
+    }
+
+    // The report never shares a target with the PDF.
+    Path same = dir.resolve("same.pdf");
+    for (String target : new String[] { "-",
+                                        same.toString() }) {
+      assertEquals(PanioloCli.EXIT_ERROR,
+                   run("embed-xml",
+                       xml.toString(),
+                       "--pdf",
+                       visualPdf.toString(),
+                       "--profile",
+                       "en16931",
+                       "--report",
+                       target,
+                       "-o",
+                       same.toString()).exitCode());
+      assertTrue(Files.notExists(same));
+    }
   }
 
   @Test

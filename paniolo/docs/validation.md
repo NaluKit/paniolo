@@ -404,10 +404,23 @@ statistics `statistics()` is null.
   the time the validation took; `duration` is missing for results without measured time, e.g. of
   `combine(...)`.
 - `document` identifies the validated file by its SHA-256 digest and its size in bytes, so that the report can
-  be matched with the document later; for a PDF, it is the PDF and not the XML in it. `document()` returns the
-  same as `ValidatedDocument`. It is missing if the file is not known: for XML passed as `String`, for a document
-  beyond the size limit, for results of `combine(...)`, and in reports up to Paniolo 2.0.1. The digest shows which file was
-  validated, not who wrote the report.
+  be matched with the document later. For a PDF, it is the PDF, and its element `xml` identifies the XML in it
+  that was validated, in the same way:
+
+  ```xml
+  <document sha256="…" size="184320">
+    <xml sha256="…" size="10940"/>
+  </document>
+  ```
+
+  Another reader may find other XML in a PDF that was manipulated, so compare `xml` with the data you use.
+  `xml` is missing if no invoice in the PDF could be validated. `document()` returns the same as
+  `ValidatedDocument`. A `byte[]` is copied before the validation, unless it is beyond the size limit, so findings and
+  digest belong to the same bytes even if the application reuses its array.
+
+  `document` is missing if the file is not known: for XML passed as `String`, for a document beyond the size limit,
+  for results of `combine(...)`, and in reports up to Paniolo 2.0.1. The digest shows which file was validated, not
+  who wrote the report.
 - `summary` counts the findings per severity; `valid` is `isValid()`.
 - `statistics` follows the summary only for results with `statistics()`, i.e. validators created
   with `new InvoiceValidator(profile, true)` or a facade with `ruleStatistics(true)`: one

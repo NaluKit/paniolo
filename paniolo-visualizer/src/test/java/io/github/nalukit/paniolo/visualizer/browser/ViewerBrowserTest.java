@@ -104,11 +104,13 @@ class ViewerBrowserTest {
           return new TextEncoder().encode(text.replace('<profile>EN16931 XRechnung (CII)</profile>', '<profile>' + profile + '</profile>'));
         };
         // a report of the given file, digested by the browser and not by the viewer
-        window.boundReport = async (bytes, {valid = true, fatals = 0, stage = true, message = '', size = bytes.length} = {}) => {
-          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-          const sha256 = [...digest].map(b => b.toString(16).padStart(2, '0')).join('');
+        window.sha256 = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+          .map(b => b.toString(16).padStart(2, '0')).join('');
+        window.boundReport = async (bytes, {valid = true, fatals = 0, stage = true, message = '', size = bytes.length, xml = null} = {}) => {
+          const sha256 = await window.sha256(bytes);
+          const embedded = xml ? '<xml sha256="' + await window.sha256(xml) + '" size="' + xml.length + '"/>' : '';
           return new TextEncoder().encode('<report xmlns="urn:io:github:nalukit:paniolo:validation-report:1" created="2026-11-14T10:00:00Z" generator="test">' +
-            '<profile>test</profile><document sha256="' + sha256 + '" size="' + size + '"/>' +
+            '<profile>test</profile><document sha256="' + sha256 + '" size="' + size + '">' + embedded + '</document>' +
             '<summary valid="' + valid + '" fatals="' + fatals + '" errors="0" warnings="0" infos="0"/>' +
             '<stage name="SCHEMATRON" valid="' + stage + '">' + message + '</stage></report>');
         };
@@ -1994,7 +1996,7 @@ class ViewerBrowserTest {
                                  const invoice = await window.invoice('INVOICE-1');
                                  const bound = new TextDecoder().decode(await window.boundReport(invoice));
                                  const reports = {
-                                   older: bound.replace(/<document[^>]*>/, ''),
+                                   older: bound.replace(/<document[^>]*><.document>/, ''),
                                    damaged: bound.replace(/sha256="[^"]*"/, 'sha256="abc"'),
                                    svrl: '<svrl:schematron-output xmlns:svrl="http://purl.oclc.org/dsdl/svrl"/>',
                                    kosit: '<rep:report xmlns:rep="http://www.xoev.de/de/validator/varl/1" valid="true"><rep:assessment><rep:accept/></rep:assessment></rep:report>'
@@ -2059,12 +2061,26 @@ class ViewerBrowserTest {
     assertNoProblems();
   }
 
+  /**
+   * The digest of a PDF does not tell which XML in it was validated: the shown data is confirmed only by
+   * the digest of that XML.
+   */
   @Test
-  void aReportOfAPdfTellsWhetherThePdfOrOnlyItsXmlWasValidated() {
+  void aReportOfAPdfConfirmsOnlyTheXmlThatWasValidated() {
     assertEquals(List.of("document|true|valid|Gültig|ok",
-                         "Geprüft wurde die PDF-Datei.",
+                         "Geprüft wurden die PDF-Datei und das angezeigte XML.",
+                         "document|true|invalid|Ungültig|bad",
+                         "Geprüft wurden die PDF-Datei und das angezeigte XML.",
                          "xml|true|valid|XML gültig|ok",
-                         "Geprüft wurde nur das enthaltene XML, nicht die PDF-Datei."),
+                         "Geprüft wurde nur das enthaltene XML, nicht die PDF-Datei.",
+                         "pdf|true||Angezeigte Daten nicht bestätigt|neutral",
+                         "Der Bericht gehört zur PDF-Datei. Er nennt nicht, welches XML darin geprüft wurde.",
+                         "pdf|true|invalid|PDF ungültig|bad",
+                         "Der Bericht gehört zur PDF-Datei. Er nennt nicht, welches XML darin geprüft wurde.",
+                         "otherXml|true||Angezeigte Daten wurden nicht geprüft|warn",
+                         "Der Bericht gehört zur PDF-Datei. Geprüft wurde darin aber ein anderes XML als das angezeigte.",
+                         "otherXml|true||Angezeigte Daten wurden nicht geprüft|warn",
+                         "Der Bericht gehört zur PDF-Datei. Geprüft wurde darin aber ein anderes XML als das angezeigte."),
                  page.evaluate("""
                                async () => {
                                  const v = document.getElementById('v');
@@ -2072,12 +2088,207 @@ class ViewerBrowserTest {
                                  await v.load(pdf);
                                  // the embedded XML is UTF-8 without BOM
                                  const xml = new TextEncoder().encode(v.model.xml);
+                                 const other = await window.invoice('INVOICE-1');
                                  const shown = [];
-                                 for (const bytes of [pdf, xml]) {
-                                   await v.loadReport(await window.boundReport(bytes), {trusted: true});
+                                 for (const [bytes, content] of [[pdf, {xml}], [pdf, {xml, valid: false}], [xml, {}],
+                                                                 [pdf, {}], [pdf, {valid: false}],
+                                                                 [pdf, {xml: other}], [pdf, {xml: other, valid: false}]]) {
+                                   await v.loadReport(await window.boundReport(bytes, content), {trusted: true});
                                    shown.push(window.shownReport(v), v.shadowRoot.querySelector('.verdict-note').textContent);
                                  }
                                  return shown;
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  /**
+   * Supporting documents that an invoice contains as Base64 (BT-125).
+   */
+  @Test
+  void anInvoiceWithEmbeddedDocumentsIsShown() {
+    assertEquals(List.of("invoice-ubl.xml: times.csv = a;b",
+                         "invoice-cii.xml: times.csv = a;b"),
+                 page.evaluate("""
+                               async () => {
+                                 const v = document.getElementById('v');
+                                 const content = btoa('a;b');
+                                 const documents = {
+                                   'invoice-ubl.xml': ['<cac:AccountingSupplierParty>',
+                                     '<cac:AdditionalDocumentReference><cbc:ID>T1</cbc:ID><cac:Attachment>' +
+                                     '<cbc:EmbeddedDocumentBinaryObject mimeCode="text/csv" filename="times.csv">' + content +
+                                     '</cbc:EmbeddedDocumentBinaryObject></cac:Attachment></cac:AdditionalDocumentReference>'],
+                                   'invoice-cii.xml': ['</ram:ApplicableHeaderTradeAgreement>',
+                                     '<ram:AdditionalReferencedDocument><ram:IssuerAssignedID>T1</ram:IssuerAssignedID>' +
+                                     '<ram:TypeCode>916</ram:TypeCode><ram:AttachmentBinaryObject mimeCode="text/csv" ' +
+                                     'filename="times.csv">' + content + '</ram:AttachmentBinaryObject>' +
+                                     '</ram:AdditionalReferencedDocument>']
+                                 };
+                                 const shown = [];
+                                 for (const [name, [before, embedded]] of Object.entries(documents)) {
+                                   const xml = await (await fetch('/samples/' + name)).text();
+                                   await v.load(xml.replace(before, embedded + before));
+                                   for (const file of v.model.attachments.filter(a => a.data)) {
+                                     shown.push(name + ': ' + (file.name || file.filename) + ' = ' + new TextDecoder().decode(file.data));
+                                   }
+                                 }
+                                 return shown;
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  /**
+   * The report of a source ends with the attribute that names it: at once, for the shown page and for
+   * reportStatus, and whatever becomes of the next source.
+   */
+  @Test
+  void theVerdictOfAReportSourceEndsWithTheSource() {
+    String valid = "document|true|valid|Gültig|ok";
+    assertEquals(List.of("shown: " + valid,
+                         "removed: none",
+                         "late: none",
+                         "again: " + valid,
+                         "changed: none",
+                         "outdated: none",
+                         "loaded: " + valid,
+                         "failing: none",
+                         "failed: none",
+                         "failed and removed: none, no error",
+                         "untrusted: document|false||Prüfbericht separat geladen|neutral",
+                         "detached: none",
+                         "attached: none",
+                         "attached and loaded: " + valid,
+                         "passed by the page: " + valid,
+                         "source removed: " + valid),
+                 page.evaluate("""
+                               async () => {
+                                 const log = [];
+                                 window.stubFetch();
+                                 const invoice = await window.invoice('INVOICE-1');
+                                 const report = await window.boundReport(invoice);
+                                 const w = document.createElement('paniolo-viewer');
+                                 w.lang = 'de';
+                                 w.setAttribute('src', '/doc');
+                                 w.setAttribute('report-src', '/r1');
+                                 w.setAttribute('report-trusted', '');
+                                 document.body.appendChild(w);
+                                 const show = step => log.push(step + ': ' + (w.report ? window.shownReport(w) :
+                                   w.reportStatus.verdict === null && w.reportStatus.binding === null &&
+                                   !w.shadowRoot.querySelector('.chip.report, .verdict') ? 'none' : 'left over'));
+                                 const answer = async (url, bytes) => {
+                                   window.answer(url, bytes);
+                                   await window.tick();
+                                 };
+                                 await answer('/doc', invoice);
+                                 await answer('/r1', report);
+                                 show('shown');
+                                 w.removeAttribute('report-src');
+                                 show('removed');
+                                 // removed while the report is on its way
+                                 w.setAttribute('report-src', '/r2');
+                                 w.removeAttribute('report-src');
+                                 await answer('/r2', report);
+                                 show('late');
+                                 w.setAttribute('report-src', '/r3');
+                                 await answer('/r3', report);
+                                 show('again');
+                                 w.setAttribute('report-src', '/r4');
+                                 show('changed');
+                                 w.setAttribute('report-src', '/r5');
+                                 await answer('/r4', report);
+                                 show('outdated');
+                                 await answer('/r5', report);
+                                 show('loaded');
+                                 w.setAttribute('report-src', '/r6');
+                                 show('failing');
+                                 window.fail('/r6');
+                                 await window.tick();
+                                 show('failed');
+                                 w.removeAttribute('report-src');
+                                 show('failed and removed');
+                                 log.push(log.pop() + (w.shadowRoot.querySelector('[role=alert]') ? ', error' : ', no error'));
+                                 w.setAttribute('report-src', '/r7');
+                                 await answer('/r7', report);
+                                 w.removeAttribute('report-trusted');
+                                 show('untrusted');
+                                 w.setAttribute('report-trusted', '');
+                                 // a change while the viewer is not in the page counts as well
+                                 w.remove();
+                                 w.setAttribute('report-src', '/r8');
+                                 log.push('detached: ' + (w.report || w.reportStatus.verdict ? 'left over' : 'none'));
+                                 document.body.appendChild(w);
+                                 show('attached');
+                                 await answer('/r8', report);
+                                 show('attached and loaded');
+                                 // a report that the page passes itself does not depend on the attributes
+                                 await w.loadReport(report, {trusted: true});
+                                 w.removeAttribute('report-trusted');
+                                 show('passed by the page');
+                                 w.removeAttribute('report-src');
+                                 show('source removed');
+                                 return log;
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  /**
+   * The page may reuse its buffer and change what the model hands out: the report stays compared with the
+   * document that was read.
+   */
+  @Test
+  void theDocumentStaysTheOneThatWasRead() {
+    assertEquals("[]",
+                 page.evaluate("""
+                               async () => {
+                                 const wrong = [];
+                                 const v = document.getElementById('v');
+                                 const pdf = await window.fetchBytes('/samples/invoice-facturx.pdf');
+                                 await v.load(pdf);
+                                 const xml = new TextEncoder().encode(v.model.xml);
+                                 const invoice = await window.invoice('INVOICE-1');
+                                 const documents = {
+                                   xml: [invoice, await window.boundReport(invoice)],
+                                   pdf: [pdf, await window.boundReport(pdf, {xml})]
+                                 };
+                                 const inputs = {
+                                   Uint8Array: buffer => new Uint8Array(buffer),
+                                   ArrayBuffer: buffer => buffer,
+                                   DataView: buffer => new DataView(buffer)
+                                 };
+                                 for (const [kind, [bytes, report]] of Object.entries(documents)) {
+                                   for (const [type, input] of Object.entries(inputs)) {
+                                     const buffer = bytes.slice().buffer;
+                                     const reportBuffer = report.slice().buffer;
+                                     const options = {report: input(reportBuffer), trusted: false};
+                                     const loading = v.load(input(buffer), options);
+                                     // before anything is read
+                                     new Uint8Array(buffer).fill(0);
+                                     new Uint8Array(reportBuffer).fill(0);
+                                     options.trusted = true;
+                                     await loading.catch(e => wrong.push(kind + ' ' + type + ': ' + e));
+                                     if (v.reportStatus.binding !== 'document' || v.reportStatus.trusted) {
+                                       wrong.push(kind + ' ' + type + ': ' + JSON.stringify(v.reportStatus));
+                                     }
+                                     if (v.model.pdf) {
+                                       v.model.pdf.fill(0);
+                                     }
+                                     const later = report.slice();
+                                     const reading = v.loadReport(later, {trusted: true});
+                                     later.fill(0);
+                                     await reading.catch(e => wrong.push(kind + ' ' + type + ' report: ' + e));
+                                     if (v.reportStatus.verdict !== 'valid') {
+                                       wrong.push(kind + ' ' + type + ' after a change: ' + JSON.stringify(v.reportStatus));
+                                     }
+                                   }
+                                 }
+                                 // a view shows only a part of its buffer
+                                 const large = new Uint8Array(invoice.length + 20);
+                                 large.set(invoice, 10);
+                                 await v.load(large.subarray(10, 10 + invoice.length), {report: documents.xml[1]});
+                                 wrong.push(...(v.reportStatus.binding === 'document' ? [] : ['view']));
+                                 return JSON.stringify(wrong);
                                }
                                """));
     assertNoProblems();

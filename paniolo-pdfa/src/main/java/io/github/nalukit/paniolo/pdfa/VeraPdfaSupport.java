@@ -66,7 +66,9 @@ import java.util.function.Supplier;
  *
  * <p>veraPDF runs only for a document of a supported extent, however this class is called. A PDF beyond
  * {@link Paniolo#maxPdfBytes()} is not parsed. {@code paniolo-facturx} looks at every other PDF first
- * ({@link FacturXSupport#checkBeforePdfa(byte[], AtomicLong)}); without it, the PDF is not checked and has
+ * ({@link FacturXSupport#checkBeforePdfa(byte[], AtomicLong)}). Another implementation of
+ * {@link FacturXSupport} takes its place only if it enforces the limits
+ * ({@link FacturXSupport#limitsPdfa()}). Without such an implementation, the PDF is not checked and has
  * the fatal finding {@code PDFA-NOT-CHECKED}. The PDF documents that are embedded in a PDF and checked
  * with it share its limits.
  *
@@ -132,9 +134,19 @@ public final class VeraPdfaSupport
    * Looks up the check that runs before veraPDF once, on first use.
    */
   private static final class FacturXHolder {
-    private static final Optional<FacturXSupport> SUPPORT = ServiceLoader.load(FacturXSupport.class,
-                                                                               VeraPdfaSupport.class.getClassLoader())
-                                                                         .findFirst();
+    private static final Optional<FacturXSupport> SUPPORT = limiting(VeraPdfaSupport.class.getClassLoader());
+  }
+
+  /**
+   * The first implementation that enforces the limits; others may be installed before it.
+   */
+  static Optional<FacturXSupport> limiting(ClassLoader loader) {
+    return ServiceLoader.load(FacturXSupport.class,
+                              loader)
+                        .stream()
+                        .map(ServiceLoader.Provider::get)
+                        .filter(FacturXSupport::limitsPdfa)
+                        .findFirst();
   }
 
   private static PDFAFlavour declaredFlavour(byte[] pdf)
@@ -341,7 +353,8 @@ public final class VeraPdfaSupport
     long           start    = System.nanoTime();
     var            findings = new ArrayList<ValidationMessage>();
     PdfaStatistics checked  = null;
-    var before   = facturX.get();
+    var before   = facturX.get()
+                          .filter(FacturXSupport::limitsPdfa);
     var contents = new AtomicLong(FacturXSupport.MAX_PDFA_CONTENTS);
     var refused  = pdf.length > Paniolo.maxPdfBytes() ?
                    List.of(message("PDFA-LIMIT",

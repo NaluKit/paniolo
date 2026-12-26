@@ -30,7 +30,18 @@
   </xs:element>
 
   <xs:complexType name="Document">
-    <!-- SHA-256 of the file; for a PDF, of the PDF file and not of the XML in it. -->
+    <xs:complexContent>
+      <xs:extension base="Content">
+        <xs:sequence>
+          <!-- Only for a PDF: the XML in it that was validated. -->
+          <xs:element name="xml" type="Content" minOccurs="0"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="Content">
+    <!-- SHA-256 of the bytes. -->
     <xs:attribute name="sha256" use="required">
       <xs:simpleType>
         <xs:restriction base="xs:string">
@@ -38,7 +49,7 @@
         </xs:restriction>
       </xs:simpleType>
     </xs:attribute>
-    <!-- Size of the file in bytes. -->
+    <!-- Size in bytes. -->
     <xs:attribute name="size" type="xs:nonNegativeInteger" use="required"/>
   </xs:complexType>
 

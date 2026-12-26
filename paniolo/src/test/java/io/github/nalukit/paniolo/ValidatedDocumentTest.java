@@ -19,13 +19,20 @@ package io.github.nalukit.paniolo;
 
 import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
+import io.github.nalukit.paniolo.rules.xrechnung.XrechnungRules;
+import io.github.nalukit.paniolo.validation.InvoiceValidator;
 import io.github.nalukit.paniolo.validation.ValidatedDocument;
 import io.github.nalukit.paniolo.validation.ValidationProfile;
+import io.github.nalukit.paniolo.validation.ValidationResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -63,6 +70,59 @@ class ValidatedDocumentTest {
     // Text has no bytes: its file may have had another encoding.
     assertNull(PANIOLO.validate(xml)
                       .document());
+  }
+
+  /**
+   * An application may reuse its array while a document is validated: findings and digest belong to the
+   * same bytes nevertheless.
+   */
+  @Test
+  void findingsAndDigestBelongToTheSameBytes()
+      throws Exception {
+    byte[] valid   = LimitSamples.invoice(InvoiceSyntax.CII)
+                                 .getBytes(StandardCharsets.UTF_8);
+    byte[] invalid = valid.clone();
+    // the name of an element, so the document is no longer well-formed
+    int changed = new String(valid,
+                             StandardCharsets.ISO_8859_1).lastIndexOf("CrossIndustryInvoice");
+    invalid[changed] = 'X';
+    var expected = Map.of(ValidatedDocument.of(valid),
+                          true,
+                          ValidatedDocument.of(invalid),
+                          false);
+    byte[] shared    = valid.clone();
+    var    validator = new InvoiceValidator(ValidationProfile.xrechnung(XrechnungRules.bundle(),
+                                                                        ValidationProfile.Syntax.CII));
+    List<Function<byte[], ValidationResult>> paths = List.of(PANIOLO::validate,
+                                                             xml -> PANIOLO.validate(xml,
+                                                                                     ValidationProfile.Syntax.CII),
+                                                             xml -> PANIOLO.validate(xml,
+                                                                                     FacturXProfile.XRECHNUNG),
+                                                             validator::validate);
+    var stop   = new AtomicBoolean();
+    var writer = Thread.ofPlatform()
+                       .daemon()
+                       .start(() -> {
+                         while (!stop.get()) {
+                           shared[changed] = shared[changed] == 'X' ?
+                                             (byte) 'C' :
+                                             (byte) 'X';
+                           Thread.onSpinWait();
+                         }
+                       });
+    try {
+      for (int i = 0; i < 40; i++) {
+        for (var path : paths) {
+          var result = path.apply(shared);
+          assertEquals(expected.get(result.document()),
+                       result.isValid(),
+                       () -> String.valueOf(result.messages()));
+        }
+      }
+    } finally {
+      stop.set(true);
+      writer.join();
+    }
   }
 
   @Test

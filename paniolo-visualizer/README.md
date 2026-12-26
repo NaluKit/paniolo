@@ -129,20 +129,35 @@ const model = await parse(bytes);   // { kind, syntax, profile, number, seller, 
 A report shows the document as valid or invalid only if both conditions are met:
 
 - **It belongs to the document.** `ValidationResult.toXml()` states the SHA-256 digest and the size of the
-  validated file, and the viewer compares them with the document it shows.
+  validated file, and the viewer compares them with the document it shows. For a PDF, the report also states the
+  digest of the XML that was validated in it; it must be the XML that the viewer shows.
 - **The page vouches for its source**, with `trusted: true` in `load` or `loadReport`, or with the attribute
   `report-trusted` for `report-src`. Anyone can write a report with a matching digest, so set it only for reports
   that your own server has created. Files that a user drops or chooses are never trusted.
 
-| `reportStatus.binding` | The report                                                       | Shown                                                                               |
-|------------------------|------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| `document`             | belongs to the shown file                                        | trusted: valid or invalid; otherwise "loaded separately", with the result it states |
-| `xml`                  | belongs only to the XML in the shown PDF                         | the same, but as "XML valid" or "XML invalid"                                       |
-| `unknown`              | states no digest: older Paniolo reports, KoSIT reports, and SVRL | "cannot be assigned", with the result it states                                     |
-| `mismatch`             | belongs to another file                                          | a warning, without the result                                                       |
+| `reportStatus.binding` | The report                                                                 | Shown                                                                               |
+|------------------------|----------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| `document`             | belongs to the shown file, and in a PDF to the shown XML                   | trusted: valid or invalid; otherwise "loaded separately", with the result it states |
+| `xml`                  | belongs only to the XML in the shown PDF                                   | the same, but as "XML valid" or "XML invalid"                                       |
+| `pdf`                  | belongs to the shown PDF, but does not state which XML in it was validated | trusted and invalid: "PDF invalid"; otherwise "shown data not confirmed"            |
+| `otherXml`             | belongs to the shown PDF, but other XML in it was validated                | a warning, without the result                                                       |
+| `unknown`              | states no digest: older Paniolo reports, KoSIT reports, and SVRL           | "cannot be assigned", with the result it states                                     |
+| `mismatch`             | belongs to another file                                                    | a warning, without the result                                                       |
+| `null`                 | there is no report or no document                                          | nothing                                                                             |
 
 `reportStatus.verdict` is `valid`, `invalid`, or `null` without a verdict. Findings are linked with the lines of the
 document only for `document` and `xml`.
+
+The XML is compared because the viewer and the server read a PDF in different ways: in a PDF that was manipulated on
+purpose, they may find different invoices. If the XML differs, let the server extract it, validate that, and
+show the XML with its report instead of the PDF.
+
+When `report-src` changes or is removed, its report and verdict end at once. A verdict returns only after the next
+report has been loaded and matched; a download that fails does not bring the previous one back. A report that the
+page passes with `load` or `loadReport` does not depend on the attributes.
+
+The viewer copies the bytes it is given. The page may reuse its buffer after the call and change `model.pdf`; the
+report stays compared with the document that was read.
 
 A report with a `FATAL` or `ERROR` finding, with such findings in its summary, or with a failed stage is never
 valid; if it states that it is, the viewer points out the contradiction (`report.contradictory`).

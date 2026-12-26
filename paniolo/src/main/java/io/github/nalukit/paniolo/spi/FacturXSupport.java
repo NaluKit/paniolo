@@ -211,8 +211,20 @@ public interface FacturXSupport {
   }
 
   /**
+   * Whether {@link #checkBeforePdfa(byte[], AtomicLong)} really checks a PDF: it finds a PDF whose contents
+   * expand to more than is left, and it subtracts what the PDF needs. {@code paniolo-pdfa} runs the PDF/A
+   * check only behind an implementation that returns true, whichever other ones are installed; without one,
+   * it reports the fatal finding {@code PDFA-NOT-CHECKED}.
+   *
+   * @return true if the implementation enforces the limits; the default is false
+   */
+  default boolean limitsPdfa() {
+    return false;
+  }
+
+  /**
    * Checks whether the PDF can be given to a PDF/A check: it has to be readable, and its contents
-   * must have a supported extent. The default finds nothing.
+   * must have a supported extent. The default finds nothing, see {@link #limitsPdfa()}.
    *
    * @param pdf the PDF document
    * @return the fatal finding of stage {@code PDF_A} that says why the PDF/A check cannot run, or an
@@ -225,7 +237,7 @@ public interface FacturXSupport {
   /**
    * Checks like {@link #checkBeforePdfa(byte[])} a PDF that is checked together with others, such as a
    * document and those embedded in it, within one limit for all of them. The default does not share
-   * the limit.
+   * the limit, see {@link #limitsPdfa()}.
    *
    * @param pdf  the PDF document
    * @param left the bytes the contents may still expand to, {@link #MAX_PDFA_CONTENTS} for the first

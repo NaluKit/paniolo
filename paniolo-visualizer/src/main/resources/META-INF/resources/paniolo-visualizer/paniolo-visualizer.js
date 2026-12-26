@@ -135,7 +135,23 @@ async function readResponse(response, name, limit) {
     return bytes;
 }
 
+/** Whether the bytes of an input belong to the caller, who may change them at any time. */
+function isBuffer(input) {
+    return input instanceof ArrayBuffer || ArrayBuffer.isView(input);
+}
+
+/** A copy of the bytes of a buffer. */
+function copyOf(input) {
+    // the bytes first: a view of other elements, such as Uint16Array, would be converted
+    return new Uint8Array(input instanceof ArrayBuffer ? new Uint8Array(input) :
+        new Uint8Array(input.buffer, input.byteOffset, input.byteLength));
+}
+
 /**
+ * Bytes that belong to the viewer alone: the document that is shown and the one that a report is compared
+ * with stay the same, whatever the caller does with its buffer. A buffer is copied before the function
+ * returns, but only within the limit.
+ *
  * @param name  what is read, for the message: document or report
  * @param limit most bytes
  */
@@ -148,17 +164,9 @@ async function toBytes(input, name, limit) {
     if (input == null) {
         throw new PanioloError('empty');
     }
-    if (input instanceof Uint8Array) {
-        check(input.length);
-        return input;
-    }
-    if (input instanceof ArrayBuffer) {
+    if (isBuffer(input)) {
         check(input.byteLength);
-        return new Uint8Array(input);
-    }
-    if (ArrayBuffer.isView(input)) {
-        check(input.byteLength);
-        return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+        return copyOf(input);
     }
     if (typeof Blob !== 'undefined' && input instanceof Blob) {
         check(input.size);
@@ -197,7 +205,10 @@ async function toBytes(input, name, limit) {
     throw new PanioloError('input');
 }
 
-function base64(text, check) {
+/**
+ * @param check refuses too many bytes; not needed for the content of a document that is within the limit itself
+ */
+function base64(text, check = () => {}) {
     const clean = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
     check(Math.floor(clean.replace(/=+$/, '').length * 3 / 4));
     try {
@@ -1957,7 +1968,13 @@ function judged(report, stated, failed) {
 function documentOf(el) {
     const sha256 = (at(el, null, 'sha256') || '').toLowerCase();
     const size = at(el, null, 'size');
-    return /^[0-9a-f]{64}$/.test(sha256) ? {sha256, size: size === undefined ? undefined : Number(size)} : undefined;
+    const xml = one(el, 'xml');
+    return /^[0-9a-f]{64}$/.test(sha256) ? clean({
+        sha256,
+        size: size === undefined ? undefined : Number(size),
+        // only of a PDF: the XML in it that was validated
+        xml: xml ? documentOf(xml) : undefined
+    }) : undefined;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2038,15 +2055,26 @@ function sha256(bytes) {
 }
 
 /**
- * What each model was read from: { file, xml, text }. file and xml are { bytes, sha256 }; xml is only
+ * What each model was read from: { file, xml, text }. file and xml are { sha256, size }; xml is only
  * given for the XML in a PDF. With text, the document was passed as text, so the bytes of its file are
- * not known for sure.
+ * not known for sure. The digests are taken when the document is read, because the model hands out bytes that
+ * the page may change, such as those of the PDF.
  */
 const sources = new WeakMap();
 
+function identityOf(bytes) {
+    return {sha256: sha256(bytes), size: bytes.length};
+}
+
 /**
- * Which content of the shown document a report belongs to: 'document' (the file), 'xml' (only the XML in
- * the PDF), 'mismatch' (another file), or 'unknown' (a digest is missing, so it cannot be told).
+ * Which content of the shown document a report belongs to:
+ *
+ *   document  the file; in a PDF, the validated XML is the shown one
+ *   xml       only the XML in the PDF
+ *   pdf       the PDF, but the report does not tell which XML in it was validated
+ *   otherXml  the PDF, but other XML in it was validated than the shown one
+ *   mismatch  another file
+ *   unknown   a digest is missing, so it cannot be told
  */
 function bindingOf(model, report) {
     const source = sources.get(model);
@@ -2054,24 +2082,33 @@ function bindingOf(model, report) {
     if (!source || !stated) {
         return 'unknown';
     }
-    const matches = content => {
-        if (!content || (stated.size !== undefined && stated.size !== content.bytes.length)) {
-            return false;
-        }
-        content.sha256 = content.sha256 || sha256(content.bytes);
-        return content.sha256 === stated.sha256;
-    };
-    return matches(source.file) ? 'document' : matches(source.xml) ? 'xml' : source.text ? 'unknown' : 'mismatch';
+    const same = (content, identity) => !!content && content.sha256 === identity.sha256 &&
+        (identity.size === undefined || content.size === identity.size);
+    if (same(source.file, stated)) {
+        // Readers may find different XML in the same PDF, so its digest does not tell what is shown.
+        return !source.xml ? 'document' : !stated.xml ? 'pdf' : same(source.xml, stated.xml) ? 'document' : 'otherXml';
+    }
+    return same(source.xml, stated) ? 'xml' : source.text ? 'unknown' : 'mismatch';
+}
+
+/** Whether the validated XML is the one that is shown. */
+function isBound(binding) {
+    return binding === 'document' || binding === 'xml';
 }
 
 /**
  * How a report relates to the shown document. There is a verdict on the document only if the report
  * belongs to it and the host page trusts the source of the report: a digest alone can be written by anyone.
+ * If the validated XML of a PDF is not known, the PDF can only be invalid.
  */
 function statusOf(model, report, trusted) {
+    if (!model || !report) {
+        return {binding: null, trusted: false, verdict: null};
+    }
     const binding = bindingOf(model, report);
-    const bound = binding === 'document' || binding === 'xml';
-    return {binding, trusted, verdict: bound && trusted ? (report.valid ? 'valid' : 'invalid') : null};
+    const verdict = !trusted ? null : isBound(binding) ? (report.valid ? 'valid' : 'invalid') :
+        binding === 'pdf' && !report.valid ? 'invalid' : null;
+    return {binding, trusted, verdict};
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2098,7 +2135,7 @@ export async function parse(input) {
         }
         const {files, attached} = pdf;
         const show = (model, file, data) => {
-            sources.set(model, {file: {bytes}, xml: {bytes: data}});
+            sources.set(model, {file: identityOf(bytes), xml: identityOf(data)});
             model.container = 'PDF';
             model.pdf = bytes;
             model.xmlFileName = file.name;
@@ -2138,7 +2175,7 @@ export async function parse(input) {
     }
     const model = fromXml(decodeText(bytes));
     const text = typeof input === 'string' && input.trim().startsWith('<');
-    sources.set(model, {file: {bytes: text ? new TextEncoder().encode(input) : bytes}, text});
+    sources.set(model, {file: identityOf(text ? new TextEncoder().encode(input) : bytes), text});
     model.container = 'XML';
     return model;
 }
@@ -2365,14 +2402,19 @@ const TEXTS = {
         invalid: 'Ungültig',
         xmlValid: 'XML gültig',
         xmlInvalid: 'XML ungültig',
+        pdfInvalid: 'PDF ungültig',
         report: {
             separate: 'Prüfbericht separat geladen',
             unknown: 'Prüfbericht nicht zuordenbar',
             mismatch: 'Prüfbericht gehört nicht zu diesem Dokument',
+            pdf: 'Angezeigte Daten nicht bestätigt',
+            otherXml: 'Angezeigte Daten wurden nicht geprüft',
             separateNote: 'Der Bericht gehört laut Prüfsumme zu diesem Dokument. Seine Herkunft ist nicht bestätigt.',
             unknownNote: 'Ob der Bericht zu diesem Dokument gehört, ist nicht prüfbar, weil eine Prüfsumme fehlt.',
             mismatchNote: 'Die Prüfsumme im Bericht passt nicht zu diesem Dokument. Die Befunde gehören zu einer anderen Datei.',
-            pdfNote: 'Geprüft wurde die PDF-Datei.',
+            documentNote: 'Geprüft wurden die PDF-Datei und das angezeigte XML.',
+            pdfNote: 'Der Bericht gehört zur PDF-Datei. Er nennt nicht, welches XML darin geprüft wurde.',
+            otherXmlNote: 'Der Bericht gehört zur PDF-Datei. Geprüft wurde darin aber ein anderes XML als das angezeigte.',
             xmlNote: 'Geprüft wurde nur das enthaltene XML, nicht die PDF-Datei.',
             contradictoryNote: 'Der Bericht widerspricht sich: Er nennt das Ergebnis „gültig“, enthält aber Fehler.',
             stated: 'Ergebnis laut Bericht'
@@ -2478,15 +2520,19 @@ const TEXTS = {
         hidePreview: 'Close preview', originalPdf: 'Original PDF', embeddedIn: 'embedded in the PDF',
         externalLink: 'External reference', size: 'Size',
         print: 'Print', downloadXml: 'XML', downloadPdf: 'PDF', copy: 'Copy', copied: 'Copied',
-        valid: 'Valid', invalid: 'Invalid', xmlValid: 'XML valid', xmlInvalid: 'XML invalid',
+        valid: 'Valid', invalid: 'Invalid', xmlValid: 'XML valid', xmlInvalid: 'XML invalid', pdfInvalid: 'PDF invalid',
         report: {
             separate: 'Validation report loaded separately',
             unknown: 'Validation report cannot be assigned',
             mismatch: 'Validation report belongs to another document',
+            pdf: 'Shown data not confirmed',
+            otherXml: 'Shown data was not validated',
             separateNote: 'By its digest, the report belongs to this document. Its source is not confirmed.',
             unknownNote: 'It cannot be checked whether the report belongs to this document, because a digest is missing.',
             mismatchNote: 'The digest in the report does not match this document. The findings belong to another file.',
-            pdfNote: 'The PDF file was validated.',
+            documentNote: 'The PDF file and the shown XML were validated.',
+            pdfNote: 'The report belongs to the PDF file. It does not state which XML in it was validated.',
+            otherXmlNote: 'The report belongs to the PDF file, but other XML in it was validated than the shown one.',
             xmlNote: 'Only the embedded XML was validated, not the PDF file.',
             contradictoryNote: 'The report contradicts itself: it states the result “valid”, but contains errors.',
             stated: 'Result stated by the report'
@@ -2588,15 +2634,19 @@ const TEXTS = {
         hidePreview: "Fermer l'aperçu", originalPdf: 'PDF original', embeddedIn: 'intégré au PDF',
         externalLink: 'Référence externe', size: 'Taille',
         print: 'Imprimer', downloadXml: 'XML', downloadPdf: 'PDF', copy: 'Copier', copied: 'Copié',
-        valid: 'Valide', invalid: 'Non valide', xmlValid: 'XML valide', xmlInvalid: 'XML non valide',
+        valid: 'Valide', invalid: 'Non valide', xmlValid: 'XML valide', xmlInvalid: 'XML non valide', pdfInvalid: 'PDF non valide',
         report: {
             separate: 'Rapport de contrôle chargé séparément',
             unknown: 'Rapport de contrôle non attribuable',
             mismatch: 'Le rapport de contrôle concerne un autre document',
+            pdf: 'Données affichées non confirmées',
+            otherXml: "Les données affichées n'ont pas été contrôlées",
             separateNote: "D'après son empreinte, le rapport concerne ce document. Son origine n'est pas confirmée.",
             unknownNote: "Il n'est pas possible de vérifier si le rapport concerne ce document, car une empreinte manque.",
             mismatchNote: "L'empreinte indiquée dans le rapport ne correspond pas à ce document. Les constats concernent un autre fichier.",
-            pdfNote: 'Le fichier PDF a été contrôlé.',
+            documentNote: 'Le fichier PDF et le XML affiché ont été contrôlés.',
+            pdfNote: "Le rapport concerne le fichier PDF. Il n'indique pas quel XML y a été contrôlé.",
+            otherXmlNote: 'Le rapport concerne le fichier PDF, mais un autre XML que celui affiché y a été contrôlé.',
             xmlNote: 'Seul le XML intégré a été contrôlé, pas le fichier PDF.',
             contradictoryNote: 'Le rapport se contredit : il indique le résultat « valide », mais contient des erreurs.',
             stated: 'Résultat indiqué par le rapport'
@@ -3214,14 +3264,16 @@ const TAB_ORDER = ['overview', 'lines', 'details', 'attachments', 'validation', 
 
 class Renderer {
     /**
-     * @param status how the report relates to the document, see statusOf; null without a report
+     * @param status how the report relates to the document, see statusOf
      */
     constructor(model, report, f, status) {
         this.m = model;
         this.r = report;
         this.status = status;
         // the lines of a report are lines of this document only if it belongs to the document
-        this.bound = !!status && (status.binding === 'document' || status.binding === 'xml');
+        this.bound = isBound(status.binding);
+        // the findings are those of other data
+        this.foreign = status.binding === 'mismatch' || status.binding === 'otherXml';
         this.f = f;
         this.t = f.t;
         this.isInvoice = model.kind === 'invoice' || model.kind === 'creditNote';
@@ -3251,7 +3303,7 @@ class Renderer {
         const counts = {
             lines: this.countLines(this.m.lines || []),
             attachments: (this.m.attachments || []).length + (this.m.pdf ? 1 : 0),
-            validation: this.r && this.status.binding !== 'mismatch' ? this.findingCount() : undefined
+            validation: this.r && !this.foreign ? this.findingCount() : undefined
         };
         return TAB_ORDER.filter(tab => (!allowed || allowed.includes(tab)) &&
             (tab !== 'validation' || this.r) &&
@@ -4045,22 +4097,23 @@ class Renderer {
             return {
                 style: valid ? 'ok' : 'bad',
                 icon: valid ? 'check' : 'alert',
-                title: binding === 'xml' ? (valid ? t.xmlValid : t.xmlInvalid) : valid ? t.valid : t.invalid
+                title: binding === 'xml' ? (valid ? t.xmlValid : t.xmlInvalid) : binding === 'pdf' ? t.pdfInvalid :
+                    valid ? t.valid : t.invalid
             };
         }
-        return binding === 'mismatch' ? {style: 'warn', icon: 'alert', title: t.report.mismatch} :
-            {style: 'neutral', icon: 'info', title: binding === 'unknown' ? t.report.unknown : t.report.separate};
+        return this.foreign ? {style: 'warn', icon: 'alert', title: t.report[binding]} :
+            {style: 'neutral', icon: 'info', title: t.report[binding === 'unknown' || binding === 'pdf' ? binding : 'separate']};
     }
 
     /** What the reader has to know about the report and the document, one sentence each. */
     reportNotes() {
         const t = this.t.report;
-        const {binding, verdict} = this.status;
+        const {binding, trusted, verdict} = this.status;
         return [
-            binding === 'mismatch' ? t.mismatchNote : binding === 'unknown' ? t.unknownNote : verdict ? '' : t.separateNote,
-            binding === 'xml' ? t.xmlNote : binding === 'document' && this.m.container === 'PDF' ? t.pdfNote : '',
-            this.r.contradictory && binding !== 'mismatch' ? t.contradictoryNote : '',
-            !verdict && binding !== 'mismatch' && !this.r.contradictory ?
+            binding === 'document' && this.m.container === 'PDF' ? t.documentNote : binding === 'document' ? '' : t[binding + 'Note'],
+            trusted || binding === 'mismatch' || binding === 'unknown' ? '' : t.separateNote,
+            this.r.contradictory && !this.foreign ? t.contradictoryNote : '',
+            !verdict && !this.foreign && !this.r.contradictory ?
                 t.stated + ': ' + (this.r.valid ? this.t.valid : this.t.invalid) : ''
         ].filter(Boolean);
     }
@@ -4491,6 +4544,7 @@ export class PanioloViewer extends Base {
         this._reportSequence = 0;
         this._selection = 0;
         this._errorOfReport = false;
+        this._sourceChanged = false;
         this._requests = {document: null, report: null};
         this._root.addEventListener('click', e => this._onClick(e));
         this._root.addEventListener('keydown', e => this._onKey(e));
@@ -4537,15 +4591,13 @@ export class PanioloViewer extends Base {
     }
 
     /**
-     * How the report relates to the shown document, or null without a document or report:
-     * { binding, trusted, verdict }. binding is 'document' (the report belongs to the file), 'xml' (only to
-     * the XML in the PDF), 'mismatch' (to another file), or 'unknown'; verdict is 'valid', 'invalid', or
-     * null if the report gives no verdict on the document.
+     * How the report relates to the shown document: { binding, trusted, verdict }. binding is 'document' (the
+     * report belongs to the file), 'xml' (only to the XML in the PDF), 'pdf' (to the PDF, without telling which
+     * XML in it was validated), 'otherXml' (to the PDF, but not to the shown XML), 'mismatch' (to another file),
+     * 'unknown', or null without a document or report; verdict is 'valid', 'invalid', or null if the report
+     * gives no verdict on the document.
      */
     get reportStatus() {
-        if (!this._model || !this._report) {
-            return null;
-        }
         // read when needed, so the order of the attributes does not matter
         const trusted = this._trusted === 'report-src' ?
             this.hasAttribute('report-trusted') && this.getAttribute('report-trusted') !== 'false' : this._trusted;
@@ -4582,9 +4634,13 @@ export class PanioloViewer extends Base {
             if (this.getAttribute('report-src')) {
                 this._fetch(this.getAttribute('report-src'), true);
             }
+        } else if (this._sourceChanged && (this._model || this._loading) && this.getAttribute('report-src')) {
+            this._render();
+            this._fetch(this.getAttribute('report-src'), true);
         } else {
             this._render();
         }
+        this._sourceChanged = false;
     }
 
     disconnectedCallback() {
@@ -4592,7 +4648,15 @@ export class PanioloViewer extends Base {
     }
 
     attributeChangedCallback(name, previous, value) {
-        if (previous === value || !this.isConnected) {
+        if (previous === value) {
+            return;
+        }
+        if (name === 'report-src') {
+            // also while the viewer is not in the page: its report must not come back with it
+            this._dropSourceReport();
+            this._sourceChanged = !this.isConnected;
+        }
+        if (!this.isConnected) {
             return;
         }
         if (name === 'src' && value) {
@@ -4633,6 +4697,25 @@ export class PanioloViewer extends Base {
         return sequence;
     }
 
+    /**
+     * The attribute report-src has changed or is gone: the report of the previous source, its verdict, its
+     * error, and its download end at once. A report that the page has passed itself stays.
+     */
+    _dropSourceReport() {
+        if (this._requests.report) {
+            this._reportSequence++;
+            this._abort('report');
+        }
+        if (this._report && this._trusted === 'report-src') {
+            this._report = null;
+        }
+        if (this._errorOfReport === 'report-src') {
+            this._dropReportError();
+        }
+        // not only when the next report arrives
+        this._render();
+    }
+
     /** Ends a download of the viewer (src, report-src) that is outdated. */
     _abort(kind) {
         const request = this._requests[kind];
@@ -4646,11 +4729,15 @@ export class PanioloViewer extends Base {
         const reportSequence = this._reportSequence;
         let ofReport = false;
         try {
+            // taken before anything is awaited: the page may reuse its buffer or object meanwhile
+            const trusted = !!options && options.trusted === true;
+            const passed = options && options.report;
+            const reportInput = isBuffer(passed) && passed.byteLength <= inputLimits.reportBytes ? copyOf(passed) : passed;
             const model = await parse(input);
             let report = null;
-            if (options && options.report && reportSequence === this._reportSequence) {
+            if (reportInput && reportSequence === this._reportSequence) {
                 try {
-                    report = await parseReport(options.report);
+                    report = await parseReport(reportInput);
                 } catch (error) {
                     // a report that a newer choice has replaced meanwhile neither fails the document nor shows an error
                     if (reportSequence === this._reportSequence) {
@@ -4667,7 +4754,7 @@ export class PanioloViewer extends Base {
             this._setModel(model);
             if (report && reportSequence === this._reportSequence) {
                 this._report = report;
-                this._trusted = options.trusted === true;
+                this._trusted = trusted;
             }
             this._loading = false;
             this._render();
@@ -4726,7 +4813,7 @@ export class PanioloViewer extends Base {
             return report;
         } catch (error) {
             if (current()) {
-                this._fail(error, true);
+                this._fail(error, trusted === 'report-src' ? trusted : true);
             }
             throw error;
         }
@@ -4795,7 +4882,7 @@ export class PanioloViewer extends Base {
         } catch (error) {
             // shown by load or loadReport; a network error is shown here, unless a newer choice replaced it
             if (!(error instanceof PanioloError) && current()) {
-                this._fail(new PanioloError('fetch', error.message), report);
+                this._fail(new PanioloError('fetch', error.message), report ? 'report-src' : false);
             }
         } finally {
             if (this._requests[kind] === request) {

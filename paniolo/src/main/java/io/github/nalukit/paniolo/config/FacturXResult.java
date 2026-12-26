@@ -36,7 +36,8 @@ import java.util.Objects;
  * <pre>{@code
  * FacturXResult result = paniolo.embedXml(pdfA, xml, FacturXProfile.EN16931);
  * if (!result.isValid()) {
- *   throw new IllegalStateException("Not sent: " + result.validation().messages());
+ *   result.validation().messages().forEach(m -> log.error(m.toLogString()));
+ *   throw new IllegalStateException("Not sent: the document is invalid");
  * }
  * send(result.pdf());
  * }</pre>

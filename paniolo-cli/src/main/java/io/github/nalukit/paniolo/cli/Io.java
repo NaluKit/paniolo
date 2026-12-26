@@ -87,7 +87,7 @@ final class Io {
     return false;
   }
 
-  private static boolean isStandardStream(Path path) {
+  static boolean isStandardStream(Path path) {
     return STANDARD_STREAM.equals(path.toString());
   }
 

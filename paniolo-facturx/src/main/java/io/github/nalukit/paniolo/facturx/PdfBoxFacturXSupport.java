@@ -1866,6 +1866,11 @@ public final class PdfBoxFacturXSupport
   }
 
   @Override
+  public boolean limitsPdfa() {
+    return true;
+  }
+
+  @Override
   public List<io.github.nalukit.paniolo.validation.ValidationMessage> checkBeforePdfa(byte[] pdf) {
     return checkBeforePdfa(pdf,
                            new AtomicLong(MAX_PDFA_CONTENTS));

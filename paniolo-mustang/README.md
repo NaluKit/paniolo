@@ -34,7 +34,7 @@ MustangInvoiceAdapter adapter = MustangInvoiceAdapter.builder()
                                                      .zone(ZoneId.of("Europe/Berlin"))              // default: JVM
                                                      .build();
 MustangMapping mapping = adapter.map(mustangInvoice);
-mapping.losses().forEach(loss -> log.warn("not carried over: {}", loss));
+mapping.losses().forEach(loss -> log.warn("not carried over: {}", loss.getter()));   // the loss has the value
 
 Paniolo paniolo = Paniolo.create();
 byte[] xml = paniolo.toBytes(mapping.invoice(), InvoiceSyntax.UBL);

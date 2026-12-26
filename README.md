@@ -1391,7 +1391,7 @@ FacturXResult result = paniolo.embedXml(pdfA, xml, FacturXProfile.EN16931);
 if (result.isValid()) {                     // container, PDF/A (with paniolo-pdfa), XML rules
   Files.write(target, result.pdf());        // extractXml(result.pdf()) returns exactly xml
 } else {
-  result.validation().messages().forEach(System.out::println);   // do not pass the PDF on
+  result.validation().messages().forEach(m -> log.error(m.toLogString()));   // do not pass the PDF on
 }
 ```
 

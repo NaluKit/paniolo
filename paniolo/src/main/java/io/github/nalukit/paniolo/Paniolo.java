@@ -693,6 +693,56 @@ public final class Paniolo
   }
 
   /**
+   * The content of a document that is validated: what is checked, shown in findings, and identified in the
+   * result are the same bytes, also if the application changes its array meanwhile.
+   *
+   * @param bytes    a copy of the document, or the array itself if it is too large to be checked
+   * @param complete whether the document is within the limits; otherwise the result does not identify it,
+   *                 because a stream is not read to its end
+   */
+  private record Content(byte[] bytes, boolean complete) {
+    /**
+     * Copies the array of a caller. The limits apply before: nothing larger is copied.
+     */
+    static Content copyOf(byte[] document) {
+      return of(document,
+                true);
+    }
+
+    /**
+     * Takes an array that nobody else has.
+     */
+    static Content own(byte[] document) {
+      return of(document,
+                false);
+    }
+
+    private static Content of(byte[] document,
+                              boolean copy) {
+      if (document.length > limit(document)) {
+        return new Content(document,
+                           false);
+      }
+      byte[] bytes = copy ?
+                     document.clone() :
+                     document;
+      // The copy decides: the array may have changed since.
+      return new Content(bytes,
+                         bytes.length <= limit(bytes));
+    }
+
+    private static int limit(byte[] document) {
+      return isPdf(document) ?
+             maxPdfBytes() :
+             maxXmlBytes();
+    }
+  }
+
+  private static InputStream stream(byte[] content) {
+    return new ByteArrayInputStream(content);
+  }
+
+  /**
    * Refuses a PDF beyond {@link #maxPdfBytes()} before it is parsed.
    *
    * @throws NullPointerException     if the PDF is null
@@ -1236,6 +1286,7 @@ public final class Paniolo
     }
     String               name          = "Factur-X";
     ValidationStatistics xmlStatistics = null;
+    ValidatedDocument    checked       = null;
     boolean embedded = messages.stream()
                                .noneMatch(message -> "FX-NO-INVOICE".equals(message.ruleId()) ||
                                                      "FX-NOT-PDF".equals(message.ruleId()) ||
@@ -1252,10 +1303,11 @@ public final class Paniolo
       if (isZugferd1(xml)) {
         messages.add(zugferd1Outdated("/Root/Names/EmbeddedFiles/" + invoice.fileName(),
                                       ValidationMessage.Stage.HYBRID));
-        var result = zugferd1Validator().validate(xml);
+        var result = zugferd1Validator().validate(stream(xml));
         messages.addAll(result.messages());
         return ValidationResult.combine("ZUGFeRD 1.0 / " + result.profileName(),
                                         messages)
+                               .withDocument(ValidatedDocument.of(xml))
                                .withStatistics(ValidationStatistics.merge(pdfa.statistics(),
                                                                           result.statistics()));
       }
@@ -1273,9 +1325,10 @@ public final class Paniolo
                                    specificationId(type,
                                                    reader(xml)),
                                    reader(xml),
-                                   validator -> validator.validate(xml));
+                                   validator -> validator.validate(stream(xml)));
       messages.addAll(result.messages());
       xmlStatistics = result.statistics();
+      checked       = ValidatedDocument.of(xml);
       name          = "Factur-X " +
              (invoice.profile() == null ?
               invoice.fileName() :
@@ -1286,6 +1339,7 @@ public final class Paniolo
     }
     return ValidationResult.combine(name,
                                     messages)
+                           .withDocument(checked)
                            .withStatistics(ValidationStatistics.merge(pdfa.statistics(),
                                                                       xmlStatistics));
   }
@@ -1466,7 +1520,7 @@ public final class Paniolo
    * ReadResult result = paniolo.read(xml, ReadMode.LENIENT);
    * Invoice invoice = result.invoice();
    * if (!result.isExact()) {
-   *   result.warnings().forEach(w -> log.warn("{} (line {}): {}", w.code(), w.lineId(), w.message()));
+   *   result.warnings().forEach(w -> log.warn("{} (line {})", w.code(), w.lineId()));
    * }
    * }</pre>
    *
@@ -1640,8 +1694,8 @@ public final class Paniolo
    * <pre>{@code
    * ImportResult received = paniolo.importInvoice(Files.readAllBytes(path), ReadMode.LENIENT);
    * if (received.isNormalized()) {
-   *   received.deviations().forEach(d -> log.warn("{} line {}: stated {}, calculated {}",
-   *                                               d.businessTerm(), d.lineId(), d.stated(), d.calculated()));
+   *   // d.stated() and d.calculated() are amounts of the invoice, for the user and not for a log
+   *   received.deviations().forEach(d -> log.warn("{} line {} differs", d.businessTerm(), d.lineId()));
    * }
    * byte[] archive = paniolo.export(received, ExportVariant.ORIGINAL, null);
    * }</pre>
@@ -2037,14 +2091,18 @@ public final class Paniolo
    * @throws IllegalStateException    if the document is a PDF and {@code paniolo-facturx} is missing
    */
   public ValidationResult validate(byte[] xml) {
-    Objects.requireNonNull(xml,
-                           "xml");
-    PanioloStopWatch watch = super.logStart("Paniolo.validate");
+    return validate(Content.copyOf(Objects.requireNonNull(xml,
+                                                          "xml")));
+  }
+
+  private ValidationResult validate(Content content) {
+    byte[]           xml    = content.bytes();
+    PanioloStopWatch watch  = super.logStart("Paniolo.validate");
     ValidationResult result = isPdf(xml) ?
                               validateHybrid(xml) :
                               validateXml(xml);
     return measured(watch,
-                    xml,
+                    content,
                     result.profileName()
                           .equals(UNKNOWN_DOCUMENT) ?
                     result :
@@ -2057,7 +2115,7 @@ public final class Paniolo
    */
   private ValidationResult validateXml(byte[] xml) {
     if (isZugferd1(xml)) {
-      return validateZugferd1(zugferd1Validator().validate(xml));
+      return validateZugferd1(zugferd1Validator().validate(stream(xml)));
     }
     var unknown = new ArrayList<ValidationMessage>();
     var type    = detect(xml,
@@ -2073,7 +2131,7 @@ public final class Paniolo
                            type,
                            specificationId,
                            reader(xml),
-                           validator -> validator.validate(xml));
+                           validator -> validator.validate(stream(xml)));
   }
 
   /**
@@ -2102,12 +2160,20 @@ public final class Paniolo
    */
   public ValidationResult validate(byte[] xml,
                                    ValidationProfile.Syntax type) {
+    return validate(Content.copyOf(Objects.requireNonNull(xml,
+                                                          "xml")),
+                    type);
+  }
+
+  private ValidationResult validate(Content content,
+                                    ValidationProfile.Syntax type) {
+    byte[]           xml    = content.bytes();
     PanioloStopWatch watch  = super.logStart("Paniolo.validate");
     String specificationId = specificationId(type,
                                              reader(xml));
     ValidationResult result = (statesXrechnung(specificationId) ?
                                validator(type) :
-                               validatorOriginalSeverities(type)).validate(xml);
+                               validatorOriginalSeverities(type)).validate(stream(xml));
     if (statesXrechnung(specificationId) &&
         !SpecificationGenerations.isEn16931Of2026(specificationId) &&
         selectXrechnung(type,
@@ -2117,7 +2183,7 @@ public final class Paniolo
                                     result);
     }
     return measured(watch,
-                    xml,
+                    content,
                     calculated(xml,
                                result));
   }
@@ -2145,7 +2211,7 @@ public final class Paniolo
    */
   public ValidationResult validate(InputStream xml) {
     PanioloStopWatch watch  = super.logStart("Paniolo.validate");
-    ValidationResult result = validate(readAll(xml));
+    ValidationResult result = validate(Content.own(readAll(xml)));
     return measured(watch,
                     result);
   }
@@ -2182,15 +2248,22 @@ public final class Paniolo
                                    FacturXProfile profile) {
     Objects.requireNonNull(profile,
                            "profile");
+    return validate(Content.copyOf(Objects.requireNonNull(xml,
+                                                          "xml")),
+                    profile);
+  }
+
+  private ValidationResult validate(Content content,
+                                    FacturXProfile profile) {
+    byte[]           xml   = content.bytes();
     PanioloStopWatch watch = super.logStart("Paniolo.validate");
     var unknown = new ArrayList<ValidationMessage>();
-    var type    = detect(Objects.requireNonNull(xml,
-                                                "xml"),
+    var type    = detect(xml,
                          unknown,
                          ValidationMessage.Stage.XML);
     if (type == null) {
       return measured(watch,
-                      xml,
+                      content,
                       unknownDocument(unknown));
     }
     ValidationResult result = validateFacturX(profile,
@@ -2198,9 +2271,9 @@ public final class Paniolo
                                               specificationId(type,
                                                               reader(xml)),
                                               reader(xml),
-                                              validator -> validator.validate(xml));
+                                              validator -> validator.validate(stream(xml)));
     return measured(watch,
-                    xml,
+                    content,
                     calculated(xml,
                                result));
   }
@@ -2233,8 +2306,8 @@ public final class Paniolo
   public ValidationResult validate(Invoice invoice,
                                    InvoiceSyntax syntax) {
     PanioloStopWatch watch = super.logStart("Paniolo.validate");
-    ValidationResult result = validate(toBytes(invoice,
-                                               syntax));
+    ValidationResult result = validate(Content.own(toBytes(invoice,
+                                                           syntax)));
     return measured(watch,
                     result);
   }
@@ -2386,7 +2459,7 @@ public final class Paniolo
    * if (result.isValid()) {
    *   Files.write(target, result.pdf());
    * } else {
-   *   result.validation().messages().forEach(System.out::println);   // do not pass the PDF on
+   *   result.validation().messages().forEach(m -> log.error(m.toLogString()));   // do not pass the PDF on
    * }
    * }</pre>
    *
@@ -3237,14 +3310,15 @@ public final class Paniolo
    * @throws IllegalStateException    if the document is a PDF and {@code paniolo-facturx} is missing
    */
   public ValidationResult validateOrder(byte[] xmlOrPdf) {
-    Objects.requireNonNull(xmlOrPdf,
-                           "xmlOrPdf");
-    PanioloStopWatch watch = super.logStart("Paniolo.validateOrder");
-    ValidationResult result = isPdf(xmlOrPdf) ?
-                              validateOrderPdf(xmlOrPdf) :
-                              validateOrderXml(xmlOrPdf);
+    Content content = Content.copyOf(Objects.requireNonNull(xmlOrPdf,
+                                                            "xmlOrPdf"));
+    byte[]           order  = content.bytes();
+    PanioloStopWatch watch  = super.logStart("Paniolo.validateOrder");
+    ValidationResult result = isPdf(order) ?
+                              validateOrderPdf(order) :
+                              validateOrderXml(order);
     return measured(watch,
-                    xmlOrPdf,
+                    content,
                     result);
   }
 
@@ -3255,12 +3329,14 @@ public final class Paniolo
     if (isTooLarge(xmlOrPdf)) {
       return pdfNotChecked("Order-X PDF");
     }
-    var pdfa     = pdfa(xmlOrPdf);
-    var messages = new ArrayList<>(pdfa.messages());
-    var result   = validateOrderXml(facturX().extractOrder(xmlOrPdf));
+    var    pdfa     = pdfa(xmlOrPdf);
+    var    messages = new ArrayList<>(pdfa.messages());
+    byte[] xml      = facturX().extractOrder(xmlOrPdf);
+    var    result   = validateOrderXml(xml);
     messages.addAll(result.messages());
     return ValidationResult.combine("Order-X PDF / " + result.profileName(),
                                     messages)
+                           .withDocument(ValidatedDocument.of(xml))
                            .withStatistics(ValidationStatistics.merge(pdfa.statistics(),
                                                                       result.statistics()));
   }
@@ -3608,14 +3684,15 @@ public final class Paniolo
    * @throws IllegalStateException    if the document is a PDF and {@code paniolo-facturx} is missing
    */
   public ValidationResult validateDespatchAdvice(byte[] xml) {
-    Objects.requireNonNull(xml,
-                           "xml");
-    PanioloStopWatch watch = super.logStart("Paniolo.validateDespatchAdvice");
-    ValidationResult result = isPdf(xml) || isCida(xml) ?
-                              validateCida(xml) :
-                              validateUblDespatchAdvice(xml);
+    Content content = Content.copyOf(Objects.requireNonNull(xml,
+                                                            "xml"));
+    byte[]           advice = content.bytes();
+    PanioloStopWatch watch  = super.logStart("Paniolo.validateDespatchAdvice");
+    ValidationResult result = isPdf(advice) || isCida(advice) ?
+                              validateCida(advice) :
+                              validateUblDespatchAdvice(advice);
     return measured(watch,
-                    xml,
+                    content,
                     result);
   }
 
@@ -3641,7 +3718,7 @@ public final class Paniolo
                                                                                         null,
                                                                                         List.of(despatchAdviceRules),
                                                                                         Map.of())));
-    var result   = schema.validate(xml);
+    var result   = schema.validate(stream(xml));
     var messages = new ArrayList<>(result.messages());
     if (!result.isValid()) {
       return ValidationResult.combine(result.profileName(),
@@ -3669,7 +3746,7 @@ public final class Paniolo
                                       messages)
                              .withStatistics(result.statistics());
     }
-    var rules = peppol.validate(xml);
+    var rules = peppol.validate(stream(xml));
     messages.addAll(rules.messages());
     return ValidationResult.combine("Peppol BIS Despatch Advice 3",
                                     messages)
@@ -3681,6 +3758,7 @@ public final class Paniolo
     var     messages = new ArrayList<ValidationMessage>();
     boolean pdf      = isPdf(xmlOrPdf);
     ValidationStatistics statistics = null;
+    ValidatedDocument    checked    = null;
     if (pdf && isTooLarge(xmlOrPdf)) {
       return pdfNotChecked("CIDA despatch advice");
     }
@@ -3690,10 +3768,12 @@ public final class Paniolo
       statistics = pdfa.statistics();
     }
     try {
+      byte[] xml = pdf ?
+                   facturX().extractDespatchAdvice(xmlOrPdf) :
+                   xmlOrPdf;
+      checked = ValidatedDocument.of(xml);
       CiiDespatchAdviceReader.lenient()
-                             .fromBytes(pdf ?
-                                        facturX().extractDespatchAdvice(xmlOrPdf) :
-                                        xmlOrPdf);
+                             .fromBytes(xml);
       messages.add(new ValidationMessage("CIDA-NOT-CHECKED",
                                          Severity.WARNING,
                                          "CIDA has no published schema or rules; the despatch advice was only read with the Paniolo model",
@@ -3708,6 +3788,7 @@ public final class Paniolo
     }
     return ValidationResult.combine("CIDA despatch advice",
                                     messages)
+                           .withDocument(checked)
                            .withStatistics(statistics);
   }
 
@@ -3722,7 +3803,7 @@ public final class Paniolo
     }
     return compiled(new OrderXKey(profile),
                     () -> newValidator(ValidationProfile.orderX(orderXRules.get(),
-                                                                        profile.name()))).validate(xml);
+                                                                        profile.name()))).validate(stream(xml));
   }
 
   /**
@@ -3957,19 +4038,22 @@ public final class Paniolo
   }
 
   /**
-   * The measured result of a file. Of a document beyond the limit, a stream is not read to its end, so
-   * the result does not identify it.
+   * The measured result of a file, with its identification.
+   *
+   * @param result the result; for a PDF, its document is the XML in the PDF that was validated
    */
   private ValidationResult measured(PanioloStopWatch watch,
-                                    byte[] content,
+                                    Content content,
                                     ValidationResult result) {
-    boolean complete = content.length <= (isPdf(content) ?
-                                          maxPdfBytes() :
-                                          maxXmlBytes());
+    if (!content.complete()) {
+      return measured(watch,
+                      result.withDocument(null));
+    }
+    var document = ValidatedDocument.of(content.bytes());
     return measured(watch,
-                    result.withDocument(complete ?
-                                        ValidatedDocument.of(content) :
-                                        null));
+                    result.withDocument(isPdf(content.bytes()) ?
+                                        document.withXml(result.document()) :
+                                        document));
   }
 
   private ValidationResult measured(PanioloStopWatch watch,

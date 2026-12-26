@@ -26,7 +26,8 @@ reference in `docs/api/<version>.md`.
 - `FacturXSupport.checkBeforePdfa(byte[], AtomicLong)` and `FacturXSupport.MAX_PDFA_CONTENTS` for the limits
   that a PDF shares with the documents embedded in it.
 - `ValidationResult.document()` with the new record `ValidatedDocument`: SHA-256 digest and size of the validated
-  file. The XML report states them in the new optional element `document`.
+  file, and for a PDF also of the XML in it that was validated. The XML report states them in the new optional
+  element `document`.
 - `paniolo-visualizer`: `trusted` as option of `load` and `loadReport`, the attribute `report-trusted`,
   `reportStatus`, and `PanioloVisualizer.toHtml(document, report, trusted, locale)`, see below.
 - `paniolo-mustang`: `MustangInvoiceAdapter.Builder.recipientAccountsAsPayee(boolean)` states that the bank
@@ -88,7 +89,8 @@ reference in `docs/api/<version>.md`.
   Now the report must state the digest of the document, and the page must confirm its source with `trusted: true`,
   `report-trusted`, or the new argument of `toHtml`. Without it, "Valid" and "Invalid" no longer appear: the report is
   shown as loaded separately. Older reports, KoSIT reports, and SVRL state no such digest and give no verdict; a report
-  of another file gives a warning. A report with errors is never shown as valid, whatever its summary states. On
+  of another file gives a warning. The report of a PDF must also state the digest of the XML that is shown, because
+  other XML in the PDF may have been validated. A report with errors is never shown as valid, whatever its summary states. On
   the command line, `visualize --validate` shows a verdict, `visualize --report FILE` does not. See
   [validation reports](paniolo-visualizer/README.md#validation-reports).
 - **`ValidationResult` has the additional component `document`.** The constructors remain; record patterns need
@@ -101,6 +103,12 @@ reference in `docs/api/<version>.md`.
 - `paniolo-pdfa` depends on `paniolo-facturx`, which checks the extent of a PDF before veraPDF reads it. A
   direct call of `PdfaSupport` without it returns the `FATAL` finding `PDFA-NOT-CHECKED`, and
   `paniolo.pdf.maxBytes` applies to direct calls as well.
+- **Another implementation of `FacturXSupport` is used before the PDF/A check only if it enforces the limits** and
+  returns `true` from the new method `limitsPdfa()`. So far the first one on the classpath was used, also if it
+  checked nothing.
+- **`paniolo embed-xml` prints the findings without their texts**, which may quote the invoice: severity, rule, and
+  location, e.g. `FATAL BR-CO-10 at /rsm:CrossIndustryInvoice`. The new option `--report FILE` writes the complete
+  XML report.
 - The findings of the XML schema state the path of the element as location, which was empty so far.
   `PANIOLO-RULES` states it if the location is known.
 - Errors and messages of the Schematron rules are no longer printed to the error output by Saxon, because
@@ -115,6 +123,11 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- `paniolo-visualizer`: when `report-src` was removed or changed, the verdict of the previous report stayed until the
+  next one was loaded, or for good. It now ends at once.
+- The result of `validate`, `validateOrder`, `validateDespatchAdvice`, and `InvoiceValidator.validate` belongs to one
+  copy of a `byte[]`, so an application that changes the array meanwhile no longer gets findings of mixed contents.
+  The viewer copies its input as well.
 - `paniolo-mustang`: an invoice that Mustang read from UBL with a delivery date, but without deliver-to address, was
   refused with a `NullPointerException` ("country"), because Mustang creates an empty ship-to party for it. It is
   now mapped with the delivery date, and a ship-to party with only a name or a location identifier with these

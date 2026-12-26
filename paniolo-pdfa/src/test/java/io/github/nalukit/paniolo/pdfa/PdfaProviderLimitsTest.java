@@ -18,13 +18,22 @@
 package io.github.nalukit.paniolo.pdfa;
 
 import io.github.nalukit.paniolo.Paniolo;
+import io.github.nalukit.paniolo.config.FacturXProfile;
+import io.github.nalukit.paniolo.spi.FacturXSupport;
 import io.github.nalukit.paniolo.spi.PdfaSupport;
 import io.github.nalukit.paniolo.validation.Severity;
 import io.github.nalukit.paniolo.validation.ValidationMessage;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.Optional;
 import java.util.ServiceLoader;
@@ -151,6 +160,87 @@ class PdfaProviderLimitsTest {
     assertEquals(List.of("PDFA-NOT-CHECKED"),
                  fatal(findings));
     assertFalse(checked[0]);
+  }
+
+  /**
+   * Several implementations of the SPI may be installed. One that does not enforce the limits must not
+   * decide whether veraPDF starts, whatever its place in the list is.
+   */
+  @Test
+  void onlyAnImplementationThatEnforcesTheLimitsIsUsed(@TempDir Path directory)
+      throws Exception {
+    String own      = "io.github.nalukit.paniolo.facturx.PdfBoxFacturXSupport";
+    String others   = WithoutLimits.class.getName();
+    byte[] pdf      = expanding(1);
+    for (var installed : List.of(List.of(others,
+                                         own),
+                                 List.of(own,
+                                         others))) {
+      var found = VeraPdfaSupport.limiting(services(directory,
+                                                    installed));
+      assertEquals(own,
+                   found.orElseThrow()
+                        .getClass()
+                        .getName());
+      assertEquals(List.of(),
+                   fatal(new VeraPdfaSupport(flavour -> {
+                   },
+                                             () -> found).validate(pdf)));
+    }
+    assertEquals(Optional.empty(),
+                 VeraPdfaSupport.limiting(services(directory,
+                                                   List.of(others))));
+
+    var checked  = new boolean[1];
+    var findings = new VeraPdfaSupport(flavour -> checked[0] = true,
+                                       () -> Optional.of(new WithoutLimits())).validate(pdf);
+    assertEquals(List.of("PDFA-NOT-CHECKED"),
+                 fatal(findings));
+    assertFalse(checked[0]);
+  }
+
+  /**
+   * A class loader that has exactly the given implementations installed, in this order.
+   */
+  private static ClassLoader services(Path directory,
+                                      List<String> implementations)
+      throws IOException {
+    Path file = Files.write(directory.resolve("services"),
+                            implementations);
+    var url = file.toUri()
+                  .toURL();
+    return new ClassLoader(PdfaProviderLimitsTest.class.getClassLoader()) {
+      @Override
+      public Enumeration<URL> getResources(String name)
+          throws IOException {
+        return name.equals("META-INF/services/" + FacturXSupport.class.getName()) ?
+               Collections.enumeration(List.of(url)) :
+               super.getResources(name);
+      }
+    };
+  }
+
+  /**
+   * An implementation of others: it inherits the methods of the SPI that find nothing.
+   */
+  public static final class WithoutLimits
+      implements FacturXSupport {
+    @Override
+    public byte[] embed(byte[] pdf,
+                        byte[] xml,
+                        FacturXProfile profile) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public EmbeddedInvoice extract(byte[] pdf) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public List<ValidationMessage> checkContainer(byte[] pdf) {
+      return List.of();
+    }
   }
 
   @Test

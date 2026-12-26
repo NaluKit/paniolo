@@ -101,6 +101,8 @@ class ValidationResultTest {
     for (var result : List.of(RESULT,
                               statistics,
                               statistics.withDocument(ValidatedDocument.of(new byte[] { 1 })),
+                              statistics.withDocument(ValidatedDocument.of(new byte[] { 1 })
+                                                                       .withXml(ValidatedDocument.of(new byte[] { 2 }))),
                               new ValidationResult("",
                                                    List.of()))) {
       String xml = result.toXml();
@@ -138,6 +140,19 @@ class ValidationResultTest {
     assertThrows(IllegalArgumentException.class,
                  () -> new ValidatedDocument(sha256,
                                              -1));
+    // The XML in a PDF is named inside of the PDF.
+    var pdf = ValidatedDocument.of(new byte[] { 1 })
+                               .withXml(result.document());
+    var xml = (Element) children(parse(RESULT.withDocument(pdf)
+                                             .toXml()).getDocumentElement(),
+                                 "xml").getFirst();
+    assertEquals("document",
+                 xml.getParentNode()
+                    .getLocalName());
+    assertEquals(sha256,
+                 xml.getAttribute("sha256"));
+    assertThrows(IllegalArgumentException.class,
+                 () -> pdf.withXml(pdf));
   }
 
   /**

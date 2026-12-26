@@ -25,21 +25,25 @@ import java.util.regex.Pattern;
 
 /**
  * Identifies the file a {@link ValidationResult} belongs to by its content, so that a report can be
- * matched with its document later. For a PDF, it is the PDF file and not the XML in it.
+ * matched with its document later. For a PDF, it is the PDF file; {@link #xml()} identifies the XML in it
+ * that was validated, because another reader may find other XML in the same PDF.
  *
  * <p>The digest protects against mixing up documents. It does not prove who wrote a report.
  *
  * @param sha256 SHA-256 of the file as 64 lower-case hexadecimal digits
  * @param size   size of the file in bytes
+ * @param xml    the XML in a PDF that was validated, or null if the file is no PDF or no XML in it could
+ *               be validated
  */
-public record ValidatedDocument(String sha256, long size) {
+public record ValidatedDocument(String sha256, long size, ValidatedDocument xml) {
   private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
 
   /**
    * Checks the values.
    *
    * @throws NullPointerException     if the digest is null
-   * @throws IllegalArgumentException if the digest is no SHA-256 in lower case or the size is negative
+   * @throws IllegalArgumentException if the digest is no SHA-256 in lower case, the size is negative, or
+   *                                  the XML contains XML itself
    */
   public ValidatedDocument {
     Objects.requireNonNull(sha256,
@@ -51,6 +55,22 @@ public record ValidatedDocument(String sha256, long size) {
     if (size < 0) {
       throw new IllegalArgumentException("size must not be negative");
     }
+    if (xml != null && xml.xml() != null) {
+      throw new IllegalArgumentException("xml must not contain another document");
+    }
+  }
+
+  /**
+   * A file without XML in it.
+   *
+   * @param sha256 SHA-256 of the file as 64 lower-case hexadecimal digits
+   * @param size   size of the file in bytes
+   */
+  public ValidatedDocument(String sha256,
+                           long size) {
+    this(sha256,
+         size,
+         null);
   }
 
   /**
@@ -71,5 +91,17 @@ public record ValidatedDocument(String sha256, long size) {
       throw new IllegalStateException("SHA-256 is not available",
                                       e);
     }
+  }
+
+  /**
+   * Copy of this identification of a PDF that states the validated XML in it.
+   *
+   * @param xml the XML, or null
+   * @return the copy
+   */
+  public ValidatedDocument withXml(ValidatedDocument xml) {
+    return new ValidatedDocument(sha256,
+                                 size,
+                                 xml);
   }
 }
