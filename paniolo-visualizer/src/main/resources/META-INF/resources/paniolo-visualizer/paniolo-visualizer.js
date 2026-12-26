@@ -3576,8 +3576,7 @@ class Renderer {
         }
         const label = this.f.paymentMeans(pm.code);
         const known = label !== pm.code;
-        return html`${known ? label : pm.text || pm.code} <span class="muted">(${pm.code}
-                                                                              )</span>${known && pm.text && pm.text !== label ?
+        return html`${known ? label : pm.text || pm.code} <span class="muted">(${pm.code})</span>${known && pm.text && pm.text !== label ?
           html`
               <div class="muted small">${pm.text}</div>` : ''}`;
     }
@@ -3821,8 +3820,7 @@ class Renderer {
             [t.grossPrice, l.grossPrice !== undefined ? this.money(l.grossPrice) : ''],
             [t.priceDiscount, l.priceDiscount !== undefined ? this.money(l.priceDiscount) : ''],
             [t.requested, l.requestedQuantity !== undefined ? html`${f.number(l.requestedQuantity)} ${f.unit(l.unit)}` : ''],
-            [t.vat, l.taxCategory ? html`${f.taxCategory(l.taxCategory)} <span class="muted">(${l.taxCategory}
-                                                                                             )</span>${l.taxRate !== undefined ? html` · ${f.percent(l.taxRate)}` : ''}` : ''],
+            [t.vat, l.taxCategory ? html`${f.taxCategory(l.taxCategory)} <span class="muted">(${l.taxCategory})</span>${l.taxRate !== undefined ? html` · ${f.percent(l.taxRate)}` : ''}` : ''],
             [t.period, f.period(l.period)],
             [t.orderLine, this.isDespatch ? '' : l.orderLine],
             [t.lineDeliveryDate, f.date(l.deliveryDate)],
@@ -3943,13 +3941,11 @@ class Renderer {
                     <h3>${t.process}</h3>
                     ${this.facts([
                         [t.syntax, m.syntax],
-                        [t.container, m.container === 'PDF' ? html`PDF/A-3 <span class="muted">(${m.xmlFileName}
-                                                                                               )</span>` : 'XML'],
+                        [t.container, m.container === 'PDF' ? html`PDF/A-3 <span class="muted">(${m.xmlFileName})</span>` : 'XML'],
                         [t.specification, m.specification ? html`<span class="mono break">${m.specification}</span>` : ''],
                         [t.businessProcess, m.businessProcess ? html`
                             <span class="mono break">${m.businessProcess}</span>` : ''],
-                        [t.documentType, m.typeCode ? html`${this.f.documentType(m.typeCode)} <span class="muted">(${m.typeCode}
-                                                                                                                  )</span>` : ''],
+                        [t.documentType, m.typeCode ? html`${this.f.documentType(m.typeCode)} <span class="muted">(${m.typeCode})</span>` : ''],
                         [t.purpose, m.purposeCode],
                         [t.currency, m.currency],
                         [t.taxCurrency, m.taxCurrency],
@@ -4009,8 +4005,7 @@ class Renderer {
                             <td>
                                 <span class="pill ${a.charge ? 'charge' : 'allowance'}">${a.charge ? t.charge : t.allowance}</span>
                             </td>
-                            <td>${[a.reason, a.reasonCode ? html`<span class="muted">(${a.reasonCode}
-                                                                                     )</span>` : ''].filter(Boolean).map((x, i) => html`${i ? ' ' : ''}${x}`)}
+                            <td>${[a.reason, a.reasonCode ? html`<span class="muted">(${a.reasonCode})</span>` : ''].filter(Boolean).map((x, i) => html`${i ? ' ' : ''}${x}`)}
                             </td>
                             <td class="num">${a.base !== undefined ? this.money(a.base) : ''}</td>
                             <td class="num">${a.percent !== undefined ? this.f.percent(a.percent) : ''}</td>

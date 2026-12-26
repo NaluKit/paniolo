@@ -1434,6 +1434,45 @@ class ViewerBrowserTest {
     assertNoProblems();
   }
 
+  /**
+   * A line break of the template before a closing parenthesis would be shown as a space, "(58 )".
+   */
+  @Test
+  void codesInParenthesesHaveNoSpaceBeforeTheClosingOne() {
+    assertEquals("ok",
+                 load("invoice-facturx.pdf"));
+    assertCodes("(380)",
+                "(58)",
+                "(S)",
+                "(" + page.evaluate("() => document.getElementById('v').model.xmlFileName") + ")");
+    page.evaluate("""
+        async url => {
+          const xml = await (await fetch(url)).text();
+          const allowance = '<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator>' +
+            '<cbc:AllowanceChargeReasonCode>95</cbc:AllowanceChargeReasonCode>' +
+            '<cbc:AllowanceChargeReason>Rabatt</cbc:AllowanceChargeReason>' +
+            '<cbc:Amount currencyID="EUR">1.00</cbc:Amount></cac:AllowanceCharge>';
+          await document.getElementById('v').load(xml.replace('<cac:TaxTotal>', allowance + '<cac:TaxTotal>'));
+        }""",
+                  base + "/samples/invoice-ubl.xml");
+    assertCodes("(95)");
+    assertNoProblems();
+  }
+
+  private void assertCodes(String... codes) {
+    @SuppressWarnings("unchecked")
+    var shown = (List<String>) page.evaluate("""
+        () => [...document.getElementById('v').shadowRoot.querySelectorAll('.muted')].map(e => e.textContent)""");
+    for (String code : codes) {
+      assertTrue(shown.contains(code),
+                 code + " in " + shown);
+    }
+    assertEquals(List.of(),
+                 shown.stream()
+                      .filter(text -> text.matches("(?s).*\\s\\).*"))
+                      .toList());
+  }
+
   @Test
   void showsTheEffectiveNetPriceOfALineOfRelease110() {
     String shown = shown("effective-net-price");

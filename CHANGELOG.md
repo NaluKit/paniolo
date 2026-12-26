@@ -6,6 +6,12 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `<paniolo-viewer>` shows codes and file names in parentheses without a space before the closing one, `(58)`
+  instead of `(58 )`. This concerns the payment means, the VAT category of a line, the document type, the name of
+  the XML file in a PDF, and the reason codes of allowances and charges.
+
 ### Documentation
 
 - Align the library comparison with the verified 3.0.0 performance and CI evidence, and separate
