@@ -108,7 +108,8 @@ jobs:
             echo "Sets the version to $VERSION and prepares CHANGELOG.md, the READMEs and docs/api/$VERSION.md."
             echo "After the merge, Build & Deploy publishes the release."
             echo
-            echo "Before marking this pull request as ready, complete by hand on \`$BRANCH\`:"
+            echo "Before marking this pull request as ready, complete by hand on \`$BRANCH\`."
+            echo "The check \`release-check\` fails until the texts are complete:"
             echo
             echo '```'
             sed -n '/^To do by hand/,$p' "$RUNNER_TEMP/docs-step.log" | tail -n +2
