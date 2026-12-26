@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.facturx;
 
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.FacturXProfile;
+import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
 import io.github.nalukit.paniolo.model.order.OrderTypeCode;
 import io.github.nalukit.paniolo.validation.Severity;
@@ -36,6 +37,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -247,6 +249,43 @@ class PdfSizeLimitsTest {
     assertEquals(PANIOLO.read(xml),
                  PANIOLO.read(new Counting(xml,
                                            false)));
+  }
+
+  /**
+   * XML beyond the limit is refused before the PDF is parsed, unlike invalid XML, which is embedded and reported.
+   */
+  @Test
+  void xmlIsEmbeddedUpToTheLimit() {
+    byte[] xml = new String(PANIOLO.toBytes(FacturXInvoices.invoice(FacturXProfile.EN16931,
+                                                                    InvoiceTypeCode.CODE_380)
+                                                           .build(),
+                                            InvoiceSyntax.CII),
+                            StandardCharsets.UTF_8).replace("<ram:DuePayableAmount>",
+                                                            "<ram:DuePayableAmount>1")
+                                                   .getBytes(StandardCharsets.UTF_8);
+    System.setProperty(Paniolo.MAX_XML_BYTES,
+                       Integer.toString(xml.length));
+    var result = PANIOLO.embedXml(TestPdfs.pdfA2b(),
+                                  xml,
+                                  FacturXProfile.EN16931);
+    assertFalse(result.isValid());
+    assertArrayEquals(xml,
+                      PANIOLO.extractXml(result.pdf()));
+
+    System.setProperty(Paniolo.MAX_XML_BYTES,
+                       Integer.toString(xml.length - 1));
+    byte[] unreadable = "%PDF-1.7 not parsed".getBytes(StandardCharsets.ISO_8859_1);
+    for (Executable call : List.<Executable>of(() -> PANIOLO.embedXml(unreadable,
+                                                                      xml,
+                                                                      FacturXProfile.EN16931),
+                                               () -> PANIOLO.embedXml(unreadable,
+                                                                      xml,
+                                                                      FacturXProfile.EN16931,
+                                                                      List.of()))) {
+      assertEquals("The XML is larger than " + (xml.length - 1) + " bytes (system property " + Paniolo.MAX_XML_BYTES + ")",
+                   assertThrows(IllegalArgumentException.class,
+                                call).getMessage());
+    }
   }
 
   @Test

@@ -136,7 +136,8 @@ attributes (BT-128, BT-132, BT-133, BT-154 to BT-156, BT-158, BT-159, BG-32).
   in the document's `EmbeddedFiles` name tree and in the catalog's `/AF` array. Existing
   attachments are kept.
 - The XMP metadata is rewritten: `pdfaid:part` becomes 3 (the conformance letter A, B, or U of
-  the input is kept), the `fx:` properties and the PDF/A extension schema for the Factur-X
+  the input is kept; without one it is B, and a PDF that states anything else is rejected), the
+  `fx:` properties and the PDF/A extension schema for the Factur-X
   namespace `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#` are added, and title,
   author, subject, keywords, creator, producer, and dates are mirrored from the document
   information dictionary, as PDF/A requires. Other XMP content of the input is not carried over.

@@ -153,8 +153,9 @@ public final class PdfBoxFacturXSupport
   }
 
   /**
-   * Returns the PDF/A conformance letter (A, B or U) of the input; rejects documents that do not
-   * declare PDF/A, because the visual part must already be archivable.
+   * Returns the PDF/A conformance letter (A, B or U) of the input, B if it states none; rejects documents
+   * that do not declare PDF/A, because the visual part must already be archivable, or that state another
+   * letter. The value comes from the PDF, so it is neither taken over nor quoted unless it is one of them.
    */
   private static String pdfaConformance(PDDocumentCatalog catalog) {
     Document xmp = parseXmp(catalog.getMetadata());
@@ -172,9 +173,24 @@ public final class PdfBoxFacturXSupport
     String conformance = value(xmp,
                                PDFAID,
                                "conformance");
-    return conformance == null ?
-           "B" :
-           conformance.toUpperCase(java.util.Locale.ROOT);
+    if (conformance == null) {
+      return "B";
+    }
+    // U came with PDF/A-2.
+    var    allowed = part.equals("1") ?
+                     List.of("A",
+                             "B") :
+                     List.of("A",
+                             "B",
+                             "U");
+    String level   = conformance.toUpperCase(java.util.Locale.ROOT);
+    if (!allowed.contains(level)) {
+      throw new IllegalArgumentException("The PDF states an invalid PDF/A conformance level (pdfaid:conformance in its XMP metadata is none of " +
+                                         String.join(", ",
+                                                     allowed) +
+                                         "); convert it to PDF/A before embedding the invoice");
+    }
+    return level;
   }
 
   /**
@@ -1187,7 +1203,7 @@ public final class PdfBoxFacturXSupport
        .append("\">\n")
        .append("   <pdfaid:part>3</pdfaid:part>\n")
        .append("   <pdfaid:conformance>")
-       .append(conformance)
+       .append(escape(conformance))
        .append("</pdfaid:conformance>\n")
        .append("  </rdf:Description>\n");
 

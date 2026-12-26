@@ -1395,12 +1395,13 @@ if (result.isValid()) {                     // container, PDF/A (with paniolo-pd
 }
 ```
 
-Before embedding, `embedXml` rejects a profile that cannot be embedded (`EXTENDED_CTC_FR`), input
-that is no PDF, a PDF that is not PDF/A, encrypted, has active content, or already contains an invoice, XML that is
-not CII (UBL, ZUGFeRD 1.0, malformed XML), and a specification identifier (BT-24) of another
-profile, each with an `IllegalArgumentException` naming the problem. XML that violates the rules
-of its profile is embedded anyway and reported in `result.validation()`. A valid result means a
-valid XML and container; whether the visual PDF shows the same content is not checked.
+Before embedding, `embedXml` rejects a profile that cannot be embedded (`EXTENDED_CTC_FR`), XML that is
+larger than `paniolo.xml.maxBytes`, input that is no PDF, a PDF that is not PDF/A, states another conformance
+level than A, B, or U, is encrypted, has active content, or already contains an invoice, XML that is not CII (UBL,
+ZUGFeRD 1.0, malformed XML), and a specification identifier (BT-24) of another profile, each with an
+`IllegalArgumentException` naming the problem. XML that violates the rules of its profile is embedded
+anyway and reported in `result.validation()`. A valid result means a valid XML and container; whether the
+visual PDF shows the same content is not checked.
 `result.pdf()` also returns the PDF of an invalid result, for examining the findings; do not send or
 archive it as invoice. `toFacturX`, `toOrderXPdf`, and `toDespatchAdvicePdf` return only the PDF:
 check it with `validate`, `validateOrder`, or `validateDespatchAdvice` before you pass it on. Without

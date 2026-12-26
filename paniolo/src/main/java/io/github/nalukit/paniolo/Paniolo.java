@@ -2468,8 +2468,10 @@ public final class Paniolo
    * <p><b>Checked before embedding</b> &ndash; rejected with an {@link IllegalArgumentException}:
    * <ul>
    *   <li>the profile can be embedded into a PDF ({@link FacturXProfile#isPdfWritable()}),</li>
-   *   <li>the PDF is a PDF; the container checks of embedding reject PDFs that do not declare PDF/A,
-   *       are encrypted, have active content such as JavaScript, or already contain an invoice; with
+   *   <li>the XML has at most {@link #maxXmlBytes()} bytes,</li>
+   *   <li>the PDF is a PDF; the container checks of embedding reject PDFs that do not declare PDF/A or
+   *       state another conformance level than A, B, or U, are encrypted, have active content such
+   *       as JavaScript, or already contain an invoice; with
    *       {@link Builder#strictPdfTemplates(boolean)} also PDFs that do not conform to PDF/A,</li>
    *   <li>the XML is a well-formed UN/CEFACT CII {@code CrossIndustryInvoice}; UBL and ZUGFeRD 1.0
    *       cannot be embedded as Factur-X,</li>
@@ -2493,7 +2495,7 @@ public final class Paniolo
    * @return the Factur-X PDF/A-3 document and its validation
    * @throws IllegalArgumentException if the profile cannot be embedded, the PDF is no PDF/A, is
    *                                  encrypted, has active content, or already contains an invoice,
-   *                                  the XML is not CII,
+   *                                  the XML is not CII or larger than {@link #maxXmlBytes()},
    *                                  or its specification identifier does not match the profile
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    * @see #embedXml(byte[], byte[], FacturXProfile)
@@ -2510,6 +2512,10 @@ public final class Paniolo
                            "profile");
     Objects.requireNonNull(attachments,
                            "attachments");
+    // Before the XML is copied, parsed, or compressed; the validation would refuse it only in the result.
+    if (xml.length > maxXmlBytes()) {
+      throw new IllegalArgumentException("The XML is larger than " + maxXmlBytes() + " bytes (system property " + MAX_XML_BYTES + ")");
+    }
     PanioloStopWatch watch = super.logStart("Paniolo.embedXml");
     if (!profile.isPdfWritable()) {
       throw new IllegalArgumentException("Profile " + profile.getConformanceLevel() + " is exchanged as CII XML and cannot be embedded into a PDF");

@@ -269,6 +269,13 @@ final class Io {
   }
 
   /**
+   * Whether a write to standard output has failed, which a {@link PrintStream} does not throw.
+   */
+  boolean hasFailed() {
+    return out.checkError();
+  }
+
+  /**
    * Writes to a file, or to standard output for {@code null} and {@code -}.
    */
   void write(Path path,

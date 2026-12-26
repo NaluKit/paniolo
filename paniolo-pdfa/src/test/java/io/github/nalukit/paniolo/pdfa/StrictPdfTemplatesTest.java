@@ -22,12 +22,19 @@ import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.model.Invoice;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.common.PDMetadata;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.verapdf.pdfa.flavours.PDFAFlavour;
 
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -104,6 +111,105 @@ class StrictPdfTemplatesTest {
                   () -> STRICT.embedXml(DECLARED_ONLY,
                                         xml(),
                                         FacturXProfile.EN16931));
+  }
+
+  /**
+   * The conformance level of the template gets into the metadata of the result, so only the levels of PDF/A
+   * are taken over, and nothing else is quoted.
+   */
+  @Test
+  void takesOverOnlyAConformanceLevelOfPdfA()
+      throws Exception {
+    // part, stated level (null for none), expected level (null if refused)
+    String[][] cases = { { "1", "A", "A" },
+                         { "1", "b", "B" },
+                         { "1", "U", null },
+                         { "2", "U", "U" },
+                         { "2", " B ", "B" },
+                         { "3", "A", "A" },
+                         { "3", null, "B" },
+                         { "3", "", null },
+                         { "3", "SECRET", null },
+                         { "3", "&lt;SECRET", null },
+                         { "3", "B&lt;/pdfaid:conformance&gt;&lt;pdfaid:rev&gt;SECRET&lt;/pdfaid:rev&gt;&lt;pdfaid:conformance&gt;B", null } };
+    for (String[] one : cases) {
+      byte[] template = declaring(one[0],
+                                  one[1]);
+      for (Paniolo paniolo : List.of(DEFAULT,
+                                     STRICT)) {
+        for (Supplier<byte[]> embedding : List.<Supplier<byte[]>>of(() -> paniolo.toFacturX(invoice(),
+                                                                                            template,
+                                                                                            FacturXProfile.EN16931),
+                                                                    () -> paniolo.embedXml(template,
+                                                                                           xml(),
+                                                                                           FacturXProfile.EN16931)
+                                                                                 .pdf())) {
+          String name = String.join(" ",
+                                    one[0],
+                                    one[1],
+                                    paniolo == STRICT ?
+                                    "strict" :
+                                    "default");
+          if (one[2] == null) {
+            String message = assertThrows(IllegalArgumentException.class,
+                                          embedding::get,
+                                          name).getMessage();
+            assertTrue(message.startsWith("The PDF states an invalid PDF/A conformance level") && !message.contains("SECRET"),
+                       name + ": " + message);
+          } else if (paniolo == DEFAULT) {
+            assertEquals(one[2],
+                         conformance(embedding.get()),
+                         name);
+          } else if (one[1] == null) {
+            // The strict check needs the declaration.
+            assertNotPdfa("The PDF",
+                          embedding::get);
+          }
+        }
+      }
+    }
+  }
+
+  private static byte[] declaring(String part,
+                                  String conformance)
+      throws IOException {
+    try (var document = Loader.loadPDF(TestPdfs.pdfA2b())) {
+      String xmp = "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\">" +
+                   "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" +
+                   "<rdf:Description rdf:about=\"\" xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\"><pdfaid:part>" + part + "</pdfaid:part>" +
+                   (conformance == null ?
+                    "" :
+                    "<pdfaid:conformance>" + conformance + "</pdfaid:conformance>") +
+                   "</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>";
+      document.getDocumentCatalog()
+              .setMetadata(new PDMetadata(document,
+                                          new ByteArrayInputStream(xmp.getBytes(StandardCharsets.UTF_8))));
+      var output = new ByteArrayOutputStream();
+      document.save(output);
+      return output.toByteArray();
+    }
+  }
+
+  /**
+   * The only conformance level in the metadata, which must be well-formed.
+   */
+  private static String conformance(byte[] pdf)
+      throws Exception {
+    try (var document = Loader.loadPDF(pdf);
+         var metadata = document.getDocumentCatalog()
+                                .getMetadata()
+                                .createInputStream()) {
+      var factory = DocumentBuilderFactory.newInstance();
+      factory.setNamespaceAware(true);
+      var levels = factory.newDocumentBuilder()
+                          .parse(metadata)
+                          .getElementsByTagNameNS("http://www.aiim.org/pdfa/ns/id/",
+                                                  "conformance");
+      assertEquals(1,
+                   levels.getLength());
+      return levels.item(0)
+                   .getTextContent();
+    }
   }
 
   @Test
