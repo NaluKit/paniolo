@@ -1676,10 +1676,10 @@ but spends its time compiling rules instead of validating.
 
 Both properties are read once, when `Paniolo` is loaded.
 
-The [performance comparison](docs/performance-comparison.md) with Paniolo 2.0.1 and Mustangproject
-2.27.0 (25 December 2026) measures both official releases anew on fixed inputs. Eight separate
-Paniolo instances in one 512 MiB JVM validate 4,072.5 documents/s,
-P95 7.74 ms. Cache diagnostics and earlier release/SNAPSHOT
+The [performance comparison](docs/performance-comparison.md) with Paniolo 3.0.0 and Mustangproject
+2.27.0 (26 December 2026) measures both official releases anew on fixed inputs. Eight separate
+Paniolo instances in one 512 MiB JVM validate 4,247.8 documents/s,
+P95 7.29 ms. Cache diagnostics and earlier release/SNAPSHOT
 observations retain their own dates and configurations.
 
 ### Recommended configuration
@@ -1857,9 +1857,9 @@ dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versio
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
 `benchmark`). The [performance comparison](docs/performance-comparison.md) measures Paniolo
-2.0.1 and Mustangproject 2.27.0 anew (25 December 2026): import, validation, PDF embedding and
+3.0.0 and Mustangproject 2.27.0 anew (26 December 2026): import, validation, PDF embedding and
 extraction, parallel load, the fixed XML corpus and very large invoices. The 58.29 MiB invoice
-is valid in 20.316 s with Paniolo when the XML limit is explicitly raised to 256 MiB;
+completes a valid round trip in 19.982 s with Paniolo when the XML limit is explicitly raised to 256 MiB;
 the default is 20 MiB. The 300-s process limit, native phase timings and default-limit
 checks are documented separately. Historical studies remain dated.
 

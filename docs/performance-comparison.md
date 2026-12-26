@@ -1,5 +1,177 @@
 # Performance comparison: Paniolo and Mustangproject
 
+## Release study: Paniolo 3.0.0 and Mustangproject 2.27.0 (26 December 2026)
+
+**Both official releases were measured anew on 26 December 2026.** Measurement window: 2026-12-26T13:43:55.510859+01:00 to 2026-12-26T14:27:09.012355+01:00 (Europe/Berlin). No earlier execution time is labelled as a fresh result. [Paniolo 3.0.0](https://github.com/NaluKit/paniolo/releases/tag/3.0.0) is compared with [Mustangproject 2.27.0](https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0), the latest Mustang release checked for this study.
+
+Paniolo has a lower time mean in **14/15** task/size cells and lower allocated heap in **15/15**. At 100 lines, XML validation including an XML report takes **10.408 ms/op** against Mustang **77.370 ms/op**.
+
+Eight own instances, 512 MiB: **4,247.8 / 846.9 validations/s** (Paniolo / Mustang). **36/36** load phases complete without execution errors; failed or partial phases, if any, remain in the tables and CSVs.
+
+### Configuration and fixed inputs
+
+The existing release protocol is retained: five native tasks, 1/100/1,000 positions, separate classpaths, two independent forks in alternating engine order, three warmup and five measurement intervals of 1 s, one thread and 512 MiB heap. The main tasks and the reference extraction add up to 72 new measurement JVMs. All seven native Java drivers are byte-identical to the 2.0.1 study; compilation-only adaptations inherited for Mustang do not change the measured methods.
+
+The 2,423 source files, 608 PDF candidates, 2,076 XML IDs/hashes and the exact bytes/order of all 24 load documents are fixed. Earlier extracted XMLs remain explicit fixtures under `frozen-embedded-xml/`; fresh PDF extraction does not remove refused documents from the XML or load workload.
+
+Paniolo uses Factur-X 1.10.0 / ZUGFeRD 2.6 natively. The additional `calculationCheck` and `en16931Check` remain off, as does Mustang's optional arithmetic check. Each engine uses its own shipped rule scope. All 13 Paniolo rule payloads are byte-identical to 2.0.1. Paniolo 3.0.0 adds document digests to validation reports and resource/security checks; the measured native API includes this released behavior. The optional `strictPdfTemplates` remains at its default.
+
+Only the two large Paniolo JVMs raise `paniolo.xml.maxBytes` to 268435456 (256 MiB); their maximum heap is 12 GiB, initial heap 512 MiB, total process deadline 300 s. Both source documents exceed the 20 MiB XML default. Separate default-limit controls verify their refusal, including STRICT/LENIENT reads; this is a policy refusal, not an invoice validity verdict or a speed gain. Other protection limits stay active.
+
+### Time and allocation
+
+Smaller is better. M/P = Mustang time / Paniolo time. KiB/op is newly allocated heap, not retained heap or RSS. XML validation includes XML report serialization. PDF embedding includes XML generation plus embedding into the same prepared PDF/A template, without layout rendering or file I/O. Extraction in the primary table uses identical frozen reference PDF bytes; measurements of each library's own output container remain supplementary.
+
+| Task | Lines | Paniolo 3.0.0 ms/op | Mustang 2.27.0 ms/op | M/P | Paniolo KiB/op | Mustang KiB/op |
+| --- | --- | --- | --- | --- | --- | --- |
+| CII import | 1 | 0.101 | 1.549 | 15.33 | 335.7 | 16,451.3 |
+| CII import | 100 | 1.140 | 21.630 | 18.98 | 3,768.8 | 29,137.6 |
+| CII import | 1000 | 10.878 | 206.098 | 18.95 | 34,760.5 | 153,137.5 |
+| CII generation | 1 | 0.048 | 0.076 | 1.58 | 185.8 | 207.3 |
+| CII generation | 100 | 0.584 | 1.060 | 1.82 | 2,210.9 | 3,637.4 |
+| CII generation | 1000 | 5.454 | 10.181 | 1.87 | 19,569.8 | 36,262.5 |
+| XML validation + XML report | 1 | 0.600 | 6.753 | 11.26 | 1,518.7 | 15,615.3 |
+| XML validation + XML report | 100 | 10.408 | 77.370 | 7.43 | 20,084.3 | 205,425.3 |
+| XML validation + XML report | 1000 | 98.378 | 966.341 | 9.82 | 185,169.0 | 2,090,122.1 |
+| XML from PDF | 1 | 0.168 | 0.159 | 0.95 | 442.8 | 541.7 |
+| XML from PDF | 100 | 0.239 | 0.753 | 3.15 | 1,391.5 | 2,817.9 |
+| XML from PDF | 1000 | 1.000 | 6.264 | 6.27 | 9,115.0 | 21,668.5 |
+| XML + PDF embedding | 1 | 0.296 | 0.591 | 2.00 | 917.1 | 1,638.7 |
+| XML + PDF embedding | 100 | 1.341 | 2.156 | 1.61 | 3,406.0 | 5,413.8 |
+| XML + PDF embedding | 1000 | 10.609 | 16.159 | 1.52 | 24,851.4 | 40,601.8 |
+
+These are means of two independent forks. Complete fork means/ranges are retained in the CSVs and raw JMH JSON. Small differences are descriptive, not a statistical non-regression guarantee.
+
+| Task, 100 lines | Paniolo 2.0.1, 25 Dec ms | Paniolo 3.0.0, 26 Dec ms | Paniolo change % | Mustang, 25 Dec ms | Mustang, 26 Dec ms |
+| --- | --- | --- | --- | --- | --- |
+| CII import | 1.357 | 1.140 | -16.02 | 25.368 | 21.630 |
+| CII generation | 0.660 | 0.584 | -11.49 | 1.228 | 1.060 |
+| XML validation + XML report | 12.716 | 10.408 | -18.15 | 91.021 | 77.370 |
+| XML from PDF | 0.265 | 0.239 | -10.00 | 0.810 | 0.753 |
+| XML + PDF embedding | 1.509 | 1.341 | -11.08 | 2.679 | 2.156 |
+
+The dated release comparison is context only. A shared workstation and changes in the unchanged Mustang measurements prevent attributing cross-date differences entirely to Paniolo code changes.
+
+### Parallel load
+
+A fixed mix of 24 invoices, five seconds warmup and a requested 20 s measurement per JVM, two repeats per configuration. Pipeline = STRICT read → CII generation → validation including XML report. Throughput divides successful operations by actual elapsed time, including completion of started operations. P95/P99 come from merged histograms with about 2% resolution. Separate instances per worker are the matched comparison; a shared Paniolo facade is supplementary. Peak RSS includes warmup and native memory.
+
+| Task | Workers | Heap MiB | Instance mode | Engine | Successful repeats | ops/s | P95 ms | P99 ms | Peak RSS MiB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| pipeline | 1 | 512 | per-thread | Mustang | 2/2 | 107.6 | 21.25 | 23.93 | 706.3 |
+| pipeline | 1 | 512 | per-thread | Paniolo | 2/2 | 525.3 | 6.87 | 7.44 | 720.9 |
+| pipeline | 4 | 512 | per-thread | Mustang | 2/2 | 357.1 | 25.90 | 37.00 | 833.0 |
+| pipeline | 4 | 512 | per-thread | Paniolo | 2/2 | 1,843.3 | 8.21 | 8.89 | 716.0 |
+| pipeline | 8 | 512 | per-thread | Mustang | 2/2 | 570.2 | 34.18 | 44.21 | 838.6 |
+| pipeline | 8 | 2048 | per-thread | Mustang | 2/2 | 566.5 | 34.86 | 44.21 | 1,917.0 |
+| pipeline | 8 | 512 | per-thread | Paniolo | 2/2 | 3,579.4 | 8.21 | 9.07 | 755.9 |
+| pipeline | 8 | 512 | shared | Paniolo | 2/2 | 3,550.5 | 8.21 | 9.07 | 751.0 |
+| pipeline | 8 | 2048 | per-thread | Paniolo | 2/2 | 3,593.1 | 8.21 | 9.07 | 1,070.5 |
+| validate | 1 | 512 | per-thread | Mustang | 2/2 | 146.5 | 17.09 | 17.78 | 719.5 |
+| validate | 1 | 512 | per-thread | Paniolo | 2/2 | 629.5 | 5.87 | 6.74 | 711.2 |
+| validate | 4 | 512 | per-thread | Mustang | 2/2 | 478.6 | 21.67 | 24.90 | 768.6 |
+| validate | 4 | 512 | per-thread | Paniolo | 2/2 | 2,173.7 | 7.15 | 8.21 | 733.8 |
+| validate | 8 | 512 | per-thread | Mustang | 2/2 | 846.9 | 22.11 | 30.96 | 857.0 |
+| validate | 8 | 2048 | per-thread | Mustang | 2/2 | 832.4 | 23.00 | 33.51 | 1,761.9 |
+| validate | 8 | 512 | per-thread | Paniolo | 2/2 | 4,247.8 | 7.29 | 8.38 | 734.2 |
+| validate | 8 | 512 | shared | Paniolo | 2/2 | 4,146.0 | 7.44 | 8.55 | 755.6 |
+| validate | 8 | 2048 | per-thread | Paniolo | 2/2 | 4,267.7 | 7.29 | 8.38 | 1,192.2 |
+
+![Eight-worker capacity and resident process memory](performance-comparison/3.0.0-8-worker-capacity.svg)
+
+### Corpus, resource policies and large invoices
+
+| Observation | Paniolo 3.0.0 | Mustang 2.27.0 |
+| --- | --- | --- |
+| xml_documents | 2076 | 2076 |
+| invoice_candidates | 2052 | 2052 |
+| noninvoice_controls | 24 | 24 |
+| valid | 980 | 993 |
+| invalid | 1066 | 1058 |
+| without_verdict | 6 | 1 |
+| strict | 1399 | 1683 |
+| lenient | 1912 | 2037 |
+| written | 1654 | 2035 |
+| roundtrip_valid | 1244 | 786 |
+| timeouts | 0 | 2 |
+| invoice_extracted | 404 | 408 |
+| extracted | 404 | 432 |
+| Order-X via supported API | 24 | 24 |
+| PDFs via any supported API | 428 | 432 |
+
+API `valid=false`, policy refusal and failure to observe a verdict are distinct. Acceptance counters are not a quality ranking; shared core facts are not proof of full model fidelity. 24 Order-X PDFs are handled with the order-specific Paniolo extraction API; all 24 XML results equal the fresh Mustang extractions. Counts above retain the invoice API observations separately.
+
+Against 2.0.1, nine selected Paniolo observations differ in **0 values across 0 documents**. Missing observations are recorded separately. Fresh PDF extraction loses 0 acceptances, gains 0 and changes 0 accepted XML hashes. These selected observations do not cover every field or adapter behavior.
+
+Both normal corpora are additionally repeated with matched 2 GiB heaps to distinguish bounded-JVM pressure from isolated document behavior:
+
+| Engine | Documents | Valid | API valid=false | Validation errors | OOM | Written | Valid output |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Paniolo | 2050 | 978 | 1066 | 6 | 0 | 1652 | 1242 |
+| Mustang | 2050 | 992 | 1058 | 0 | 0 | 2034 | 786 |
+
+| Document | MiB | Engine | Original valid | STRICT read | Written | Output valid | Controller s | OS real s | Last result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DOC-708e3f478bf5aad1557afd55 | 58.29 | Paniolo | True | True | True | True | 19.982 | 19.840 | output valid |
+| DOC-708e3f478bf5aad1557afd55 | 58.29 | Mustang | None | None | None | None | 300.298 | – | timeout: validate |
+| DOC-f213a95021d373395efc4223 | 24.50 | Paniolo | True | True | True | True | 9.237 | 9.190 | output valid |
+| DOC-f213a95021d373395efc4223 | 24.50 | Mustang | True | True | True | None | 300.274 | – | timeout: roundtrip_validate |
+
+| Document | Engine | Validate original ms | STRICT ms | Write ms | Validate output ms |
+| --- | --- | --- | --- | --- | --- |
+| DOC-708e3f478bf5aad1557afd55 | Paniolo | 8,523.995 | 734.592 | 682.820 | 8,994.496 |
+| DOC-708e3f478bf5aad1557afd55 | Mustang | – | – | – | – |
+| DOC-f213a95021d373395efc4223 | Paniolo | 4,211.632 | 398.913 | 310.322 | 3,805.858 |
+| DOC-f213a95021d373395efc4223 | Mustang | 182,747.560 | 6,649.269 | 460.745 | – |
+
+The large-invoice duration is controller wall time for the complete JVM, not just validation. The native driver also performs LENIENT reading, report/hash calculation and writes outputs; listed native phase times do not sum to total wall time. OS process time is separate. A 300 s timeout is an incomplete observation of the indicated operation, not a completed invalidity judgment. Polling is every 500 ms.
+
+The post-measurement native evidence inventory identifies 0 policy-observation groups and 0 operation-rejection groups; 0 successful extraction hashes have no frozen XML match. Original native reports are inspected where present. Output validation reports are not archived by the unchanged driver, so negative output verdicts cannot all be classified after the fact.
+
+### Additional controls and environment
+
+Fresh controls cover generated XML/PDF samples, both cross-validators, arithmetic checks, PDF/A, the historical issue/contact/credit-note probes, Order-X and F01. They supplement the timing tasks; they are not a new complete issue inventory or a full adapter fidelity audit. Two further Paniolo cache/GC runs use eight own instances and 60 s measurement, with JFR outside the main timing sequence:
+
+| Run | Creations initial/before/after | Cache before/after | GC pause % | Full GC |
+| --- | --- | --- | --- | --- |
+| cache-validate-8-Paniolo-1 | 0/5/5 | 5/5 | 3.658 | 0 |
+| cache-validate-8-Paniolo-2 | 0/5/5 | 5/5 | 3.736 | 0 |
+
+Cache counters observe actual shared-cache creations, capacity 8 and compilation limit 1. No JFR data loss is accepted. These diagnostic values do not replace the main load results.
+
+Published release CI evidence is independently hashed and recounted; this is not a fresh local Maven reactor test run:
+
+| Published CI job | Tests | Failures | Errors | Skipped |
+| --- | --- | --- | --- | --- |
+| test-reports-jdk21 | 2132 | 0 | 0 | 1 |
+| test-reports-jdk25 | 2132 | 0 | 0 | 1 |
+| visualizer-browser-reports | 78 | 0 | 0 | 0 |
+
+Release/CI commit `2868ec46fbfbea56002e086d0ae88747de730387`, CI run `51944665728`, 799 inner files verified. Workflow jobs that were skipped are retained in the archived job metadata.
+
+```text
+macOS-27.3.1-arm64-arm-64bit
+hw.model: Mac16,9
+hw.memsize: 137438953472
+hw.ncpu: 16
+machdep.cpu.brand_string: Apple M4 Max
+Picked up JAVA_TOOL_OPTIONS: -Duser.language=en
+openjdk version "21.0.12.1" 2026-08-18 LTS
+OpenJDK Runtime Environment Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.12.1+1 (build 21.0.12.1+1-LTS, mixed mode, sharing)
+JAVA_TOOL_OPTIONS=-Duser.language=en
+```
+
+Observed one-minute host load min/median/max: 3.87 / 8.27 / 34.47. The workstation was not isolated; process observations and complete commands are archived.
+
+### Data and reproduction
+
+[`3.0.0-jmh-results.csv`](performance-comparison/3.0.0-jmh-results.csv), [`3.0.0-load-results.csv`](performance-comparison/3.0.0-load-results.csv), [`3.0.0-large-invoices.csv`](performance-comparison/3.0.0-large-invoices.csv), [`3.0.0-corpus-summary.csv`](performance-comparison/3.0.0-corpus-summary.csv), [`3.0.0-release-comparison.csv`](performance-comparison/3.0.0-release-comparison.csv), [`3.0.0-corpus-changes.csv`](performance-comparison/3.0.0-corpus-changes.csv). Earlier CSVs and study sections remain unchanged.
+
+The complete external run archive `Leistungsvergleich-2026-12-26-3.0.0-2.27.0` contains frozen JARs/input bytes, raw outputs, native reports, commands/resources, CI evidence, independent acceptance checks and `tools/repeat300.py`. Repeat into a fresh path with no whitespace; the helper verifies the manifest and never updates product documentation. The archive has an additional locally hash-verified iCloud copy; transfer to another Mac is not claimed.
+
+Paniolo CLI SHA256: `68e4ec3043db069ecf63c35d270f16935a159d4d782448b76d1b63880f6e4b3d`; Mustang CLI SHA256: `731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70`.
+
 ## Release study: Paniolo 2.0.1 and Mustangproject 2.27.0 (25 December 2026)
 
 **Both official releases were measured anew on 25 December 2026, 13:40:43 to 14:24:15 CET.** No historical time is presented as a fresh result. The study retains the earlier tasks, input bytes and timing protocol. Paniolo 2.0.1 optimizes PDF extraction and CII/UBL reading while retaining the default rules and document limits introduced in 2.0.0. The configuration of the comparable large-invoice runs remains explicit below. Earlier release and SNAPSHOT studies retain their own dates.
