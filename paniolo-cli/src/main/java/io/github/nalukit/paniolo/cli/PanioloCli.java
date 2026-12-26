@@ -50,6 +50,7 @@ import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
@@ -366,8 +367,14 @@ public final class PanioloCli {
                         "--output" }, paramLabel = "FILE", description = "PDF file; standard output if not given.") Path output,
       @Option(names = "--report", paramLabel = "FILE", description = "File for the complete XML validation report; its texts may quote the invoice.") Path report,
       @Parameters(paramLabel = "FILE", description = "CII invoice XML; - for standard input.") Path file) {
-    checkReport(report,
-                output);
+    // before anything is read or written
+    var target = report == null ?
+                 null :
+                 ReportTarget.of(report,
+                                 output,
+                                 embeddedFiles(file,
+                                               pdf,
+                                               attachments));
     byte[] xml = io.readDocument(file);
     // The PDF contains the XML as it is, so it must be complete.
     Io.checkXmlSize(file,
@@ -380,35 +387,29 @@ public final class PanioloCli {
                                            .messages()) {
       err.println(Printable.value(message.toLogString()));
     }
-    if (report != null) {
-      io.write(report,
-               result.validation()
-                     .toXml());
+    if (target == null) {
+      io.write(output,
+               result.pdf());
+    } else {
+      target.write(io,
+                   result.validation()
+                         .toXml(),
+                   result.pdf());
     }
-    io.write(output,
-             result.pdf());
     return result.isValid() ?
            EXIT_OK :
            EXIT_INVALID;
   }
 
-  /**
-   * The report needs a file of its own: standard output has the PDF, and the PDF must not replace it.
-   */
-  private static void checkReport(Path report,
-                                  Path output) {
-    if (report == null) {
-      return;
+  private static List<Path> embeddedFiles(Path xml,
+                                          Path pdf,
+                                          List<Path> attachments) {
+    var files = new ArrayList<>(List.of(xml,
+                                        pdf));
+    if (attachments != null) {
+      files.addAll(attachments);
     }
-    if (Io.isStandardStream(report)) {
-      throw new IllegalArgumentException("--report needs a file");
-    }
-    if (output != null && report.toAbsolutePath()
-                                .normalize()
-                                .equals(output.toAbsolutePath()
-                                              .normalize())) {
-      throw new IllegalArgumentException("--report and --output need different files");
-    }
+    return files;
   }
 
   @Command(name = "to-pdf",

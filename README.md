@@ -1416,7 +1416,8 @@ PDF, for example for an upload, require the check with `paniolo-pdfa` on the cla
 ```java
 Paniolo strict = Paniolo.builder().strictPdfTemplates(true).build();
 byte[] facturX = strict.toFacturX(invoice, upload, FacturXProfile.EN16931);
-// IllegalArgumentException: the PDF or the result does not conform to PDF/A
+// IllegalArgumentException: the PDF or the result does not conform to PDF/A, with the first rule;
+//                           validate returns all findings with their texts
 // IllegalStateException:    paniolo-pdfa is missing
 ```
 

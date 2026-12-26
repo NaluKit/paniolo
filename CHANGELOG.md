@@ -110,7 +110,14 @@ reference in `docs/api/<version>.md`.
   checked nothing.
 - **`paniolo embed-xml` prints the findings without their texts**, which may quote the invoice: severity, rule, and
   location, e.g. `FATAL BR-CO-10 at /rsm:CrossIndustryInvoice`. The new option `--report FILE` writes the complete
-  XML report.
+  XML report. It needs a file of its own: a path or link to the PDF or to a file that is read is refused, and
+  both files are replaced only after both have been written completely.
+- **The errors of `embedXml` and of the Factur-X methods no longer quote the document**, because they often end in a
+  log: a wrong specification identifier (BT-24) is reported with the expected one and its position, another
+  root element without its name, and a violation of PDF/A with `strictPdfTemplates` with rule and location.
+- **`paniolo-visualizer` hands out copies of the model and the report**, by the properties `model` and `report`, the
+  results of `load` and `loadReport`, and the event `paniolo-load`. A page that changed them to change what is shown
+  has to load another document instead.
 - The findings of the XML schema state the path of the element as location, which was empty so far.
   `PANIOLO-RULES` states it if the location is known.
 - Errors and messages of the Schematron rules are no longer printed to the error output by Saxon, because

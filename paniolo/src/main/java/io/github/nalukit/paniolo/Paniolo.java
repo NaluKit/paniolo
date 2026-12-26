@@ -443,6 +443,10 @@ public final class Paniolo
    */
   static final         String                               UNKNOWN_DOCUMENT      = "Unknown document";
   /**
+   * Position of the specification identifier (BT-24) in a CII invoice.
+   */
+  private static final String                               GUIDELINE_LOCATION    = "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID";
+  /**
    * End of the profile name of a result that contains the findings of
    * {@link Builder#en16931Check(boolean)}.
    */
@@ -596,9 +600,7 @@ public final class Paniolo
                                          profile +
                                          " requires specification identifier (BT-24) " +
                                          profile.getSpecificationId() +
-                                         ", but the invoice has " +
-                                         invoice.processControl()
-                                                .specificationId());
+                                         ", but the invoice has another one");
     }
   }
 
@@ -2519,9 +2521,14 @@ public final class Paniolo
     if (isZugferd1(content)) {
       throw new IllegalArgumentException("ZUGFeRD 1.0 XML cannot be embedded as Factur-X; migrate it with migrateZugferd1(xml) first");
     }
-    var type = detectRoot(content);
-    if (type != ValidationProfile.Syntax.CII) {
-      throw new IllegalArgumentException("Factur-X embeds UN/CEFACT CII XML, but the XML is " + type);
+    // The messages are for logs as well, so they do not quote the XML.
+    var root = rootName(content);
+    if (root == null) {
+      throw new IllegalArgumentException("Invoice XML is not well-formed");
+    }
+    if (syntax(root.getNamespaceURI(),
+               root.getLocalPart()) != ValidationProfile.Syntax.CII) {
+      throw new IllegalArgumentException("Factur-X embeds UN/CEFACT CII XML, but the root element of the XML is not rsm:CrossIndustryInvoice");
     }
     String specificationId = guideline(reader(content).get());
     if (FacturXProfile.ofSpecificationId(specificationId) != profile) {
@@ -2529,10 +2536,12 @@ public final class Paniolo
                                          profile +
                                          " requires specification identifier (BT-24) " +
                                          profile.getSpecificationId() +
+                                         " at " +
+                                         GUIDELINE_LOCATION +
                                          ", but the XML states " +
                                          (specificationId == null ?
                                           "none" :
-                                          specificationId));
+                                          "another one"));
     }
     byte[] result = embedTemplate(pdf,
                                   template -> facturX().embed(template,
@@ -4526,12 +4535,16 @@ public final class Paniolo
                              .filter(message -> message.severity() == Severity.ERROR || message.severity() == Severity.FATAL)
                              .toList();
     if (!violations.isEmpty()) {
-      var first = violations.get(0);
+      // The texts may quote the PDF; validate reports them.
+      var first = violations.get(0)
+                            .withoutText();
       throw new IllegalArgumentException(document +
                                          " does not conform to PDF/A: " +
                                          first.ruleId() +
-                                         ": " +
-                                         first.message() +
+                                         (first.location() == null || first.location()
+                                                                           .isEmpty() ?
+                                          "" :
+                                          " at " + first.location()) +
                                          (violations.size() > 1 ?
                                           " (and " + (violations.size() - 1) + " more)" :
                                           ""));

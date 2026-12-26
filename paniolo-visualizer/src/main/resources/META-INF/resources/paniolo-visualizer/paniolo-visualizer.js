@@ -2091,6 +2091,23 @@ function bindingOf(model, report) {
     return same(source.xml, stated) ? 'xml' : source.text ? 'unknown' : 'mismatch';
 }
 
+/** The copies that the page has got of the models and reports of the viewer, one of each. */
+const copies = new WeakMap();
+
+/**
+ * What the page gets instead of a model or report that the viewer shows. The page may do with its copy
+ * what it likes: what is shown, printed, and downloaded, and the verdict on it, only change by loading.
+ */
+function copyForPage(shown) {
+    if (!shown) {
+        return null;
+    }
+    if (!copies.has(shown)) {
+        copies.set(shown, structuredClone(shown));
+    }
+    return copies.get(shown);
+}
+
 /** Whether the validated XML is the one that is shown. */
 function isBound(binding) {
     return binding === 'document' || binding === 'xml';
@@ -4575,14 +4592,14 @@ export class PanioloViewer extends Base {
         return ['lang', 'theme', 'src', 'report-src', 'report-trusted', 'tabs', 'dropzone'];
     }
 
-    /** The view model of the shown document, or null. */
+    /** The view model of the shown document, or null; a copy, so changing it does not change what is shown. */
     get model() {
-        return this._model;
+        return copyForPage(this._model);
     }
 
-    /** The validation report, or null. */
+    /** The validation report, or null; a copy like the model. */
     get report() {
-        return this._report;
+        return copyForPage(this._report);
     }
 
     /** Setting a report (bytes) loads it, without vouching for its source. */
@@ -4674,10 +4691,11 @@ export class PanioloViewer extends Base {
      * @param input Uint8Array, ArrayBuffer, Blob, Response, XML text, or Base64
      * @param options { report, trusted }, optional: a validation report as bytes, and true if the page vouches for
      *                its source, e.g. because its own server has validated the document
-     * @returns Promise of the model; rejected if the document cannot be read (the viewer shows the error)
+     * @returns Promise of the model, a copy as from the property model; rejected if the document cannot be read (the
+     *          viewer shows the error)
      */
     async load(input, options) {
-        return this._load(input, options, this._select());
+        return copyForPage(await this._load(input, options, this._select()));
     }
 
     /**
@@ -4759,7 +4777,13 @@ export class PanioloViewer extends Base {
             this._loading = false;
             this._render();
             this.dispatchEvent(new CustomEvent('paniolo-load', {
-                bubbles: true, composed: true, detail: {model, title: this._renderer().title()}
+                bubbles: true, composed: true, detail: {
+                    // copied only if a listener asks for it
+                    get model() {
+                        return copyForPage(model);
+                    },
+                    title: this._renderer().title()
+                }
             }));
             return model;
         } catch (error) {
@@ -4792,7 +4816,8 @@ export class PanioloViewer extends Base {
             this._render();
             return null;
         }
-        return this._loadReport(input, this._sequence, ++this._reportSequence, !!options && options.trusted === true);
+        return copyForPage(await this._loadReport(input, this._sequence, ++this._reportSequence,
+            !!options && options.trusted === true));
     }
 
     /**

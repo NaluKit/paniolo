@@ -2234,6 +2234,113 @@ class ViewerBrowserTest {
   }
 
   /**
+   * The page may change every model and report that it gets, by whatever way: what is shown, previewed, printed, and
+   * downloaded, and the verdict, stay those of the loaded files until something else is loaded.
+   */
+  @Test
+  void whatThePageGetsIsNotWhatIsShown() {
+    assertEquals("[]",
+                 page.evaluate("""
+                               async () => {
+                                 const wrong = [];
+                                 const v = document.getElementById('v');
+                                 v.setAttribute('lang', 'en');
+                                 const pdf = await window.fetchBytes('/samples/invoice-facturx.pdf');
+                                 await v.load(pdf);
+                                 const inner = new TextEncoder().encode(v.model.xml);
+                                 const invoice = await window.invoice('INVOICE-1');
+                                 // everything reachable, also bytes
+                                 const spoil = (value, seen = new Set()) => {
+                                   if (!value || typeof value !== 'object' || seen.has(value)) {
+                                     return;
+                                   }
+                                   seen.add(value);
+                                   if (ArrayBuffer.isView(value)) {
+                                     value.fill(88);
+                                     return;
+                                   }
+                                   for (const key of Object.keys(value)) {
+                                     const content = value[key];
+                                     if (content && typeof content === 'object') {
+                                       spoil(content, seen);
+                                     } else {
+                                       value[key] = typeof content === 'boolean' ? !content : typeof content === 'number' ? 666 : 'SPOILED';
+                                     }
+                                   }
+                                   if (Array.isArray(value)) {
+                                     value.length = 0;
+                                   }
+                                 };
+                                 const blobs = [];
+                                 const create = URL.createObjectURL;
+                                 URL.createObjectURL = blob => {
+                                   blobs.push(blob);
+                                   return create.call(URL, blob);
+                                 };
+                                 const click = HTMLAnchorElement.prototype.click;
+                                 HTMLAnchorElement.prototype.click = function () {};
+                                 // what the user sees and gets; previews have a new address each time
+                                 const state = async () => {
+                                   v.setAttribute('lang', 'de');
+                                   v.setAttribute('lang', 'en');
+                                   const texts = [v.shadowRoot.querySelector('.root').innerHTML, JSON.stringify(v.reportStatus)];
+                                   blobs.length = 0;
+                                   for (const action of ['download-xml', 'download-pdf', 'download-attachment', 'preview']) {
+                                     const button = v.shadowRoot.querySelector('[data-action="' + action + '"]');
+                                     if (button) {
+                                       button.click();
+                                     }
+                                   }
+                                   for (const blob of blobs) {
+                                     texts.push(await window.sha256(new Uint8Array(await blob.arrayBuffer())));
+                                   }
+                                   const opened = v.shadowRoot.querySelector('[data-action="preview"]');
+                                   if (opened) {
+                                     opened.click();
+                                   }
+                                   return texts.join('|');
+                                 };
+                                 const received = [];
+                                 v.addEventListener('paniolo-load', e => received.push(e.detail.model));
+                                 const documents = {
+                                   xml: [invoice, await window.boundReport(invoice, {message: 'finding'})],
+                                   pdf: [pdf, await window.boundReport(pdf, {xml: inner, message: 'finding'})]
+                                 };
+                                 for (const [kind, [bytes, report]] of Object.entries(documents)) {
+                                   received.push(await v.load(bytes));
+                                   received.push(await v.loadReport(report, {trusted: true}));
+                                   received.push(v.model, v.report);
+                                   if (v.model !== v.model || v.report !== v.report || !v.model.number || !v.report.stages) {
+                                     wrong.push(kind + ': not readable');
+                                   }
+                                   const before = await state();
+                                   if (!before.includes('"verdict":"valid"') || blobs.length < (kind === 'pdf' ? 3 : 1)) {
+                                     wrong.push(kind + ': ' + blobs.length + ' files, ' + JSON.stringify(v.reportStatus));
+                                   }
+                                   received.forEach(value => spoil(value));
+                                   if (await state() !== before) {
+                                     wrong.push(kind + ': changed');
+                                   }
+                                   // loading brings a new model and a new verdict together
+                                   await v.load(bytes, {report, trusted: true});
+                                   if (await state() !== before || v.model.number === 'SPOILED' || !v.model.number) {
+                                     wrong.push(kind + ': not loaded again');
+                                   }
+                                   received.length = 0;
+                                 }
+                                 await v.load(await window.invoice('INVOICE-2'));
+                                 if (v.model.number !== 'INVOICE-2' || v.report !== null || v.reportStatus.verdict !== null) {
+                                   wrong.push('next: ' + v.model.number);
+                                 }
+                                 URL.createObjectURL = create;
+                                 HTMLAnchorElement.prototype.click = click;
+                                 return JSON.stringify(wrong);
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  /**
    * The page may reuse its buffer and change what the model hands out: the report stays compared with the
    * document that was read.
    */

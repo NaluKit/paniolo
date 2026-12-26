@@ -155,9 +155,30 @@ class EmbedXmlTest {
                                                        en16931,
                                                        FacturXProfile.BASIC));
     assertTrue(conflict.getMessage()
-                       .contains("BASIC") && conflict.getMessage()
-                                                     .contains(FacturXProfile.EN16931.getSpecificationId()),
+                       .contains(FacturXProfile.BASIC.getSpecificationId() + " at /rsm:CrossIndustryInvoice/"),
                conflict.getMessage());
+    // The messages are for logs as well: they do not quote the XML.
+    for (String[] change : new String[][] { { FacturXProfile.EN16931.getSpecificationId(),
+                                              "SECRET-4711" },
+                                            { "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100",
+                                              "urn:SECRET-4711" },
+                                            { "rsm:CrossIndustryInvoice",
+                                              "rsm:SECRET-4711" },
+                                            // not well-formed
+                                            { "<rsm:CrossIndustryInvoice",
+                                              "<rsm:CrossIndustryInvoice SECRET-4711" } }) {
+      byte[] changed = new String(en16931,
+                                  StandardCharsets.UTF_8).replace(change[0],
+                                                                  change[1])
+                                                         .getBytes(StandardCharsets.UTF_8);
+      var rejected = assertThrows(IllegalArgumentException.class,
+                                  () -> PANIOLO.embedXml(TestPdfs.pdfA2b(),
+                                                         changed,
+                                                         FacturXProfile.EN16931));
+      assertFalse(rejected.getMessage()
+                          .contains("SECRET-4711"),
+                  rejected.getMessage());
+    }
     assertThrows(IllegalArgumentException.class,
                  () -> PANIOLO.embedXml(TestPdfs.pdfA2b(),
                                         en16931,
@@ -170,7 +191,7 @@ class EmbedXmlTest {
                                                                   InvoiceSyntax.UBL),
                                                   FacturXProfile.XRECHNUNG));
     assertTrue(ubl.getMessage()
-                  .contains("UBL_INVOICE"),
+                  .contains("rsm:CrossIndustryInvoice"),
                ubl.getMessage());
     assertThrows(IllegalArgumentException.class,
                  () -> PANIOLO.embedXml(TestPdfs.pdfA2b(),

@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.cli;
 
 import tools.jackson.databind.ObjectMapper;
 import io.github.nalukit.paniolo.Paniolo;
+import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.validation.ValidatedDocument;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,10 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -997,23 +1002,210 @@ class PanioloCliTest {
       }
     }
 
-    // The report never shares a target with the PDF.
-    Path same = dir.resolve("same.pdf");
-    for (String target : new String[] { "-",
-                                        same.toString() }) {
-      assertEquals(PanioloCli.EXIT_ERROR,
-                   run("embed-xml",
-                       xml.toString(),
-                       "--pdf",
-                       visualPdf.toString(),
-                       "--profile",
-                       "en16931",
-                       "--report",
-                       target,
-                       "-o",
-                       same.toString()).exitCode());
-      assertTrue(Files.notExists(same));
+    // What is refused before embedding does not quote the invoice either.
+    String identifier = FacturXProfile.EN16931.getSpecificationId();
+    assertTrue(content.contains(identifier));
+    Path other = Files.writeString(dir.resolve("other-quoted.xml"),
+                                   content.replace(identifier,
+                                                   "DE00SECRET4711"));
+    var refused = run("embed-xml",
+                      other.toString(),
+                      "--pdf",
+                      visualPdf.toString(),
+                      "--profile",
+                      "en16931",
+                      "-o",
+                      dir.resolve("other.pdf")
+                         .toString());
+    assertEquals(PanioloCli.EXIT_ERROR,
+                 refused.exitCode());
+    assertTrue(refused.err()
+                      .contains(identifier + " at /rsm:CrossIndustryInvoice/") && !refused.err()
+                                                                                          .contains("SECRET"),
+               refused.err());
+  }
+
+  /**
+   * The report has a file of its own, whatever path leads to the PDF or to a file that is read. Nothing
+   * is written otherwise.
+   */
+  @Test
+  void theReportOfEmbeddingReplacesNoOtherFile()
+      throws IOException {
+    Path folder = Files.createDirectories(dir.resolve("targets"));
+    Path xml    = folder.resolve("invoice.xml");
+    assertEquals(PanioloCli.EXIT_OK,
+                 run("to-xml",
+                     invoiceJson.toString(),
+                     "--syntax",
+                     "CII",
+                     "-o",
+                     xml.toString()).exitCode());
+    Path visual   = Files.copy(visualPdf,
+                               folder.resolve("visual.pdf"));
+    Path sheet    = Files.writeString(folder.resolve("sheet.csv"),
+                                      "a;b");
+    Path existing = Files.writeString(folder.resolve("existing.pdf"),
+                                      "existing");
+    Path missing  = folder.resolve("missing.pdf");
+    var  same     = new ArrayList<Path[]>();
+    for (Path file : List.of(xml,
+                             visual,
+                             sheet,
+                             existing,
+                             missing)) {
+      same.add(new Path[] { file,
+                            file });
+      same.add(new Path[] { folder.resolve("none/../" + file.getFileName()),
+                            file });
+      if (!System.getProperty("os.name")
+                 .startsWith("Windows")) {
+        same.add(new Path[] { Files.createSymbolicLink(folder.resolve("symbolic-" + file.getFileName()),
+                                                       file.getFileName()),
+                              file });
+        if (!file.equals(missing)) {
+          same.add(new Path[] { Files.createLink(folder.resolve("hard-" + file.getFileName()),
+                                                 file),
+                                file });
+        }
+      }
     }
+    if (!System.getProperty("os.name")
+               .startsWith("Windows")) {
+      Path linked = Files.createSymbolicLink(dir.resolve("linked-targets"),
+                                             folder);
+      same.add(new Path[] { linked.resolve("missing.pdf"),
+                            missing });
+      same.add(new Path[] { linked.resolve("new/missing.pdf"),
+                            folder.resolve("new/missing.pdf") });
+    }
+    var before = contents(folder);
+    for (Path[] paths : same) {
+      boolean input  = List.of(xml,
+                               visual,
+                               sheet)
+                           .contains(paths[1]);
+      var     result = embed(xml,
+                             visual,
+                             sheet,
+                             paths[0],
+                             input ?
+                             folder.resolve("other.pdf") :
+                             paths[1]);
+      assertEquals(PanioloCli.EXIT_ERROR,
+                   result.exitCode(),
+                   paths[0].toString());
+      assertTrue(result.err()
+                       .contains(input ?
+                                 "--report must not replace a file that is read" :
+                                 "--report and --output need different files"),
+                 paths[0] + ": " + result.err());
+      assertEquals(before,
+                   contents(folder),
+                   paths[0].toString());
+    }
+    for (Path none : List.of(Path.of("-"),
+                             folder)) {
+      assertEquals(PanioloCli.EXIT_ERROR,
+                   embed(xml,
+                         visual,
+                         sheet,
+                         none,
+                         existing).exitCode());
+    }
+    // The PDF cannot be written, so the report does not replace the one of an earlier run.
+    assertEquals(PanioloCli.EXIT_ERROR,
+                 embed(xml,
+                       visual,
+                       sheet,
+                       existing,
+                       folder).exitCode());
+    assertEquals(before,
+                 contents(folder));
+
+    // Both at their targets: new files, existing files, and a link that stays one.
+    Path report = folder.resolve("new/report.xml");
+    for (Path output : List.of(folder.resolve("new/embedded.pdf"),
+                               folder.resolve("new/embedded.pdf"),
+                               System.getProperty("os.name")
+                                     .startsWith("Windows") ?
+                               existing :
+                               folder.resolve("symbolic-existing.pdf"))) {
+      boolean link   = Files.isSymbolicLink(output);
+      var     result = embed(xml,
+                             visual,
+                             sheet,
+                             report,
+                             output);
+      assertEquals(PanioloCli.EXIT_OK,
+                   result.exitCode(),
+                   result.err());
+      assertTrue(Files.readString(report)
+                      .contains("<document sha256="));
+      assertTrue(Paniolo.isPdf(Files.readAllBytes(output)));
+      assertEquals(link,
+                   Files.isSymbolicLink(output));
+      Files.writeString(report,
+                        "earlier");
+    }
+    assertTrue(Paniolo.isPdf(Files.readAllBytes(existing)));
+    // Standard output has the PDF alone.
+    var printed = embed(xml,
+                        visual,
+                        sheet,
+                        report,
+                        null);
+    assertEquals(PanioloCli.EXIT_OK,
+                 printed.exitCode(),
+                 printed.err());
+    assertTrue(printed.out()
+                      .startsWith("%PDF-"));
+    assertTrue(Files.readString(report)
+                    .contains("<document sha256="));
+    try (var files = Files.walk(folder)) {
+      assertTrue(files.noneMatch(file -> file.toString()
+                                             .endsWith(".tmp")));
+    }
+  }
+
+  private Result embed(Path xml,
+                       Path visual,
+                       Path sheet,
+                       Path report,
+                       Path output) {
+    var arguments = new ArrayList<>(List.of("embed-xml",
+                                            xml.toString(),
+                                            "--pdf",
+                                            visual.toString(),
+                                            "--profile",
+                                            "en16931",
+                                            "--attach",
+                                            sheet.toString(),
+                                            "--report",
+                                            report.toString()));
+    if (output != null) {
+      arguments.addAll(List.of("-o",
+                               output.toString()));
+    }
+    return run(arguments.toArray(String[]::new));
+  }
+
+  /**
+   * The files in a directory with their contents.
+   */
+  private static Map<String, String> contents(Path directory)
+      throws IOException {
+    var contents = new TreeMap<String, String>();
+    try (var files = Files.walk(directory)) {
+      for (Path file : files.toList()) {
+        contents.put(file.toString(),
+                     Files.isRegularFile(file) ?
+                     new String(Files.readAllBytes(file),
+                                StandardCharsets.ISO_8859_1) :
+                     "");
+      }
+    }
+    return contents;
   }
 
   @Test

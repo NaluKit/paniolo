@@ -311,6 +311,7 @@ paniolo embed-xml received.xml --pdf layout.pdf --profile EN16931 -o factur-x.pd
 
 # stderr has severity, rule, and location of the findings, e.g. for a log. The texts may quote the invoice,
 # such as amounts or a bank account: they are only in the XML report, for those who may see the invoice
+# The report needs a file of its own: a path or link to the PDF or to a file that is read is refused
 paniolo embed-xml received.xml --pdf layout.pdf --profile EN16931 --report findings.xml -o factur-x.pdf
 
 # The same with a visual PDF from somebody else: it must really conform to PDF/A

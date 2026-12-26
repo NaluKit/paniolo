@@ -156,8 +156,12 @@ When `report-src` changes or is removed, its report and verdict end at once. A v
 report has been loaded and matched; a download that fails does not bring the previous one back. A report that the
 page passes with `load` or `loadReport` does not depend on the attributes.
 
-The viewer copies the bytes it is given. The page may reuse its buffer after the call and change `model.pdf`; the
-report stays compared with the document that was read.
+The viewer copies the bytes it is given, so the page may reuse its buffer after the call. It also hands out copies:
+`viewer.model`, `viewer.report`, the results of `load` and `loadReport`, and `detail.model` of `paniolo-load` belong to
+the page. Changing them changes neither what is shown, previewed, printed, or downloaded nor `reportStatus`; only
+loading does. The page gets one copy per loaded document and report, however often it asks, with the bytes of the PDF
+and the attachments. It is made when the page first asks for it, so a page that only uses `src` needs no memory
+for it.
 
 A report with a `FATAL` or `ERROR` finding, with such findings in its summary, or with a failed stage is never
 valid; if it states that it is, the viewer points out the contradiction (`report.contradictory`).
