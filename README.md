@@ -672,6 +672,7 @@ Paniolo never downloads rules at runtime. Settings for the whole JVM, such as th
 | `toOrderX(order)`, `toOrderXBytes(order)`, `toOrderXPdf(order, pdfA[, attachments])`                                  | Write Order-X orders, order changes, and order responses as XML or PDF/A-3                                |
 | `toOrderXPdf(order[, layout, attachments])`                                                                           | Order-X PDF/A-3 with rendered pages (`paniolo-facturx`)                                                |
 | `readOrder(xmlOrPdf[, ignoreUnsupported])`, `validateOrder(xmlOrPdf)`                                                 | Read and validate Order-X; see [Order-X](paniolo-facturx/README.md#order-x)                               |
+| `extractOrderXml(pdf)`, `extractDespatchAdviceXml(pdf)`                                                               | Embedded Order-X or CIDA XML of a PDF, byte for byte                                                      |
 | `toDespatchAdvice(advice)`, `toDespatchAdviceBytes(advice)`                                                           | Despatch advice as UBL DespatchAdvice; see [despatch advice](paniolo/docs/ubl.md#despatch-advice)   |
 | `toCiiDespatchAdvice(advice)`, `toCiiDespatchAdviceBytes(advice)`, `toDespatchAdvicePdf(advice, pdfA[, attachments])` | CIDA delivery notes as XML and PDF/A-3; see [delivery note](paniolo-facturx/README.md#delivery-note-cida) |
 | `toDespatchAdvicePdf(advice[, layout, attachments])`                                                                  | CIDA delivery note PDF/A-3 with rendered pages (`paniolo-facturx`)                                     |
@@ -1395,18 +1396,19 @@ if (result.isValid()) {                     // container, PDF/A (with paniolo-pd
 }
 ```
 
-Before embedding, `embedXml` rejects a profile that cannot be embedded (`EXTENDED_CTC_FR`), XML that is
-larger than `paniolo.xml.maxBytes`,
-[too many or too large attachments](#document-sizes-and-system-properties), input that is no PDF, a PDF that
-is not PDF/A, states another conformance level than A, B, or U, is encrypted, has active content, or already
-contains an invoice, XML that is not CII (UBL, ZUGFeRD 1.0, malformed XML), and a specification identifier
-(BT-24) of another profile, each with an `IllegalArgumentException` naming the problem. XML that violates the
-rules of its profile is embedded anyway and reported in `result.validation()`. A valid result means a valid
-XML and container; whether the visual PDF shows the same content is not checked.
-`result.pdf()` also returns the PDF of an invalid result, for examining the findings; do not send or
-archive it as invoice. `toFacturX`, `toOrderXPdf`, and `toDespatchAdvicePdf` return only the PDF:
-check it with `validate`, `validateOrder`, or `validateDespatchAdvice` before you pass it on. Without
-`paniolo-pdfa`, a result can be valid although PDF/A was not checked (`PDFA-NOT-CHECKED`).
+Before embedding, `embedXml` rejects a profile that cannot be embedded (`EXTENDED_CTC_FR`), XML that
+is larger than `paniolo.xml.maxBytes`,
+[too many or too large attachments](#document-sizes-and-system-properties), input that is no PDF, a
+PDF that is not PDF/A, states another conformance level than A, B, or U, is encrypted, has active
+content, or already contains an invoice, XML that is not CII (UBL, ZUGFeRD 1.0, malformed XML), and
+a specification identifier (BT-24) of another profile, each with an `IllegalArgumentException`
+naming the problem. XML that violates the rules of its profile is embedded anyway and reported in
+`result.validation()`. A valid result means a valid XML and container; whether the visual PDF shows
+the same content is not checked. `result.pdf()` also returns the PDF of an invalid result, for
+examining the findings; do not send or archive it as invoice. `toFacturX`, `toOrderXPdf`, and
+`toDespatchAdvicePdf` return only the PDF: check it with `validate`, `validateOrder`, or
+`validateDespatchAdvice` before you pass it on. Without `paniolo-pdfa`, a result can be valid
+although PDF/A was not checked (`PDFA-NOT-CHECKED`).
 
 **PDFs from others.** Everything on the pages of the given PDF gets into the result. A PDF with
 active content is therefore rejected: JavaScript, actions that start by themselves or that start
@@ -1593,16 +1595,14 @@ Up to 1,000 further files can be embedded into a PDF, with up to 100 MiB each an
 applies when they are read. These limits are fixed (`PdfAttachmentLimits`).
 
 The properties of the cache are read once, when `Paniolo` is loaded, those of JSON when a `PanioloJson` is
-created, and the others for every document.
-Reading and rendering reject a larger document with an `IllegalArgumentException` that names the
-value; `validate` reports it as a finding. A stream is read up to one byte beyond the limit, or up to
-1,029 bytes if a smaller limit for PDFs ends before the header `%PDF-`; reading a
-PDF from a stream needs up to twice its size as heap for a moment. A document with more findings than
-allowed is invalid, even if all findings listed are warnings, because the rules were not evaluated
-completely. Nothing is shortened silently. The number of invoice lines
-is not limited. The class documentation of
-[`Paniolo`](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java) describes the supported
-documents in detail.
+created, and the others for every document. Reading and rendering reject a larger document with an
+`IllegalArgumentException` that names the value; `validate` reports it as a finding. A stream is read up to
+one byte beyond the limit, or up to 1,029 bytes if a smaller limit for PDFs ends before the header `%PDF-`;
+reading a PDF from a stream needs up to twice its size as heap for a moment. A document with more findings
+than allowed is invalid, even if all findings listed are warnings, because the rules were not evaluated
+completely. Nothing is shortened silently. The number of invoice lines is not limited. The class
+documentation of [`Paniolo`](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java) describes the
+supported documents in detail.
 
 The time to validate grows with the size of the document and the number of its findings; Paniolo sets
 no time limit. An application with a time budget runs the call in an executor with a timeout.

@@ -47,9 +47,8 @@ to the container (`HYBRID`) and XML findings; without it the PDF/A stage contain
 - Another implementation of the SPI `FacturXSupport` on the classpath is used for these limits only if it
   enforces them and says so with `limitsPdfa()`. `paniolo-pdfa` takes the first one that does, whatever the order
   on the classpath is; if there is none, the finding is `PDFA-NOT-CHECKED` as well.
-- The check of a large PDF
-  can need several hundred megabytes of heap. If the memory is not sufficient, it raises
-  `PDFA-MEMORY`; the conformance is unknown then.
+- The check of a large PDF can need several hundred megabytes of heap. If the memory is not sufficient,
+  it raises `PDFA-MEMORY`; the conformance is unknown then.
 - With `Paniolo.builder().ruleStatistics(true)` the result also carries a `PdfaStatistics`: the
   flavour checked, the veraPDF profile, compliance, the number of checks, and how often each rule
   failed (the SPI method `PdfaSupport.check(pdf, statistics)`).

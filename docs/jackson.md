@@ -96,9 +96,9 @@ The messages are made for logs: they do not quote the JSON, except for an unknow
 first 40 characters of an unknown code or an invalid date. A value of the wrong type is reported as
 `The value is no valid BigDecimal`, and malformed JSON as `The JSON is malformed` or with the unexpected
 character. Jackson's exception is not the cause of the exception, because its message may contain values
-of the document. Messages of the model name the values they reject, e.g. a line id or a stated VAT amount;
-`read` uses `ModelException.messageWithoutValues()`, which has `...` in
-their place, and does not pass on the exception of the model as cause.
+of the document. Messages of the model name the values they reject, e.g. a line id or a stated VAT
+amount; `read` uses `ModelException.messageWithoutValues()`, which has `...` in their place, and does not
+pass on the exception of the model as cause.
 
 A decimal may have up to 64 characters when it is written without exponent, as in XML; `1E+3` is read,
 `1E+200000000` is an error. This also applies to numbers in strings.
@@ -110,12 +110,13 @@ loaded and counts characters for a string; Paniolo therefore counts the bytes it
 `InputDecorator`. The limits are set for the factory of each `PanioloJson`, not as defaults of Jackson; an own
 mapper gets them with `PanioloJson.configure(JsonFactoryBuilder, JsonLimits)`.
 
-A property that an object has twice is rejected with
-`The property "number" is given more than once` (`StreamReadFeature.STRICT_DUPLICATE_DETECTION`), whether the
-values differ or not. Jackson would take the last value by default, other parsers the first one.
+A property that an object has twice is rejected with `The property "number" is given more than once`
+(`StreamReadFeature.STRICT_DUPLICATE_DETECTION`), whether the values differ or not. Jackson would take
+the last value by default, other parsers the first one.
 
-An own mapper built with `configure` has the same limit for decimals and rejects such properties, but throws Jackson's unchecked
-`JacksonException` instead, as Jackson 3 does. Its messages may quote values of the document.
+An own mapper built with `configure` has the same limit for decimals and rejects such properties, but
+throws Jackson's unchecked `JacksonException` instead, as Jackson 3 does. Its messages may quote values
+of the document.
 
 ## Checks
 

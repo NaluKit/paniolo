@@ -58,7 +58,7 @@ GitHub token with the `read:packages` scope in a `<server>` entry with the id of
 | `to-xml FILE --syntax UBL\|CII`                                                                                                                                 | `toBytes(invoice, syntax)`                                                                 |
 | `to-facturx FILE --pdf PDF --profile PROFILE [--attach FILE]...`                                                                                                | `toFacturX(invoice, pdfA, profile, attachments)`                                           |
 | `to-facturx FILE --profile PROFILE [layout options]`                                                                                                            | `toFacturX(invoice, profile, layout, attachments)`: renders the page                       |
-| `embed-xml XML --pdf PDF --profile PROFILE [--attach FILE]...`                                                                                                  | `embedXml(pdfA, xml, profile, attachments)`: XML byte for byte, findings on stderr without their texts, exit 1 if invalid; `--report FILE` writes the complete report |
+| `embed-xml XML --pdf PDF --profile PROFILE [--attach FILE]... [--report FILE]`                                                                                  | `embedXml(pdfA, xml, profile, attachments)`: XML byte for byte, findings on stderr without their texts, exit 1 if invalid; `--report FILE` writes the complete report |
 | `to-pdf FILE [--lang de\|en\|fr] [--logo FILE [--logo-position LEFT\|RIGHT]] [--no-sender-address] [--font FILE [--bold-font FILE]] [--accent RGB] [--footer TEXT] [--watermark TEXT] [--pdf-profile PREVIEW\|PREVIEW_2_0\|PDF_A_1B\|PDF_A_3B]` | `toPdf(invoice, layout)` of [`paniolo-facturx`](../paniolo-facturx/docs/pdf-layout.md)        |
 | `extract-xml PDF`                                                                                                                                               | `extractXml(pdf)`                                                                          |
 | `attachments PDF [--extract DIR [--overwrite]]`                                                                                                                               | `attachments(pdf)`                                                                         |
@@ -84,18 +84,18 @@ print their usage and options when invoked without required arguments (exit code
 not currently have a standalone `--help` option. Enum values such as profiles and syntaxes are
 case-insensitive (`--profile en16931`).
 
-- **Input**: the commands that write a document (`to-xml`, `to-facturx`, `order to-xml`, ...)
-  accept the [Paniolo JSON](../paniolo-json/README.md) of the model or any document the facade can
-  read; the input is read strictly, so a document with deviating amounts is rejected instead of being
-  written with other amounts. To convert such a document on purpose, run `read --lenient FILE -o
-  invoice.json` (warnings and deviations go to standard error; `--keep-line-values` rejects a
-  changed price or quantity, `--fail-on-deviation` any listed amount difference, including a
-  retained BT-131 within price-rounding tolerance) and
-  `to-xml` on the JSON. `to-xml` converts between UBL and CII through the model. `read` followed by `to-xml`
-  writes the loaded model again; unsupported input fields and original XML formatting are not
-  preserved. For `to-facturx`, the invoice's specification identifier (BT-24) must match
-  `--profile`; choosing a profile does not rewrite the identifier. The Java facade's `importInvoice` / `export` methods are not exposed as CLI commands.
-- **Output**: results go to standard output unless `-o FILE` is given. `-` as input file reads
+- **Input**: the commands that write a document (`to-xml`, `to-facturx`, `order to-xml`, ...) accept the
+  [Paniolo JSON](../paniolo-json/README.md) of the model or any document the facade can read; the input
+  is read strictly, so a document with deviating amounts is rejected instead of being written with other
+  amounts. To convert such a document on purpose, run `read --lenient FILE -o invoice.json` (warnings and
+  deviations go to standard error; `--keep-line-values` rejects a changed price or quantity,
+  `--fail-on-deviation` any listed amount difference, including a retained BT-131 within price-rounding
+  tolerance) and `to-xml` on the JSON. `to-xml` converts between UBL and CII through the model. `read`
+  followed by `to-xml` writes the loaded model again; unsupported input fields and original XML
+  formatting are not preserved. For `to-facturx`, the invoice's specification identifier (BT-24) must
+  match `--profile`; choosing a profile does not rewrite the identifier. The Java facade's
+  `importInvoice` / `export` methods are not exposed as CLI commands.
+- **Output**: results go to standard output unless `-o FILE` (`--output FILE`) is given. `-` as input file reads
   standard input, so commands can be piped.
 - **Validation profile**: automatic invoice validation uses the facade's rules. Standalone
   EN 16931 and Peppol invoices are checked with additional XRechnung rules, whose findings are
@@ -144,19 +144,18 @@ case-insensitive (`--profile en16931`).
   checks and the failures per rule. Text shows them as `statistics ...` lines below the file,
   JSON as object `statistics`, XML as element `statistics`. Slower; meant for audits.
 - **Size of files**: XML may have at most 20 MiB, like in the library; the system property
-  `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, an attachment, or
-  the list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). `--attach` takes up to
-  1,000 files of up to 100 MiB each and 256 MiB together; with more files none is read, and reading ends as
-  soon as they are too large. No PDF or report is written then. A PDF that is read,
-  validated, or used as visual document may in addition have at most 100 MiB, like in the library
-  (`paniolo.pdf.maxBytes`), and JSON at most 100 MiB and 5,000,000 tokens (`paniolo.json.maxBytes`,
-  `paniolo.json.maxTokens`); for a PDF or JSON of more than 512 MiB, raise both. `visualize` takes documents of
-  up to 100 MiB and reports of up to 64 MiB (`paniolo.visualizer.maxDocumentBytes`,
-  `paniolo.visualizer.maxReportBytes`). They are set in bytes, e.g.
-  `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML. `validate` reports larger XML as `invalid` with the finding `XML-PARSE`
-  and a PDF of more than 100 MiB with `PANIOLO-PDF-SIZE`;
-  a larger list of `--expectations` is wrong usage with exit code `2`, and any other larger file a
-  processing error with exit code `3`.
+  `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, an attachment, or the
+  list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). `--attach` takes up to
+  1,000 files of up to 100 MiB each and 256 MiB together; with more files none is read, and reading ends
+  as soon as they are too large. No PDF or report is written then. A PDF that is read, validated, or used
+  as visual document may in addition have at most 100 MiB, like in the library (`paniolo.pdf.maxBytes`),
+  and JSON at most 100 MiB and 5,000,000 tokens (`paniolo.json.maxBytes`, `paniolo.json.maxTokens`); for
+  a PDF or JSON of more than 512 MiB, raise both. `visualize` takes documents of up to 100 MiB and
+  reports of up to 64 MiB (`paniolo.visualizer.maxDocumentBytes`, `paniolo.visualizer.maxReportBytes`).
+  They are set in bytes, e.g. `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML.
+  `validate` reports larger XML as `invalid` with the finding `XML-PARSE` and a PDF of more than 100 MiB
+  with `PANIOLO-PDF-SIZE`; a larger list of `--expectations` is wrong usage with exit code `2`, and any
+  other larger file a processing error with exit code `3`.
 - **Text output**: control characters in values of a document are shown as Unicode escapes; written
   documents and the content of JSON stay the same.
 - **Logging**: only errors are logged; `--verbose` logs details and prints stack traces.

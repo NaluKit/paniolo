@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  * File embedded in a Factur-X / ZUGFeRD PDF next to the invoice XML, e.g. a time sheet. The
  * content is copied defensively.
  *
- * @param fileName     file name, unique in the PDF; not one of the invoice file names
+ * @param fileName     file name, unique in the PDF; not one of the {@link #INVOICE_FILE_NAMES}
  * @param content      file content
  * @param mimeType     MIME type, e.g. {@code application/pdf}
  * @param relationship relationship to the document; {@link AfRelationship#SUPPLEMENT} for
@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
  */
 public record PdfAttachment(String fileName, byte[] content, String mimeType, AfRelationship relationship, String description) {
   /**
-   * File names reserved for the invoice or order XML.
+   * File names reserved for the XML of the invoice, the order, or the despatch advice.
    */
   public static final List<String> INVOICE_FILE_NAMES = List.of("factur-x.xml",
                                                                 "xrechnung.xml",
@@ -51,8 +51,8 @@ public record PdfAttachment(String fileName, byte[] content, String mimeType, Af
   /**
    * Creates the attachment and copies the content.
    *
-   * @throws IllegalArgumentException if the file name is blank, contains a path or is reserved
-   *                                  for the invoice XML, or if the MIME type is invalid
+   * @throws IllegalArgumentException if the file name is blank, contains a path or is one of the
+   *                                  {@link #INVOICE_FILE_NAMES}, or if the MIME type is invalid
    * @throws NullPointerException     if content or relationship is null
    */
   public PdfAttachment {

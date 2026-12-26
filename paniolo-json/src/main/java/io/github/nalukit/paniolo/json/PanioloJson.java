@@ -60,9 +60,9 @@ import java.util.regex.Pattern;
  * Stores invoices, orders, quotations, and despatch advices of the Paniolo model as JSON and loads them again,
  * e.g. for drafts, queues, or REST interfaces. The JSON mirrors the record components of the model;
  * loading runs the same structural checks as the builders and rejects values that violate them
- * with the message of the model, without the values it names. XML schema and business rule validation are separate operations.
- * Calculated values such as totals are not stored; explicit stated amounts remain part of the
- * model and are stored.
+ * with the message of the model, without the values it names. XML schema and business rule
+ * validation are separate operations. Calculated values such as totals are not stored; explicit
+ * stated amounts remain part of the model and are stored.
  *
  * <pre>{@code
  * PanioloJson json = PanioloJson.create();

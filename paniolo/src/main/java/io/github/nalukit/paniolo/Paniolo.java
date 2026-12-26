@@ -153,10 +153,12 @@ import java.util.function.UnaryOperator;
  *           {@link #validate(byte[], ValidationProfile.Syntax)},
  *           {@link #validate(byte[], FacturXProfile)}, {@link #validate(Invoice, InvoiceSyntax)}</td></tr>
  *   <tr><td>Inspect a document</td>
- *       <td>{@link #detect(String)}, {@link #detect(byte[])}, {@link #isPdf(byte[])}</td></tr>
+ *       <td>{@link #detect(String)}, {@link #detect(byte[])}, {@link #isPdf(byte[])},
+ *           {@link #isEInvoice(byte[])}, {@link #probe(byte[])}</td></tr>
  *   <tr><td>Factur-X / ZUGFeRD PDF</td>
  *       <td>{@link #toFacturX(Invoice, byte[], FacturXProfile)},
- *           {@link #embedXml(byte[], byte[], FacturXProfile)} for existing XML,
+ *           {@link #embedXml(byte[], byte[], FacturXProfile)} and
+ *           {@link #embedXml(byte[], byte[], FacturXProfile, List)} for existing XML,
  *           {@link #toFacturX(Invoice, byte[], FacturXProfile, List)},
  *           {@link #toFacturX(Invoice, FacturXProfile)},
  *           {@link #toFacturX(Invoice, FacturXProfile, PdfLayout, List)}, {@link #extractXml(byte[])},
@@ -177,7 +179,7 @@ import java.util.function.UnaryOperator;
  *       <td>{@link #toOrderX(Order)}, {@link #toOrderXBytes(Order)}, {@link #toOrderXPdf(Order, byte[])},
  *           {@link #toOrderXPdf(Order, byte[], List)}, {@link #readOrder(byte[])},
  *           {@link #readOrder(byte[], boolean)}, {@link #readOrder(String)},
- *           {@link #validateOrder(byte[])}</td></tr>
+ *           {@link #validateOrder(byte[])}, {@link #extractOrderXml(byte[])}</td></tr>
  *   <tr><td>Despatch advice (delivery note)</td>
  *       <td>{@link #toDespatchAdvice(DespatchAdvice)}, {@link #toDespatchAdviceBytes(DespatchAdvice)},
  *           {@link #toCiiDespatchAdvice(DespatchAdvice)},
@@ -185,7 +187,8 @@ import java.util.function.UnaryOperator;
  *           {@link #toDespatchAdvicePdf(DespatchAdvice, byte[])},
  *           {@link #toDespatchAdvicePdf(DespatchAdvice, byte[], List)},
  *           {@link #readDespatchAdvice(byte[])}, {@link #readDespatchAdvice(byte[], boolean)},
- *           {@link #validateDespatchAdvice(byte[])}</td></tr>
+ *           {@link #validateDespatchAdvice(byte[])},
+ *           {@link #extractDespatchAdviceXml(byte[])}</td></tr>
  * </table>
  *
  * <h2>Optional modules</h2>
@@ -195,8 +198,8 @@ import java.util.function.UnaryOperator;
  * <ul>
  *   <li>{@code io.github.nalukit:paniolo-facturx} &ndash; required by every method that reads, writes,
  *       inspects, or renders a PDF (Factur-X / ZUGFeRD, Order-X PDF, PDF delivery note); also renders
- *       the visual PDF/A document of invoices, orders, and despatch advices for the {@code toPdf}
- *       methods, {@link #toFacturX(Invoice, FacturXProfile, PdfLayout, List)},
+ *       the visual PDF/A document of invoices, orders, quotations, and despatch advices for the
+ *       {@code toPdf} methods, {@link #toFacturX(Invoice, FacturXProfile, PdfLayout, List)},
  *       {@link #toOrderXPdf(Order, PdfLayout, List)}, and
  *       {@link #toDespatchAdvicePdf(DespatchAdvice, PdfLayout, List)}. Without it these methods
  *       throw an {@link IllegalStateException} naming the missing dependency.</li>
@@ -312,8 +315,8 @@ import java.util.function.UnaryOperator;
  *       {@value #MAX_FINDINGS}), whatever their severity, with the {@code FATAL} finding
  *       {@code PANIOLO-FINDINGS}: the findings before it are listed, further ones are unknown. It also
  *       ends if the texts of the findings of the rules have more than 1,000 characters for each finding
- *       allowed. A report as PDF shows at most 1,000 findings,
- *       chosen by severity, shortens very long ones, and says so.</li>
+ *       allowed. A report as PDF shows at most 1,000 findings, chosen by severity, shortens very long
+ *       ones, and says so.</li>
  *   <li><b>Rules:</b> if the rules cannot be evaluated for the values of a document, for example because
  *       an amount is stated twice, the validation reports the {@code FATAL} finding
  *       {@code PANIOLO-RULES}.</li>
@@ -4915,8 +4918,7 @@ public final class Paniolo
      * {@code toOrderXPdf}, {@code toDespatchAdvicePdf}, also with a rendered page, and
      * {@code migrateZugferd1} for a PDF. The invoice itself is not checked: {@code embedXml} still
      * returns the findings of the rules, and the other results can be passed to the validation methods.
-     * Each check takes about as long as the PDF/A check of a
-     * validation. Off by default.
+     * Each check takes about as long as the PDF/A check of a validation. Off by default.
      *
      * <p>PDFs with active content, such as JavaScript, are rejected in any case; see
      * <em>PDFs of your own</em> in the documentation of {@link Paniolo}.

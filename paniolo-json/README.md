@@ -103,12 +103,13 @@ complete XRechnung example (business-rule validation is separate):
 - Loading invokes the record constructors, not the builders. Builder defaults are not applied:
   required values such as `typeCode`, `currencyCode`, `processControl`, and `paidAmount` must be
   supplied explicitly. Missing lists are empty as described above.
-- Loading runs the checks of the model, like the builders: a blank address value or inconsistent
-  stated totals is rejected with the message of the model, the type, and the location, e.g.
-  `postalCode must not be blank (Address) at …["seller"]->…["address"] (line 1, column 514)`. Values that the
-  model names, such as amounts and line ids, are replaced by `...`:
-  `Total VAT amount ... differs from the sum of the VAT breakdown ... (BR-CO-14)`. The model requires only the country for an invoice
-  address; city, post code, and other profile requirements are checked by XML validation.
+- Loading runs the checks of the model, like the builders: a blank address value or inconsistent stated
+  totals is rejected with the message of the model, the type, and the location, e.g.
+  `postalCode must not be blank (Address) at …["seller"]->…["address"] (line 1, column 514)`. Values that
+  the model names, such as amounts and line ids, are replaced by `...`:
+  `Total VAT amount ... differs from the sum of the VAT breakdown ... (BR-CO-14)`. The model requires only
+  the country for an invoice address; city, post code, and other profile requirements are checked by XML
+  validation.
 - Unknown properties, properties that an object has twice, unknown codes, malformed JSON, and trailing
   content raise an `IllegalArgumentException` that names the property or position. Its message does not
   quote the JSON, except for property names, unknown codes, and invalid dates.
@@ -145,12 +146,10 @@ The changed defaults of Jackson 3 and the checks of the format are described in
 mvn -pl paniolo-json -am verify
 ```
 
-Tests cover the format, all codes of all code lists, JSON stored with 1.0.0-rc01, hand-written
-JSON, invalid documents, the size limits (`JsonLimitsTest`), and an own mapper with an own module
-(`OwnMapperTest`).
-`JsonFixturesTest` in `paniolo-facturx` loads and writes JSON of further documents stored with
-1.0.0-rc01 byte for byte.
-`JsonRoundTripTest` in `paniolo-facturx` stores and loads the test invoices of all Factur-X
-profiles (including EXTENDED with sub-lines, MINIMUM and BASIC WL, and read ZUGFeRD 1.0
-documents), all Order-X documents, and a despatch advice.
-`QuotationJsonTest` stores and loads a quotation with optional lines and checks the model rules on load.
+Tests cover the format, all codes of all code lists, JSON stored with 1.0.0-rc01, hand-written JSON, invalid
+documents, the size limits (`JsonLimitsTest`), and an own mapper with an own module (`OwnMapperTest`).
+`JsonFixturesTest` in `paniolo-facturx` loads and writes JSON of further documents stored with 1.0.0-rc01
+byte for byte. `JsonRoundTripTest` in `paniolo-facturx` stores and loads the test invoices of all Factur-X
+profiles (including EXTENDED with sub-lines, MINIMUM and BASIC WL, and read ZUGFeRD 1.0 documents), all
+Order-X documents, and a despatch advice. `QuotationJsonTest` stores and loads a quotation with optional
+lines and checks the model rules on load.

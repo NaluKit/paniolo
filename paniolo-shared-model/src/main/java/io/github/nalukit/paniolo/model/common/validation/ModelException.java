@@ -28,6 +28,9 @@ public final class ModelException
   private static final String PLACEHOLDER      = "{}";
   private static final String OMITTED          = "...";
 
+  /**
+   * The message with {@code ...} in place of the values of the document.
+   */
   private final String messageWithoutValues;
 
   /**

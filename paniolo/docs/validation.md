@@ -299,8 +299,9 @@ filters by stage, and `ValidationResult.combine(...)` joins the findings of seve
 Validation runs in order: XML parsing, XSD validation, then Schematron execution. XSD
 errors stop the process before Schematron runs.
 
-`ValidationResult` contains the profile name, immutable findings, the duration, and optional
-execution statistics. Each finding has:
+`ValidationResult` contains the profile name, immutable findings, the duration, optional execution
+statistics, and the digest and size of the validated file (`document()`, see
+[XML report](#xml-report)). Each finding has:
 
 - The original rule identifier, where available.
 - Severity: `INFO`, `WARNING`, `ERROR`, or `FATAL`.

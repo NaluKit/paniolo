@@ -14,9 +14,9 @@ without it keep a PDF-free class path.
 | Further embedded files, e.g. time sheets                          | `toFacturX(..., attachments)`, `attachments`                                    |
 | Software that produced a PDF                                      | `producer`                                                                      |
 | ZUGFeRD 1.0 PDFs                                                  | `read(pdf)`, `migrateZugferd1`                                                  |
-| Order-X PDFs (`order-x.xml`)                                      | `toOrderXPdf`, `readOrder(pdf)`, `validateOrder(pdf)`                           |
-| PDF delivery notes (`cida.xml`)                                   | `toDespatchAdvicePdf`, `readDespatchAdvice(pdf)`, `validateDespatchAdvice(pdf)` |
-| Rendered pages: PDF/A-3b, PDF/A-1b, preview ([PDF layout](docs/pdf-layout.md)) | `toPdf`, `toReportPdf`, `toFacturX(invoice, profile)`, `toOrderXPdf(order)`     |
+| Order-X PDFs (`order-x.xml`)                                      | `toOrderXPdf`, `readOrder(pdf)`, `validateOrder(pdf)`, `extractOrderXml` |
+| PDF delivery notes (`cida.xml`)                                   | `toDespatchAdvicePdf`, `readDespatchAdvice(pdf)`, `validateDespatchAdvice(pdf)`, `extractDespatchAdviceXml` |
+| Rendered pages: PDF/A-3b, PDF/A-1b, preview ([PDF layout](docs/pdf-layout.md)) | `toPdf`, `toReportPdf`, `toFacturX(invoice, profile)`, `toOrderXPdf(order)`, `toDespatchAdvicePdf(advice)` |
 
 The visual part comes from you as a PDF/A-1, -2, or -3 document; Paniolo adds the XML, the
 association, and the XMP metadata. Without a PDF of your own, this module renders the pages from
@@ -51,12 +51,12 @@ Invoice read = paniolo.read(facturX);
 var result = paniolo.validate(facturX);
 ```
 
-`toFacturX` rejects an invoice whose specification identifier (BT-24) does not match the
-profile, an invoice with lines for MINIMUM or BASIC WL (and one without lines for the other
-profiles), a PDF that is not PDF/A, an encrypted PDF, a PDF with [active content](#pdfs-from-others),
-and a PDF that already contains an invoice;
-ZUGFeRD 1.0 PDFs are converted with `migrateZugferd1`. MINIMUM and BASIC WL are embedded with the
-relationship `Data`, the other profiles with `Alternative`, as required in Germany. See
+`toFacturX` rejects an invoice whose specification identifier (BT-24) does not match the profile, an
+invoice with lines for MINIMUM or BASIC WL (and one without lines for the other profiles), a PDF
+that is not PDF/A, an encrypted PDF, a PDF with [active content](#pdfs-from-others), and a PDF that
+already contains an invoice; ZUGFeRD 1.0 PDFs are converted with `migrateZugferd1`. MINIMUM and
+BASIC WL are embedded with the relationship `Data`, the other profiles with `Alternative`, as
+required in Germany. See
 [profiles without lines](../README.md#profiles-without-lines-minimum-and-basic-wl) for building such
 invoices.
 
@@ -171,9 +171,9 @@ List<PdfAttachment> attachments = paniolo.attachments(facturX);   // all files e
   `/AF` array, with MIME type, size, dates, `AFRelationship` (`AfRelationship`: Source, Data,
   Alternative, Supplement, Unspecified), and optional description, so the result stays PDF/A-3.
   PDF/A-3 allows any file type.
-- File names must be unique in the PDF, including attachments of the input PDF, which are kept;
-  the invoice file names (`factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml`) and paths are
-  rejected, and a MIME type is required.
+- File names must be unique in the PDF, including attachments of the input PDF, which are kept; the
+  file names of the document XML (`factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml`,
+  `order-x.xml`, `cida.xml`) and paths are rejected, and a MIME type is required.
 - `PdfAttachment.of(attachment)` takes the attachment of a supporting document (BG-24) as
   supplementary file; the invoice XML keeps its own copy.
 - `attachments(pdf)` also returns files of other producers: names lose any path, invalid MIME types
