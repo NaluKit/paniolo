@@ -19,13 +19,24 @@ package io.github.nalukit.paniolo.pdfa;
 
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.FacturXProfile;
+import io.github.nalukit.paniolo.config.PdfAttachment;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
 import io.github.nalukit.paniolo.validation.ValidationMessage;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -84,6 +95,70 @@ class PdfaValidationTest {
                            .toString());
     assertEquals(List.of(),
                  result.messages(ValidationMessage.Stage.PDF_A));
+  }
+
+  /**
+   * Each file has two entries in the PDF, but they count once: together, they are larger than what other contents
+   * may have that are used repeatedly.
+   */
+  @Test
+  void largeAttachmentsAreChecked() {
+    int size = 70 * 1024 * 1024;
+    var result = PANIOLO.validate(PANIOLO.toFacturX(FacturXInvoices.invoice(FacturXProfile.EN16931,
+                                                                            InvoiceTypeCode.CODE_380)
+                                                                   .build(),
+                                                    TestPdfs.pdfA2b(),
+                                                    FacturXProfile.EN16931,
+                                                    List.of(PdfAttachment.of("a.bin",
+                                                                             new byte[size],
+                                                                             "application/octet-stream"),
+                                                            PdfAttachment.of("b.bin",
+                                                                             new byte[size],
+                                                                             "application/octet-stream"))));
+    assertEquals(List.of(),
+                 result.messages(ValidationMessage.Stage.PDF_A));
+    assertTrue(result.isValid());
+  }
+
+  /**
+   * The limit for the contents of a PDF relies on this: veraPDF reads an embedded file once, however many file
+   * specifications it has. PDF/A-2 allows only PDF/A documents, so the rule fails for each time it is read.
+   */
+  @Test
+  void anEmbeddedFileIsCheckedOnce()
+      throws IOException {
+    byte[] pdf;
+    try (var document = Loader.loadPDF(TestPdfs.pdfA2b())) {
+      var file = new PDEmbeddedFile(document,
+                                    new ByteArrayInputStream("no PDF".getBytes(StandardCharsets.UTF_8)));
+      file.setSubtype("text/plain");
+      var specifications = new COSArray();
+      for (int i = 0; i < 3; i++) {
+        var specification = new PDComplexFileSpecification();
+        specification.setFile("file-" + i + ".txt");
+        specification.setFileUnicode("file-" + i + ".txt");
+        specification.setEmbeddedFile(file);
+        specification.setEmbeddedFileUnicode(file);
+        specifications.add(specification);
+      }
+      document.getDocumentCatalog()
+              .getCOSObject()
+              .setItem(COSName.getPDFName("AF"),
+                       specifications);
+      var output = new ByteArrayOutputStream();
+      document.save(output);
+      pdf = output.toByteArray();
+    }
+    var checked = PDFA.check(pdf,
+                             true)
+                      .statistics()
+                      .pdfa()
+                      .get(0);
+    assertEquals("2b",
+                 checked.flavour());
+    assertEquals(Map.of("6.8-5",
+                        1),
+                 checked.failedRules());
   }
 
   @Test

@@ -389,7 +389,72 @@ class PageContentsLimitsTest {
                                              "<</Type/FontDescriptor/FontFile2 10 0 R>>");
                                 }
                                 return pdf.withTable();
+                              }),
+                   new Sample("an embedded file that is a font program as well",
+                              "uses repeatedly",
+                              () -> embedded(100,
+                                             1,
+                                             "/F 10 0 R/UF 10 0 R").object(300,
+                                                                           "<</Type/FontDescriptor/FontFile2 10 0 R>>")
+                                                                   .object(301,
+                                                                           "<</Type/FontDescriptor/FontFile2 10 0 R>>")
+                                                                   .withTable()),
+                   new Sample("a font program among the entries of an embedded file",
+                              "uses repeatedly",
+                              () -> embedded(100,
+                                             3,
+                                             "/FontFile2 10 0 R").withTable()),
+                   new Sample("entries of an embedded file that are resources as well",
+                              "uses repeatedly",
+                              () -> {
+                                var pdf = document(1,
+                                                   "").stream(10,
+                                                              FLATE,
+                                                              repeated(" ",
+                                                                       100));
+                                for (int file = 0; file < 3; file++) {
+                                  pdf.object(200 + file,
+                                             "<</F 10 0 R>>")
+                                     .object(300 + file,
+                                             "<</Type/Filespec/EF " + (200 + file) + " 0 R>>")
+                                     .object(400 + file,
+                                             "<</XObject " + (200 + file) + " 0 R>>");
+                                }
+                                return pdf.withTable();
+                              }),
+                   new Sample("embedded files beyond the limit of all contents",
+                              "contents of the PDF expand",
+                              () -> {
+                                var pdf = document(1,
+                                                   "");
+                                for (int file = 0; file < 6; file++) {
+                                  pdf.stream(10 + file,
+                                             FLATE,
+                                             repeated(" ",
+                                                      100))
+                                     .object(200 + file,
+                                             "<</Type/Filespec/EF<</F " + (10 + file) + " 0 R/UF " + (10 + file) + " 0 R>>>>");
+                                }
+                                return pdf.withTable();
                               }));
+  }
+
+  /**
+   * One file with several file specifications.
+   */
+  private static RawPdf embedded(int megabytes,
+                                 int specifications,
+                                 String entries) {
+    var pdf = document(1,
+                       "").stream(10,
+                                  FLATE,
+                                  repeated(" ",
+                                           megabytes));
+    for (int i = 0; i < specifications; i++) {
+      pdf.object(200 + i,
+                 "<</Type/Filespec/EF<<" + entries + ">>>>");
+    }
+    return pdf;
   }
 
   @ParameterizedTest
@@ -483,6 +548,11 @@ class PageContentsLimitsTest {
                                              "").object(100,
                                                         "<</Type/Pages/Kids[2 0 R]>>")
                                                 .withTable()),
+                   new Sample("a large embedded file with many specifications",
+                              "",
+                              () -> embedded(200,
+                                             50,
+                                             "/F 10 0 R/UF 10 0 R").withTable()),
                    new Sample("an image on many pages",
                               "",
                               () -> document(800,

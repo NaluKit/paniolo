@@ -71,7 +71,8 @@ final class LimitedPdfParser
   /**
    * Most decoded bytes of streams that are used again, such as a font program of several fonts; the
    * first use of a stream does not count. Contents of pages have limits of their own, see
-   * {@link PageContents}.
+   * {@link PageContents}. All file specifications of an embedded file are one use: the check
+   * does not read the file again for each of them, and for PDF/A-3 not at all.
    */
   static final long MAX_SHARED_STREAMS   = 128L * 1024 * 1024;
   /**
@@ -107,6 +108,14 @@ final class LimitedPdfParser
   private static final AtomicLong KEPT_NAMES     = new AtomicLong();
 
   private static final COSName      EXTENDS = COSName.getPDFName("Extends");
+  /**
+   * Entries of the dictionary {@code EF} of a file specification.
+   */
+  private static final Set<COSName> FILES   = Set.of(COSName.F,
+                                                     COSName.UF,
+                                                     COSName.DOS,
+                                                     COSName.MAC,
+                                                     COSName.UNIX);
   /**
    * Entries whose stream is read as what the entry says, whatever the stream says about itself.
    */
@@ -236,10 +245,17 @@ final class LimitedPdfParser
                                     tooLarge);
     var contents = pages.check(cos.getTrailer());
     var uses     = new IdentityHashMap<COSBase, Integer>();
+    var files    = files(cos,
+                         objects);
+    var embedded = identitySet();
     Visitor counter = (holder, key, value) -> {
       if (value instanceof COSStream stream && isRead(stream,
                                                       key) && !EXTENDS.equals(key) && !pages.refers(holder,
                                                                                                     key)) {
+        // However many file specifications an embedded file has, they are one use.
+        if (files.contains(holder) && FILES.contains(key) && !embedded.add(value)) {
+          return;
+        }
         uses.merge(value,
                    1,
                    Integer::sum);
@@ -358,6 +374,28 @@ final class LimitedPdfParser
                                     streams));
     images.removeAll(others);
     return images;
+  }
+
+  /**
+   * The dictionaries {@code EF} of file specifications, except those that are used as something else as well.
+   */
+  private static Set<COSBase> files(COSDocument document,
+                                    Iterable<COSBase> objects) {
+    Set<COSBase> files     = identitySet();
+    Set<COSBase> elsewhere = identitySet();
+    Visitor references = (holder, key, value) -> {
+      if (value instanceof COSDictionary || value instanceof COSArray) {
+        (COSName.EF.equals(key) && !(value instanceof COSStream) ?
+         files :
+         elsewhere).add(value);
+      }
+    };
+    visit(document.getTrailer(),
+          references);
+    objects.forEach(object -> visit(object,
+                                    references));
+    files.removeAll(elsewhere);
+    return files;
   }
 
   private static long count(byte[] content,

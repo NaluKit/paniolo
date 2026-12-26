@@ -127,6 +127,9 @@ reference in `docs/api/<version>.md`.
   that already apply when they are read. More are rejected before the PDF is parsed or rendered, and `--attach` of
   the command line reads no further than that. The new class `PdfAttachmentLimits` has the values, and
   `PdfAttachment.size()` returns the size of a file without copying it.
+- **The PDF/A check covers PDFs with attachments of more than 128 MiB together.** So far they had the `FATAL` finding
+  `PDFA-LIMIT`, because each file counted for every entry that leads to it, although the check does not read it again
+  for each of them. All contents of a PDF together may still expand to 512 MiB.
 - **`paniolo-visualizer` hands out copies of the model and the report**, by the properties `model` and `report`, the
   results of `load` and `loadReport`, and the event `paniolo-load`. A page that changed them to change what is shown
   has to load another document instead.

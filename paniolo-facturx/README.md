@@ -183,9 +183,9 @@ List<PdfAttachment> attachments = paniolo.attachments(facturX);   // all files e
   more than `attachments(pdf)` reads. More are rejected with an `IllegalArgumentException` before the
   PDF is parsed or rendered. So is XML larger than `paniolo.xml.maxBytes`, also XML that Paniolo writes
   itself, e.g. with large supporting documents (BG-24). Both apply to direct calls of `FacturXSupport` as well.
-- The validation has lower limits: with attachments of more than 128 MiB together, the PDF/A check reports
-  the `FATAL` finding `PDFA-LIMIT`, and a result of more than 100 MiB is `PANIOLO-PDF-SIZE`
-  (`paniolo.pdf.maxBytes`). The PDF is written, but its validation is not complete.
+- The size of the result also counts: attachments that can hardly be compressed may make it larger than
+  100 MiB (`paniolo.pdf.maxBytes`). The PDF is written then, but the validation reports the `FATAL`
+  finding `PANIOLO-PDF-SIZE`.
 - `attachments(pdf)` reads up to 1,000 attachments of up to 100 MiB each and 256 MiB together as well,
   measured by their decoded content, with the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength.
   Other PDFs are rejected with an `IllegalArgumentException` (exit code `3` in the CLI).
