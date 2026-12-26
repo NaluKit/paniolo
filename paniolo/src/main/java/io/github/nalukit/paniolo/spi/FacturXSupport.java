@@ -39,6 +39,10 @@ import java.util.function.Function;
  * with active content, such as JavaScript or actions that start by themselves, with an
  * {@link IllegalArgumentException}. They read whether the PDF declares PDF/A; whether it conforms is the
  * task of {@link PdfaSupport}.
+ *
+ * <p>They also reject XML with more bytes than the system property {@code paniolo.xml.maxBytes} allows, and
+ * attachments beyond {@link io.github.nalukit.paniolo.config.PdfAttachmentLimits}, with an
+ * {@link IllegalArgumentException} that names the limit and before they parse the PDF.
  */
 public interface FacturXSupport {
   /**

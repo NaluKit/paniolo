@@ -22,6 +22,7 @@ import io.github.nalukit.paniolo.config.FacturXResult;
 import io.github.nalukit.paniolo.config.FacturXVersion;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.config.PdfAttachment;
+import io.github.nalukit.paniolo.config.PdfAttachmentLimits;
 import io.github.nalukit.paniolo.config.PdfLayout;
 import io.github.nalukit.paniolo.config.PdfProfile;
 import io.github.nalukit.paniolo.config.PdfaScriptCache;
@@ -285,6 +286,10 @@ import java.util.function.UnaryOperator;
  *       byte more is read; only if the header {@code %PDF-} does not begin and end within that range, up to
  *       1,029 bytes are read to find it. {@link #validate(byte[])} reports the {@code FATAL} finding
  *       {@code PANIOLO-PDF-SIZE}, and {@link #probe(byte[])} returns an empty result.</li>
+ *   <li><b>Attachments of a PDF:</b> up to {@value PdfAttachmentLimits#MAX_COUNT} files with up to
+ *       {@value PdfAttachmentLimits#MAX_BYTES} bytes (100 MiB) each and
+ *       {@value PdfAttachmentLimits#MAX_TOTAL_BYTES} bytes (256 MiB) together, for embedding and for
+ *       {@link #attachments(byte[])}. More are refused before the PDF is parsed or rendered.</li>
  *   <li><b>Numbers:</b> amounts and quantities have the form of {@code xs:decimal}, i.e. no exponent,
  *       and up to 64 characters. {@link #validate(byte[])} reports a longer one as {@code FATAL}
  *       finding {@code PANIOLO-NUMBER-LENGTH}. Writing XML rejects a number of the model that has more
@@ -2409,7 +2414,8 @@ public final class Paniolo
    *
    * <p>Files already embedded in the PDF are kept. Every file name may occur only once in the PDF,
    * and the reserved names of the invoice XML ({@link PdfAttachment#INVOICE_FILE_NAMES}) cannot be
-   * used. Read the attachments back with {@link #attachments(byte[])}.
+   * used. {@link PdfAttachmentLimits} states how many files can be embedded and how large they may be.
+   * Read the attachments back with {@link #attachments(byte[])}.
    *
    * @param invoice     the invoice to embed; must not be {@code null}
    * @param pdf         PDF/A-1, -2 or -3 document with the visual invoice; must not be {@code null}
@@ -2418,8 +2424,8 @@ public final class Paniolo
    * @return the Factur-X PDF/A-3 document
    * @throws IllegalArgumentException if the specification identifier does not match the profile, the
    *                                  PDF is not PDF/A, encrypted, has active content, or already
-   *                                  contains an invoice, or
-   *                                  an attachment name is used twice or already in the PDF
+   *                                  contains an invoice, an attachment name is used twice or already
+   *                                  in the PDF, or the attachments exceed {@link PdfAttachmentLimits}
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toFacturX(Invoice invoice,
@@ -2434,6 +2440,7 @@ public final class Paniolo
                            "pdf");
     Objects.requireNonNull(profile,
                            "profile");
+    PdfAttachmentLimits.check(attachments);
     checkFacturXProfile(invoice,
                         profile);
     PanioloStopWatch watch = super.logStart("Paniolo.toFacturX");
@@ -2468,7 +2475,8 @@ public final class Paniolo
    * <p><b>Checked before embedding</b> &ndash; rejected with an {@link IllegalArgumentException}:
    * <ul>
    *   <li>the profile can be embedded into a PDF ({@link FacturXProfile#isPdfWritable()}),</li>
-   *   <li>the XML has at most {@link #maxXmlBytes()} bytes,</li>
+   *   <li>the XML has at most {@link #maxXmlBytes()} bytes, and the attachments are within
+   *       {@link PdfAttachmentLimits},</li>
    *   <li>the PDF is a PDF; the container checks of embedding reject PDFs that do not declare PDF/A or
    *       state another conformance level than A, B, or U, are encrypted, have active content such
    *       as JavaScript, or already contain an invoice; with
@@ -2496,7 +2504,8 @@ public final class Paniolo
    * @throws IllegalArgumentException if the profile cannot be embedded, the PDF is no PDF/A, is
    *                                  encrypted, has active content, or already contains an invoice,
    *                                  the XML is not CII or larger than {@link #maxXmlBytes()},
-   *                                  or its specification identifier does not match the profile
+   *                                  its specification identifier does not match the profile, or the
+   *                                  attachments exceed {@link PdfAttachmentLimits}
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    * @see #embedXml(byte[], byte[], FacturXProfile)
    */
@@ -2513,9 +2522,8 @@ public final class Paniolo
     Objects.requireNonNull(attachments,
                            "attachments");
     // Before the XML is copied, parsed, or compressed; the validation would refuse it only in the result.
-    if (xml.length > maxXmlBytes()) {
-      throw new IllegalArgumentException("The XML is larger than " + maxXmlBytes() + " bytes (system property " + MAX_XML_BYTES + ")");
-    }
+    XmlDocuments.checkSize(xml);
+    PdfAttachmentLimits.check(attachments);
     PanioloStopWatch watch = super.logStart("Paniolo.embedXml");
     if (!profile.isPdfWritable()) {
       throw new IllegalArgumentException("Profile " + profile.getConformanceLevel() + " is exchanged as CII XML and cannot be embedded into a PDF");
@@ -2802,7 +2810,8 @@ public final class Paniolo
    * @return the Factur-X PDF/A-3 document
    * @throws IllegalArgumentException if the specification identifier does not match the profile, the
    *                                  invoice content does not fit the profile, an attachment name is
-   *                                  used twice, or the layout has a watermark
+   *                                  used twice, the attachments exceed {@link PdfAttachmentLimits}, or
+   *                                  the layout has a watermark
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toFacturX(Invoice invoice,
@@ -2818,7 +2827,8 @@ public final class Paniolo
     Objects.requireNonNull(attachments,
                            "attachments");
     requireHybridLayout(layout);
-    // Check the profile before rendering, so a wrong invoice fails fast.
+    // Check the attachments and the profile before rendering, so a wrong invoice fails fast.
+    PdfAttachmentLimits.check(attachments);
     checkFacturXProfile(invoice,
                         profile);
     return toFacturX(invoice,
@@ -3068,7 +3078,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the Order-X PDF/A-3 document
    * @throws IllegalArgumentException if the order does not fit its profile, the PDF is not suitable,
-   *                                  or an attachment name is used twice or already in the PDF
+   *                                  an attachment name is used twice or already in the PDF, or the
+   *                                  attachments exceed {@link PdfAttachmentLimits}
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toOrderXPdf(Order order,
@@ -3076,6 +3087,7 @@ public final class Paniolo
                             List<PdfAttachment> attachments) {
     Objects.requireNonNull(order,
                            "order");
+    PdfAttachmentLimits.check(attachments);
     PanioloStopWatch watch = super.logStart("Paniolo.toOrderXPdf");
     byte[] result = embedChecked(pdf,
                                  template -> facturX().embedOrder(template,
@@ -3202,7 +3214,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the Order-X PDF/A-3 document
    * @throws IllegalArgumentException if the order content does not fit its profile, an attachment
-   *                                  name is used twice, or the layout has a watermark
+   *                                  name is used twice, the attachments exceed
+   *                                  {@link PdfAttachmentLimits}, or the layout has a watermark
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toOrderXPdf(Order order,
@@ -3211,6 +3224,7 @@ public final class Paniolo
     Objects.requireNonNull(attachments,
                            "attachments");
     requireHybridLayout(layout);
+    PdfAttachmentLimits.check(attachments);
     return toOrderXPdf(order,
                        toPdf(order,
                              layout),
@@ -3491,7 +3505,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the PDF/A-3 delivery note
    * @throws IllegalArgumentException if the despatch advice has content CIDA cannot express, the PDF
-   *                                  is not suitable, or an attachment name is used twice
+   *                                  is not suitable, an attachment name is used twice, or the
+   *                                  attachments exceed {@link PdfAttachmentLimits}
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toDespatchAdvicePdf(DespatchAdvice advice,
@@ -3499,6 +3514,7 @@ public final class Paniolo
                                     List<PdfAttachment> attachments) {
     Objects.requireNonNull(advice,
                            "advice");
+    PdfAttachmentLimits.check(attachments);
     PanioloStopWatch watch = super.logStart("Paniolo.toDespatchAdvicePdf");
     byte[] result = embedChecked(pdf,
                                  template -> facturX().embedDespatchAdvice(template,
@@ -3578,7 +3594,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the PDF/A-3 delivery note
    * @throws IllegalArgumentException if the despatch advice has content CIDA cannot carry, an
-   *                                  attachment name is used twice, or the layout has a watermark
+   *                                  attachment name is used twice, the attachments exceed
+   *                                  {@link PdfAttachmentLimits}, or the layout has a watermark
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toDespatchAdvicePdf(DespatchAdvice advice,
@@ -3587,6 +3604,7 @@ public final class Paniolo
     Objects.requireNonNull(attachments,
                            "attachments");
     requireHybridLayout(layout);
+    PdfAttachmentLimits.check(attachments);
     return toDespatchAdvicePdf(advice,
                                toPdf(advice,
                                      layout),

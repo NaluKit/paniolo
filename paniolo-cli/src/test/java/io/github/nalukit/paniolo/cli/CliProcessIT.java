@@ -453,24 +453,8 @@ class CliProcessIT {
 
   @Test
   void aPdfWithTooManyAttachmentsIsRefusedWithExitCodeThree() throws IOException {
-    var args = new ArrayList<String>(List.of("to-facturx",
-                                             file("invoice.json").toString(),
-                                             "--pdf",
-                                             file("visual.pdf").toString(),
-                                             "--profile",
-                                             "en16931"));
-    for (int i = 0; i < 1_001; i++) {
-      Path attachment = file("many-" + i + ".txt");
-      Files.writeString(attachment,
-                        "x");
-      args.add("--attach");
-      args.add(attachment.toString());
-    }
     Path pdf = file("many.pdf");
-    args.add("-o");
-    args.add(pdf.toString());
-    assertEquals(0,
-                 run(args.toArray(String[]::new)).exitCode());
+    PanioloCliTest.writeManyFiles(pdf);
 
     var run = run("attachments",
                   pdf.toString());

@@ -178,7 +178,15 @@ List<PdfAttachment> attachments = paniolo.attachments(facturX);   // all files e
   supplementary file; the invoice XML keeps its own copy.
 - `attachments(pdf)` also returns files of other producers: names lose any path, invalid MIME types
   become `application/octet-stream`, a missing relationship becomes `UNSPECIFIED`.
-- `attachments(pdf)` reads up to 1,000 attachments of up to 100 MiB each and 256 MiB together,
+- Up to 1,000 attachments of up to 100 MiB each and 256 MiB together can be embedded at once
+  (`PdfAttachmentLimits`); the files that the PDF has before do not count, so with them a PDF can have
+  more than `attachments(pdf)` reads. More are rejected with an `IllegalArgumentException` before the
+  PDF is parsed or rendered. So is XML larger than `paniolo.xml.maxBytes`, also XML that Paniolo writes
+  itself, e.g. with large supporting documents (BG-24). Both apply to direct calls of `FacturXSupport` as well.
+- The validation has lower limits: with attachments of more than 128 MiB together, the PDF/A check reports
+  the `FATAL` finding `PDFA-LIMIT`, and a result of more than 100 MiB is `PANIOLO-PDF-SIZE`
+  (`paniolo.pdf.maxBytes`). The PDF is written, but its validation is not complete.
+- `attachments(pdf)` reads up to 1,000 attachments of up to 100 MiB each and 256 MiB together as well,
   measured by their decoded content, with the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength.
   Other PDFs are rejected with an `IllegalArgumentException` (exit code `3` in the CLI).
 

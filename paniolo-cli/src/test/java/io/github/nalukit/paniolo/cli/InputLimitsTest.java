@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.cli;
 
 import io.github.nalukit.paniolo.Paniolo;
+import io.github.nalukit.paniolo.config.PdfAttachment;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,14 +27,20 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.PrintStream;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -139,6 +146,143 @@ class InputLimitsTest {
                      .contains("larger than " + LIMIT + " bytes"),
                result.toString());
     assertFalse(Files.exists(output));
+  }
+
+  /**
+   * The files are missing, so an attempt to read one of them would be the error.
+   */
+  @Test
+  void tooManyAttachmentsAreNotRead() {
+    var files = Collections.nCopies(1_001,
+                                    dir.resolve("missing.txt"));
+    assertEquals("There are 1001 attachments, more than 1000",
+                 refusedAttachments(InputStream.nullInputStream(),
+                                    files,
+                                    LIMIT,
+                                    LIMIT,
+                                    true));
+  }
+
+  @Test
+  void attachmentsAreNotReadBeyondTheirLimits()
+      throws IOException {
+    Path first   = Files.write(dir.resolve("first.bin"),
+                               new byte[LIMIT]);
+    Path second  = Files.write(dir.resolve("second.bin"),
+                               new byte[LIMIT]);
+    Path missing = dir.resolve("missing.bin");
+    var  io      = new Io(InputStream.nullInputStream(),
+                          new PrintStream(OutputStream.nullOutputStream()));
+    assertEquals(List.of(LIMIT,
+                         LIMIT),
+                 io.attachments(List.of(first,
+                                        second),
+                                LIMIT,
+                                2L * LIMIT)
+                   .stream()
+                   .map(PdfAttachment::size)
+                   .toList());
+    // Each file is small enough; the last one is not opened any more.
+    assertEquals("The attachments are larger than " + (2 * LIMIT - 1) + " bytes together",
+                 refusedAttachments(InputStream.nullInputStream(),
+                                    List.of(first,
+                                            second,
+                                            missing),
+                                    LIMIT,
+                                    2 * LIMIT - 1,
+                                    false));
+    // One byte more than what is left is read.
+    var endless = new Endless("");
+    assertEquals("The attachments are larger than " + (LIMIT + 5_000) + " bytes together",
+                 refusedAttachments(endless,
+                                    List.of(first,
+                                            Path.of("-")),
+                                    LIMIT,
+                                    LIMIT + 5_000,
+                                    false));
+    assertEquals(5_001,
+                 endless.count);
+    endless = new Endless("");
+    assertEquals("- is larger than " + LIMIT + " bytes, the most for an attachment",
+                 refusedAttachments(endless,
+                                    List.of(Path.of("-")),
+                                    LIMIT,
+                                    2 * LIMIT,
+                                    false));
+    assertEquals(LIMIT + 1,
+                 endless.count);
+  }
+
+  private static String refusedAttachments(InputStream in,
+                                           List<Path> files,
+                                           int maxBytes,
+                                           long maxTotalBytes,
+                                           boolean defaults) {
+    var io = new Io(in,
+                    new PrintStream(OutputStream.nullOutputStream()));
+    return assertThrows(IllegalArgumentException.class,
+                        () -> {
+                          if (defaults) {
+                            io.attachments(files);
+                          } else {
+                            io.attachments(files,
+                                           maxBytes,
+                                           maxTotalBytes);
+                          }
+                        }).getMessage();
+  }
+
+  /**
+   * Neither the PDF nor the report of an earlier run is replaced.
+   */
+  @Test
+  void embedXmlWritesNothingWithTooLargeAttachments()
+      throws IOException {
+    var files = new ArrayList<Path>();
+    for (String name : List.of("a.bin",
+                               "b.bin",
+                               "c.bin")) {
+      Path file = dir.resolve(name);
+      try (var content = new RandomAccessFile(file.toFile(),
+                                              "rw")) {
+        content.setLength(90L * 1024 * 1024);
+      }
+      files.add(file);
+    }
+    Path xml    = Files.writeString(dir.resolve("invoice.xml"),
+                                    "<rsm:CrossIndustryInvoice xmlns:rsm=\"urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100\"/>");
+    Path pdf    = Files.writeString(dir.resolve("visual.pdf"),
+                                    "%PDF-1.7");
+    Path report = Files.writeString(dir.resolve("report.xml"),
+                                    "old report");
+    Path output = Files.writeString(dir.resolve("embedded.pdf"),
+                                    "old pdf");
+    var arguments = new ArrayList<>(List.of("embed-xml",
+                                            xml.toString(),
+                                            "--pdf",
+                                            pdf.toString(),
+                                            "--profile",
+                                            "EN16931",
+                                            "--report",
+                                            report.toString(),
+                                            "-o",
+                                            output.toString()));
+    for (Path file : files) {
+      arguments.add("--attach");
+      arguments.add(file.toString());
+    }
+    var result = run(InputStream.nullInputStream(),
+                     arguments.toArray(String[]::new));
+    assertEquals(PanioloCli.EXIT_ERROR,
+                 result.exitCode(),
+                 result.toString());
+    assertTrue(result.err()
+                     .contains("The attachments are larger than 268435456 bytes together"),
+               result.toString());
+    assertEquals("old report",
+                 Files.readString(report));
+    assertEquals("old pdf",
+                 Files.readString(output));
   }
 
   @Test

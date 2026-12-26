@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.cli;
 
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.PdfAttachment;
+import io.github.nalukit.paniolo.config.PdfAttachmentLimits;
 import io.github.nalukit.paniolo.xml.util.XmlDocuments;
 
 import java.io.IOException;
@@ -141,7 +142,8 @@ final class Io {
    */
   byte[] read(Path path) {
     return read(path,
-                false);
+                false,
+                fileLimit(path));
   }
 
   /**
@@ -154,7 +156,8 @@ final class Io {
    */
   byte[] readDocument(Path path) {
     return read(path,
-                true);
+                true,
+                fileLimit(path));
   }
 
   /**
@@ -168,9 +171,9 @@ final class Io {
       throws IOException {
     try (InputStream input = Files.newInputStream(path)) {
       return StandardCharsets.UTF_8.newDecoder()
-                                   .decode(ByteBuffer.wrap(read(path,
-                                                                input,
-                                                                false)))
+                                   .decode(ByteBuffer.wrap(read(input,
+                                                                false,
+                                                                fileLimit(path))))
                                    .toString();
     }
   }
@@ -195,17 +198,18 @@ final class Io {
   }
 
   private byte[] read(Path path,
-                      boolean document) {
+                      boolean document,
+                      Limit limit) {
     try {
       if (isStandardStream(path)) {
-        return read(path,
-                    in,
-                    document);
+        return read(in,
+                    document,
+                    limit);
       }
       try (InputStream input = Files.newInputStream(path)) {
-        return read(path,
-                    input,
-                    document);
+        return read(input,
+                    document,
+                    limit);
       }
     } catch (NoSuchFileException e) {
       throw new UncheckedIOException("File not found: " + path,
@@ -216,16 +220,13 @@ final class Io {
     }
   }
 
-  private static byte[] read(Path path,
-                             InputStream input,
-                             boolean document)
+  private static byte[] read(InputStream input,
+                             boolean document,
+                             Limit limit)
       throws IOException {
-    int    limit = maxFileBytes();
     byte[] start = input.readNBytes(START);
     if (start.length < START) {
-      return checked(path,
-                     start,
-                     limit);
+      return limit.checked(start);
     }
     if (document && isXml(start)) {
       return append(start,
@@ -233,11 +234,9 @@ final class Io {
                     Math.min(Paniolo.maxXmlBytes(),
                              LARGEST));
     }
-    return checked(path,
-                   append(start,
-                          input,
-                          limit),
-                   limit);
+    return limit.checked(append(start,
+                                input,
+                                limit.bytes()));
   }
 
   /**
@@ -259,13 +258,10 @@ final class Io {
     return content;
   }
 
-  private static byte[] checked(Path path,
-                                byte[] content,
-                                int limit) {
-    if (content.length > limit) {
-      throw new IllegalArgumentException(path + " is larger than " + limit + " bytes (system property " + MAX_FILE_BYTES + ")");
-    }
-    return content;
+  private static Limit fileLimit(Path path) {
+    int bytes = maxFileBytes();
+    return new Limit(bytes,
+                     path + " is larger than " + bytes + " bytes (system property " + MAX_FILE_BYTES + ")");
   }
 
   /**
@@ -408,16 +404,60 @@ final class Io {
   }
 
   /**
-   * Reads files to embed into a PDF; the MIME type is guessed from the file name.
+   * Reads files to embed into a PDF; the MIME type is guessed from the file name. If there are too many, none is
+   * read. Otherwise, reading ends at the first byte beyond a limit, see {@link PdfAttachmentLimits}.
+   *
+   * @throws IllegalArgumentException if the files exceed a limit
    */
   List<PdfAttachment> attachments(List<Path> files) {
-    var attachments = new ArrayList<PdfAttachment>();
+    PdfAttachmentLimits.checkCount(files.size());
+    return attachments(files,
+                       PdfAttachmentLimits.MAX_BYTES,
+                       PdfAttachmentLimits.MAX_TOTAL_BYTES);
+  }
+
+  List<PdfAttachment> attachments(List<Path> files,
+                                  int maxBytes,
+                                  long maxTotalBytes) {
+    var  attachments = new ArrayList<PdfAttachment>();
+    long left        = maxTotalBytes;
     for (Path file : files) {
+      var limit = fileLimit(file).or(maxBytes,
+                                     file + " is larger than " + maxBytes + " bytes, the most for an attachment")
+                                 .or(left,
+                                     "The attachments are larger than " + maxTotalBytes + " bytes together");
+      byte[] content = read(file,
+                            false,
+                            limit);
+      left -= content.length;
       attachments.add(PdfAttachment.of(file.getFileName()
                                            .toString(),
-                                       read(file),
+                                       content,
                                        mimeType(file)));
     }
     return attachments;
+  }
+
+  /**
+   * Most bytes of a file, inclusive, and what is said about a larger one.
+   */
+  private record Limit(int bytes, String exceeded) {
+    /**
+     * The smaller one of two limits.
+     */
+    Limit or(long otherBytes,
+             String otherExceeded) {
+      return otherBytes < bytes ?
+             new Limit((int) otherBytes,
+                       otherExceeded) :
+             this;
+    }
+
+    byte[] checked(byte[] content) {
+      if (content.length > bytes) {
+        throw new IllegalArgumentException(exceeded);
+      }
+      return content;
+    }
   }
 }

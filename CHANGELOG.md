@@ -119,8 +119,14 @@ reference in `docs/api/<version>.md`.
 - **A PDF that states an invalid PDF/A conformance level is rejected** when XML is embedded into it: only A, B, and U
   are allowed, U from PDF/A-2 on. So far any text got into the metadata of the result, which could be malformed. A
   PDF without a level is still taken as B.
-- **`Paniolo.embedXml` rejects XML larger than `paniolo.xml.maxBytes`** before anything is copied or parsed, as the
-  command line does. So far it was embedded first.
+- **XML larger than `paniolo.xml.maxBytes` is no longer embedded into a PDF**, neither by `Paniolo` nor by a direct
+  call of `FacturXSupport`: it is rejected before the PDF is parsed, as by the command line. This includes XML that
+  `toFacturX`, `toOrderXPdf`, `toDespatchAdvicePdf`, and `migrateZugferd1` write, for example with large supporting
+  documents. So far the result was a PDF that Paniolo could not read.
+- **At most 1,000 files with up to 100 MiB each and 256 MiB together can be embedded into a PDF at once**, the limits
+  that already apply when they are read. More are rejected before the PDF is parsed or rendered, and `--attach` of
+  the command line reads no further than that. The new class `PdfAttachmentLimits` has the values, and
+  `PdfAttachment.size()` returns the size of a file without copying it.
 - **`paniolo-visualizer` hands out copies of the model and the report**, by the properties `model` and `report`, the
   results of `load` and `loadReport`, and the event `paniolo-load`. A page that changed them to change what is shown
   has to load another document instead.

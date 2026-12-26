@@ -145,7 +145,9 @@ case-insensitive (`--profile en16931`).
   JSON as object `statistics`, XML as element `statistics`. Slower; meant for audits.
 - **Size of files**: XML may have at most 20 MiB, like in the library; the system property
   `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, an attachment, or
-  the list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). A PDF that is read,
+  the list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). `--attach` takes up to
+  1,000 files of up to 100 MiB each and 256 MiB together; with more files none is read, and reading ends as
+  soon as they are too large. No PDF or report is written then. A PDF that is read,
   validated, or used as visual document may in addition have at most 100 MiB, like in the library
   (`paniolo.pdf.maxBytes`), and JSON at most 100 MiB and 5,000,000 tokens (`paniolo.json.maxBytes`,
   `paniolo.json.maxTokens`); for a PDF or JSON of more than 512 MiB, raise both. `visualize` takes documents of

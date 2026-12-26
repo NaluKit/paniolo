@@ -20,6 +20,7 @@ package io.github.nalukit.paniolo.facturx;
 import io.github.nalukit.paniolo.config.AfRelationship;
 import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.config.PdfAttachment;
+import io.github.nalukit.paniolo.config.PdfAttachmentLimits;
 import io.github.nalukit.paniolo.config.PdfProducer;
 import io.github.nalukit.paniolo.model.order.OrderTypeCode;
 import io.github.nalukit.paniolo.model.order.OrderXProfile;
@@ -99,7 +100,7 @@ public final class PdfBoxFacturXSupport
   /**
    * Embedded attachments larger than this are rejected when reading.
    */
-  private static final int           MAX_FILE      = 100 * 1024 * 1024;
+  private static final int           MAX_FILE      = PdfAttachmentLimits.MAX_BYTES;
   /**
    * Most embedded streams with the name of an invoice; a valid document has one.
    */
@@ -111,13 +112,13 @@ public final class PdfBoxFacturXSupport
   /**
    * Most attachments {@link #attachments(byte[])} returns for one PDF; more are rejected.
    */
-  static final int                   MAX_ATTACHMENTS      = 1_000;
+  static final int                   MAX_ATTACHMENTS      = PdfAttachmentLimits.MAX_COUNT;
   /**
    * Most content bytes {@link #attachments(byte[])} returns for one PDF, summed over all
    * attachments; the limit is inclusive and counts every returned copy, also of attachments that
    * share one embedded stream.
    */
-  static final long                  MAX_ATTACHMENT_BYTES = 256L * 1024 * 1024;
+  static final long                  MAX_ATTACHMENT_BYTES = PdfAttachmentLimits.MAX_TOTAL_BYTES;
   /**
    * File names of embedded invoices, including ZUGFeRD 1.0.
    */
@@ -1798,6 +1799,9 @@ public final class PdfBoxFacturXSupport
     }
   }
 
+  /**
+   * Embeds any XML; all methods that embed or replace one end here, so the limits also apply without the facade.
+   */
   private byte[] embed(byte[] pdf,
                        byte[] xml,
                        Hybrid hybrid,
@@ -1809,6 +1813,8 @@ public final class PdfBoxFacturXSupport
                            "pdf");
     Objects.requireNonNull(xml,
                            "xml");
+    XmlDocuments.checkSize(xml);
+    PdfAttachmentLimits.check(attachments);
     try (PDDocument document = load(pdf)) {
       if (document.isEncrypted()) {
         throw new IllegalArgumentException("Encrypted PDF documents cannot be Factur-X documents");

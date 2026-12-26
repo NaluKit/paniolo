@@ -1396,12 +1396,13 @@ if (result.isValid()) {                     // container, PDF/A (with paniolo-pd
 ```
 
 Before embedding, `embedXml` rejects a profile that cannot be embedded (`EXTENDED_CTC_FR`), XML that is
-larger than `paniolo.xml.maxBytes`, input that is no PDF, a PDF that is not PDF/A, states another conformance
-level than A, B, or U, is encrypted, has active content, or already contains an invoice, XML that is not CII (UBL,
-ZUGFeRD 1.0, malformed XML), and a specification identifier (BT-24) of another profile, each with an
-`IllegalArgumentException` naming the problem. XML that violates the rules of its profile is embedded
-anyway and reported in `result.validation()`. A valid result means a valid XML and container; whether the
-visual PDF shows the same content is not checked.
+larger than `paniolo.xml.maxBytes`,
+[too many or too large attachments](#document-sizes-and-system-properties), input that is no PDF, a PDF that
+is not PDF/A, states another conformance level than A, B, or U, is encrypted, has active content, or already
+contains an invoice, XML that is not CII (UBL, ZUGFeRD 1.0, malformed XML), and a specification identifier
+(BT-24) of another profile, each with an `IllegalArgumentException` naming the problem. XML that violates the
+rules of its profile is embedded anyway and reported in `result.validation()`. A valid result means a valid
+XML and container; whether the visual PDF shows the same content is not checked.
 `result.pdf()` also returns the PDF of an invalid result, for examining the findings; do not send or
 archive it as invoice. `toFacturX`, `toOrderXPdf`, and `toDespatchAdvicePdf` return only the PDF:
 check it with `validate`, `validateOrder`, or `validateDespatchAdvice` before you pass it on. Without
@@ -1587,6 +1588,9 @@ XML of up to 50 MiB:
 | `paniolo.validatorCache.capacity`         | by heap, 4 to 32      | Compiled rule sets that are kept; see [memory and heap sizing](#memory-and-heap-sizing)                  |
 | `paniolo.validatorCache.compilationLimit` | 1                     | Rule sets that are compiled at the same time                                                             |
 | `paniolo.cli.maxFileBytes`                | 536870912 (512 MiB)   | Largest file other than XML that the [command line](paniolo-cli/README.md) reads; `paniolo.pdf.maxBytes` applies to PDFs and `paniolo.json.maxBytes` to JSON as well |
+
+Up to 1,000 further files can be embedded into a PDF, with up to 100 MiB each and 256 MiB together; the same
+applies when they are read. These limits are fixed (`PdfAttachmentLimits`).
 
 The properties of the cache are read once, when `Paniolo` is loaded, those of JSON when a `PanioloJson` is
 created, and the others for every document.

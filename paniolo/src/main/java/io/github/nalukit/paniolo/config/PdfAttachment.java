@@ -142,6 +142,15 @@ public record PdfAttachment(String fileName, byte[] content, String mimeType, Af
     return content.clone();
   }
 
+  /**
+   * Returns the size of the file without copying its content.
+   *
+   * @return the number of bytes
+   */
+  public int size() {
+    return content.length;
+  }
+
   @Override
   public boolean equals(Object o) {
     return o instanceof PdfAttachment other && fileName.equals(other.fileName) && Arrays.equals(content,

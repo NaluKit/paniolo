@@ -21,6 +21,12 @@ import tools.jackson.databind.ObjectMapper;
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.validation.ValidatedDocument;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
+import org.apache.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,6 +46,7 @@ import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -564,6 +571,33 @@ class PanioloCliTest {
                      current.toString()).exitCode());
   }
 
+  /**
+   * A PDF with more files than Paniolo embeds.
+   */
+  static void writeManyFiles(Path target)
+      throws IOException {
+    try (var document = new PDDocument()) {
+      document.addPage(new PDPage());
+      var embedded = new PDEmbeddedFile(document,
+                                        new ByteArrayInputStream(new byte[] { 'x' }));
+      var files    = new TreeMap<String, PDComplexFileSpecification>();
+      for (int i = 0; i < 1_001; i++) {
+        var file = new PDComplexFileSpecification();
+        file.setFile("many-" + i + ".txt");
+        file.setEmbeddedFile(embedded);
+        files.put(file.getFile(),
+                  file);
+      }
+      var tree = new PDEmbeddedFilesNameTreeNode();
+      tree.setNames(files);
+      var names = new PDDocumentNameDictionary(document.getDocumentCatalog());
+      names.setEmbeddedFiles(tree);
+      document.getDocumentCatalog()
+              .setNames(names);
+      document.save(target.toFile());
+    }
+  }
+
   @Test
   void attachmentsRejectsAPdfWithTooManyFilesWithExitCodeThree()
       throws IOException {
@@ -583,8 +617,14 @@ class PanioloCliTest {
     Path pdf = dir.resolve("many.pdf");
     args.add("-o");
     args.add(pdf.toString());
-    assertEquals(PanioloCli.EXIT_OK,
-                 run(args.toArray(String[]::new)).exitCode());
+    var embedded = run(args.toArray(String[]::new));
+    assertEquals(PanioloCli.EXIT_ERROR,
+                 embedded.exitCode());
+    assertTrue(embedded.err()
+                       .contains("There are 1001 attachments, more than 1000"),
+               embedded.err());
+    assertFalse(Files.exists(pdf));
+    writeManyFiles(pdf);
 
     var listed = run("attachments",
                      pdf.toString());
