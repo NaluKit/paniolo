@@ -1,5 +1,8 @@
 # Performance comparison: Paniolo and Mustangproject
 
+**Current results: Paniolo 3.0.0 / Mustangproject 2.27.0, 26 December 2026.**
+Earlier versions are grouped under [Historical studies](#historical-studies).
+
 ## Release study: Paniolo 3.0.0 and Mustangproject 2.27.0 (26 December 2026)
 
 **Both official releases were measured anew on 26 December 2026.** Measurement window: 2026-12-26T13:43:55.510859+01:00 to 2026-12-26T14:27:09.012355+01:00 (Europe/Berlin). No earlier execution time is labelled as a fresh result. [Paniolo 3.0.0](https://github.com/NaluKit/paniolo/releases/tag/3.0.0) is compared with [Mustangproject 2.27.0](https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0), the latest Mustang release checked for this study.
@@ -41,6 +44,10 @@ Smaller is better. M/P = Mustang time / Paniolo time. KiB/op is newly allocated 
 | XML + PDF embedding | 1000 | 10.609 | 16.159 | 1.52 | 24,851.4 | 40,601.8 |
 
 These are means of two independent forks. Complete fork means/ranges are retained in the CSVs and raw JMH JSON. Small differences are descriptive, not a statistical non-regression guarantee.
+
+### Historical baseline: 2.0.1 versus 3.0.0
+
+The following table explicitly compares two different dated releases.
 
 | Task, 100 lines | Paniolo 2.0.1, 25 Dec ms | Paniolo 3.0.0, 26 Dec ms | Paniolo change % | Mustang, 25 Dec ms | Mustang, 26 Dec ms |
 | --- | --- | --- | --- | --- | --- |
@@ -171,6 +178,14 @@ Observed one-minute host load min/median/max: 3.87 / 8.27 / 34.47. The workstati
 The complete external run archive `Leistungsvergleich-2026-12-26-3.0.0-2.27.0` contains frozen JARs/input bytes, raw outputs, native reports, commands/resources, CI evidence, independent acceptance checks and `tools/repeat300.py`. Repeat into a fresh path with no whitespace; the helper verifies the manifest and never updates product documentation. The archive has an additional locally hash-verified iCloud copy; transfer to another Mac is not claimed.
 
 Paniolo CLI SHA256: `68e4ec3043db069ecf63c35d270f16935a159d4d782448b76d1b63880f6e4b3d`; Mustang CLI SHA256: `731ec37f62048202ca28b0d05c4e66ec96363acd547ae0c39fec1d979a83bb70`.
+
+## Historical studies
+
+The current comparison is Paniolo 3.0.0 / Mustangproject 2.27.0 above. The following
+studies retain their original versions, dates, settings and measurements.
+
+<details>
+<summary>Show earlier releases and SNAPSHOT studies (Paniolo 2.0.1 and older)</summary>
 
 ## Release study: Paniolo 2.0.1 and Mustangproject 2.27.0 (25 December 2026)
 
@@ -1182,3 +1197,5 @@ production defects. Release immutability is off for both releases.
   criteria.
 - For the choice between the libraries by functions, Java baseline and migration effort, see the
   [feature comparison](../Comparsion.md).
+
+</details>

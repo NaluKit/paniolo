@@ -11,9 +11,12 @@ Navigation: [deutsche Matrix](index.html), [englische Matrix](feature-matrix.htm
 [Paniolo/Mustang im Detail](../../Comparsion.md).
 Das [Quellenregister vom 26.12.](sources-2026-12-26.json) dokumentiert den Paniolo-Abgleich;
 das [Register vom 24.12.](sources-2026-12-24.json) bleibt Grundlage der 41 Bibliotheksquellen.
-Der separate [Performancevergleich](../performance-comparison.md) behält die datierten
-Messreihen einschließlich 2.0.1/2.27.0 vom 25. Dezember. Hier gibt es keine neuen Messungen
-für 3.0.0. Die unten nachgezählten CI-Ergebnisse gehören weiterhin zu 2.0.0.
+Der [Performancevergleich](../performance-comparison.md) enthält neue Messungen für
+Paniolo 3.0.0 und Mustang 2.27.0 vom 26. Dezember: 72 JMH-Mess-JVMs und 36 fehlerfreie
+Lastphasen. Paniolo hat in 14 von 15 Aufgaben-/Größenfällen das niedrigere Zeitmittel und
+in allen 15 die geringere Allokation. Die CI-Zahlen unten gehören zum unabhängig geprüften
+3.0.0-Release. Das [ergänzende Quellenregister](sources-2026-12-26-performance-ci.json)
+belegt diese Aktualisierung; frühere Messreihen bleiben gesondert als Historie erhalten.
 
 ## Änderungen für Paniolo 3.0.0
 
@@ -37,7 +40,9 @@ Quellen: [3.0.0-Release](https://github.com/NaluKit/paniolo/releases/tag/3.0.0),
 [Migration](https://github.com/NaluKit/paniolo/blob/3.0.0/CHANGELOG.md#migration-to-300),
 [API](https://github.com/NaluKit/paniolo/blob/3.0.0/docs/api/3.0.0.md).
 
-## Beibehaltene Funktionen aus Paniolo 2.0.0
+## Beibehaltene Funktionen in Paniolo 3.0.0
+
+Die folgenden Fähigkeiten wurden in 2.0.0 eingeführt und gelten weiterhin.
 
 - Factur-X 1.10.0 / ZUGFeRD 2.6 ist Standard; `facturXVersion(ZUGFERD_2_5)` wählt
   Writer und Regeln für 2.5.2. Das neue Paket ist ab 04.01.2027 wirksam.
@@ -195,14 +200,14 @@ Allgemeine PDF/A-Konvertierung und digitale Signaturen sind getrennte Fähigkeit
 Beide bieten Erstellung, Lesen, Validierung, Berechnung, XML/PDF, Order-X und Lieferscheine.
 **Die früheren 24 zusätzlichen Mustang-Extraktionen waren Order-X-Dokumente; Paniolo
 kann alle 24 ebenfalls extrahieren. Daraus besteht kein Extraktionsnachteil.** Diese
-Kontrolle wurde am 24. Dezember mit Paniolo 2.0.0 und Mustang 2.27.0 wiederholt; sie beweist
+Kontrolle wurde am 26. Dezember mit Paniolo 3.0.0 und Mustang 2.27.0 wiederholt; sie beweist
 keine vollständige Order-X-EXTENDED-Feldparität. Die aktuellen und historischen
 Messreihen samt Extraktionsabgrenzung stehen im [Performancebericht](../performance-comparison.md).
 
 Paniolo verbindet direkte UBL-/CII-Writer, ein unveränderliches Modell, optionale PDF-Module,
 Importabweichungen und einen Browser-Viewer. Mustang ermöglicht eigene Exportinterfaces,
 ein älteres Java-Ziel und neue ZUGFeRD-1-Dokumente. Der Paniolo-Adapter ist jetzt gegen
-2.27.0 gebaut; 2.0.0 korrigiert außerdem Skontobasen, doppelte Skontoeinträge und dokumentierte
+2.27.0 gebaut und berücksichtigt korrigierte Skontobasen, doppelte Skontoeinträge und dokumentierte
 Produkte ohne Steuersatz. Unklare Abbildungen bleiben als `MappingLoss` sichtbar.
 
 Paniolo 3.0.0 wählt Factur-X 1.10 als Standard und kann auch den Writer für 2.5 konfigurieren.
@@ -221,26 +226,28 @@ Anhänge und nicht darstellbare Exporte in die andere Syntax, bleiben gesondert 
 
 ## Release-Prozess und CI/CD
 
-**Historischer Nachweis für Paniolo 2.0.0 vom 24. Dezember.** Für dieses Versionsupdate
-wurden keine 3.0.0-Testarchive heruntergeladen oder Testzahlen neu gezählt.
+**Nachweis für Paniolo 3.0.0 vom 26. Dezember.** Das veröffentlichte Testarchiv wurde
+im Rahmen der Release-Messreihe unabhängig gehasht und nachgezählt.
 
-| Aspekt | Paniolo 2.0.0 | Mustangproject 2.27.0 |
+| Aspekt | Paniolo 3.0.0 | Mustangproject 2.27.0 |
 | --- | --- | --- |
 | Build und Regressionen | Java 21/25, Rechnungskorpus, separater Viewer-/Browserjob | Java 11 und Maven verify bei Push/PR im Release-Workflow |
-| Release-Gates | Skriptprüfungen, Probelauf und Abhängigkeitsprüfung; Deployment wartet auf diese und die Browsertests | Gleichwertiger Gate-Verbund im gelesenen Tag nicht belegt |
+| Release-Gates | Deployment wartet auf Verifikation, Skriptprüfungen, Release-Probelauf, Abhängigkeitsprüfung und Browsertests | Gleichwertiger Gate-Verbund im gelesenen Tag nicht belegt |
 | Nachweise | Modul-SBOMs einschließlich gebündelter Fonts/Regeln/Komponenten, SHA-256, Test-Evidence, Abhängigkeitsbericht, Provenance | Das GitHub-Release stellt kein entsprechendes Nachweispaket bereit |
-| Beobachteter Ablauf | Push-Lauf 51565105358 erfolgreich, einschließlich Maven-Deployment, Evidenzsammlung, Attestierung und GitHub-Release | Öffentlicher Release-/Workflowstand geprüft; keine Aussage über interne Prozesse |
+| Beobachteter Ablauf | Push-Lauf 51944665728 am Releasecommit erfolgreich, einschließlich Deployment | Öffentlicher Release-/Workflowstand geprüft; keine Aussage über interne Prozesse |
 
-Die 735 Dateihashes des frisch geladenen Testarchivs wurden bestätigt. Je Java-Version
-sind 1.971 Surefire-/Failsafe-Einzelfälle dokumentiert, davon ein bedingter SBOM-Test
-übersprungen, ohne Fehler/Fehlschläge. Der Viewer-/Browserjob hat 52 fehlerfreie Fälle ohne
-Skips. Jobzahlen werden nicht als eindeutige Gesamtsumme addiert. Das sind veröffentlichte
-Release-Nachweise, kein neuer lokaler Vollreaktor-/Viewer-Test und kein vollständiger Rebuild
-aller Release-Artefakte. Die PR-/Zeitplanjobs des Push-Laufs waren bedingt übersprungen.
+Die äußeren Prüfsummen und alle **799 Dateihashes** des veröffentlichten Testarchivs
+wurden bestätigt. Je Java-Version sind **2.132 Surefire-/Failsafe-Einzelfälle** dokumentiert,
+davon ein bedingter SBOM-Test übersprungen, ohne Fehler/Fehlschläge. Der Viewer-/Browserjob
+hat **78 fehlerfreie Fälle** ohne Skips. Jobzahlen werden nicht als eindeutige Gesamtsumme
+addiert. Das sind veröffentlichte Release-Nachweise, kein neuer lokaler Vollreaktor-/Viewer-Test
+und kein vollständiger Rebuild aller Release-Artefakte. Die PR-/Zeitplanjobs des Push-Laufs
+waren bedingt übersprungen.
 
-Quellen: [Paniolo-Workflow](https://github.com/NaluKit/paniolo/blob/2.0.0/.github/workflows/build.yaml),
-[erfolgreicher Release-Lauf](https://github.com/NaluKit/paniolo/actions/runs/51565105358),
-[Release-Dateien](https://github.com/NaluKit/paniolo/releases/tag/2.0.0),
+Quellen: [Paniolo-3.0.0-Workflow](https://github.com/NaluKit/paniolo/blob/3.0.0/.github/workflows/build.yaml),
+[erfolgreicher Release-Lauf](https://github.com/NaluKit/paniolo/actions/runs/51944665728),
+[Release-Dateien](https://github.com/NaluKit/paniolo/releases/tag/3.0.0),
+[Performance-/CI-Quellenregister](sources-2026-12-26-performance-ci.json),
 [Mustang-CI](https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/.github/workflows/maven.yml).
 
 ## Auswahl nach Anforderung und Vorgehen
