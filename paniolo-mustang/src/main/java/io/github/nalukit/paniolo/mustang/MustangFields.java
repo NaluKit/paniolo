@@ -459,7 +459,7 @@ final class MustangFields {
       new FieldMapping("IExportableTransaction.getTradeSettlement",
                        FieldMapping.Status.MAPPED,
                        "BG-16 PaymentInstruction",
-                       "credit transfers (BG-17) or a direct debit (BG-19); one payment means per invoice; a further direct debit is reported as loss, and with a direct debit also TradeParty.getBankDetails of the recipient, except for an account with the IBAN of the debited account, which is taken as its copy; with recipientAccountsAsPayee(true) these accounts become BG-17 next to BG-19"),
+                       "credit transfers (BG-17) or a direct debit (BG-19); one payment means per invoice; a further direct debit is reported as loss, and with a direct debit also TradeParty.getBankDetails of the recipient, except for an account with the IBAN of the debited account, which is taken as its copy; with recipientAccountsAsPayee(true) these accounts become BG-17 next to BG-19; a payment means code or text of them that differs from the direct debit is reported"),
       new FieldMapping("IZUGFeRDTradeSettlementPayment.getPaymentMeansCode",
                        FieldMapping.Status.MAPPED,
                        "BT-81 PaymentInstruction.meansCode",

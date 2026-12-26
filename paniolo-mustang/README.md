@@ -108,6 +108,13 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   invoice would become an account of the payee. XRechnung does not allow BG-17 next to a direct debit
   (`BR-DE-25-b`): the accounts are mapped anyway, and the validation reports it.
 
+  An invoice has one payment means code (BT-81) and text (BT-82), those of the direct debit. If an account at
+  the recipient has a different code or text, e.g. `42` next to `59`, the account is mapped as described, and
+  the code or text is reported as loss, so `toInvoice` refuses the invoice. The values that Mustang gives
+  every new `BankDetails` (`58`, `SEPA credit transfer`) are not reported, because Mustang 2.27.0 leaves them
+  after reading UBL, whatever the invoice states. An invoice that really states exactly these values cannot
+  be distinguished from that.
+
   The debited account is taken from Mustang as it is. If an invoice names both accounts with different
   numbers, Mustang 2.27.0 can state the account of the payee as the debited account, which the adapter
   cannot detect, whatever the option says: read such an invoice with Paniolo instead.

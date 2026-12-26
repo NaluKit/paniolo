@@ -21,6 +21,7 @@ import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.model.common.CreditTransfer;
 import io.github.nalukit.paniolo.model.common.ProcessControl;
+import io.github.nalukit.paniolo.model.common.value.PaymentMeansCode;
 import org.junit.jupiter.api.Test;
 import org.mustangproject.BankDetails;
 import org.mustangproject.DirectDebit;
@@ -298,5 +299,142 @@ class DirectDebitTest {
                         .paymentInstruction(),
                  payeeAdapter.toInvoice(invoice)
                              .paymentInstruction());
+  }
+
+  /**
+   * An invoice has one payment means code and text: those of another payment means are reported, wherever
+   * its account is in the list, and the accounts and the direct debit are kept.
+   */
+  @Test
+  void reportsAnotherPaymentMeansOfAnAccount() {
+    var transfer = means(OTHER,
+                         "42",
+                         "Bank transfer");
+    var debited = means(DEBITED,
+                        "59",
+                        "Lastschrift");
+    for (var accounts : List.of(List.of(transfer,
+                                        debited),
+                                List.of(debited,
+                                        transfer))) {
+      Invoice invoice = withDebit("Lastschrift",
+                                  accounts);
+      var mapping = payeeAdapter.map(invoice);
+      assertEquals(List.of("TradeParty.getBankDetails.getPaymentMeansCode",
+                           "TradeParty.getBankDetails.getPaymentMeansInformation"),
+                   getters(mapping));
+      assertEquals(List.of("42",
+                           "Bank transfer"),
+                   values(mapping));
+      assertTrue(mapping.losses()
+                        .stream()
+                        .allMatch(loss -> loss.subject()
+                                              .contains(OTHER)),
+                 mapping.losses()::toString);
+      var payment = mapping.invoice()
+                           .paymentInstruction();
+      assertEquals(PaymentMeansCode.of("59"),
+                   payment.meansCode());
+      assertEquals("Lastschrift",
+                   payment.meansText());
+      assertEquals(accounts.stream()
+                           .map(BankDetails::getIBAN)
+                           .toList(),
+                   payment.creditTransfers()
+                          .stream()
+                          .map(CreditTransfer::iban)
+                          .toList());
+      assertEquals(DEBITED,
+                   payment.directDebit()
+                          .debitedAccountId());
+      assertThrows(IllegalArgumentException.class,
+                   () -> payeeAdapter.toInvoice(invoice));
+    }
+  }
+
+  @Test
+  void reportsAnotherPaymentMeansText() {
+    Invoice invoice = withDebit("Lastschrift",
+                                List.of(means(OTHER,
+                                              "59",
+                                              "Different text")));
+    assertEquals(List.of("Different text"),
+                 values(payeeAdapter.map(invoice)));
+    assertThrows(IllegalArgumentException.class,
+                 () -> payeeAdapter.toInvoice(invoice));
+    assertEquals(List.of("Different text"),
+                 values(payeeAdapter.map(withDebit(null,
+                                                   List.of(means(OTHER,
+                                                                 "59",
+                                                                 "Different text"))))));
+  }
+
+  /**
+   * Without the role, an account with the IBAN of the debited account is a copy of it, but not with
+   * another payment means.
+   */
+  @Test
+  void reportsAnotherPaymentMeansOfTheDebitedAccount() {
+    assertEquals(List.of("42"),
+                 values(adapter.map(withDebit("Lastschrift",
+                                              List.of(means(DEBITED,
+                                                            "42",
+                                                            null))))));
+  }
+
+  /**
+   * Code 58 without Mustang's own text was stated, the values of a new {@link BankDetails} were not.
+   */
+  @Test
+  void reportsAStatedCreditTransferOnly() {
+    assertEquals(List.of("58"),
+                 values(payeeAdapter.map(withDebit("Lastschrift",
+                                                   List.of(means(OTHER,
+                                                                 "58",
+                                                                 null))))));
+    for (var account : List.of(new BankDetails(OTHER),
+                               new BankDetails(OTHER).setPaymentMeansCode("59"),
+                               means(OTHER,
+                                     "59",
+                                     "Lastschrift"),
+                               means(OTHER,
+                                     "59",
+                                     null),
+                               means(OTHER,
+                                     null,
+                                     " "))) {
+      assertEquals(1,
+                   payeeAdapter.toInvoice(withDebit("Lastschrift",
+                                                    List.of(account)))
+                               .paymentInstruction()
+                               .creditTransfers()
+                               .size());
+    }
+  }
+
+  private static BankDetails means(String iban,
+                                   String code,
+                                   String text) {
+    var account = new BankDetails(iban);
+    account.setPaymentMeansCode(code);
+    account.setPaymentMeansInformation(text);
+    return account;
+  }
+
+  private static Invoice withDebit(String text,
+                                   List<BankDetails> accounts) {
+    var debit = new DirectDebit(DEBITED,
+                                "M-1");
+    debit.setPaymentMeansInformation(text);
+    Invoice invoice = withDebits(debit);
+    accounts.forEach(invoice.getRecipient()::addBankDetails);
+    return invoice;
+  }
+
+  private static List<String> getters(MustangMapping mapping) {
+    return mapping.losses()
+                  .stream()
+                  .map(MappingLoss::getter)
+                  .toList();
   }
 }

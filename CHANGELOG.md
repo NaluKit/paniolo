@@ -36,6 +36,8 @@ reference in `docs/api/<version>.md`.
   same IBAN. By default, the role is unknown: an account with the IBAN of the debited account is still taken as
   its copy, every other one is reported as `MappingLoss`. See the
   [README](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: a payment means code or text of these accounts that differs from the direct debit, e.g. `42`
+  next to `59`, is reported as `MappingLoss`, because an invoice has only one (BT-81, BT-82).
 - `paniolo-visualizer`: the exported object `inputLimits` of the module, the error code `tooLarge`, and the
   system properties `paniolo.visualizer.maxDocumentBytes` and `paniolo.visualizer.maxReportBytes`, see below.
 

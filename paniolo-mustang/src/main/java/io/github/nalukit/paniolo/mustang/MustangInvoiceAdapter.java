@@ -64,6 +64,7 @@ import io.github.nalukit.paniolo.model.extended.ProductCharacteristic;
 import io.github.nalukit.paniolo.model.extended.ProductInstance;
 import io.github.nalukit.paniolo.model.extended.TaxExchangeRate;
 import io.github.nalukit.paniolo.model.extended.TypedDocumentReference;
+import org.mustangproject.BankDetails;
 import org.mustangproject.FileAttachment;
 import org.mustangproject.IncludedNote;
 import org.mustangproject.TradeParty;
@@ -1340,9 +1341,15 @@ public final class MustangInvoiceAdapter {
       String subject = "a bank account of the recipient " + recipient.getName();
       String reason  = "Mustang's import keeps the debited account and accounts of the payee at the recipient without their role; only the debited account of the direct debit is used";
       for (var account : recipient.getBankDetails()) {
-        if (account == null || recipientAccountsAsPayee && creditTransfer(builder,
-                                                                          account,
-                                                                          "TradeParty.getBankDetails")) {
+        if (account == null) {
+          continue;
+        }
+        otherPaymentMeans(account,
+                          debit,
+                          recipient);
+        if (recipientAccountsAsPayee && creditTransfer(builder,
+                                                       account,
+                                                       "TradeParty.getBankDetails")) {
           continue;
         }
         if (!sameAccount(account.getOwnIBAN(),
@@ -1368,6 +1375,51 @@ public final class MustangInvoiceAdapter {
              subject,
              reason);
       }
+    }
+
+    /**
+     * Reports the payment means code (BT-81) and text (BT-82) of an account at the recipient that differ
+     * from those of the direct debit, which the invoice states. The values that Mustang gives every new
+     * {@link BankDetails} are not reported: its import leaves them if it does not read the source's.
+     */
+    private void otherPaymentMeans(BankDetails account,
+                                   IZUGFeRDTradeSettlementDebit debit,
+                                   TradeParty recipient) {
+      var     preset     = new BankDetails();
+      String  code       = account.getPaymentMeansCode();
+      String  text       = account.getPaymentMeansInformation();
+      boolean presetText = Objects.equals(text,
+                                          preset.getPaymentMeansInformation());
+      boolean presetCode = presetText && Objects.equals(code,
+                                                        preset.getPaymentMeansCode());
+      Object  number     = firstOf(account.getOwnIBAN(),
+                                   newer(account,
+                                         IZUGFeRDTradeSettlementPayment.class,
+                                         "getProprietaryID",
+                                         String.class));
+      String  subject    = "the bank account " + (number == null ?
+                                                  "" :
+                                                  number + " ") + "of the recipient " + recipient.getName();
+      if (!presetCode && differs(code,
+                                 debit.getPaymentMeansCode())) {
+        lost("TradeParty.getBankDetails.getPaymentMeansCode",
+             code,
+             subject,
+             "EN 16931 has one payment means code per invoice; " + debit.getPaymentMeansCode() + " of the direct debit is used");
+      }
+      if (!presetText && differs(text,
+                                 debit.getPaymentMeansInformation())) {
+        lost("TradeParty.getBankDetails.getPaymentMeansInformation",
+             text,
+             subject,
+             "EN 16931 has one payment means text per invoice; that of the direct debit is used");
+      }
+    }
+
+    private static boolean differs(String value,
+                                   String used) {
+      return value != null && !value.isBlank() && (used == null || !value.strip()
+                                                                         .equals(used.strip()));
     }
 
     private static boolean sameAccount(String first,
@@ -2495,6 +2547,10 @@ public final class MustangInvoiceAdapter {
      * {@code cac:PayerFinancialAccount} and states the account of the payee instead. XRechnung does
      * not allow accounts of the payee next to a direct debit ({@code BR-DE-25-b}); the adapter maps
      * them anyway, and the validation reports it. Without a direct debit the option has no effect.
+     *
+     * <p>An invoice has one payment means code (BT-81) and text (BT-82), those of the direct debit. Whatever
+     * the option says, a different code or text of an account is reported as loss, except for the values
+     * that Mustang gives every new {@code BankDetails}, code 58 with "SEPA credit transfer".
      *
      * @param recipientAccountsAsPayee whether the accounts at the recipient are those of the payee
      * @return this builder
