@@ -29,6 +29,12 @@ reference in `docs/api/<version>.md`.
   file. The XML report states them in the new optional element `document`.
 - `paniolo-visualizer`: `trusted` as option of `load` and `loadReport`, the attribute `report-trusted`,
   `reportStatus`, and `PanioloVisualizer.toHtml(document, report, trusted, locale)`, see below.
+- `paniolo-mustang`: `MustangInvoiceAdapter.Builder.recipientAccountsAsPayee(boolean)` states that the bank
+  accounts that Mustang keeps at the recipient next to a direct debit are accounts of the payee, as after
+  reading UBL. They are then mapped to BG-17 next to the direct debit, also if the debited account has the
+  same IBAN. By default, the role is unknown: an account with the IBAN of the debited account is still taken as
+  its copy, every other one is reported as `MappingLoss`. See the
+  [README](paniolo-mustang/README.md#usage).
 - `paniolo-visualizer`: the exported object `inputLimits` of the module, the error code `tooLarge`, and the
   system properties `paniolo.visualizer.maxDocumentBytes` and `paniolo.visualizer.maxReportBytes`, see below.
 
@@ -109,6 +115,10 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- `paniolo-mustang`: an invoice that Mustang read from UBL with a delivery date, but without deliver-to address, was
+  refused with a `NullPointerException` ("country"), because Mustang creates an empty ship-to party for it. It is
+  now mapped with the delivery date, and a ship-to party with only a name or a location identifier with these
+  values. The values of a deliver-to address without country are reported as `MappingLoss`.
 - `Paniolo.read(InputStream)`, `read(InputStream, ReadMode)`, and `validate(InputStream)` read a PDF
   without a limit, so a stream without end used up the memory. They now stop one byte beyond
   `Paniolo.maxPdfBytes()`.

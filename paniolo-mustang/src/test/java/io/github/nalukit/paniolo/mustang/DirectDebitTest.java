@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.mustang;
 
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
+import io.github.nalukit.paniolo.model.common.CreditTransfer;
 import io.github.nalukit.paniolo.model.common.ProcessControl;
 import org.junit.jupiter.api.Test;
 import org.mustangproject.BankDetails;
@@ -47,6 +48,15 @@ class DirectDebitTest {
                                                                      .processControl(ProcessControl.en16931())
                                                                      .zone(ZoneId.of("Europe/Berlin"))
                                                                      .build();
+
+  /**
+   * For invoices whose accounts at the recipient are known to be those of the payee.
+   */
+  private final MustangInvoiceAdapter payeeAdapter = MustangInvoiceAdapter.builder()
+                                                                          .processControl(ProcessControl.en16931())
+                                                                          .zone(ZoneId.of("Europe/Berlin"))
+                                                                          .recipientAccountsAsPayee(true)
+                                                                          .build();
 
   private static Invoice withDebits(DirectDebit... debits) {
     Invoice invoice = mustangInvoice();
@@ -176,5 +186,117 @@ class DirectDebitTest {
                         .paymentInstruction()
                         .creditTransfers()
                         .size());
+  }
+
+  /**
+   * The same IBAN as account of the payee and as debited account, read by Mustang's own UBL import:
+   * Mustang keeps one account at the recipient, as for a CII invoice with a direct debit only.
+   */
+  @Test
+  void keepsBothRolesOfTheSameAccount() throws Exception {
+    var direct = withDebits(new DirectDebit(DEBITED,
+                                            "M-1"));
+    direct.getRecipient()
+          .addBankDetails(new BankDetails(DEBITED));
+    direct.setDeliveryDate(null);
+    var ubl = PANIOLO.toBytes(payeeAdapter.toInvoice(direct),
+                              InvoiceSyntax.UBL);
+    var xml = new String(ubl,
+                         StandardCharsets.UTF_8);
+    assertTrue(xml.contains("PayeeFinancialAccount>") && xml.contains("PayerFinancialAccount>"),
+               xml);
+    var importer = new ZUGFeRDInvoiceImporter();
+    importer.fromXML(xml);
+    var imported = importer.extractInvoice();
+    // Mustang reads the name of a party from cac:PartyName only, not from the legal entity.
+    imported.getSender()
+            .setName("Muster GmbH");
+    imported.getRecipient()
+            .setName("Kunde GmbH");
+    var expected = PANIOLO.read(ubl)
+                          .paymentInstruction();
+    var mapping = payeeAdapter.map(imported);
+    var payment = mapping.invoice()
+                         .paymentInstruction();
+    assertEquals(List.of(new CreditTransfer(DEBITED,
+                                            null,
+                                            null)),
+                 expected.creditTransfers());
+    assertEquals(expected.creditTransfers(),
+                 payment.creditTransfers());
+    assertEquals(expected.directDebit(),
+                 payment.directDebit());
+    assertTrue(mapping.losses()
+                      .stream()
+                      .noneMatch(loss -> loss.getter()
+                                             .startsWith("TradeParty.getBankDetails")),
+               mapping.losses()::toString);
+
+    // Without the role, the account is taken as a copy of the debited one.
+    var unknown = adapter.map(imported)
+                         .invoice()
+                         .paymentInstruction();
+    assertTrue(unknown.creditTransfers()
+                      .isEmpty());
+    assertEquals(expected.directDebit(),
+                 unknown.directDebit());
+  }
+
+  @Test
+  void mapsAccountsOfThePayeeNextToTheDirectDebit() {
+    Invoice invoice = withDebits(new DirectDebit(DEBITED,
+                                                 "M-1"));
+    invoice.getRecipient()
+           .addBankDetails(new BankDetails(DEBITED))
+           .addBankDetails(new BankDetails(OTHER,
+                                           "BYLADEM1001").setAccountName("Muster GmbH"));
+    var mapped = payeeAdapter.toInvoice(invoice);
+    assertEquals(List.of(new CreditTransfer(DEBITED,
+                                            null,
+                                            null),
+                         new CreditTransfer(OTHER,
+                                            "Muster GmbH",
+                                            "BYLADEM1001")),
+                 mapped.paymentInstruction()
+                       .creditTransfers());
+    for (var syntax : List.of(InvoiceSyntax.CII,
+                              InvoiceSyntax.UBL)) {
+      byte[] xml = PANIOLO.toBytes(mapped,
+                                   syntax);
+      assertEquals(mapped.paymentInstruction(),
+                   PANIOLO.read(xml)
+                          .paymentInstruction(),
+                   syntax::toString);
+      assertTrue(PANIOLO.validate(xml)
+                        .isValid(),
+                 syntax::toString);
+    }
+  }
+
+  @Test
+  void reportsAnAccountOfThePayeeWithoutNumber() {
+    Invoice invoice = withDebits(new DirectDebit(DEBITED,
+                                                 "M-1"));
+    invoice.getRecipient()
+           .addBankDetails(new BankDetails(null,
+                                           "BYLADEM1001"));
+    var mapping = payeeAdapter.map(invoice);
+    assertEquals(List.of("BYLADEM1001"),
+                 values(mapping));
+    assertTrue(mapping.invoice()
+                      .paymentInstruction()
+                      .creditTransfers()
+                      .isEmpty());
+  }
+
+  @Test
+  void ignoresTheRoleOfRecipientAccountsForACreditTransfer() {
+    Invoice invoice = mustangInvoice();
+    invoice.getRecipient()
+           .addBankDetails(new BankDetails(OTHER));
+    assertEquals(adapter.toInvoice(invoice)
+                        .paymentInstruction(),
+                 payeeAdapter.toInvoice(invoice)
+                             .paymentInstruction());
   }
 }

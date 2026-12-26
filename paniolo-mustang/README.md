@@ -88,11 +88,33 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   debit at the recipient (`TradeParty.getBankDetails`, not part of the export interfaces): the
   debited account (BT-91) as well as accounts of the payee (BG-17), without stating which is which.
   The adapter takes the debited account from the direct debit and reports every other account, with
-  its name and BIC, as loss; it does not guess a BG-17 account. If an invoice names both accounts,
-  Mustang 2.27.0 can state the account of the payee as the debited account, which the adapter cannot
-  detect: read such an invoice with Paniolo instead.
+  its name and BIC, as loss; it does not guess a BG-17 account. An account with the IBAN of the debited
+  account is taken as its copy, as Mustang's CII import creates it, and is not reported. If the source
+  stated the same IBAN as account of the payee as well, this second role is missing in the result
+  without a loss, because Mustang does not state it.
+
+  An application that knows the role states it: with `recipientAccountsAsPayee(true)`, every account at
+  the recipient becomes an account of the payee (BG-17) next to the direct debit (BG-19), also one with
+  the same IBAN.
+
+  | Source of the Mustang invoice | Accounts at the recipient         | `recipientAccountsAsPayee` |
+  |-------------------------------|-----------------------------------|----------------------------|
+  | CII read by Mustang           | the debited account (BT-91) again | `false` (default)          |
+  | UBL read by Mustang           | accounts of the payee (BG-17)     | `true`                     |
+  | built by the application      | as the application put them there | by their role              |
+  | unknown                       | either                            | `false` (default)          |
+
+  Use two adapters if an application reads both syntaxes; with `true`, the account of the buyer in a CII
+  invoice would become an account of the payee. XRechnung does not allow BG-17 next to a direct debit
+  (`BR-DE-25-b`): the accounts are mapped anyway, and the validation reports it.
+
+  The debited account is taken from Mustang as it is. If an invoice names both accounts with different
+  numbers, Mustang 2.27.0 can state the account of the payee as the debited account, which the adapter
+  cannot detect, whatever the option says: read such an invoice with Paniolo instead.
 - **Delivery.** An invoice with neither a delivery date nor a ship-to party is mapped without delivery
-  information (BG-13).
+  information (BG-13). A ship-to party without address, as Mustang's UBL import creates it if the invoice
+  states only the delivery date, the name, or the location identifier, is mapped with the values it has. An
+  address without country (BT-80) is not mapped; its values are reported as loss.
 - **Field reference.** `MustangInvoiceAdapter.FIELDS` lists every getter of Mustang's export
   interfaces with its EN 16931 business term, Paniolo field, and status: `MAPPED`, `EXTENDED`
   (EXTENDED only), `DECISION` (changed representation), or `LOST`.
@@ -137,8 +159,9 @@ and handles newer versions explicitly:
 
 `MissingVatRateTest` checks lines without VAT rate against Mustang's own EXTENDED export,
 `PaymentTermsTest` checks the payment terms against Mustang's own EXTENDED export,
-`DirectDebitTest` checks direct debits, also one read by Mustang's own import, and the accounts next
-to them, `MissingDeliveryTest` checks invoices without delivery date and ship-to party,
+`DirectDebitTest` checks direct debits, also those read by Mustang's own CII and UBL import, and the
+accounts next to them in both roles, `MissingDeliveryTest` checks invoices without delivery date,
+ship-to party, or address of it, also read by Mustang's own UBL import,
 `NewerMustangVersionTest` reproduces newer Mustang versions with sub-interfaces (mapped newer
 getters, an unknown getter with value is reported), and `MustangLatestTest` checks the newer data
 on the real classes of a newer Mustang version against Mustang's own export (skipped with 2.26.0).
