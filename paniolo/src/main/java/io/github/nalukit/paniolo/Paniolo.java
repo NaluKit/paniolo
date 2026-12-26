@@ -42,6 +42,7 @@ import io.github.nalukit.paniolo.spi.PdfLayoutSupport;
 import io.github.nalukit.paniolo.spi.PdfaSupport;
 import io.github.nalukit.paniolo.validation.InvoiceValidator;
 import io.github.nalukit.paniolo.validation.Severity;
+import io.github.nalukit.paniolo.validation.ValidatedDocument;
 import io.github.nalukit.paniolo.validation.ValidationException;
 import io.github.nalukit.paniolo.validation.ValidationMessage;
 import io.github.nalukit.paniolo.validation.ValidationProfile;
@@ -2043,6 +2044,7 @@ public final class Paniolo
                               validateHybrid(xml) :
                               validateXml(xml);
     return measured(watch,
+                    xml,
                     result.profileName()
                           .equals(UNKNOWN_DOCUMENT) ?
                     result :
@@ -2115,6 +2117,7 @@ public final class Paniolo
                                     result);
     }
     return measured(watch,
+                    xml,
                     calculated(xml,
                                result));
   }
@@ -2187,6 +2190,7 @@ public final class Paniolo
                          ValidationMessage.Stage.XML);
     if (type == null) {
       return measured(watch,
+                      xml,
                       unknownDocument(unknown));
     }
     ValidationResult result = validateFacturX(profile,
@@ -2196,6 +2200,7 @@ public final class Paniolo
                                               reader(xml),
                                               validator -> validator.validate(xml));
     return measured(watch,
+                    xml,
                     calculated(xml,
                                result));
   }
@@ -3239,6 +3244,7 @@ public final class Paniolo
                               validateOrderPdf(xmlOrPdf) :
                               validateOrderXml(xmlOrPdf);
     return measured(watch,
+                    xmlOrPdf,
                     result);
   }
 
@@ -3609,6 +3615,7 @@ public final class Paniolo
                               validateCida(xml) :
                               validateUblDespatchAdvice(xml);
     return measured(watch,
+                    xml,
                     result);
   }
 
@@ -3947,6 +3954,22 @@ public final class Paniolo
     String text = new String(xml,
                              StandardCharsets.UTF_8);
     return text.contains("ram:GrandTotalAmount") && (text.contains("<ram:IncludedTradeTax>") || text.contains("<ram:CategoryTradeTax>"));
+  }
+
+  /**
+   * The measured result of a file. Of a document beyond the limit, a stream is not read to its end, so
+   * the result does not identify it.
+   */
+  private ValidationResult measured(PanioloStopWatch watch,
+                                    byte[] content,
+                                    ValidationResult result) {
+    boolean complete = content.length <= (isPdf(content) ?
+                                          maxPdfBytes() :
+                                          maxXmlBytes());
+    return measured(watch,
+                    result.withDocument(complete ?
+                                        ValidatedDocument.of(content) :
+                                        null));
   }
 
   private ValidationResult measured(PanioloStopWatch watch,

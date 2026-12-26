@@ -25,6 +25,10 @@ reference in `docs/api/<version>.md`.
   quote the document. See [findings in logs](paniolo/docs/validation.md#findings-in-logs-and-responses).
 - `FacturXSupport.checkBeforePdfa(byte[], AtomicLong)` and `FacturXSupport.MAX_PDFA_CONTENTS` for the limits
   that a PDF shares with the documents embedded in it.
+- `ValidationResult.document()` with the new record `ValidatedDocument`: SHA-256 digest and size of the validated
+  file. The XML report states them in the new optional element `document`.
+- `paniolo-visualizer`: `trusted` as option of `load` and `loadReport`, the attribute `report-trusted`,
+  `reportStatus`, and `PanioloVisualizer.toHtml(document, report, trusted, locale)`, see below.
 - `paniolo-visualizer`: the exported object `inputLimits` of the module, the error code `tooLarge`, and the
   system properties `paniolo.visualizer.maxDocumentBytes` and `paniolo.visualizer.maxReportBytes`, see below.
 
@@ -73,6 +77,16 @@ reference in `docs/api/<version>.md`.
   Violations of the model are named without values either, e.g.
   `Line ...: netUnitPrice must not be negative (BR-27)`, now with the property path, line, and column, and
   without the exception of the model as cause. Code that builds the model without JSON still gets the values.
+- **The visualizer shows a verdict only for a report that belongs to the document and whose source the page
+  confirms.** So far every report made the document appear as valid or invalid, also that of another invoice.
+  Now the report must state the digest of the document, and the page must confirm its source with `trusted: true`,
+  `report-trusted`, or the new argument of `toHtml`. Without it, "Valid" and "Invalid" no longer appear: the report is
+  shown as loaded separately. Older reports, KoSIT reports, and SVRL state no such digest and give no verdict; a report
+  of another file gives a warning. A report with errors is never shown as valid, whatever its summary states. On
+  the command line, `visualize --validate` shows a verdict, `visualize --report FILE` does not. See
+  [validation reports](paniolo-visualizer/README.md#validation-reports).
+- **`ValidationResult` has the additional component `document`.** The constructors remain; record patterns need
+  the new component. Systems that check the XML report against `validation-report-1.xsd` need the current schema.
 - **`paniolo-json` rejects a property that an object has twice**, also in an own mapper with
   `PanioloJson.configure`. So far the last value was used, while other software may use the first one. JSON
   that Paniolo wrote is not affected.

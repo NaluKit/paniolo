@@ -116,6 +116,10 @@ case-insensitive (`--profile en16931`).
   [what differs](../paniolo/docs/validation.md#write-and-validate-for-zugferd-25).
 - **Rules**: `--rules`, `--facturx-rules`, `--extended-ctc-fr-rules`, `--order-x-rules`, and
   `--despatch-advice-rules` configure the facade like the methods of `Paniolo.builder()`.
+- **Report in the browser**: `visualize --validate` shows the document as valid or invalid. With `--report FILE`,
+  the page shows the findings, but no verdict on the document, because the source of the file is not known; a
+  report of another document is marked as such. See
+  [validation reports](../paniolo-visualizer/README.md#validation-reports).
 - **Calculation check**: `--calculation-check` adds the optional recalculation of the amounts
   (`Paniolo.Builder.calculationCheck(true)`) to `validate` and `visualize --validate`; its
   `PANIOLO-CALC-` findings are warnings or information and do not change validity. They can change

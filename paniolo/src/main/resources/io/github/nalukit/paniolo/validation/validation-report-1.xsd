@@ -12,6 +12,8 @@
       <xs:sequence>
         <!-- Validation profile, or the stages and profiles of a combined result. -->
         <xs:element name="profile" type="xs:string"/>
+        <!-- The file that was validated; missing if not known, and in reports up to Paniolo 2.0.1. -->
+        <xs:element name="document" type="Document" minOccurs="0"/>
         <xs:element name="summary" type="Summary"/>
         <!-- Execution statistics; only if requested (ValidationResult.statistics()). -->
         <xs:element name="statistics" type="Statistics" minOccurs="0"/>
@@ -26,6 +28,19 @@
       <xs:attribute name="duration" type="xs:duration"/>
     </xs:complexType>
   </xs:element>
+
+  <xs:complexType name="Document">
+    <!-- SHA-256 of the file; for a PDF, of the PDF file and not of the XML in it. -->
+    <xs:attribute name="sha256" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string">
+          <xs:pattern value="[0-9a-f]{64}"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <!-- Size of the file in bytes. -->
+    <xs:attribute name="size" type="xs:nonNegativeInteger" use="required"/>
+  </xs:complexType>
 
   <xs:complexType name="Summary">
     <!-- False if there is a finding of severity ERROR or FATAL. -->

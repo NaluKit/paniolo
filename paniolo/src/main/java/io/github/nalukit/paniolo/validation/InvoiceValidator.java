@@ -372,11 +372,11 @@ public final class InvoiceValidator {
    * Validates encoded XML. XML that is not well-formed is reported as fatal finding.
    *
    * @param xml the XML document
-   * @return the findings with the measured duration
+   * @return the findings with the measured duration and the digest of the document
    * @throws ValidationException if the validation cannot be executed
    */
   public ValidationResult validate(byte[] xml) {
-    return validate(new ByteArrayInputStream(xml));
+    return validate(new ByteArrayInputStream(xml)).withDocument(ValidatedDocument.of(xml));
   }
 
   /**

@@ -1891,21 +1891,27 @@ function mapReport(root) {
         const stages = all(root, 'stage').map(stage => ({
             name: at(stage, null, 'name'),
             valid: at(stage, null, 'valid') !== 'false',
-            messages: all(stage, 'message').map(m => clean({
-                severity: (at(m, null, 'severity') || 'ERROR').toUpperCase(),
-                rule: at(m, null, 'rule'),
-                location: at(m, null, 'location'),
-                line: lineIndexOf(at(m, null, 'location')),
-                text: txt(m)
-            }))
+            messages: all(stage, 'message').map(m => {
+                const severity = (at(m, null, 'severity') || '').toUpperCase();
+                return clean({
+                    // whatever is not known as harmless counts as an error
+                    severity: SEVERITIES.includes(severity) ? severity : 'ERROR',
+                    rule: at(m, null, 'rule'),
+                    location: at(m, null, 'location'),
+                    line: lineIndexOf(at(m, null, 'location')),
+                    text: txt(m)
+                });
+            })
         }));
-        return {
+        const failed = ['fatals', 'errors'].some(name => Number(at(summary, null, name) || 0) !== 0) ||
+            stages.some(stage => !stage.valid);
+        return judged({
             profile: txt(root, 'profile'),
             created: at(root, null, 'created'),
             generator: at(root, null, 'generator'),
-            valid: at(summary, null, 'valid') === 'true',
+            document: documentOf(one(root, 'document')),
             stages
-        };
+        }, at(summary, null, 'valid') === 'true', failed);
     }
     // SVRL, also inside a KoSIT report
     const messages = [...root.getElementsByTagName('*')]
@@ -1922,11 +1928,150 @@ function mapReport(root) {
             });
         });
     const accept = [...root.getElementsByTagName('*')].find(e => e.localName === 'assessment');
-    return {
+    return judged({
         profile: undefined,
-        valid: accept ? !!one(accept, 'accept') : !messages.some(m => m.severity === 'FATAL' || m.severity === 'ERROR'),
-        stages: [{name: 'SCHEMATRON', valid: !messages.some(m => m.severity === 'FATAL' || m.severity === 'ERROR'), messages}]
+        document: undefined,
+        stages: [{name: 'SCHEMATRON', valid: true, messages}]
+    }, accept ? !!one(accept, 'accept') : !messages.some(isError), false);
+}
+
+function isError(message) {
+    return message.severity === 'FATAL' || message.severity === 'ERROR';
+}
+
+/**
+ * Adds the result to a report. A report with an error is never valid, whatever result it states.
+ *
+ * @param stated the result that the report states
+ * @param failed whether anything else in the report, apart from its findings, says that it failed
+ */
+function judged(report, stated, failed) {
+    for (const stage of report.stages) {
+        stage.valid = stage.valid && !stage.messages.some(isError);
+    }
+    const errors = failed || report.stages.some(stage => !stage.valid);
+    return {...report, valid: stated && !errors, contradictory: stated && errors};
+}
+
+/** The file that a report names as the validated one, or undefined if it names none. */
+function documentOf(el) {
+    const sha256 = (at(el, null, 'sha256') || '').toLowerCase();
+    const size = at(el, null, 'size');
+    return /^[0-9a-f]{64}$/.test(sha256) ? {sha256, size: size === undefined ? undefined : Number(size)} : undefined;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Assignment of a report to the document
+// ------------------------------------------------------------------------------------------------
+
+/** Round constants of SHA-256: the first 32 bits of the fractional parts of the cube roots of the first 64 primes. */
+const SHA256_K = (() => {
+    const k = [];
+    for (let n = 2; k.length < 64; n++) {
+        let prime = true;
+        for (let d = 2; d * d <= n; d++) {
+            prime = prime && n % d !== 0;
+        }
+        if (prime) {
+            const root = Math.cbrt(n);
+            k.push(((root - Math.floor(root)) * 0x100000000) | 0);
+        }
+    }
+    return Int32Array.from(k);
+})();
+
+/**
+ * SHA-256 of bytes as hexadecimal digits. crypto.subtle is missing on pages without https, such as those
+ * of an intranet or a saved file, and answers later, when another document may be shown.
+ */
+function sha256(bytes) {
+    const h = Int32Array.of(0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19);
+    const w = new Int32Array(64);
+    const block = (data, offset) => {
+        for (let i = 0; i < 16; i++, offset += 4) {
+            w[i] = data[offset] << 24 | data[offset + 1] << 16 | data[offset + 2] << 8 | data[offset + 3];
+        }
+        for (let i = 16; i < 64; i++) {
+            const x = w[i - 15];
+            const y = w[i - 2];
+            w[i] = w[i - 16] + w[i - 7] + ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ x >>> 3) +
+                ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ y >>> 10);
+        }
+        let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], j = h[7];
+        for (let i = 0; i < 64; i++) {
+            const t1 = j + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (e & f ^ ~e & g) + SHA256_K[i] + w[i] | 0;
+            const t2 = ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + (a & b ^ a & c ^ b & c) | 0;
+            j = g;
+            g = f;
+            f = e;
+            e = d + t1 | 0;
+            d = c;
+            c = b;
+            b = a;
+            a = t1 + t2 | 0;
+        }
+        h[0] += a;
+        h[1] += b;
+        h[2] += c;
+        h[3] += d;
+        h[4] += e;
+        h[5] += f;
+        h[6] += g;
+        h[7] += j;
     };
+    const full = bytes.length - bytes.length % 64;
+    for (let offset = 0; offset < full; offset += 64) {
+        block(bytes, offset);
+    }
+    // the rest, the bit 1, and the length in bits as 64-bit number
+    const rest = bytes.length - full;
+    const tail = new Uint8Array(rest < 56 ? 64 : 128);
+    tail.set(bytes.subarray(full));
+    tail[rest] = 0x80;
+    const view = new DataView(tail.buffer);
+    view.setUint32(tail.length - 8, Math.floor(bytes.length / 0x20000000));
+    view.setUint32(tail.length - 4, bytes.length * 8 % 0x100000000);
+    for (let offset = 0; offset < tail.length; offset += 64) {
+        block(tail, offset);
+    }
+    return Array.from(h, x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
+/**
+ * What each model was read from: { file, xml, text }. file and xml are { bytes, sha256 }; xml is only
+ * given for the XML in a PDF. With text, the document was passed as text, so the bytes of its file are
+ * not known for sure.
+ */
+const sources = new WeakMap();
+
+/**
+ * Which content of the shown document a report belongs to: 'document' (the file), 'xml' (only the XML in
+ * the PDF), 'mismatch' (another file), or 'unknown' (a digest is missing, so it cannot be told).
+ */
+function bindingOf(model, report) {
+    const source = sources.get(model);
+    const stated = report.document;
+    if (!source || !stated) {
+        return 'unknown';
+    }
+    const matches = content => {
+        if (!content || (stated.size !== undefined && stated.size !== content.bytes.length)) {
+            return false;
+        }
+        content.sha256 = content.sha256 || sha256(content.bytes);
+        return content.sha256 === stated.sha256;
+    };
+    return matches(source.file) ? 'document' : matches(source.xml) ? 'xml' : source.text ? 'unknown' : 'mismatch';
+}
+
+/**
+ * How a report relates to the shown document. There is a verdict on the document only if the report
+ * belongs to it and the host page trusts the source of the report: a digest alone can be written by anyone.
+ */
+function statusOf(model, report, trusted) {
+    const binding = bindingOf(model, report);
+    const bound = binding === 'document' || binding === 'xml';
+    return {binding, trusted, verdict: bound && trusted ? (report.valid ? 'valid' : 'invalid') : null};
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1952,7 +2097,8 @@ export async function parse(input) {
             throw e instanceof PanioloError ? e : new PanioloError('pdf', e.message);
         }
         const {files, attached} = pdf;
-        const show = (model, file) => {
+        const show = (model, file, data) => {
+            sources.set(model, {file: {bytes}, xml: {bytes: data}});
             model.container = 'PDF';
             model.pdf = bytes;
             model.xmlFileName = file.name;
@@ -1964,7 +2110,7 @@ export async function parse(input) {
             if (!invoice.data) {
                 throw new PanioloError('pdf', invoice.name + ' cannot be read');
             }
-            return show(fromXml(decodeText(invoice.data)), invoice.file || invoice);
+            return show(fromXml(decodeText(invoice.data)), invoice.file || invoice, invoice.data);
         }
         // No file has the name of an invoice, e.g. an order, a despatch advice, or a PDF of other software.
         const candidates = [...files.filter(f => INVOICE_FILE_NAMES.includes(f.name.toLowerCase())),
@@ -1986,11 +2132,13 @@ export async function parse(input) {
                     throw new PanioloError('multipleInvoices', file.name + ', ' + other.name);
                 }
             }
-            return show(model, file);
+            return show(model, file, file.data);
         }
         throw damaged || new PanioloError('pdfNoXml');
     }
     const model = fromXml(decodeText(bytes));
+    const text = typeof input === 'string' && input.trim().startsWith('<');
+    sources.set(model, {file: {bytes: text ? new TextEncoder().encode(input) : bytes}, text});
     model.container = 'XML';
     return model;
 }
@@ -2215,6 +2363,20 @@ const TEXTS = {
         copied: 'Kopiert',
         valid: 'Gültig',
         invalid: 'Ungültig',
+        xmlValid: 'XML gültig',
+        xmlInvalid: 'XML ungültig',
+        report: {
+            separate: 'Prüfbericht separat geladen',
+            unknown: 'Prüfbericht nicht zuordenbar',
+            mismatch: 'Prüfbericht gehört nicht zu diesem Dokument',
+            separateNote: 'Der Bericht gehört laut Prüfsumme zu diesem Dokument. Seine Herkunft ist nicht bestätigt.',
+            unknownNote: 'Ob der Bericht zu diesem Dokument gehört, ist nicht prüfbar, weil eine Prüfsumme fehlt.',
+            mismatchNote: 'Die Prüfsumme im Bericht passt nicht zu diesem Dokument. Die Befunde gehören zu einer anderen Datei.',
+            pdfNote: 'Geprüft wurde die PDF-Datei.',
+            xmlNote: 'Geprüft wurde nur das enthaltene XML, nicht die PDF-Datei.',
+            contradictoryNote: 'Der Bericht widerspricht sich: Er nennt das Ergebnis „gültig“, enthält aber Fehler.',
+            stated: 'Ergebnis laut Bericht'
+        },
         findings: 'Befunde',
         noFindings: 'Keine Befunde.',
         severity: {FATAL: 'Fehler', ERROR: 'Fehler', WARNING: 'Warnung', INFO: 'Hinweis'},
@@ -2316,7 +2478,20 @@ const TEXTS = {
         hidePreview: 'Close preview', originalPdf: 'Original PDF', embeddedIn: 'embedded in the PDF',
         externalLink: 'External reference', size: 'Size',
         print: 'Print', downloadXml: 'XML', downloadPdf: 'PDF', copy: 'Copy', copied: 'Copied',
-        valid: 'Valid', invalid: 'Invalid', findings: 'Findings', noFindings: 'No findings.',
+        valid: 'Valid', invalid: 'Invalid', xmlValid: 'XML valid', xmlInvalid: 'XML invalid',
+        report: {
+            separate: 'Validation report loaded separately',
+            unknown: 'Validation report cannot be assigned',
+            mismatch: 'Validation report belongs to another document',
+            separateNote: 'By its digest, the report belongs to this document. Its source is not confirmed.',
+            unknownNote: 'It cannot be checked whether the report belongs to this document, because a digest is missing.',
+            mismatchNote: 'The digest in the report does not match this document. The findings belong to another file.',
+            pdfNote: 'The PDF file was validated.',
+            xmlNote: 'Only the embedded XML was validated, not the PDF file.',
+            contradictoryNote: 'The report contradicts itself: it states the result “valid”, but contains errors.',
+            stated: 'Result stated by the report'
+        },
+        findings: 'Findings', noFindings: 'No findings.',
         severity: {FATAL: 'Error', ERROR: 'Error', WARNING: 'Warning', INFO: 'Info'},
         stage: 'Stage', line: 'Line', goToLine: 'Go to line',
         dropHint: 'Drop an e-invoice (XML or PDF) here or', choose: 'choose a file',
@@ -2413,7 +2588,20 @@ const TEXTS = {
         hidePreview: "Fermer l'aperçu", originalPdf: 'PDF original', embeddedIn: 'intégré au PDF',
         externalLink: 'Référence externe', size: 'Taille',
         print: 'Imprimer', downloadXml: 'XML', downloadPdf: 'PDF', copy: 'Copier', copied: 'Copié',
-        valid: 'Valide', invalid: 'Non valide', findings: 'Constats', noFindings: 'Aucun constat.',
+        valid: 'Valide', invalid: 'Non valide', xmlValid: 'XML valide', xmlInvalid: 'XML non valide',
+        report: {
+            separate: 'Rapport de contrôle chargé séparément',
+            unknown: 'Rapport de contrôle non attribuable',
+            mismatch: 'Le rapport de contrôle concerne un autre document',
+            separateNote: "D'après son empreinte, le rapport concerne ce document. Son origine n'est pas confirmée.",
+            unknownNote: "Il n'est pas possible de vérifier si le rapport concerne ce document, car une empreinte manque.",
+            mismatchNote: "L'empreinte indiquée dans le rapport ne correspond pas à ce document. Les constats concernent un autre fichier.",
+            pdfNote: 'Le fichier PDF a été contrôlé.',
+            xmlNote: 'Seul le XML intégré a été contrôlé, pas le fichier PDF.',
+            contradictoryNote: 'Le rapport se contredit : il indique le résultat « valide », mais contient des erreurs.',
+            stated: 'Résultat indiqué par le rapport'
+        },
+        findings: 'Constats', noFindings: 'Aucun constat.',
         severity: {FATAL: 'Erreur', ERROR: 'Erreur', WARNING: 'Avertissement', INFO: 'Information'},
         stage: 'Étape', line: 'Ligne', goToLine: 'Aller à la ligne',
         dropHint: 'Déposez une facture électronique (XML ou PDF) ici ou', choose: 'choisissez un fichier',
@@ -3025,15 +3213,21 @@ function icon(name) {
 const TAB_ORDER = ['overview', 'lines', 'details', 'attachments', 'validation', 'xml'];
 
 class Renderer {
-    constructor(model, report, f) {
+    /**
+     * @param status how the report relates to the document, see statusOf; null without a report
+     */
+    constructor(model, report, f, status) {
         this.m = model;
         this.r = report;
+        this.status = status;
+        // the lines of a report are lines of this document only if it belongs to the document
+        this.bound = !!status && (status.binding === 'document' || status.binding === 'xml');
         this.f = f;
         this.t = f.t;
         this.isInvoice = model.kind === 'invoice' || model.kind === 'creditNote';
         this.isDespatch = model.kind === 'despatchAdvice';
         this.findingsByLine = new Map();
-        for (const stage of (report && report.stages) || []) {
+        for (const stage of (this.bound && report.stages) || []) {
             for (const message of stage.messages) {
                 if (message.line) {
                     const key = String(message.line);
@@ -3057,7 +3251,7 @@ class Renderer {
         const counts = {
             lines: this.countLines(this.m.lines || []),
             attachments: (this.m.attachments || []).length + (this.m.pdf ? 1 : 0),
-            validation: this.r ? this.findingCount() : undefined
+            validation: this.r && this.status.binding !== 'mismatch' ? this.findingCount() : undefined
         };
         return TAB_ORDER.filter(tab => (!allowed || allowed.includes(tab)) &&
             (tab !== 'validation' || this.r) &&
@@ -3079,10 +3273,11 @@ class Renderer {
     header(withActions) {
         const m = this.m;
         const t = this.t;
-        const status = this.r ? html`<span class="chip ${this.r.valid ? 'ok' : 'bad'}"
+        const shown = this.r && this.verdict();
+        const status = shown ? html`<span class="chip report ${shown.style}"
                                            data-action="tab"
                                            data-tab="validation">
-        ${icon(this.r.valid ? 'check' : 'alert')}${this.r.valid ? t.valid : t.invalid}${this.findingCount() ? html` · ${this.findingCount()}` : ''}</span>` : '';
+        ${icon(shown.icon)}${shown.title}${this.status.verdict && this.findingCount() ? html` · ${this.findingCount()}` : ''}</span>` : '';
         const headline = m.totals && (this.isInvoice ? m.totals.payable || m.totals.taxInclusive :
             m.totals.taxInclusive || m.totals.taxExclusive || m.totals.lineTotal);
         const typeLabel = this.f.documentType(m.typeCode);
@@ -3838,9 +4033,42 @@ class Renderer {
 
     // -- validation ---------------------------------------------------------------------------------
 
+    /**
+     * How the report is shown: with its verdict on the document, or, if there is none, as a report that
+     * was loaded separately.
+     */
+    verdict() {
+        const t = this.t;
+        const {binding, verdict} = this.status;
+        if (verdict) {
+            const valid = verdict === 'valid';
+            return {
+                style: valid ? 'ok' : 'bad',
+                icon: valid ? 'check' : 'alert',
+                title: binding === 'xml' ? (valid ? t.xmlValid : t.xmlInvalid) : valid ? t.valid : t.invalid
+            };
+        }
+        return binding === 'mismatch' ? {style: 'warn', icon: 'alert', title: t.report.mismatch} :
+            {style: 'neutral', icon: 'info', title: binding === 'unknown' ? t.report.unknown : t.report.separate};
+    }
+
+    /** What the reader has to know about the report and the document, one sentence each. */
+    reportNotes() {
+        const t = this.t.report;
+        const {binding, verdict} = this.status;
+        return [
+            binding === 'mismatch' ? t.mismatchNote : binding === 'unknown' ? t.unknownNote : verdict ? '' : t.separateNote,
+            binding === 'xml' ? t.xmlNote : binding === 'document' && this.m.container === 'PDF' ? t.pdfNote : '',
+            this.r.contradictory && binding !== 'mismatch' ? t.contradictoryNote : '',
+            !verdict && binding !== 'mismatch' && !this.r.contradictory ?
+                t.stated + ': ' + (this.r.valid ? this.t.valid : this.t.invalid) : ''
+        ].filter(Boolean);
+    }
+
     validation() {
         const r = this.r;
         const t = this.t;
+        const shown = this.verdict();
         const counts = {};
         for (const stage of r.stages) {
             for (const msg of stage.messages) {
@@ -3848,10 +4076,12 @@ class Renderer {
             }
         }
         return html`
-            <section class="card verdict ${r.valid ? 'ok' : 'bad'}">
-                <div class="verdict-icon">${icon(r.valid ? 'check' : 'alert')}</div>
-                <div>
-                    <div class="verdict-title">${r.valid ? t.valid : t.invalid}</div>
+            <section class="card verdict ${shown.style}">
+                <div class="verdict-icon">${icon(shown.icon)}</div>
+                <div class="verdict-text">
+                    <div class="verdict-title">${shown.title}</div>
+                    ${this.reportNotes().map(note => html`
+                        <div class="verdict-note">${note}</div>`)}
                     <div class="muted small">
                         ${[r.profile, r.generator, r.created ? new Date(r.created).toLocaleString(this.f.locale) : ''].filter(Boolean).join(' · ')}
                     </div>
@@ -3862,9 +4092,9 @@ class Renderer {
             </section>
             ${r.stages.map(stage => html`
                 <section class="card">
-                    <h3>${t.stage}: ${stage.name} ${icon(stage.valid ? 'check' : 'alert')}</h3>
+                    <h3>${t.stage}: ${stage.name} ${this.status.verdict ? icon(stage.valid ? 'check' : 'alert') : ''}</h3>
                     ${stage.messages.length ? html`
-                        <ul class="findings">${stage.messages.map(x => this.finding(x, true))}</ul>` : html`<p class="muted">
+                        <ul class="findings">${stage.messages.map(x => this.finding(x, this.bound))}</ul>` : html`<p class="muted">
                         ${t.noFindings}</p>`}
                 </section>`)}`;
     }
@@ -4015,6 +4245,7 @@ h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; colo
 .chip.ok { color: var(--p-ok); background: var(--p-ok-bg); border-color: transparent; cursor: pointer; }
 .chip.bad { color: var(--p-bad); background: var(--p-bad-bg); border-color: transparent; cursor: pointer; }
 .chip.warn { color: var(--p-warn); background: var(--p-warn-bg); border-color: transparent; }
+.chip.report { cursor: pointer; }
 .head-facts { grid-area: facts; display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; align-items: flex-end; }
 .head-facts dt { font-size: 0.78em; color: var(--p-muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .head-facts dd { margin: 0; font-weight: 600; font-size: 1.05em; }
@@ -4105,9 +4336,13 @@ a { color: var(--p-accent); }
 .verdict { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .verdict.ok { background: var(--p-ok-bg); border-color: transparent; }
 .verdict.bad { background: var(--p-bad-bg); border-color: transparent; }
+.verdict.warn { background: var(--p-warn-bg); border-color: transparent; }
 .verdict-icon { font-size: 1.8em; display: flex; }
+.verdict-text { flex: 1 1 320px; min-width: 0; }
 .verdict.ok .verdict-icon { color: var(--p-ok); }
 .verdict.bad .verdict-icon { color: var(--p-bad); }
+.verdict.warn .verdict-icon { color: var(--p-warn); }
+.verdict-note { margin: 2px 0; }
 .verdict-title { font-weight: 700; font-size: 1.15em; }
 .verdict-counts { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
 .findings { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
@@ -4216,11 +4451,15 @@ const Base = typeof HTMLElement !== 'undefined' ? HTMLElement : class {
  *
  * Attributes: lang (de, en, fr; default: closest lang or the browser language), theme (auto, light,
  * dark; default auto), src (URL to fetch the document from), report-src (URL of a validation
- * report), tabs (comma-separated subset of overview, lines, details, attachments, validation, xml),
- * dropzone (lets users drop or choose files).
+ * report), report-trusted (the page vouches for the source of report-src), tabs (comma-separated
+ * subset of overview, lines, details, attachments, validation, xml), dropzone (lets users drop or
+ * choose files).
  *
- * Properties and methods: load(input, { report }), loadReport(input), clear(), print(), model,
- * report, tab.
+ * Properties and methods: load(input, { report, trusted }), loadReport(input, { trusted }), clear(),
+ * print(), model, report, reportStatus, tab.
+ *
+ * A report gives a verdict on the document only if it names the digest of the document and the page
+ * vouches for its source with trusted or report-trusted.
  *
  * Events: paniolo-load (detail: { model, title }), paniolo-error (detail: { error, code, message }),
  * paniolo-tab (detail: { tab }).
@@ -4243,6 +4482,7 @@ export class PanioloViewer extends Base {
         this._root.appendChild(this._view);
         this._model = null;
         this._report = null;
+        this._trusted = false;
         this._error = null;
         this._loading = false;
         this._tab = 'overview';
@@ -4278,7 +4518,7 @@ export class PanioloViewer extends Base {
     }
 
     static get observedAttributes() {
-        return ['lang', 'theme', 'src', 'report-src', 'tabs', 'dropzone'];
+        return ['lang', 'theme', 'src', 'report-src', 'report-trusted', 'tabs', 'dropzone'];
     }
 
     /** The view model of the shown document, or null. */
@@ -4291,8 +4531,25 @@ export class PanioloViewer extends Base {
         return this._report;
     }
 
+    /** Setting a report (bytes) loads it, without vouching for its source. */
     set report(value) {
         this.loadReport(value);
+    }
+
+    /**
+     * How the report relates to the shown document, or null without a document or report:
+     * { binding, trusted, verdict }. binding is 'document' (the report belongs to the file), 'xml' (only to
+     * the XML in the PDF), 'mismatch' (to another file), or 'unknown'; verdict is 'valid', 'invalid', or
+     * null if the report gives no verdict on the document.
+     */
+    get reportStatus() {
+        if (!this._model || !this._report) {
+            return null;
+        }
+        // read when needed, so the order of the attributes does not matter
+        const trusted = this._trusted === 'report-src' ?
+            this.hasAttribute('report-trusted') && this.getAttribute('report-trusted') !== 'false' : this._trusted;
+        return statusOf(this._model, this._report, trusted);
     }
 
     /** Setting a document (bytes) loads it. */
@@ -4351,7 +4608,8 @@ export class PanioloViewer extends Base {
      * Loads and shows a document.
      *
      * @param input Uint8Array, ArrayBuffer, Blob, Response, XML text, or Base64
-     * @param options { report }: a validation report as bytes, optional
+     * @param options { report, trusted }, optional: a validation report as bytes, and true if the page vouches for
+     *                its source, e.g. because its own server has validated the document
      * @returns Promise of the model; rejected if the document cannot be read (the viewer shows the error)
      */
     async load(input, options) {
@@ -4409,6 +4667,7 @@ export class PanioloViewer extends Base {
             this._setModel(model);
             if (report && reportSequence === this._reportSequence) {
                 this._report = report;
+                this._trusted = options.trusted === true;
             }
             this._loading = false;
             this._render();
@@ -4431,8 +4690,13 @@ export class PanioloViewer extends Base {
         this._tab = allowed && !allowed.includes('overview') ? allowed[0] : 'overview';
     }
 
-    /** Loads a validation report for the shown document. */
-    async loadReport(input) {
+    /**
+     * Loads a validation report for the shown document.
+     *
+     * @param input   the report as bytes; null removes the report
+     * @param options { trusted }, optional: true if the page vouches for the source of the report
+     */
+    async loadReport(input, options) {
         this._abort('report');
         if (input == null) {
             this._reportSequence++;
@@ -4441,16 +4705,21 @@ export class PanioloViewer extends Base {
             this._render();
             return null;
         }
-        return this._loadReport(input, this._sequence, ++this._reportSequence);
+        return this._loadReport(input, this._sequence, ++this._reportSequence, !!options && options.trusted === true);
     }
 
-    /** Attaches a report to the document generation and report request it was started for. */
-    async _loadReport(input, sequence, reportSequence) {
+    /**
+     * Attaches a report to the document generation and report request it was started for.
+     *
+     * @param trusted true, false, or 'report-src' if the attribute report-trusted decides
+     */
+    async _loadReport(input, sequence, reportSequence, trusted) {
         const current = () => sequence === this._sequence && reportSequence === this._reportSequence;
         try {
             const report = await parseReport(input);
             if (current()) {
                 this._report = report;
+                this._trusted = trusted;
                 this._dropReportError();
                 this._render();
             }
@@ -4484,7 +4753,7 @@ export class PanioloViewer extends Base {
             return;
         }
         const f = new Formatter(this.language);
-        const renderer = new Renderer(this._model, this._report, f);
+        const renderer = new Renderer(this._model, this._report, f, this.reportStatus);
         const body = this._content(renderer, true);
         const css = CSS.replace(/:host\(([^)]*)\)/g, '.host$1').replace(/:host/g, '.host');
         const frame = document.createElement('iframe');
@@ -4519,7 +4788,7 @@ export class PanioloViewer extends Base {
         try {
             const response = await fetch(url, {credentials: 'same-origin', signal: request.signal});
             if (report) {
-                await this._loadReport(response, sequence, reportSequence);
+                await this._loadReport(response, sequence, reportSequence, 'report-src');
             } else {
                 await this._load(response, undefined, sequence);
             }
@@ -4625,7 +4894,7 @@ export class PanioloViewer extends Base {
     }
 
     _renderer() {
-        return new Renderer(this._model, this._report, new Formatter(this.language));
+        return new Renderer(this._model, this._report, new Formatter(this.language), this.reportStatus);
     }
 
     _render() {

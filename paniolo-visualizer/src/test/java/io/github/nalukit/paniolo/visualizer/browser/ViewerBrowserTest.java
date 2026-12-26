@@ -103,6 +103,23 @@ class ViewerBrowserTest {
           const text = await (await window.realFetch('/samples/validation-report.xml')).text();
           return new TextEncoder().encode(text.replace('<profile>EN16931 XRechnung (CII)</profile>', '<profile>' + profile + '</profile>'));
         };
+        // a report of the given file, digested by the browser and not by the viewer
+        window.boundReport = async (bytes, {valid = true, fatals = 0, stage = true, message = '', size = bytes.length} = {}) => {
+          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+          const sha256 = [...digest].map(b => b.toString(16).padStart(2, '0')).join('');
+          return new TextEncoder().encode('<report xmlns="urn:io:github:nalukit:paniolo:validation-report:1" created="2026-11-14T10:00:00Z" generator="test">' +
+            '<profile>test</profile><document sha256="' + sha256 + '" size="' + size + '"/>' +
+            '<summary valid="' + valid + '" fatals="' + fatals + '" errors="0" warnings="0" infos="0"/>' +
+            '<stage name="SCHEMATRON" valid="' + stage + '">' + message + '</stage></report>');
+        };
+        // what the viewer says about the report: its relation to the document, the chip, and the panel
+        window.shownReport = viewer => {
+          const status = viewer.reportStatus;
+          const chip = viewer.shadowRoot.querySelector('.chip.report');
+          const card = viewer.shadowRoot.querySelector('.verdict');
+          return [status.binding, status.trusted, status.verdict, chip.textContent.replace(/\\s+/g, ' ').trim(),
+                  ['ok', 'bad', 'warn', 'neutral'].filter(c => chip.classList.contains(c) && card.classList.contains(c)).join()].join('|');
+        };
         window.later = bytes => {
           let release;
           const body = new ReadableStream({
@@ -348,8 +365,11 @@ class ViewerBrowserTest {
    */
   private static byte[] standalone(String kind) throws IOException {
     String html = PanioloVisualizer.create()
-                                   .toHtml(resource("/samples/invoice-ubl.xml"),
+                                   .toHtml(resource(kind.startsWith("bound") ?
+                                                    "/samples/invoice-invalid-cii.xml" :
+                                                    "/samples/invoice-ubl.xml"),
                                            resource("/samples/validation-report.xml"),
+                                           kind.equals("bound-trusted"),
                                            Locale.GERMAN);
     String page = switch (kind) {
       case "document" -> html.replace("inputLimits.documentBytes = 104857600;",
@@ -1276,6 +1296,9 @@ class ViewerBrowserTest {
                  page.evaluate("([a, b]) => window.loadUrl(a, b)",
                                List.of(base + "/samples/invoice-invalid-cii.xml",
                                        base + "/samples/validation-report.xml")));
+    // The sample states the digest of its invoice; loadUrl does not vouch for its source.
+    assertEquals("document|false||Prüfbericht separat geladen|neutral",
+                 page.evaluate("() => window.shownReport(document.getElementById('v'))"));
     page.locator("paniolo-viewer [role=tab][data-tab=validation]")
         .click();
     String panel = page.locator("paniolo-viewer #panel-validation")
@@ -1841,6 +1864,255 @@ class ViewerBrowserTest {
                                """));
   }
 
+  /**
+   * A report of another invoice gives no verdict, whatever way it gets into the viewer and also if the
+   * page vouches for its source.
+   */
+  @Test
+  void aReportOfAnotherInvoiceGivesNoVerdict() {
+    assertEquals("[]",
+                 page.evaluate("""
+                               async () => {
+                                 const wrong = [];
+                                 const check = (way, viewer, trusted) => {
+                                   const shown = window.shownReport(viewer);
+                                   if (shown !== 'mismatch|' + trusted + '||Prüfbericht gehört nicht zu diesem Dokument|warn') {
+                                     wrong.push(way + ': ' + shown);
+                                   }
+                                   const panel = viewer.shadowRoot.querySelector('#panel-validation').textContent;
+                                   if (/Gültig|gültig/.test(panel) || viewer.shadowRoot.querySelector('[data-action="goto-line"]')) {
+                                     wrong.push(way + ': verdict or line in the panel');
+                                   }
+                                 };
+                                 const shownInvoice = await window.invoice('INVOICE-1');
+                                 const message = '<message severity="WARNING" rule="X" location="/Invoice/InvoiceLine[1]">w</message>';
+                                 const report = await window.boundReport(await window.invoice('INVOICE-2'), {message});
+                                 const v = document.getElementById('v');
+                                 for (const trusted of [false, true]) {
+                                   await v.load(shownInvoice, {report, trusted});
+                                   check('load', v, trusted);
+                                   await v.load(shownInvoice);
+                                   await v.loadReport(report, {trusted});
+                                   check('loadReport', v, trusted);
+                                   window.stubFetch();
+                                   const w = document.createElement('paniolo-viewer');
+                                   w.lang = 'de';
+                                   w.setAttribute('src', '/doc');
+                                   w.setAttribute('report-src', '/report');
+                                   w.toggleAttribute('report-trusted', trusted);
+                                   document.body.appendChild(w);
+                                   window.answer('/doc', shownInvoice);
+                                   window.answer('/report', report);
+                                   await window.tick();
+                                   check('report-src', w, trusted);
+                                 }
+                                 v.clear();
+                                 window.drop(v, new File([shownInvoice], 'invoice.xml'), new File([report], 'report.xml'));
+                                 await window.tick();
+                                 check('files', v, false);
+                                 // the same digest with another size is contradictory and belongs to no file
+                                 await v.load(shownInvoice, {report: await window.boundReport(shownInvoice, {message, size: 1}), trusted: true});
+                                 check('size', v, true);
+                                 return JSON.stringify(wrong);
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  @Test
+  void aReportOfTheDocumentGivesAVerdictOnlyIfThePageVouchesForIt() {
+    String separate = "document|false||Prüfbericht separat geladen|neutral";
+    String valid    = "document|true|valid|Gültig|ok";
+    assertEquals(List.of(separate,
+                         valid,
+                         separate,
+                         valid,
+                         separate,
+                         separate,
+                         separate,
+                         valid,
+                         separate,
+                         separate),
+                 page.evaluate("""
+                               async () => {
+                                 const shown = [];
+                                 const v = document.getElementById('v');
+                                 const invoice = await window.invoice('INVOICE-1');
+                                 const report = await window.boundReport(invoice);
+                                 await v.load(invoice, {report});
+                                 shown.push(window.shownReport(v));
+                                 await v.load(invoice, {report, trusted: true});
+                                 shown.push(window.shownReport(v));
+                                 // the confirmation belongs to the report and not to the viewer
+                                 await v.loadReport(report);
+                                 shown.push(window.shownReport(v));
+                                 await v.loadReport(report, {trusted: true});
+                                 shown.push(window.shownReport(v));
+                                 v.report = report;
+                                 await window.tick();
+                                 shown.push(window.shownReport(v));
+                                 // only true confirms
+                                 await v.loadReport(report, {trusted: 'false'});
+                                 shown.push(window.shownReport(v));
+
+                                 window.stubFetch();
+                                 const w = document.createElement('paniolo-viewer');
+                                 w.lang = 'de';
+                                 w.setAttribute('src', '/doc');
+                                 w.setAttribute('report-src', '/report');
+                                 document.body.appendChild(w);
+                                 // in the other order
+                                 window.answer('/report', report);
+                                 await window.tick();
+                                 window.answer('/doc', invoice);
+                                 await window.tick();
+                                 shown.push(window.shownReport(w));
+                                 w.setAttribute('report-trusted', '');
+                                 shown.push(window.shownReport(w));
+                                 w.setAttribute('report-trusted', 'false');
+                                 shown.push(window.shownReport(w));
+
+                                 // report-trusted confirms report-src, not the files of a user
+                                 w.setAttribute('report-trusted', '');
+                                 w.setAttribute('dropzone', '');
+                                 window.drop(w, new File([invoice], 'invoice.xml'), new File([report], 'report.xml'));
+                                 await window.tick();
+                                 shown.push(window.shownReport(w));
+                                 return shown;
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  @Test
+  void aReportWithoutADigestCannotBeAssigned() {
+    assertEquals("[]",
+                 page.evaluate("""
+                               async () => {
+                                 const wrong = [];
+                                 const v = document.getElementById('v');
+                                 const invoice = await window.invoice('INVOICE-1');
+                                 const bound = new TextDecoder().decode(await window.boundReport(invoice));
+                                 const reports = {
+                                   older: bound.replace(/<document[^>]*>/, ''),
+                                   damaged: bound.replace(/sha256="[^"]*"/, 'sha256="abc"'),
+                                   svrl: '<svrl:schematron-output xmlns:svrl="http://purl.oclc.org/dsdl/svrl"/>',
+                                   kosit: '<rep:report xmlns:rep="http://www.xoev.de/de/validator/varl/1" valid="true"><rep:assessment><rep:accept/></rep:assessment></rep:report>'
+                                 };
+                                 for (const [kind, report] of Object.entries(reports)) {
+                                   await v.load(invoice, {report, trusted: true});
+                                   const shown = window.shownReport(v);
+                                   if (shown !== 'unknown|true||Prüfbericht nicht zuordenbar|neutral') {
+                                     wrong.push(kind + ': ' + shown);
+                                   }
+                                 }
+                                 // text: its file may have had other bytes, so only a match is certain
+                                 const text = new TextDecoder().decode(invoice);
+                                 await v.load(text, {report: bound, trusted: true});
+                                 wrong.push(...(v.reportStatus.binding === 'document' ? [] : ['text: ' + v.reportStatus.binding]));
+                                 await v.load(text + ' ', {report: bound, trusted: true});
+                                 wrong.push(...(v.reportStatus.binding === 'unknown' ? [] : ['changed text: ' + v.reportStatus.binding]));
+                                 await v.load(btoa(String.fromCharCode(...invoice)), {report: bound, trusted: true});
+                                 wrong.push(...(v.reportStatus.binding === 'document' ? [] : ['Base64: ' + v.reportStatus.binding]));
+                                 return JSON.stringify(wrong);
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  /**
+   * Whatever part of a report says that the document failed, the document is not shown as valid.
+   */
+  @Test
+  void aContradictoryReportIsNeverValid() {
+    assertEquals("[]",
+                 page.evaluate("""
+                               async () => {
+                                 const wrong = [];
+                                 const v = document.getElementById('v');
+                                 const invoice = await window.invoice('INVOICE-1');
+                                 const message = severity => '<message severity="' + severity + '" rule="X">text</message>';
+                                 const cases = {
+                                   fatal: {message: message('FATAL')},
+                                   error: {message: message('ERROR')},
+                                   'unknown severity': {message: message('CRITICAL')},
+                                   summary: {fatals: 1},
+                                   stage: {stage: false}
+                                 };
+                                 for (const [kind, content] of Object.entries(cases)) {
+                                   const report = await window.boundReport(invoice, content);
+                                   await v.load(invoice, {report, trusted: true});
+                                   const panel = v.shadowRoot.querySelector('#panel-validation').textContent;
+                                   if (v.report.valid || v.reportStatus.verdict !== 'invalid' || !window.shownReport(v).includes('Ungültig') ||
+                                       !panel.includes('widerspricht sich')) {
+                                     wrong.push(kind + ': ' + window.shownReport(v));
+                                   }
+                                 }
+                                 // no contradiction: warnings are allowed, and a failed result needs no finding
+                                 await v.load(invoice, {report: await window.boundReport(invoice, {message: message('WARNING')}), trusted: true});
+                                 wrong.push(...(v.reportStatus.verdict === 'valid' ? [] : ['warning']));
+                                 await v.load(invoice, {report: await window.boundReport(invoice, {valid: false}), trusted: true});
+                                 wrong.push(...(v.reportStatus.verdict === 'invalid' && !v.report.contradictory ? [] : ['failed']));
+                                 return JSON.stringify(wrong);
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  @Test
+  void aReportOfAPdfTellsWhetherThePdfOrOnlyItsXmlWasValidated() {
+    assertEquals(List.of("document|true|valid|Gültig|ok",
+                         "Geprüft wurde die PDF-Datei.",
+                         "xml|true|valid|XML gültig|ok",
+                         "Geprüft wurde nur das enthaltene XML, nicht die PDF-Datei."),
+                 page.evaluate("""
+                               async () => {
+                                 const v = document.getElementById('v');
+                                 const pdf = await window.fetchBytes('/samples/invoice-facturx.pdf');
+                                 await v.load(pdf);
+                                 // the embedded XML is UTF-8 without BOM
+                                 const xml = new TextEncoder().encode(v.model.xml);
+                                 const shown = [];
+                                 for (const bytes of [pdf, xml]) {
+                                   await v.loadReport(await window.boundReport(bytes), {trusted: true});
+                                   shown.push(window.shownReport(v), v.shadowRoot.querySelector('.verdict-note').textContent);
+                                 }
+                                 return shown;
+                               }
+                               """));
+    assertNoProblems();
+  }
+
+  /**
+   * The viewer has a digest of its own, because pages without https have no crypto.subtle: compared for
+   * every length of the last block.
+   */
+  @Test
+  void theDigestIsSha256ForEveryLength() {
+    assertEquals("0|xml|mismatch",
+                 page.evaluate("""
+                               async () => {
+                                 const v = document.getElementById('v');
+                                 const text = new TextDecoder().decode(await window.invoice('INVOICE-1'));
+                                 let wrong = 0;
+                                 for (let i = 0; i < 130; i++) {
+                                   const bytes = new TextEncoder().encode(text + ' '.repeat(i));
+                                   await v.load(bytes, {report: await window.boundReport(bytes)});
+                                   wrong += v.reportStatus.binding === 'document' ? 0 : 1;
+                                 }
+                                 const pdf = await window.fetchBytes('/samples/invoice-facturx.pdf');
+                                 await v.load(pdf);
+                                 const xml = new TextEncoder().encode(v.model.xml);
+                                 await v.loadReport(await window.boundReport(xml));
+                                 const embedded = v.reportStatus.binding;
+                                 xml[xml.length - 1] ^= 1;
+                                 await v.loadReport(await window.boundReport(xml));
+                                 return [wrong, embedded, v.reportStatus.binding].join('|');
+                               }
+                               """));
+    assertNoProblems();
+  }
+
   @Test
   void initialSourceAndReportSourceAreLoadedInAnyOrderAndAfterwardsToo() {
     for (String order : new String[] { "doc-first", "report-first" }) {
@@ -2155,10 +2427,28 @@ class ViewerBrowserTest {
 
   @Test
   void findingsOfSubLinesMarkTheirOwnRowAndNavigateThere() {
-    assertEquals("ok",
-                 page.evaluate("([a, b]) => window.loadUrl(a, b)",
-                               new String[] { "/formats/sublines-ubl",
-                                              "/formats/sublines-report" }));
+    // without the digest of the document, the lines of the report are not lines of this document
+    assertEquals("unknown,0,0",
+                 page.evaluate("""
+                               async () => {
+                                 const v = document.getElementById('v');
+                                 const report = await window.fetchBytes('/formats/sublines-report');
+                                 await v.load(await window.fetchBytes('/formats/sublines-ubl'), {report, trusted: true});
+                                 return [v.reportStatus.binding, v.shadowRoot.querySelectorAll('tr.line.has-findings').length,
+                                         v.shadowRoot.querySelectorAll('button[data-action="goto-line"]').length].join();
+                               }
+                               """));
+    page.evaluate("""
+                  async () => {
+                    const bytes = await window.fetchBytes('/formats/sublines-ubl');
+                    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+                    const sha256 = [...digest].map(b => b.toString(16).padStart(2, '0')).join('');
+                    const report = new TextDecoder().decode(await window.fetchBytes('/formats/sublines-report'));
+                    await document.getElementById('v').load(bytes, {
+                      report: report.replace('<summary', '<document sha256="' + sha256 + '" size="' + bytes.length + '"/><summary')
+                    });
+                  }
+                  """);
     // line 1 has two sub-lines that share the business id X, the second has a sub-line again
     String marked = (String) page.evaluate("""
         () => [...document.getElementById('v').shadowRoot.querySelectorAll('tr.line')]
@@ -2678,6 +2968,27 @@ class ViewerBrowserTest {
                         .innerText();
       assertTrue(text.contains("Die Datei ist zu groß") && text.contains(kind + ": more than 100 bytes"),
                  text);
+    }
+    assertNoProblems();
+  }
+
+  @Test
+  void aStandalonePageShowsAVerdictOnlyForATrustedReportOfItsDocument() {
+    var expected = Map.of("foreign",
+                          "Prüfbericht gehört nicht zu diesem Dokument",
+                          "bound",
+                          "Prüfbericht separat geladen",
+                          "bound-trusted",
+                          "Ungültig · 19");
+    for (var entry : expected.entrySet()) {
+      page.navigate(base + "/standalone/" + entry.getKey());
+      page.locator("paniolo-viewer .chip.report")
+          .waitFor();
+      assertEquals(entry.getValue(),
+                   page.locator("paniolo-viewer .chip.report")
+                       .innerText()
+                       .strip(),
+                   entry.getKey());
     }
     assertNoProblems();
   }

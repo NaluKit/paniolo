@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <report xmlns="urn:io:github:nalukit:paniolo:validation-report:1" created="2026-10-29T10:57:08.760Z" duration="PT0.675S" generator="Paniolo HEAD-SNAPSHOT">
     <profile>EN16931 XRechnung (CII)</profile>
+    <document sha256="9aa50affb89ba59e1558a0e2b7fb7e6a783195581c05c8901e05f87b39d2009f" size="17551"/>
     <summary errors="0" fatals="17" infos="0" valid="false" warnings="2"/>
     <stage name="SCHEMATRON" valid="false">
         <message location="/Q{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice[1]/Q{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}SupplyChainTradeTransaction[1]/Q{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}IncludedSupplyChainTradeLineItem[5]/Q{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}SpecifiedLineTradeSettlement[1]/Q{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}ApplicableTradeTax[1]" rule="BR-S-05" severity="FATAL">[BR-S-05]-In an Invoice line (BG-25) where the Invoiced item VAT category code (BT-151) is "Standard rated" the Invoiced item VAT rate (BT-152) shall be greater than zero.</message>

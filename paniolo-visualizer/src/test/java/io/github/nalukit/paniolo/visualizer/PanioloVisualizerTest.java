@@ -168,6 +168,13 @@ class PanioloVisualizerTest {
                                Base64.getEncoder()
                                      .encodeToString(report) +
                                "</script>"));
+      // The caller has to confirm the source of the report.
+      assertTrue(html.contains("trusted: false }"));
+      assertTrue(VISUALIZER.toHtml(sample("invoice-invalid-cii.xml"),
+                                   report,
+                                   true,
+                                   Locale.ENGLISH)
+                           .contains("trusted: true }"));
     }
 
     @Test

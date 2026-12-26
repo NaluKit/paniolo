@@ -389,6 +389,7 @@ statistics `statistics()` is null.
 <report xmlns="urn:io:github:nalukit:paniolo:validation-report:1"
         generator="Paniolo 1.0.0" created="2026-10-29T10:15:30.123Z" duration="PT0.042S">
   <profile>Factur-X EN16931 / Factur-X EN16931</profile>
+  <document sha256="9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" size="10940"/>
   <summary valid="false" fatals="1" errors="0" warnings="0" infos="1"/>
   <stage name="HYBRID" valid="true">
     <message severity="INFO" rule="FX-PRODUCER" location="/Info">Produced by ...</message>
@@ -402,6 +403,11 @@ statistics `statistics()` is null.
 - `generator` names the Paniolo version, `created` the time the report was written, and `duration`
   the time the validation took; `duration` is missing for results without measured time, e.g. of
   `combine(...)`.
+- `document` identifies the validated file by its SHA-256 digest and its size in bytes, so that the report can
+  be matched with the document later; for a PDF, it is the PDF and not the XML in it. `document()` returns the
+  same as `ValidatedDocument`. It is missing if the file is not known: for XML passed as `String`, for a document
+  beyond the size limit, for results of `combine(...)`, and in reports up to Paniolo 2.0.1. The digest shows which file was
+  validated, not who wrote the report.
 - `summary` counts the findings per severity; `valid` is `isValid()`.
 - `statistics` follows the summary only for results with `statistics()`, i.e. validators created
   with `new InvoiceValidator(profile, true)` or a facade with `ruleStatistics(true)`: one

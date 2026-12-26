@@ -58,7 +58,8 @@ The view has these tabs:
 - **Attachments**: files embedded in the XML and in the PDF, with download and preview (PDF and
   images), and the original PDF.
 - **Validation** (with a report): verdict, findings per stage with rule ID and location; findings
-  that belong to a line are marked there and link to it.
+  that belong to a line are marked there and link to it. The verdict and the links need a report that
+  belongs to the document, see [validation reports](#validation-reports).
 - **XML**: the formatted source, to copy or download.
 
 EXTENDED codes that qualify another value are shown with their label and code: the document
@@ -84,14 +85,15 @@ as cards.
 
 ### Attributes
 
-| Attribute    | Meaning                                                                                            |
-|--------------|----------------------------------------------------------------------------------------------------|
-| `lang`       | `de`, `en`, `fr`, or a locale such as `de-AT`; default: the closest `lang` or the browser language |
-| `theme`      | `auto` (default, follows `prefers-color-scheme`), `light`, `dark`                                  |
-| `src`        | URL to fetch the document from (same-origin credentials)                                           |
-| `report-src` | URL to fetch a validation report from                                                              |
-| `tabs`       | comma-separated subset of `overview,lines,details,attachments,validation,xml`                      |
-| `dropzone`   | shows a drop area and a file picker; dropped reports are recognized                                |
+| Attribute        | Meaning                                                                                            |
+|------------------|----------------------------------------------------------------------------------------------------|
+| `lang`           | `de`, `en`, `fr`, or a locale such as `de-AT`; default: the closest `lang` or the browser language |
+| `theme`          | `auto` (default, follows `prefers-color-scheme`), `light`, `dark`                                  |
+| `src`            | URL to fetch the document from (same-origin credentials)                                           |
+| `report-src`     | URL to fetch a validation report from                                                              |
+| `report-trusted` | the page vouches for the source of `report-src`, see [validation reports](#validation-reports)     |
+| `tabs`           | comma-separated subset of `overview,lines,details,attachments,validation,xml`                      |
+| `dropzone`       | shows a drop area and a file picker; dropped reports are recognized                                |
 
 ### Methods and properties
 
@@ -100,9 +102,11 @@ const viewer = document.querySelector('paniolo-viewer');
 
 await viewer.load(bytes);                        // Uint8Array, ArrayBuffer, Blob, Response, XML text, or Base64
 await viewer.load(bytes, {report: reportBytes});
-await viewer.loadReport(reportBytes);            // add a report later
+await viewer.load(bytes, {report: reportBytes, trusted: true});   // the page vouches for the source of the report
+await viewer.loadReport(reportBytes);            // add a report later; {trusted: true} as second argument
 viewer.model;                                    // the view model of the document (see below)
 viewer.report;                                   // the parsed report
+viewer.reportStatus;                             // { binding, trusted, verdict }, see below
 viewer.tab = 'lines';                            // select a tab
 viewer.print();
 viewer.clear();
@@ -119,6 +123,32 @@ import {parse, parseReport} from '/paniolo-visualizer/paniolo-visualizer.js';
 
 const model = await parse(bytes);   // { kind, syntax, profile, number, seller, buyer, lines, totals, attachments, xml, ... }
 ```
+
+### Validation reports
+
+A report shows the document as valid or invalid only if both conditions are met:
+
+- **It belongs to the document.** `ValidationResult.toXml()` states the SHA-256 digest and the size of the
+  validated file, and the viewer compares them with the document it shows.
+- **The page vouches for its source**, with `trusted: true` in `load` or `loadReport`, or with the attribute
+  `report-trusted` for `report-src`. Anyone can write a report with a matching digest, so set it only for reports
+  that your own server has created. Files that a user drops or chooses are never trusted.
+
+| `reportStatus.binding` | The report                                                       | Shown                                                                               |
+|------------------------|------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| `document`             | belongs to the shown file                                        | trusted: valid or invalid; otherwise "loaded separately", with the result it states |
+| `xml`                  | belongs only to the XML in the shown PDF                         | the same, but as "XML valid" or "XML invalid"                                       |
+| `unknown`              | states no digest: older Paniolo reports, KoSIT reports, and SVRL | "cannot be assigned", with the result it states                                     |
+| `mismatch`             | belongs to another file                                          | a warning, without the result                                                       |
+
+`reportStatus.verdict` is `valid`, `invalid`, or `null` without a verdict. Findings are linked with the lines of the
+document only for `document` and `xml`.
+
+A report with a `FATAL` or `ERROR` finding, with such findings in its summary, or with a failed stage is never
+valid; if it states that it is, the viewer points out the contradiction (`report.contradictory`).
+
+A document that is passed as text matches a report only if its UTF-8 bytes are those of the validated file;
+otherwise the binding is `unknown`. Pass the bytes of the file.
 
 ### Events
 
@@ -166,9 +196,13 @@ String withReport = visualizer.toHtml(pdfOrXml,
                                       paniolo.validate(pdfOrXml)
                                              .toXml()
                                              .getBytes(StandardCharsets.UTF_8),
+                                      true,                         // the report is from this application
                                       Locale.ENGLISH);              // with the validation result
 String js = visualizer.script();                                    // serve the component yourself
 ```
+
+Without the argument `true`, the page shows the findings, but no verdict on the document, see
+[validation reports](#validation-reports). `pdfOrXml` must be the bytes that were validated.
 
 The page contains the script and the Base64 encoded document and opens offline. `toHtml` rejects a
 document of more than 100 MiB or a report of more than 64 MiB with an `IllegalArgumentException`; the system
@@ -239,6 +273,7 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
   characters are shown as they are in the document, without the format of the language.
 - The component shows the data; it does not validate. Validate with the `Paniolo` facade (or
   `paniolo validate -f xml`) and pass the report.
+- A verdict is as reliable as the page that shows it: a standalone HTML file from others may state anything.
 - No PDF rendering of the visualization (Mustang uses Apache FOP for that); print to PDF with the
   browser, or render an archivable PDF/A on the server with
   [`paniolo-facturx`](../paniolo-facturx/docs/pdf-layout.md).

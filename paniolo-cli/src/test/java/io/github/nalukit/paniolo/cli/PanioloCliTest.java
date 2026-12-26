@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.cli;
 
 import tools.jackson.databind.ObjectMapper;
 import io.github.nalukit.paniolo.Paniolo;
+import io.github.nalukit.paniolo.validation.ValidatedDocument;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -1461,6 +1462,29 @@ class PanioloCliTest {
                page);
     assertTrue(page.contains("id=\"paniolo-report\""),
                page);
+
+    // Only a report of this very run is trusted, not one of a file.
+    assertTrue(page.contains("trusted: true }"),
+               page);
+    var validated = run("validate",
+                        "-f",
+                        "xml",
+                        xml.toString());
+    assertTrue(validated.out()
+                        .contains("<document sha256=\"" + ValidatedDocument.of(Files.readAllBytes(xml))
+                                                                         .sha256() + "\""),
+               validated.out());
+    var report = Files.writeString(dir.resolve("visualize-report.xml"),
+                                   validated.out());
+    var withFile = run("visualize",
+                       "--report",
+                       report.toString(),
+                       xml.toString());
+    assertEquals(PanioloCli.EXIT_OK,
+                 withFile.exitCode(),
+                 withFile.err());
+    assertTrue(withFile.out()
+                       .contains("trusted: false }"));
 
     var plain = run("visualize",
                     xml.toString());

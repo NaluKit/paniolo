@@ -182,7 +182,34 @@ public final class PanioloVisualizer {
   }
 
   /**
+   * Writes a standalone HTML page that shows the document and, optionally, a validation report whose
+   * source is not confirmed: the page shows its findings, but no verdict on the document.
+   *
+   * @param document         the document as bytes: XML or PDF
+   * @param validationReport the Paniolo validation report ({@code ValidationResult.toXml()}) or an
+   *                         SVRL report as bytes, or {@code null}
+   * @param locale           the language of the labels; German, English, and French are supported,
+   *                         other languages fall back to English
+   * @return the HTML page
+   * @throws IllegalArgumentException if the document or the report is too large
+   * @see #toHtml(byte[], byte[], boolean, Locale)
+   */
+  public String toHtml(byte[] document,
+                       byte[] validationReport,
+                       Locale locale) {
+    return toHtml(document,
+                  validationReport,
+                  false,
+                  locale);
+  }
+
+  /**
    * Writes a standalone HTML page that shows the document and, optionally, a validation report.
+   *
+   * <p>The page shows the document as valid or invalid only if the report states the digest of the
+   * document, as the report of a validated file does, and {@code trusted} is true. Pass true only for a
+   * report your application has created itself or received from a source it trusts: anyone can write a
+   * report with a matching digest.
    *
    * <p>The page contains the script and the Base64 encoded document and needs no network access.
    * The document is read in the browser when the page is opened; a document the component cannot
@@ -196,6 +223,7 @@ public final class PanioloVisualizer {
    * @param document         the document as bytes: XML or PDF
    * @param validationReport the Paniolo validation report ({@code ValidationResult.toXml()}) or an
    *                         SVRL report as bytes, or {@code null}
+   * @param trusted          true if the source of the report is trusted
    * @param locale           the language of the labels; German, English, and French are supported,
    *                         other languages fall back to English
    * @return the HTML page
@@ -203,6 +231,7 @@ public final class PanioloVisualizer {
    */
   public String toHtml(byte[] document,
                        byte[] validationReport,
+                       boolean trusted,
                        Locale locale) {
     Objects.requireNonNull(document,
                            "document");
@@ -272,7 +301,9 @@ public final class PanioloVisualizer {
         .append(TAG_NAME)
         .append("');\n")
         .append("viewer.addEventListener('paniolo-load', e => { document.title = e.detail.title; });\n")
-        .append("viewer.load(bytes('paniolo-document'), { report: bytes('paniolo-report') }).catch(() => {});\n")
+        .append("viewer.load(bytes('paniolo-document'), { report: bytes('paniolo-report'), trusted: ")
+        .append(trusted)
+        .append(" }).catch(() => {});\n")
         .append("</script>\n")
         .append("</body>\n")
         .append("</html>\n");

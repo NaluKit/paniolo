@@ -490,7 +490,8 @@ public final class PanioloCli {
 
   @Command(name = "visualize",
            description = { "Writes a standalone HTML page that shows an invoice, order, or despatch advice (XML or PDF) in the browser.",
-                           "The page contains the Paniolo web component and the document and needs no network access. " + "With --validate or --report, the validation result is shown as well." })
+                           "The page contains the Paniolo web component and the document and needs no network access. " + "With --validate or --report, the validation result is shown as well.",
+                           "The page shows the document as valid or invalid only with --validate." })
   int visualize(
       @Option(names = { "-l",
                         "--lang" }, paramLabel = "LANG", defaultValue = "de", description = "Language of the labels: de, en, or fr; default: ${DEFAULT-VALUE}.") String language,
@@ -512,6 +513,8 @@ public final class PanioloCli {
              PanioloVisualizer.create()
                               .toHtml(document,
                                       validationReport,
+                                      // a report of a file may come from anywhere
+                                      source != null && source.report == null,
                                       Locale.forLanguageTag(language)));
     return EXIT_OK;
   }

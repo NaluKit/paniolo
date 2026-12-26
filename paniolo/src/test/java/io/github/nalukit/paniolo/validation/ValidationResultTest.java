@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ValidationResultTest {
@@ -99,6 +100,7 @@ class ValidationResultTest {
                                                                                                                  3)))));
     for (var result : List.of(RESULT,
                               statistics,
+                              statistics.withDocument(ValidatedDocument.of(new byte[] { 1 })),
                               new ValidationResult("",
                                                    List.of()))) {
       String xml = result.toXml();
@@ -106,6 +108,36 @@ class ValidationResultTest {
                                      .validate(new StreamSource(new StringReader(xml))),
                          xml);
     }
+  }
+
+  @Test
+  void reportStatesTheValidatedFile()
+      throws Exception {
+    assertFalse(RESULT.toXml()
+                      .contains("<document"));
+    // the test vector "abc" of FIPS 180-4
+    String sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    var result = RESULT.withDocument(ValidatedDocument.of("abc".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+    var document = children(parse(result.toXml()).getDocumentElement(),
+                            "document").getFirst();
+    assertEquals(sha256,
+                 document.getAttribute("sha256"));
+    assertEquals("3",
+                 document.getAttribute("size"));
+    // The copies of the facade keep it.
+    assertEquals(new ValidatedDocument(sha256,
+                                       3),
+                 result.withDuration(Duration.ZERO)
+                       .withMessages(List.of())
+                       .withStatistics(null)
+                       .withoutTexts()
+                       .document());
+    assertThrows(IllegalArgumentException.class,
+                 () -> new ValidatedDocument(sha256.toUpperCase(java.util.Locale.ROOT),
+                                             3));
+    assertThrows(IllegalArgumentException.class,
+                 () -> new ValidatedDocument(sha256,
+                                             -1));
   }
 
   /**
