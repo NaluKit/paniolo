@@ -11,7 +11,7 @@ reads the PDFs and checks their extent before veraPDF, comes with it as dependen
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-pdfa</artifactId>
-  <version>2.0.1</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
