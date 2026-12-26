@@ -112,6 +112,8 @@ complete XRechnung example (business-rule validation is separate):
 - Unknown properties, properties that an object has twice, unknown codes, malformed JSON, and trailing
   content raise an `IllegalArgumentException` that names the property or position. Its message does not
   quote the JSON, except for property names, unknown codes, and invalid dates.
+- Countries and the other enums without a code of their own are read by their constant name only, e.g. `"DE"`. A
+  number, also as text, is an unknown value and not the position in the enum.
 - A document beyond the [size limits](#size-limits) raises an `IllegalArgumentException`, e.g.
   `The JSON is larger than 104857600 bytes`. A stream is read up to one byte beyond the limit and never
   closed; if it fails, `read` throws an `UncheckedIOException` with the original `IOException`.

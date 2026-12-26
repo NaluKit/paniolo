@@ -43,11 +43,14 @@ import io.github.nalukit.paniolo.model.common.value.TextSubjectQualifier;
 import io.github.nalukit.paniolo.model.common.value.UnitCode;
 import io.github.nalukit.paniolo.model.extended.ExtendedInformation;
 import io.github.nalukit.paniolo.model.extended.LineExtension;
+import io.github.nalukit.paniolo.model.extended.LineSubtype;
 import io.github.nalukit.paniolo.model.extended.OtherTax;
 import io.github.nalukit.paniolo.model.extended.PaymentTerm;
 import io.github.nalukit.paniolo.model.extended.PaymentTermsAdjustment;
+import io.github.nalukit.paniolo.model.extended.PriceType;
 import io.github.nalukit.paniolo.model.extended.TaxExchangeRate;
 import io.github.nalukit.paniolo.model.order.OrderTypeCode;
+import io.github.nalukit.paniolo.model.order.OrderXProfile;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -381,6 +384,45 @@ class PanioloJsonTest {
     assertThrows(IllegalArgumentException.class,
                  () -> JSON.read(json + "{}",
                                  Invoice.class));
+  }
+
+  /**
+   * Jackson takes a number, also as text, for the position of the constant by default: the country 1
+   * would be Egypt.
+   */
+  @Test
+  void rejectsNumbersForEnums() {
+    String json = JSON.toJson(invoice());
+    for (String number : List.of("0",
+                                 "1",
+                                 "\"1\"")) {
+      var country = assertThrows(IllegalArgumentException.class,
+                                 () -> JSON.read(json.replaceFirst("\"country\":\"DE\"",
+                                                                   "\"country\":" + number),
+                                                 Invoice.class),
+                                 number);
+      assertTrue(country.getMessage()
+                        .startsWith("Invalid Paniolo JSON: Unknown Country: " + number.replace("\"",
+                                                                                              "") + " at ") && country.getMessage()
+                                                                                                                      .contains("[\"country\"]"),
+                 country::getMessage);
+      // All enums that are stored by their constant name.
+      for (var type : List.of(Country.class,
+                              AccountIdType.class,
+                              LineSubtype.class,
+                              PriceType.class,
+                              OrderXProfile.class)) {
+        assertThrows(IllegalArgumentException.class,
+                     () -> JSON.read(number,
+                                     type),
+                     type.getSimpleName() + " " + number);
+        for (var constant : type.getEnumConstants()) {
+          assertEquals(constant,
+                       JSON.read(JSON.toJson(constant),
+                                 type));
+        }
+      }
+    }
   }
 
   @Test

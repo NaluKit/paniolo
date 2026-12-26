@@ -160,9 +160,10 @@ public final class PanioloJson {
    * Applies the settings Paniolo JSON uses to a mapper builder: the {@link PanioloJsonModule},
    * record components as the only properties in the order of the record, no {@code null} values,
    * missing lists as empty lists, exact decimals without exponent, and rejection of unknown
-   * properties, of properties that an object has twice, and of trailing content. Settings whose default changed between Jackson 2 and 3 are
-   * set explicitly, so the JSON stays the same whatever the defaults of the builder are. The size of
-   * the documents is limited by {@link #configure(JsonFactoryBuilder, JsonLimits)}.
+   * properties, of properties that an object has twice, of numbers for enums, and of trailing content.
+   * Settings whose default changed between Jackson 2 and 3 are set explicitly, so the JSON stays the
+   * same whatever the defaults of the builder are. The size of the documents is limited by
+   * {@link #configure(JsonFactoryBuilder, JsonLimits)}.
    *
    * @param builder the mapper builder
    * @return the configured builder
@@ -191,6 +192,8 @@ public final class PanioloJson {
                   // Enums without own serializer, e.g. countries, by their constant name.
                   .disable(EnumFeature.WRITE_ENUMS_USING_TO_STRING,
                            EnumFeature.READ_ENUMS_USING_TO_STRING)
+                  // A number would be the position of the constant: the country 1 would be Egypt.
+                  .enable(EnumFeature.FAIL_ON_NUMBERS_FOR_ENUMS)
                   // A null primitive, e.g. "charge": null, is read as its default value.
                   .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);
   }

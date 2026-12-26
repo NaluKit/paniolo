@@ -124,5 +124,10 @@ class OwnMapperTest {
                                                                               .contains("SECRET"),
                  duplicate::getMessage);
     }
+    // A number is not the position of a country in the enum.
+    assertThrows(JacksonException.class,
+                 () -> mapper.readValue(json.replaceFirst("\"country\":\"DE\"",
+                                                          "\"country\":1"),
+                                        Message.class));
   }
 }

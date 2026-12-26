@@ -63,6 +63,10 @@ change. Check these points before the update:
 - **JSON that has a property twice in an object** is rejected; before, the last value was used. This also applies to
   an own mapper with `PanioloJson.configure`. JSON written by Paniolo is not affected. Numbers of more than 64
   characters without exponent, and numbers with a huge exponent, are rejected as well.
+- **Numbers instead of names in JSON**, such as `"country": 1`, are rejected; before, Paniolo read another country
+  without a message. JSON written by Paniolo is not affected. If you have imported such JSON from other
+  software, check the countries of the stored invoices. With `PanioloJson.configure`, this applies to all enums
+  that your own mapper reads.
 - **Error messages quote less of the document.** The messages of `PanioloJson.read` only name unknown properties
   and codes and invalid dates, those of `embedXml` and the Factur-X methods the rule or the location. Jackson's
   exception is no longer the cause of the `IllegalArgumentException`. Do not evaluate message texts or the cause.
@@ -237,6 +241,10 @@ change. Check these points before the update:
   PDF.
 - A document that violates a rule in very many places could use up the memory, because all findings were
   collected.
+- `paniolo-json`: a number instead of a name, e.g. `"country": 1` or `"country": "1"`, was read as the position in
+  the enum, so an invoice got another country (here Egypt) without a message. It is now rejected with
+  `Unknown Country: 1`. The same applies to `AccountIdType`, `LineSubtype`, `PriceType`, and `OrderXProfile`, and to
+  all enums that an own mapper with `PanioloJson.configure` reads. JSON that Paniolo wrote is not affected.
 - A short number with a huge exponent, e.g. `8E+200000000` in JSON or in a model built in Java, kept
   reading, calculating, or writing an invoice busy for minutes or used up the memory. It is now rejected
   with an `IllegalArgumentException` at once.

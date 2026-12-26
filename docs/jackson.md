@@ -77,6 +77,7 @@ the format explicitly:
 | `FAIL_ON_TRAILING_TOKENS`                  | on                | on                     | trailing content is an error                                                               |
 | `SORT_PROPERTIES_ALPHABETICALLY`           | on                | off                    | order of the record components, as in stored JSON                                          |
 | `WRITE_/READ_ENUMS_USING_TO_STRING`        | on                | off                    | enums without own serializer, e.g. countries, by constant name                             |
+| `FAIL_ON_NUMBERS_FOR_ENUMS`                | off               | on                     | a number is an error, not the position of a constant                                       |
 | `FAIL_ON_NULL_FOR_PRIMITIVES`              | on                | off                    | as in rc01, `"charge": null` or `"days": null` is read as `false` / `0`                    |
 | `INCLUDE_SOURCE_IN_LOCATION`               | off               | off                    | error messages do not quote the document; line and column are known without it             |
 | `AUTO_CLOSE_SOURCE`                        | on                | off for streams        | `read(InputStream, …)` does not close the caller's stream                                  |
