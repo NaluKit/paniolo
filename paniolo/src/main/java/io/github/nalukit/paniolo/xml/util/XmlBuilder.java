@@ -17,6 +17,7 @@
  */
 package io.github.nalukit.paniolo.xml.util;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
@@ -152,7 +153,9 @@ public final class XmlBuilder {
    * @param value      text content, or null
    * @param attributes attribute names and values in turns; attributes with null values are skipped
    * @return this builder
-   * @throws IllegalArgumentException if the text contains a character forbidden in XML 1.0
+   * @throws IllegalArgumentException if the text contains a character forbidden in XML 1.0, or a
+   *                                  decimal has more than {@link XmlElement#MAX_DECIMAL_LENGTH}
+   *                                  characters
    */
   public XmlBuilder element(String name,
                             Object value,
@@ -161,7 +164,9 @@ public final class XmlBuilder {
       return this;
     }
     String text = value instanceof BigDecimal d ?
-                  d.toPlainString() :
+                  ModelChecks.decimal(d,
+                                      "The number of " + name)
+                             .toPlainString() :
                   value.toString();
     if (!isAllowed(text)) {
       throw new IllegalArgumentException("Text contains a character forbidden in XML 1.0");

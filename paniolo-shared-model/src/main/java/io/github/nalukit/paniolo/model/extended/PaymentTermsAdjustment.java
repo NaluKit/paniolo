@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -41,10 +42,10 @@ public record PaymentTermsAdjustment(LocalDate basisDate, Integer periodDays, Bi
    */
   public PaymentTermsAdjustment {
     if (periodDays != null && periodDays <= 0) {
-      throw new IllegalArgumentException("Payment terms period days must be positive");
+      throw new ModelException("Payment terms period days must be positive");
     }
     if (percent == null && amount == null) {
-      throw new IllegalArgumentException("A cash discount or penalty requires a percentage or an amount");
+      throw new ModelException("A cash discount or penalty requires a percentage or an amount");
     }
     if (percent != null) {
       ModelChecks.nonNegative(percent,

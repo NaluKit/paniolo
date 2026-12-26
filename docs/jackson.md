@@ -77,20 +77,46 @@ the format explicitly:
 | `FAIL_ON_TRAILING_TOKENS`                  | on                | on                     | trailing content is an error                                                               |
 | `SORT_PROPERTIES_ALPHABETICALLY`           | on                | off                    | order of the record components, as in stored JSON                                          |
 | `WRITE_/READ_ENUMS_USING_TO_STRING`        | on                | off                    | enums without own serializer, e.g. countries, by constant name                             |
+| `FAIL_ON_NUMBERS_FOR_ENUMS`                | off               | on                     | a number is an error, not the position of a constant                                       |
 | `FAIL_ON_NULL_FOR_PRIMITIVES`              | on                | off                    | as in rc01, `"charge": null` or `"days": null` is read as `false` / `0`                    |
-| `INCLUDE_SOURCE_IN_LOCATION`               | off               | on                     | line and column in error messages                                                          |
+| `INCLUDE_SOURCE_IN_LOCATION`               | off               | off                    | error messages do not quote the document; line and column are known without it             |
 | `AUTO_CLOSE_SOURCE`                        | on                | off for streams        | `read(InputStream, …)` does not close the caller's stream                                  |
 | `WRITE_DATES_AS_TIMESTAMPS`, time zone UTC | off / UTC         | no effect              | `LocalDate` and `LocalTime` are written by `PanioloJsonModule`; the model has no zoned type |
 
 ### Error contract
 
 `PanioloJson.read` still throws `IllegalArgumentException` for unknown codes, unknown properties,
-malformed JSON, trailing content, and model violations. The message starts with
-`Invalid Paniolo JSON:` and names the property path (`…["lines"]->…["unitCode"]`) or line and
-column; a model violation keeps the message of the model, e.g.
-`postalCode must not be blank (Address)`. A failing input stream raises `UncheckedIOException` with
-the original `IOException`. An own mapper built with `configure` throws Jackson's unchecked
-`JacksonException` instead, as Jackson 3 does.
+properties that an object has twice, malformed JSON, trailing content, and model violations. The message starts with
+`Invalid Paniolo JSON:` and names the property path (`…["lines"]->…["unitCode"]`), line and column, or
+both; a model violation keeps the message of the model without its values, with type and location, e.g.
+`postalCode must not be blank (Address) at …["address"] (line 1, column 514)`. A failing input
+stream raises `UncheckedIOException` with the original `IOException`.
+
+The messages are made for logs: they do not quote the JSON, except for an unknown property name and the
+first 40 characters of an unknown code or an invalid date. A value of the wrong type is reported as
+`The value is no valid BigDecimal`, and malformed JSON as `The JSON is malformed` or with the unexpected
+character. Jackson's exception is not the cause of the exception, because its message may contain values
+of the document. Messages of the model name the values they reject, e.g. a line id or a stated VAT
+amount; `read` uses `ModelException.messageWithoutValues()`, which has `...` in their place, and does not
+pass on the exception of the model as cause.
+
+A decimal may have up to 64 characters when it is written without exponent, as in XML; `1E+3` is read,
+`1E+200000000` is an error. This also applies to numbers in strings.
+
+A document may have up to 100 MiB and 5,000,000 tokens (`JsonLimits`). A larger one is rejected with
+`The JSON is larger than … bytes` or `The JSON has more than … tokens`, without a location. Jackson limits
+neither by default, and its own maximum document length is checked only when the next part of the input is
+loaded and counts characters for a string; Paniolo therefore counts the bytes itself, with an
+`InputDecorator`. The limits are set for the factory of each `PanioloJson`, not as defaults of Jackson; an own
+mapper gets them with `PanioloJson.configure(JsonFactoryBuilder, JsonLimits)`.
+
+A property that an object has twice is rejected with `The property "number" is given more than once`
+(`StreamReadFeature.STRICT_DUPLICATE_DETECTION`), whether the values differ or not. Jackson would take
+the last value by default, other parsers the first one.
+
+An own mapper built with `configure` has the same limit for decimals and rejects such properties, but
+throws Jackson's unchecked `JacksonException` instead, as Jackson 3 does. Its messages may quote values
+of the document.
 
 ## Checks
 

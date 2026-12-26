@@ -71,7 +71,7 @@ class PdfaContentLimitsTest {
                                                         FLATE,
                                                         deflated("q Q".getBytes(StandardCharsets.ISO_8859_1)))
                                                 .withTable()).stream()
-                                                             .noneMatch(rule -> rule.equals("PDFA-PARSE") || rule.equals("PDFA-MEMORY")));
+                                                             .noneMatch(rule -> rule.equals("PDFA-LIMIT") || rule.equals("PDFA-PARSE") || rule.equals("PDFA-MEMORY")));
   }
 
   private static void assertTheValidInvoicePasses() {
@@ -248,9 +248,21 @@ class PdfaContentLimitsTest {
   @ParameterizedTest
   @MethodSource({ "large",
                   "full",
-                  "metadata",
-                  "nested" })
-  void aPdfThatCannotBeCheckedIsInvalid(Sample sample) {
+                  "metadata" })
+  void aPdfBeyondALimitIsInvalid(Sample sample) {
+    assertCannotBeChecked(sample,
+                          "PDFA-LIMIT");
+  }
+
+  @ParameterizedTest
+  @MethodSource("nested")
+  void aPdfWithNestedContentIsInvalid(Sample sample) {
+    assertCannotBeChecked(sample,
+                          "PDFA-PARSE");
+  }
+
+  private static void assertCannotBeChecked(Sample sample,
+                                            String rule) {
     byte[] pdf    = sample.pdf()
                           .get();
     var    result = assertTimeoutPreemptively(LIMIT,
@@ -259,7 +271,7 @@ class PdfaContentLimitsTest {
     assertTrue(result.messages(ValidationMessage.Stage.PDF_A)
                      .stream()
                      .anyMatch(message -> message.ruleId()
-                                                 .equals("PDFA-PARSE") && message.severity() == Severity.FATAL),
+                                                 .equals(rule) && message.severity() == Severity.FATAL),
                () -> result.messages()
                            .toString());
     assertFalse(PANIOLO.isEInvoice(pdf));
@@ -283,7 +295,7 @@ class PdfaContentLimitsTest {
                       .map(ValidationMessage::ruleId)
                       .toList();
     assertFalse(result.isValid());
-    assertTrue(rules.contains("PDFA-PARSE") || rules.contains("PDFA-NOT-DECLARED"),
+    assertTrue(rules.contains("PDFA-LIMIT") || rules.contains("PDFA-PARSE") || rules.contains("PDFA-NOT-DECLARED"),
                rules::toString);
   }
 
@@ -346,7 +358,7 @@ class PdfaContentLimitsTest {
                                           () -> pdfaRules(scan));
     assertEquals(List.of(),
                  rules.stream()
-                      .filter(rule -> rule.equals("PDFA-PARSE") || rule.equals("PDFA-MEMORY"))
+                      .filter(rule -> rule.equals("PDFA-LIMIT") || rule.equals("PDFA-PARSE") || rule.equals("PDFA-MEMORY"))
                       .toList());
     assertTrue(rules.stream()
                     .anyMatch(rule -> rule.startsWith("PDFA-3B-")),

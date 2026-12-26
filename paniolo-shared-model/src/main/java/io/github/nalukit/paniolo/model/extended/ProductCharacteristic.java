@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.UnitCode;
 
 import java.math.BigDecimal;
@@ -42,13 +43,13 @@ public record ProductCharacteristic(String typeCode, String description, String 
     ModelChecks.required(description,
                          "product characteristic description");
     if (value == null && measure == null) {
-      throw new IllegalArgumentException("A product characteristic requires a value or a measure");
+      throw new ModelException("A product characteristic requires a value or a measure");
     }
     if ((measure == null) != (measureUnit == null)) {
-      throw new IllegalArgumentException("A product characteristic measure and its unit must be set together");
+      throw new ModelException("A product characteristic measure and its unit must be set together");
     }
     if (typeCode == null && measure == null) {
-      throw new IllegalArgumentException("Use an item attribute for a characteristic without type code or measure");
+      throw new ModelException("Use an item attribute for a characteristic without type code or measure");
     }
   }
 }

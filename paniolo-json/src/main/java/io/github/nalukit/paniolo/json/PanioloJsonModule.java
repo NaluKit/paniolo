@@ -21,6 +21,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.nalukit.paniolo.model.common.AccountIdType;
 import io.github.nalukit.paniolo.model.common.CreditTransfer;
 import io.github.nalukit.paniolo.model.common.Party;
+import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
 import io.github.nalukit.paniolo.model.common.value.AllowanceChargeIdentification;
 import io.github.nalukit.paniolo.model.common.value.CurrencyCode;
 import io.github.nalukit.paniolo.model.common.value.DateTimeQualifier;
@@ -37,8 +38,10 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.deser.jdk.NumberDeserializers;
 import tools.jackson.databind.module.SimpleModule;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
@@ -49,17 +52,24 @@ import java.util.function.Function;
  * Jackson 3 module for the Paniolo model: code lists are written as their code, e.g. {@code "H87"}
  * for a unit or {@code "380"} for an invoice type, instead of the enum constant; dates are written
  * as ISO 8601 ({@code "2026-10-28"}). Countries and the other enums keep their constant names,
- * which are their codes. Register it in an own {@code ObjectMapper} together with the settings of
+ * which are their codes. A decimal may have up to {@value ModelChecks#MAX_DECIMAL_LENGTH} characters
+ * without exponent, as in XML. Register it in an own {@code ObjectMapper} together with the settings of
  * {@link PanioloJson#configure(tools.jackson.databind.json.JsonMapper.Builder)}.
  */
 public final class PanioloJsonModule
     extends SimpleModule {
+  /**
+   * Most characters of a code or a date that a message quotes.
+   */
+  private static final int MAX_QUOTED_VALUE = 40;
 
   /**
    * Creates the module with the serializers and deserializers of the code lists.
    */
   public PanioloJsonModule() {
     super("paniolo");
+    addDeserializer(BigDecimal.class,
+                    new DecimalDeserializer());
     // The kind of a payment account is stored only when it is not the IBAN: JSON written before
     // the kind existed stays unchanged, and a missing kind is read as IBAN.
     setMixInAnnotation(CreditTransfer.class,
@@ -114,6 +124,16 @@ public final class PanioloJsonModule
          "time");
   }
 
+  /**
+   * The beginning of a value for a message.
+   */
+  static String shortened(String text) {
+    return text.length() <= MAX_QUOTED_VALUE ?
+           text :
+           text.substring(0,
+                          MAX_QUOTED_VALUE) + "...";
+  }
+
   private static LocalDate date(String text) {
     try {
       return LocalDate.parse(text);
@@ -127,6 +147,30 @@ public final class PanioloJsonModule
       return LocalTime.parse(text);
     } catch (DateTimeParseException e) {
       return null;
+    }
+  }
+
+  /**
+   * Reads decimals like Jackson, but rejects a number that is too long without exponent. Jackson limits
+   * the characters of a number in the JSON only: {@code 1E+400000000} has twelve of them, and
+   * calculating with it or writing it as text would take minutes or all memory.
+   */
+  private static final class DecimalDeserializer
+      extends NumberDeserializers.BigDecimalDeserializer {
+    @Override
+    public BigDecimal deserialize(JsonParser parser,
+                                  DeserializationContext context) {
+      BigDecimal value = super.deserialize(parser,
+                                           context);
+      if (value != null) {
+        long length = ModelChecks.plainLength(value);
+        if (length > ModelChecks.MAX_DECIMAL_LENGTH) {
+          throw new InvalidValueException(parser,
+                                          "A number has " + length + " characters without exponent, at most " + ModelChecks.MAX_DECIMAL_LENGTH + " are allowed",
+                                          BigDecimal.class);
+        }
+      }
+      return value;
     }
   }
 
@@ -181,17 +225,16 @@ public final class PanioloJsonModule
                       public T deserialize(JsonParser parser,
                                            DeserializationContext context) {
                         if (parser.currentToken() != JsonToken.VALUE_STRING) {
-                          return context.reportInputMismatch(type,
-                                                             "A %s must be a string",
-                                                             kind);
+                          throw new InvalidValueException(parser,
+                                                          "A " + kind + " must be a string",
+                                                          type);
                         }
                         String text  = parser.getString();
                         T      value = lookup.apply(text);
                         if (value == null) {
-                          return context.reportInputMismatch(type,
-                                                             "Unknown %s: %s",
-                                                             kind,
-                                                             text);
+                          throw new InvalidValueException(parser,
+                                                          "Unknown " + kind + ": " + shortened(text),
+                                                          type);
                         }
                         return value;
                       }

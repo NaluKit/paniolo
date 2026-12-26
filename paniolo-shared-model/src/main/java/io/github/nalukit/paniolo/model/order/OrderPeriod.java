@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.order;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -38,13 +40,13 @@ public record OrderPeriod(LocalDate startDate, LocalTime startTime, LocalDate en
    */
   public OrderPeriod {
     if (startDate == null && endDate == null) {
-      throw new IllegalArgumentException("A period needs a start or an end date");
+      throw new ModelException("A period needs a start or an end date");
     }
     if (startTime != null && startDate == null || endTime != null && endDate == null) {
-      throw new IllegalArgumentException("A time of day requires its date");
+      throw new ModelException("A time of day requires its date");
     }
     if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
-      throw new IllegalArgumentException("A period must not end before it starts");
+      throw new ModelException("A period must not end before it starts");
     }
   }
 }

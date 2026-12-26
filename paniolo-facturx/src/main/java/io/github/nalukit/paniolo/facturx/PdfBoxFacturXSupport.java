@@ -20,6 +20,7 @@ package io.github.nalukit.paniolo.facturx;
 import io.github.nalukit.paniolo.config.AfRelationship;
 import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.config.PdfAttachment;
+import io.github.nalukit.paniolo.config.PdfAttachmentLimits;
 import io.github.nalukit.paniolo.config.PdfProducer;
 import io.github.nalukit.paniolo.model.order.OrderTypeCode;
 import io.github.nalukit.paniolo.model.order.OrderXProfile;
@@ -62,6 +63,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
 /**
@@ -98,7 +100,7 @@ public final class PdfBoxFacturXSupport
   /**
    * Embedded attachments larger than this are rejected when reading.
    */
-  private static final int           MAX_FILE      = 100 * 1024 * 1024;
+  private static final int           MAX_FILE      = PdfAttachmentLimits.MAX_BYTES;
   /**
    * Most embedded streams with the name of an invoice; a valid document has one.
    */
@@ -110,13 +112,13 @@ public final class PdfBoxFacturXSupport
   /**
    * Most attachments {@link #attachments(byte[])} returns for one PDF; more are rejected.
    */
-  static final int                   MAX_ATTACHMENTS      = 1_000;
+  static final int                   MAX_ATTACHMENTS      = PdfAttachmentLimits.MAX_COUNT;
   /**
    * Most content bytes {@link #attachments(byte[])} returns for one PDF, summed over all
    * attachments; the limit is inclusive and counts every returned copy, also of attachments that
    * share one embedded stream.
    */
-  static final long                  MAX_ATTACHMENT_BYTES = 256L * 1024 * 1024;
+  static final long                  MAX_ATTACHMENT_BYTES = PdfAttachmentLimits.MAX_TOTAL_BYTES;
   /**
    * File names of embedded invoices, including ZUGFeRD 1.0.
    */
@@ -152,8 +154,9 @@ public final class PdfBoxFacturXSupport
   }
 
   /**
-   * Returns the PDF/A conformance letter (A, B or U) of the input; rejects documents that do not
-   * declare PDF/A, because the visual part must already be archivable.
+   * Returns the PDF/A conformance letter (A, B or U) of the input, B if it states none; rejects documents
+   * that do not declare PDF/A, because the visual part must already be archivable, or that state another
+   * letter. The value comes from the PDF, so it is neither taken over nor quoted unless it is one of them.
    */
   private static String pdfaConformance(PDDocumentCatalog catalog) {
     Document xmp = parseXmp(catalog.getMetadata());
@@ -171,9 +174,24 @@ public final class PdfBoxFacturXSupport
     String conformance = value(xmp,
                                PDFAID,
                                "conformance");
-    return conformance == null ?
-           "B" :
-           conformance.toUpperCase(java.util.Locale.ROOT);
+    if (conformance == null) {
+      return "B";
+    }
+    // U came with PDF/A-2.
+    var    allowed = part.equals("1") ?
+                     List.of("A",
+                             "B") :
+                     List.of("A",
+                             "B",
+                             "U");
+    String level   = conformance.toUpperCase(java.util.Locale.ROOT);
+    if (!allowed.contains(level)) {
+      throw new IllegalArgumentException("The PDF states an invalid PDF/A conformance level (pdfaid:conformance in its XMP metadata is none of " +
+                                         String.join(", ",
+                                                     allowed) +
+                                         "); convert it to PDF/A before embedding the invoice");
+    }
+    return level;
   }
 
   /**
@@ -1186,7 +1204,7 @@ public final class PdfBoxFacturXSupport
        .append("\">\n")
        .append("   <pdfaid:part>3</pdfaid:part>\n")
        .append("   <pdfaid:conformance>")
-       .append(conformance)
+       .append(escape(conformance))
        .append("</pdfaid:conformance>\n")
        .append("  </rdf:Description>\n");
 
@@ -1781,6 +1799,9 @@ public final class PdfBoxFacturXSupport
     }
   }
 
+  /**
+   * Embeds any XML; all methods that embed or replace one end here, so the limits also apply without the facade.
+   */
   private byte[] embed(byte[] pdf,
                        byte[] xml,
                        Hybrid hybrid,
@@ -1792,6 +1813,8 @@ public final class PdfBoxFacturXSupport
                            "pdf");
     Objects.requireNonNull(xml,
                            "xml");
+    XmlDocuments.checkSize(xml);
+    PdfAttachmentLimits.check(attachments);
     try (PDDocument document = load(pdf)) {
       if (document.isEncrypted()) {
         throw new IllegalArgumentException("Encrypted PDF documents cannot be Factur-X documents");
@@ -1803,6 +1826,8 @@ public final class PdfBoxFacturXSupport
       } else if (!invoiceFiles(catalog).isEmpty() || allFiles(catalog).containsKey(ORDER_FILE) || allFiles(catalog).containsKey(DESPATCH_FILE)) {
         throw new IllegalArgumentException("The PDF already contains an embedded invoice, order, or despatch advice XML");
       }
+      ActiveContent.refuse(document.getDocument()
+                                   .getTrailer());
       Calendar now = new GregorianCalendar();
       now.set(Calendar.MILLISECOND,
               0);
@@ -1863,17 +1888,36 @@ public final class PdfBoxFacturXSupport
   }
 
   @Override
+  public boolean limitsPdfa() {
+    return true;
+  }
+
+  @Override
   public List<io.github.nalukit.paniolo.validation.ValidationMessage> checkBeforePdfa(byte[] pdf) {
+    return checkBeforePdfa(pdf,
+                           new AtomicLong(MAX_PDFA_CONTENTS));
+  }
+
+  @Override
+  public List<io.github.nalukit.paniolo.validation.ValidationMessage> checkBeforePdfa(byte[] pdf,
+                                                                                      AtomicLong left) {
     Objects.requireNonNull(pdf,
                            "pdf");
     try {
-      LimitedPdfParser.checkAllStreams(pdf);
+      LimitedPdfParser.checkAllStreams(pdf,
+                                       left);
       return List.of();
     } catch (InvalidPasswordException e) {
       return List.of(new io.github.nalukit.paniolo.validation.ValidationMessage("PDFA-ENCRYPTED",
                                                                                 io.github.nalukit.paniolo.validation.Severity.FATAL,
                                                                                 "Encrypted documents cannot be PDF/A",
                                                                                 "/Encrypt",
+                                                                                io.github.nalukit.paniolo.validation.ValidationMessage.Stage.PDF_A));
+    } catch (StreamTooLargeException e) {
+      return List.of(new io.github.nalukit.paniolo.validation.ValidationMessage("PDFA-LIMIT",
+                                                                                io.github.nalukit.paniolo.validation.Severity.FATAL,
+                                                                                "The PDF/A conformance cannot be checked: " + e.getMessage(),
+                                                                                "",
                                                                                 io.github.nalukit.paniolo.validation.ValidationMessage.Stage.PDF_A));
     } catch (IllegalArgumentException | IOException e) {
       return List.of(new io.github.nalukit.paniolo.validation.ValidationMessage("PDFA-PARSE",

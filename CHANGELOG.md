@@ -6,6 +6,259 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-26
+
+See the [API reference for 3.0.0](docs/api/3.0.0.md).
+
+### Migration to 3.0.0
+
+The artifacts, packages and class names are the same as in 2.0.1, and the JSON format of the model does not
+change. Check these points before the update:
+
+- **Record patterns of `ValidationResult`.** The record has the new component `document` at the end, so code
+  that uses it in a record pattern no longer compiles. The constructors of 2.0.1 stay.
+- **XML validation reports** have the new optional element `document`. Systems that check the reports against
+  `validation-report-1.xsd` need the schema of this release, otherwise they reject them. The namespace is the
+  same, and the new schema also accepts older reports.
+- **Verdict in the visualizer.** "Valid" and "Invalid" only appear if the report belongs to the document and the
+  page confirms its source. If you show reports that your own server has created:
+  - Create the report with 3.0.0 and from the same bytes that the viewer shows. Stored reports of earlier
+    versions, KoSIT reports, and SVRL do not state the file they belong to and give no verdict; validate these
+    documents again.
+  - Confirm the source where you pass the report. Do not do this for reports that others can provide:
+
+    ```js
+    await viewer.load(bytes, {report: reportBytes, trusted: true});
+    ```
+
+    With `report-src`, set the attribute `report-trusted`; in Java, call
+    `toHtml(document, report, true, locale)`. On the command line, use `visualize --validate` instead of
+    `visualize --report FILE`.
+  - `model` and `report` of the viewer are copies now. To change what is shown, load another document.
+
+  See [validation reports](paniolo-visualizer/README.md#validation-reports).
+- **PDFs with active content** (e.g. JavaScript, actions that start by themselves, XFA forms) are rejected with an
+  `IllegalArgumentException` when XML is embedded into them or a ZUGFeRD 1.0 PDF is migrated. Remove the
+  content from your PDF templates; the message names it and its location. A PDF that states an invalid PDF/A
+  conformance level is rejected, too. Reading and validating such PDFs does not change. See
+  [PDFs from others](paniolo-facturx/README.md#pdfs-from-others).
+- **New limits.** They are far above usual invoices; the
+  [system properties](README.md#document-sizes-and-system-properties) raise those that can be changed:
+
+  | Limit                                              | Value                                          | System property                           |
+  |----------------------------------------------------|------------------------------------------------|-------------------------------------------|
+  | PDF to read, to validate, or as visual document    | 100 MiB                                        | `paniolo.pdf.maxBytes`                    |
+  | XML to embed into a PDF, also written by Paniolo   | 20 MiB                                         | `paniolo.xml.maxBytes`                    |
+  | Files to embed into a PDF at once                  | 1,000 files, 100 MiB each, 256 MiB together    | –                                         |
+  | JSON                                               | 100 MiB                                        | `paniolo.json.maxBytes`                   |
+  | Tokens of JSON                                     | 5,000,000                                      | `paniolo.json.maxTokens`                  |
+  | Findings of the Schematron rules                   | 10,000                                         | `paniolo.validation.maxFindings`          |
+  | Document in the visualizer                         | 100 MiB                                        | `paniolo.visualizer.maxDocumentBytes` ¹   |
+  | Validation report in the visualizer                | 64 MiB                                         | `paniolo.visualizer.maxReportBytes` ¹     |
+
+  ¹ For `toHtml` and the command line; in a page of your own, set `inputLimits` of the module.
+
+  An own Jackson mapper has the limits for JSON only if its factory is configured with `PanioloJson.configure`
+  as well, see [size limits](paniolo-json/README.md#size-limits).
+- **Findings that name a limit.** A PDF beyond a limit of the PDF/A check has the finding `PDFA-LIMIT` instead of
+  `PDFA-PARSE`; new are `PANIOLO-PDF-SIZE` and, for the Schematron rules, `PANIOLO-FINDINGS`. All are `FATAL`.
+  Review evaluations that name `PDFA-PARSE`. The findings of the XML schema now state a location, which was empty
+  before.
+- **JSON that has a property twice in an object** is rejected; before, the last value was used. This also applies to
+  an own mapper with `PanioloJson.configure`. JSON written by Paniolo is not affected. Numbers of more than 64
+  characters without exponent, and numbers with a huge exponent, are rejected as well.
+- **Numbers instead of names in JSON**, such as `"country": 1`, are rejected; before, Paniolo read another country
+  without a message. JSON written by Paniolo is not affected. If you have imported such JSON from other
+  software, check the countries of the stored invoices. With `PanioloJson.configure`, this applies to all enums
+  that your own mapper reads.
+- **Error messages quote less of the document.** The messages of `PanioloJson.read` only name unknown properties
+  and codes and invalid dates, those of `embedXml` and the Factur-X methods the rule or the location. Jackson's
+  exception is no longer the cause of the `IllegalArgumentException`. Do not evaluate message texts or the cause.
+- **`MustangInvoiceAdapter.toInvoice` refuses more invoices.** Payment means codes and texts that would be lost are
+  now reported as `MappingLoss`: texts that differ between several credit transfers, and codes or texts of
+  accounts next to a direct debit. Use `map` if you want to accept such losses. If the accounts that Mustang keeps
+  at the recipient are those of the payee, state it with `recipientAccountsAsPayee(true)`.
+- **`paniolo embed-xml` prints the findings without their texts.** Scripts that need the texts get them with
+  `--report FILE`, as XML report.
+- **`paniolo-pdfa` brings `paniolo-facturx` with it** as a runtime dependency. Do not exclude it: without it, the
+  PDF/A check does not run. An own implementation of `FacturXSupport` is used before the PDF/A check only if
+  it enforces the limits and returns `true` from `limitsPdfa()`.
+
+### Added
+
+- `Paniolo.MAX_PDF_BYTES`, `Paniolo.maxPdfBytes()`, and `Paniolo.MAX_FINDINGS` with the system properties
+  `paniolo.pdf.maxBytes` and `paniolo.validation.maxFindings`, see below.
+- `Paniolo.Builder.strictPdfTemplates(boolean)` and the CLI option `--strict-pdf-templates` for PDFs from
+  others: a PDF into which XML is embedded must really conform to PDF/A, and so must the result; otherwise
+  embedding fails. Needs `paniolo-pdfa`. By default, only the PDF/A declaration in the metadata is read, as
+  before.
+- `paniolo-json`: `JsonLimits`, `PanioloJson.create(JsonLimits)`, and
+  `PanioloJson.configure(JsonFactoryBuilder, JsonLimits)` for own mappers, with the system properties
+  `paniolo.json.maxBytes` and `paniolo.json.maxTokens`, see below.
+- `paniolo-shared-model`: `ModelException`, an `IllegalArgumentException` that the checks of the model now
+  throw. Its message is the same as before; `messageWithoutValues()` returns it without the values of the
+  document, for logs.
+- `ValidationMessage.toLogString()`, `ValidationMessage.withoutText()`, and `ValidationResult.withoutTexts()`:
+  findings for logs and responses, with severity, rule, and location, but without the messages, which may
+  quote the document. See [findings in logs](paniolo/docs/validation.md#findings-in-logs-and-responses).
+- `FacturXSupport.checkBeforePdfa(byte[], AtomicLong)` and `FacturXSupport.MAX_PDFA_CONTENTS` for the limits
+  that a PDF shares with the documents embedded in it.
+- `ValidationResult.document()` with the new record `ValidatedDocument`: SHA-256 digest and size of the validated
+  file, and for a PDF also of the XML in it that was validated. The XML report states them in the new optional
+  element `document`.
+- `paniolo-visualizer`: `trusted` as option of `load` and `loadReport`, the attribute `report-trusted`,
+  `reportStatus`, and `PanioloVisualizer.toHtml(document, report, trusted, locale)`, see below.
+- `paniolo-mustang`: `MustangInvoiceAdapter.Builder.recipientAccountsAsPayee(boolean)` states that the bank
+  accounts that Mustang keeps at the recipient next to a direct debit are accounts of the payee, as after
+  reading UBL. They are then mapped to BG-17 next to the direct debit, also if the debited account has the
+  same IBAN. By default, the role is unknown: an account with the IBAN of the debited account is still taken as
+  its copy, every other one is reported as `MappingLoss`. See the
+  [README](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: a payment means code or text of these accounts that differs from the direct debit, e.g. `42`
+  next to `59`, is reported as `MappingLoss`, because an invoice has only one (BT-81, BT-82).
+- `paniolo-visualizer`: the exported object `inputLimits` of the module, the error code `tooLarge`, and the
+  system properties `paniolo.visualizer.maxDocumentBytes` and `paniolo.visualizer.maxReportBytes`, see below.
+
+### Changed
+
+- Documentation: repeat the complete performance study with Paniolo 2.0.1 and
+  Mustangproject 2.27.0 (25 December 2026), measuring both official releases anew: 72 JMH
+  measurement JVMs, 36 load JVMs, both corpus heaps and both large invoices. The fixed XML
+  corpus and load bytes remain independent of current PDF extraction. Retain the 2.0.0
+  Factur-X defaults and 20 MiB XML limit; comparable large runs explicitly use 256 MiB
+  XML while keeping the 12 GiB heap and 300-s process limit. The 58.29 MiB invoice is
+  valid in 20.316 s with that setting. Dated CSVs and earlier studies remain available.
+
+- **A PDF may have up to 100 MiB** when it is read, validated, or used as visual document, from a byte
+  array or a stream. A larger one is rejected with an `IllegalArgumentException` before it is parsed;
+  the validation reports the new `FATAL` finding `PANIOLO-PDF-SIZE`, and `probe` returns an empty result.
+  Set `paniolo.pdf.maxBytes` for larger PDFs. The limit also applies on the command line, in addition to
+  `paniolo.cli.maxFileBytes`.
+- **PDFs with active content are rejected** when XML is embedded into them (`toFacturX`, `embedXml`,
+  `toOrderXPdf`, `toDespatchAdvicePdf`) and when a ZUGFeRD 1.0 PDF is migrated: JavaScript, actions that
+  start by themselves, every action other than going to a place or a web address, XFA forms, and
+  annotations with sound, video, or 3D. So far they were taken over into the result. The
+  `IllegalArgumentException` names the content and its location. Reading and validating such PDFs does not
+  change. See [PDFs from others](paniolo-facturx/README.md#pdfs-from-others).
+- **JSON may have up to 100 MiB and 5,000,000 tokens** when it is read with `PanioloJson`, also on the command
+  line. A larger document is rejected with an `IllegalArgumentException` while it is read. The limits belong to
+  the instance; other users of Jackson in the application are not affected. An own mapper has them only if its
+  factory is configured, too. See [size limits](paniolo-json/README.md#size-limits).
+- **The visualizer reads documents of up to 100 MiB and validation reports of up to 64 MiB**, whatever way they
+  are passed; a larger one ends with the error code `tooLarge`, and `PanioloVisualizer.toHtml` throws an
+  `IllegalArgumentException`. A response is read up to the limit only, also without a stated length. See
+  [limits](paniolo-visualizer/README.md#limits).
+- Visualizer: a new document or report aborts the downloads of `src` and `report-src` that it replaces. If only
+  the report of `load(document, {report})` cannot be read, the document is kept and shown with the next correct
+  report; the call is still rejected.
+- **The validation ends after 10,000 findings of the Schematron rules** (`paniolo.validation.maxFindings`),
+  counted for all stylesheets of a rule set together, or when their texts have more than 1,000 characters
+  for each finding allowed. The result is then invalid with the `FATAL` finding `PANIOLO-FINDINGS`, even
+  if the findings listed are warnings, because the rules were not evaluated completely. Up to the limit,
+  findings and their order do not change.
+- `paniolo-json`: `PanioloJson.read` no longer quotes the JSON in its messages, so that names, bank
+  accounts, or amounts of a document do not get into logs. The property path, line, and column stay;
+  unknown property names, unknown codes, and invalid dates are still named, codes and dates with up to 40
+  characters. Jackson's exception is no longer the cause of the `IllegalArgumentException`. The CLI option
+  `--verbose` no longer shows the beginning of the JSON either.
+  Violations of the model are named without values either, e.g.
+  `Line ...: netUnitPrice must not be negative (BR-27)`, now with the property path, line, and column, and
+  without the exception of the model as cause. Code that builds the model without JSON still gets the values.
+- **The visualizer shows a verdict only for a report that belongs to the document and whose source the page
+  confirms.** So far every report made the document appear as valid or invalid, also that of another invoice.
+  Now the report must state the digest of the document, and the page must confirm its source with `trusted: true`,
+  `report-trusted`, or the new argument of `toHtml`. Without it, "Valid" and "Invalid" no longer appear: the report is
+  shown as loaded separately. Older reports, KoSIT reports, and SVRL state no such digest and give no verdict; a report
+  of another file gives a warning. The report of a PDF must also state the digest of the XML that is shown, because
+  other XML in the PDF may have been validated. A report with errors is never shown as valid, whatever its summary states. On
+  the command line, `visualize --validate` shows a verdict, `visualize --report FILE` does not. See
+  [validation reports](paniolo-visualizer/README.md#validation-reports).
+- **`ValidationResult` has the additional component `document`.** The constructors remain; record patterns need
+  the new component. Systems that check the XML report against `validation-report-1.xsd` need the current schema.
+- **`paniolo-json` rejects a property that an object has twice**, also in an own mapper with
+  `PanioloJson.configure`. So far the last value was used, while other software may use the first one. JSON
+  that Paniolo wrote is not affected.
+- **A PDF beyond a limit of the PDF/A check has the new `FATAL` finding `PDFA-LIMIT`** instead of
+  `PDFA-PARSE`, which remains for PDFs that cannot be parsed. The conformance of such a PDF is unknown.
+- `paniolo-pdfa` depends on `paniolo-facturx`, which checks the extent of a PDF before veraPDF reads it. A
+  direct call of `PdfaSupport` without it returns the `FATAL` finding `PDFA-NOT-CHECKED`, and
+  `paniolo.pdf.maxBytes` applies to direct calls as well.
+- **Another implementation of `FacturXSupport` is used before the PDF/A check only if it enforces the limits** and
+  returns `true` from the new method `limitsPdfa()`. So far the first one on the classpath was used, also if it
+  checked nothing.
+- **`paniolo embed-xml` prints the findings without their texts**, which may quote the invoice: severity, rule, and
+  location, e.g. `FATAL BR-CO-10 at /rsm:CrossIndustryInvoice`. The new option `--report FILE` writes the complete
+  XML report. It needs a file of its own: a path or link to the PDF or to a file that is read is refused, and
+  both files are replaced only after both have been written completely, the PDF first. A new report can be read
+  only by its owner, and a file that is replaced keeps its permissions.
+- **The errors of `embedXml` and of the Factur-X methods no longer quote the document**, because they often end in a
+  log: a wrong specification identifier (BT-24) is reported with the expected one and its position, another
+  root element without its name, and a violation of PDF/A with `strictPdfTemplates` with rule and location.
+- **A PDF that states an invalid PDF/A conformance level is rejected** when XML is embedded into it: only A, B, and U
+  are allowed, U from PDF/A-2 on. So far any text got into the metadata of the result, which could be malformed. A
+  PDF without a level is still taken as B.
+- **XML larger than `paniolo.xml.maxBytes` is no longer embedded into a PDF**, neither by `Paniolo` nor by a direct
+  call of `FacturXSupport`: it is rejected before the PDF is parsed, as by the command line. This includes XML that
+  `toFacturX`, `toOrderXPdf`, `toDespatchAdvicePdf`, and `migrateZugferd1` write, for example with large supporting
+  documents. So far the result was a PDF that Paniolo could not read.
+- **At most 1,000 files with up to 100 MiB each and 256 MiB together can be embedded into a PDF at once**, the limits
+  that already apply when they are read. More are rejected before the PDF is parsed or rendered, and `--attach` of
+  the command line reads no further than that. The new class `PdfAttachmentLimits` has the values, and
+  `PdfAttachment.size()` returns the size of a file without copying it.
+- **The PDF/A check covers PDFs with attachments of more than 128 MiB together.** So far they had the `FATAL` finding
+  `PDFA-LIMIT`, because each file counted for every entry that leads to it, although the check does not read it again
+  for each of them. All contents of a PDF together may still expand to 512 MiB.
+- **`paniolo-visualizer` hands out copies of the model and the report**, by the properties `model` and `report`, the
+  results of `load` and `loadReport`, and the event `paniolo-load`. A page that changed them to change what is shown
+  has to load another document instead.
+- The findings of the XML schema state the path of the element as location, which was empty so far.
+  `PANIOLO-RULES` states it if the location is known.
+- Errors and messages of the Schematron rules are no longer printed to the error output by Saxon, because
+  they may quote the document. The findings do not change.
+- Numbers of more than 64 characters without exponent are rejected when JSON is read and when a model is
+  written as XML, as they already were when XML is read. `1E+3` in JSON is still accepted.
+
+- Build: `download-maven-plugin` 2.2.0 instead of 1.13.0, now with the group ID
+  `io.github.download-maven-plugin`, and `maven-source-plugin` 3.5.0 instead of 3.4.0.
+- Documentation: the examples of `embedXml` and `embed-xml` pass the PDF on only if the result is valid. An
+  invalid result still contains the PDF, for examining the findings.
+
+### Fixed
+
+- `paniolo-mustang`: with several credit transfers, only the payment means text (BT-82) of the first one was mapped,
+  and a different text of a further one was dropped. It is now reported as `MappingLoss`, as a different code
+  already was.
+- `paniolo-visualizer`: when `report-src` was removed or changed, the verdict of the previous report stayed until the
+  next one was loaded, or for good. It now ends at once.
+- The result of `validate`, `validateOrder`, `validateDespatchAdvice`, and `InvoiceValidator.validate` belongs to one
+  copy of a `byte[]`, so an application that changes the array meanwhile no longer gets findings of mixed contents.
+  The viewer copies its input as well.
+- `paniolo-mustang`: an invoice that Mustang read from UBL with a delivery date, but without deliver-to address, was
+  refused with a `NullPointerException` ("country"), because Mustang creates an empty ship-to party for it. It is
+  now mapped with the delivery date, and a ship-to party with only a name or a location identifier with these
+  values. The values of a deliver-to address without country are reported as `MappingLoss`.
+- `Paniolo.read(InputStream)`, `read(InputStream, ReadMode)`, and `validate(InputStream)` read a PDF
+  without a limit, so a stream without end used up the memory. They now stop one byte beyond
+  `Paniolo.maxPdfBytes()`.
+- A small PDF with many embedded PDF documents, whose contents expand to a lot each, kept `validate` and the
+  PDF/A check busy for a long time: 20 seconds for 84 KB. The embedded documents now share the limits of the
+  PDF.
+- A document that violates a rule in very many places could use up the memory, because all findings were
+  collected.
+- `paniolo-json`: a number instead of a name, e.g. `"country": 1` or `"country": "1"`, was read as the position in
+  the enum, so an invoice got another country (here Egypt) without a message. It is now rejected with
+  `Unknown Country: 1`. The same applies to `AccountIdType`, `LineSubtype`, `PriceType`, and `OrderXProfile`, and to
+  all enums that an own mapper with `PanioloJson.configure` reads. JSON that Paniolo wrote is not affected.
+- A short number with a huge exponent, e.g. `8E+200000000` in JSON or in a model built in Java, kept
+  reading, calculating, or writing an invoice busy for minutes or used up the memory. It is now rejected
+  with an `IllegalArgumentException` at once.
+- `paniolo-visualizer`: a PDF with several different invoices is no longer shown with one of them. The
+  viewer reports the new error code `multipleInvoices`, as the Java API rejects such a PDF, also if a file
+  has several names and only one of them is that of an invoice. Identical copies and other attachments are
+  not affected.
+- `paniolo-visualizer`: in a PDF that was saved incrementally, the viewer could show the invoice of an
+  earlier revision. It now uses the last definition of an object.
+
 ## [2.0.1] - 2026-12-25
 
 Patch release, mainly for performance: it removes extra work that 2.0.0 had added to reading invoices
@@ -1250,7 +1503,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/2.0.1...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/3.0.0...HEAD
+[3.0.0]: https://github.com/NaluKit/paniolo/releases/tag/3.0.0
 [2.0.1]: https://github.com/NaluKit/paniolo/releases/tag/2.0.1
 [2.0.0]: https://github.com/NaluKit/paniolo/releases/tag/2.0.0
 [1.6.0]: https://github.com/NaluKit/paniolo/releases/tag/1.6.0

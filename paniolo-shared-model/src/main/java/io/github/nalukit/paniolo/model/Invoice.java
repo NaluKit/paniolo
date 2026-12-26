@@ -38,6 +38,7 @@ import io.github.nalukit.paniolo.model.common.TaxCategory;
 import io.github.nalukit.paniolo.model.common.ThirdPartyPayment;
 import io.github.nalukit.paniolo.model.common.VatAmount;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.CurrencyCode;
 import io.github.nalukit.paniolo.model.common.value.DateTimeQualifier;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
@@ -122,7 +123,7 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
     Objects.requireNonNull(currencyCode,
                            "currencyCode");
     if ((taxCurrencyCode == null) != (taxAmountInTaxCurrency == null)) {
-      throw new IllegalArgumentException("taxCurrencyCode and taxAmountInTaxCurrency must be set together");
+      throw new ModelException("taxCurrencyCode and taxAmountInTaxCurrency must be set together");
     }
     if (taxAmountInTaxCurrency != null) {
       taxAmountInTaxCurrency = ModelChecks.money(taxAmountInTaxCurrency);
@@ -131,10 +132,10 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
                            "processControl");
     precedingInvoiceReferences = List.copyOf(precedingInvoiceReferences);
     if (taxPointDate != null && taxPointDateCode != null) {
-      throw new IllegalArgumentException("Use either taxPointDate (BT-7) or taxPointDateCode (BT-8)");
+      throw new ModelException("Use either taxPointDate (BT-7) or taxPointDateCode (BT-8)");
     }
     if (taxPointDateCode != null && taxPointDateCode != DateTimeQualifier.CODE_3 && taxPointDateCode != DateTimeQualifier.CODE_35 && taxPointDateCode != DateTimeQualifier.CODE_432) {
-      throw new IllegalArgumentException("taxPointDateCode must be 3, 35 or 432");
+      throw new ModelException("taxPointDateCode must be 3, 35 or 432");
     }
     Party.requireElectronicAddressScheme(Objects.requireNonNull(seller,
                                                                 "seller"),
@@ -150,7 +151,7 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
     // Only Factur-X EXTENDED knows a note with a content code instead of its text (BR-FXEXT-01).
     if (!processControl.isExtended() && notes.stream()
                                              .anyMatch(note -> note.text() == null)) {
-      throw new IllegalArgumentException("note must not be blank; only the Factur-X profiles EXTENDED and EXTENDED-CTC-FR allow a note with a content code only");
+      throw new ModelException("note must not be blank; only the Factur-X profiles EXTENDED and EXTENDED-CTC-FR allow a note with a content code only");
     }
     lines = List.copyOf(lines);
     // The item seller (Factur-X EXTENDED) is optional party information: the official French examples
@@ -158,7 +159,7 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
     // values a profile requires is checked by validation.
     if (statedTotals == null) {
       if (lines.isEmpty()) {
-        throw new IllegalArgumentException("An invoice requires at least one line, or stated totals for the Factur-X profiles MINIMUM and BASIC WL");
+        throw new ModelException("An invoice requires at least one line, or stated totals for the Factur-X profiles MINIMUM and BASIC WL");
       }
       // EN 16931 requires the country of the address only; city and post code are a matter of the profile.
       Party.requireCountryAddress(seller,
@@ -166,10 +167,10 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
       Party.requireCountryAddress(buyer,
                                   "buyer");
     } else if (!lines.isEmpty()) {
-      throw new IllegalArgumentException("Stated totals are only allowed for an invoice without lines");
+      throw new ModelException("Stated totals are only allowed for an invoice without lines");
     } else if (seller.address() == null) {
       // BR-08 applies to MINIMUM as well.
-      throw new IllegalArgumentException("The seller requires a postal address (BG-5)");
+      throw new ModelException("The seller requires a postal address (BG-5)");
     }
     var ids = new HashSet<String>();
     var duplicates = new HashSet<String>();
@@ -195,8 +196,8 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
     for (InvoiceLine line : lines) {
       var lineExtension = line.extended();
       if (!duplicates.isEmpty() && lineExtension != null && (lineExtension.parentLineId() != null || lineExtension.subtype() == LineSubtype.GROUP)) {
-        throw new IllegalArgumentException("Duplicate invoice line id: " + duplicates.iterator()
-                                                                                       .next() + "; the line hierarchy of the profile EXTENDED refers to lines by their identifier");
+        throw ModelException.of("Duplicate invoice line id: {}; the line hierarchy of the profile EXTENDED refers to lines by their identifier",
+                                duplicates.iterator().next());
       }
     }
     checkLineHierarchy(lines,
@@ -221,13 +222,13 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
                  List.of() :
                  List.copyOf(vatAmounts);
     if (!vatAmounts.isEmpty() && statedTotals != null) {
-      throw new IllegalArgumentException("Stated VAT amounts belong to an invoice with lines; stated totals carry their own VAT breakdown");
+      throw new ModelException("Stated VAT amounts belong to an invoice with lines; stated totals carry their own VAT breakdown");
     }
     if (vatAmounts.stream()
                   .map(VatAmount::tax)
                   .distinct()
                   .count() != vatAmounts.size()) {
-      throw new IllegalArgumentException("One stated VAT amount per VAT category and rate");
+      throw new ModelException("One stated VAT amount per VAT category and rate");
     }
     thirdPartyPayments = thirdPartyPayments == null ?
                          List.of() :
@@ -243,20 +244,20 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
     }
     if (extended != null) {
       if (extended.taxExchangeRate() != null && taxCurrencyCode == null) {
-        throw new IllegalArgumentException("A tax exchange rate requires the VAT accounting currency (BT-6)");
+        throw new ModelException("A tax exchange rate requires the VAT accounting currency (BT-6)");
       }
       if ((extended.payerAccountName() != null || extended.payerBic() != null) && (paymentInstruction == null || paymentInstruction.directDebit() == null)) {
-        throw new IllegalArgumentException("Payer account name and BIC require a direct debit");
+        throw new ModelException("Payer account name and BIC require a direct debit");
       }
       if (extended.billingPeriodDescription() != null && invoicePeriod == null) {
-        throw new IllegalArgumentException("A billing period description requires the invoicing period (BG-14)");
+        throw new ModelException("A billing period description requires the invoicing period (BG-14)");
       }
       if (extended.buyerAccountingTypeCode() != null && (references == null || references.buyerAccountingReference() == null)) {
-        throw new IllegalArgumentException("An accounting type code requires the buyer accounting reference (BT-19)");
+        throw new ModelException("An accounting type code requires the buyer accounting reference (BT-19)");
       }
       if (!extended.additionalAccountingAccounts()
                    .isEmpty() && (references == null || references.buyerAccountingReference() == null)) {
-        throw new IllegalArgumentException("Further accounting accounts require the buyer accounting reference (BT-19)");
+        throw new ModelException("Further accounting accounts require the buyer accounting reference (BT-19)");
       }
     }
   }
@@ -269,11 +270,11 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
                                         List<DocumentAdjustment> adjustments,
                                         ExtendedInformation extended) {
     if (extended != null) {
-      throw new IllegalArgumentException("EXTENDED information requires invoice lines");
+      throw new ModelException("EXTENDED information requires invoice lines");
     }
     if (totals.lineTotal() == null) {
       if (!adjustments.isEmpty()) {
-        throw new IllegalArgumentException("Document allowances and charges require the sum of line net amounts (BT-106)");
+        throw new ModelException("Document allowances and charges require the sum of line net amounts (BT-106)");
       }
       return;
     }
@@ -285,13 +286,9 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
     }
     if (ModelChecks.money(expected)
                    .compareTo(totals.taxBasisTotal()) != 0) {
-      throw new IllegalArgumentException("Total amount without VAT " +
-                                         totals.taxBasisTotal()
-                                               .toPlainString() +
-                                         " differs from line total minus allowances plus charges " +
-                                         ModelChecks.money(expected)
-                                                    .toPlainString() +
-                                         " (BR-CO-13)");
+      throw ModelException.of("Total amount without VAT {} differs from line total minus allowances plus charges {} (BR-CO-13)",
+                              totals.taxBasisTotal().toPlainString(),
+                              ModelChecks.money(expected).toPlainString());
     }
   }
 
@@ -307,11 +304,13 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
     for (InvoiceLine line : lines) {
       if (line.netUnitPrice() != null && line.netUnitPrice()
                                              .signum() < 0) {
-        throw new IllegalArgumentException("Line " + line.id() + ": netUnitPrice must not be negative (BR-27); " + NEGATIVE_PRICES);
+        throw ModelException.of("Line {}: netUnitPrice must not be negative (BR-27); " + NEGATIVE_PRICES,
+                                line.id());
       }
       if (line.grossPrice() != null && line.grossPrice()
                                            .signum() < 0) {
-        throw new IllegalArgumentException("Line " + line.id() + ": grossPrice must not be negative (BR-28); " + NEGATIVE_PRICES);
+        throw ModelException.of("Line {}: grossPrice must not be negative (BR-28); " + NEGATIVE_PRICES,
+                                line.id());
       }
       checkPrices(line.subLines());
     }
@@ -326,15 +325,10 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
           line.netAmount()
               .add(extended.taxTotal())
               .compareTo(extended.grossTotal()) != 0) {
-        throw new IllegalArgumentException("Line " +
-                                           line.id() +
-                                           ": amount with VAT " +
-                                           extended.grossTotal()
-                                                   .toPlainString() +
-                                           " differs from net amount plus VAT amount " +
-                                           line.netAmount()
-                                               .add(extended.taxTotal())
-                                               .toPlainString());
+        throw ModelException.of("Line {}: amount with VAT {} differs from net amount plus VAT amount {}",
+                                line.id(),
+                                extended.grossTotal().toPlainString(),
+                                line.netAmount().add(extended.taxTotal()).toPlainString());
       }
     }
   }
@@ -354,7 +348,9 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
       if (!ids.contains(extended.parentLineId()) ||
           extended.parentLineId()
                   .equals(line.id())) {
-        throw new IllegalArgumentException("Line " + line.id() + ": parent line " + extended.parentLineId() + " does not exist");
+        throw ModelException.of("Line {}: parent line {} does not exist",
+                                line.id(),
+                                extended.parentLineId());
       }
       if (extended.subtype() != LineSubtype.INFORMATION) {
         children.merge(extended.parentLineId(),
@@ -369,14 +365,10 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
           children.containsKey(line.id()) &&
           children.get(line.id())
                   .compareTo(line.netAmount()) != 0) {
-        throw new IllegalArgumentException("Line " +
-                                           line.id() +
-                                           ": subtotal " +
-                                           line.netAmount()
-                                               .toPlainString() +
-                                           " differs from the sum of its sub-lines " +
-                                           children.get(line.id())
-                                                   .toPlainString());
+        throw ModelException.of("Line {}: subtotal {} differs from the sum of its sub-lines {}",
+                                line.id(),
+                                line.netAmount().toPlainString(),
+                                children.get(line.id()).toPlainString());
       }
     }
   }

@@ -22,6 +22,7 @@ import io.github.nalukit.paniolo.config.FacturXResult;
 import io.github.nalukit.paniolo.config.FacturXVersion;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.config.PdfAttachment;
+import io.github.nalukit.paniolo.config.PdfAttachmentLimits;
 import io.github.nalukit.paniolo.config.PdfLayout;
 import io.github.nalukit.paniolo.config.PdfProfile;
 import io.github.nalukit.paniolo.config.PdfaScriptCache;
@@ -42,6 +43,7 @@ import io.github.nalukit.paniolo.spi.PdfLayoutSupport;
 import io.github.nalukit.paniolo.spi.PdfaSupport;
 import io.github.nalukit.paniolo.validation.InvoiceValidator;
 import io.github.nalukit.paniolo.validation.Severity;
+import io.github.nalukit.paniolo.validation.ValidatedDocument;
 import io.github.nalukit.paniolo.validation.ValidationException;
 import io.github.nalukit.paniolo.validation.ValidationMessage;
 import io.github.nalukit.paniolo.validation.ValidationProfile;
@@ -104,6 +106,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * Single entry point (facade) for writing, reading, converting and validating electronic business
@@ -150,10 +153,12 @@ import java.util.function.Supplier;
  *           {@link #validate(byte[], ValidationProfile.Syntax)},
  *           {@link #validate(byte[], FacturXProfile)}, {@link #validate(Invoice, InvoiceSyntax)}</td></tr>
  *   <tr><td>Inspect a document</td>
- *       <td>{@link #detect(String)}, {@link #detect(byte[])}, {@link #isPdf(byte[])}</td></tr>
+ *       <td>{@link #detect(String)}, {@link #detect(byte[])}, {@link #isPdf(byte[])},
+ *           {@link #isEInvoice(byte[])}, {@link #probe(byte[])}</td></tr>
  *   <tr><td>Factur-X / ZUGFeRD PDF</td>
  *       <td>{@link #toFacturX(Invoice, byte[], FacturXProfile)},
- *           {@link #embedXml(byte[], byte[], FacturXProfile)} for existing XML,
+ *           {@link #embedXml(byte[], byte[], FacturXProfile)} and
+ *           {@link #embedXml(byte[], byte[], FacturXProfile, List)} for existing XML,
  *           {@link #toFacturX(Invoice, byte[], FacturXProfile, List)},
  *           {@link #toFacturX(Invoice, FacturXProfile)},
  *           {@link #toFacturX(Invoice, FacturXProfile, PdfLayout, List)}, {@link #extractXml(byte[])},
@@ -174,7 +179,7 @@ import java.util.function.Supplier;
  *       <td>{@link #toOrderX(Order)}, {@link #toOrderXBytes(Order)}, {@link #toOrderXPdf(Order, byte[])},
  *           {@link #toOrderXPdf(Order, byte[], List)}, {@link #readOrder(byte[])},
  *           {@link #readOrder(byte[], boolean)}, {@link #readOrder(String)},
- *           {@link #validateOrder(byte[])}</td></tr>
+ *           {@link #validateOrder(byte[])}, {@link #extractOrderXml(byte[])}</td></tr>
  *   <tr><td>Despatch advice (delivery note)</td>
  *       <td>{@link #toDespatchAdvice(DespatchAdvice)}, {@link #toDespatchAdviceBytes(DespatchAdvice)},
  *           {@link #toCiiDespatchAdvice(DespatchAdvice)},
@@ -182,7 +187,8 @@ import java.util.function.Supplier;
  *           {@link #toDespatchAdvicePdf(DespatchAdvice, byte[])},
  *           {@link #toDespatchAdvicePdf(DespatchAdvice, byte[], List)},
  *           {@link #readDespatchAdvice(byte[])}, {@link #readDespatchAdvice(byte[], boolean)},
- *           {@link #validateDespatchAdvice(byte[])}</td></tr>
+ *           {@link #validateDespatchAdvice(byte[])},
+ *           {@link #extractDespatchAdviceXml(byte[])}</td></tr>
  * </table>
  *
  * <h2>Optional modules</h2>
@@ -192,8 +198,8 @@ import java.util.function.Supplier;
  * <ul>
  *   <li>{@code io.github.nalukit:paniolo-facturx} &ndash; required by every method that reads, writes,
  *       inspects, or renders a PDF (Factur-X / ZUGFeRD, Order-X PDF, PDF delivery note); also renders
- *       the visual PDF/A document of invoices, orders, and despatch advices for the {@code toPdf}
- *       methods, {@link #toFacturX(Invoice, FacturXProfile, PdfLayout, List)},
+ *       the visual PDF/A document of invoices, orders, quotations, and despatch advices for the
+ *       {@code toPdf} methods, {@link #toFacturX(Invoice, FacturXProfile, PdfLayout, List)},
  *       {@link #toOrderXPdf(Order, PdfLayout, List)}, and
  *       {@link #toDespatchAdvicePdf(DespatchAdvice, PdfLayout, List)}. Without it these methods
  *       throw an {@link IllegalStateException} naming the missing dependency.</li>
@@ -201,6 +207,28 @@ import java.util.function.Supplier;
  *       (ISO 19005) to the validation of PDFs. Without it the result carries the information
  *       {@code PDFA-NOT-CHECKED}.</li>
  * </ul>
+ *
+ * <h2>PDFs of your own</h2>
+ *
+ * <p>The methods that embed XML into a given PDF ({@code toFacturX}, {@code embedXml},
+ * {@code toOrderXPdf}, {@code toDespatchAdvicePdf}) and {@link #migrateZugferd1(byte[])} take its pages
+ * and everything that belongs to them over into the result:
+ * <ul>
+ *   <li><b>Active content is rejected</b> with an {@link IllegalArgumentException} that names it and its
+ *       location: JavaScript, actions that start by themselves, for example when the document is opened
+ *       or printed, actions that start programs, open other files, send or change forms, or play media,
+ *       every unknown type of action, XFA forms, and annotations with sound, video, or 3D. Links and
+ *       bookmarks to a place in the document or to a web address are allowed, as is a place to show
+ *       when the document is opened. Files embedded in the PDF and attachments are not looked into.</li>
+ *   <li><b>PDF/A is only read from the metadata.</b> The PDF must declare PDF/A-1, -2, or -3; whether it
+ *       conforms is not checked. This is meant for PDFs from a source you trust. For others, use
+ *       {@link Builder#strictPdfTemplates(boolean)}, which checks the PDF and the result.</li>
+ * </ul>
+ *
+ * <p>Pass on a result only if its validation says that it is valid: {@link #validate(byte[])} for an
+ * invoice, {@link #validateOrder(byte[])}, {@link #validateDespatchAdvice(byte[])}, or for
+ * {@code embedXml} the {@link FacturXResult}. Have {@code paniolo-pdfa} on the classpath: without the
+ * module the result can be valid although PDF/A was not checked ({@code PDFA-NOT-CHECKED}).
  *
  * <h2>Rules</h2>
  *
@@ -215,7 +243,8 @@ import java.util.function.Supplier;
  * <p>The {@link Builder} switches on behavior that is off by default: an additional recalculation
  * of invoice amounts ({@link Builder#calculationCheck(boolean)}), the rules of EN 16931 in addition
  * to those of the Factur-X profiles BASIC and EN 16931 ({@link Builder#en16931Check(boolean)}),
- * execution statistics of the rules for audits ({@link Builder#ruleStatistics(boolean)}), and a
+ * execution statistics of the rules for audits ({@link Builder#ruleStatistics(boolean)}), the PDF/A
+ * check of PDFs into which XML is embedded ({@link Builder#strictPdfTemplates(boolean)}), and a
  * compatibility mode that reports documents of unknown type as invalid instead of throwing
  * ({@link Builder#unknownDocuments(UnknownDocumentHandling)}). Only the check against EN 16931 can
  * make a supported document invalid that is valid without it.
@@ -253,10 +282,21 @@ import java.util.function.Supplier;
  *       (20 MiB), for a byte array, a string (counted in UTF-8), a stream, and the XML in a PDF.
  *       Attachments inside the XML count. The system property {@value #MAX_XML_BYTES} changes the
  *       value, e.g. {@code -Dpaniolo.xml.maxBytes=52428800} for 50 MiB. Elements may be nested up to
- *       256 levels deep. The setting does not apply to the file size of a PDF.</li>
+ *       256 levels deep.</li>
+ *   <li><b>File size of a PDF:</b> up to {@link #maxPdfBytes()} bytes, by default
+ *       {@value #DEFAULT_MAX_PDF_BYTES} (100 MiB), for a byte array and a stream; the system property
+ *       {@value #MAX_PDF_BYTES} changes the value. A larger PDF is not parsed. Of a stream, at most one
+ *       byte more is read; only if the header {@code %PDF-} does not begin and end within that range, up to
+ *       1,029 bytes are read to find it. {@link #validate(byte[])} reports the {@code FATAL} finding
+ *       {@code PANIOLO-PDF-SIZE}, and {@link #probe(byte[])} returns an empty result.</li>
+ *   <li><b>Attachments of a PDF:</b> up to {@value PdfAttachmentLimits#MAX_COUNT} files with up to
+ *       {@value PdfAttachmentLimits#MAX_BYTES} bytes (100 MiB) each and
+ *       {@value PdfAttachmentLimits#MAX_TOTAL_BYTES} bytes (256 MiB) together, for embedding and for
+ *       {@link #attachments(byte[])}. More are refused before the PDF is parsed or rendered.</li>
  *   <li><b>Numbers:</b> amounts and quantities have the form of {@code xs:decimal}, i.e. no exponent,
  *       and up to 64 characters. {@link #validate(byte[])} reports a longer one as {@code FATAL}
- *       finding {@code PANIOLO-NUMBER-LENGTH}.</li>
+ *       finding {@code PANIOLO-NUMBER-LENGTH}. Writing XML rejects a number of the model that has more
+ *       characters without exponent.</li>
  *   <li><b>VAT breakdowns:</b> up to {@value #DEFAULT_MAX_VAT_BREAKDOWNS} in a document to validate
  *       (system property {@value #MAX_VAT_BREAKDOWNS}). With more than 10, their number multiplied by
  *       the number of lines, allowances, and charges may be up to
@@ -268,10 +308,15 @@ import java.util.function.Supplier;
  *   <li><b>PDF:</b> a PDF contains exactly one invoice. If it contains several different ones, it is not
  *       read, and {@link #validate(byte[])} reports {@code FX-MULTIPLE-INVOICES}. Reading and the PDF/A
  *       check support PDFs with the extent of business documents; a PDF whose structure, contents,
- *       fonts, or metadata are far more extensive is rejected or reported as {@code PDFA-PARSE}.</li>
- *   <li><b>Findings:</b> the validation ends after 1,000 findings of the XML schema with the
- *       {@code FATAL} finding {@code PANIOLO-FINDINGS}. A report as PDF shows at most 1,000 findings,
- *       chosen by severity, shortens very long ones, and says so.</li>
+ *       fonts, or metadata are far more extensive is rejected or reported as {@code PDFA-LIMIT}. PDFs
+ *       embedded in it count as well.</li>
+ *   <li><b>Findings:</b> the validation ends after 1,000 findings of the XML schema, or after
+ *       {@value #DEFAULT_MAX_FINDINGS} findings of the Schematron rules (system property
+ *       {@value #MAX_FINDINGS}), whatever their severity, with the {@code FATAL} finding
+ *       {@code PANIOLO-FINDINGS}: the findings before it are listed, further ones are unknown. It also
+ *       ends if the texts of the findings of the rules have more than 1,000 characters for each finding
+ *       allowed. A report as PDF shows at most 1,000 findings, chosen by severity, shortens very long
+ *       ones, and says so.</li>
  *   <li><b>Rules:</b> if the rules cannot be evaluated for the values of a document, for example because
  *       an amount is stated twice, the validation reports the {@code FATAL} finding
  *       {@code PANIOLO-RULES}.</li>
@@ -336,6 +381,15 @@ public final class Paniolo
    */
   public static final  int                                  DEFAULT_MAX_XML_BYTES               = XmlDocuments.DEFAULT_MAX_BYTES;
   /**
+   * System property with the largest PDF that is read, in bytes; default
+   * {@value #DEFAULT_MAX_PDF_BYTES}. It is read for every document.
+   */
+  public static final  String                               MAX_PDF_BYTES                       = "paniolo.pdf.maxBytes";
+  /**
+   * Default of {@link #MAX_PDF_BYTES}: 100 MiB.
+   */
+  public static final  int                                  DEFAULT_MAX_PDF_BYTES               = 100 * 1024 * 1024;
+  /**
    * System property with the most characters that all texts of a document may have together to be
    * rendered as PDF; default {@value #DEFAULT_MAX_PDF_TEXT_LENGTH}. It is read for every document.
    */
@@ -364,6 +418,20 @@ public final class Paniolo
    */
   public static final  int                                  DEFAULT_MAX_VAT_COMPARISONS         = 200_000;
   /**
+   * System property with the most findings of the Schematron rules for one document; default
+   * {@value #DEFAULT_MAX_FINDINGS}. The texts of the findings may have 1,000 characters each on
+   * average. It is read for every document.
+   */
+  public static final  String                               MAX_FINDINGS                        = "paniolo.validation.maxFindings";
+  /**
+   * Default of {@link #MAX_FINDINGS}.
+   */
+  public static final  int                                  DEFAULT_MAX_FINDINGS                = 10_000;
+  /**
+   * The largest limit of a stream; an array cannot have {@link Integer#MAX_VALUE} elements.
+   */
+  private static final int                                  LARGEST_ARRAY                       = Integer.MAX_VALUE - 16;
+  /**
    * The PDF header may follow up to 1024 bytes of leading garbage.
    */
   private static final int                                  PDF_HEADER_RANGE                    = 1024 + 5;
@@ -383,6 +451,10 @@ public final class Paniolo
    */
   static final         String                               UNKNOWN_DOCUMENT      = "Unknown document";
   /**
+   * Position of the specification identifier (BT-24) in a CII invoice.
+   */
+  private static final String                               GUIDELINE_LOCATION    = "/rsm:CrossIndustryInvoice/rsm:ExchangedDocumentContext/ram:GuidelineSpecifiedDocumentContextParameter/ram:ID";
+  /**
    * End of the profile name of a result that contains the findings of
    * {@link Builder#en16931Check(boolean)}.
    */
@@ -397,6 +469,7 @@ public final class Paniolo
   private final        boolean                              calculationCheck;
   private final        boolean                              en16931Check;
   private final        boolean                              ruleStatistics;
+  private final        boolean                              strictPdfTemplates;
   private final        UnknownDocumentHandling              unknownDocuments;
   private final        PdfaScriptCache                      pdfaScriptCache;
   private final        String                               xrechnungRelease;
@@ -431,6 +504,7 @@ public final class Paniolo
                   boolean calculationCheck,
                   boolean en16931Check,
                   boolean ruleStatistics,
+                  boolean strictPdfTemplates,
                   UnknownDocumentHandling unknownDocuments,
                   PdfaScriptCache pdfaScriptCache,
                   String xrechnungRelease,
@@ -452,6 +526,7 @@ public final class Paniolo
     this.calculationCheck    = calculationCheck;
     this.en16931Check        = en16931Check;
     this.ruleStatistics      = ruleStatistics;
+    this.strictPdfTemplates  = strictPdfTemplates;
     this.unknownDocuments    = unknownDocuments;
     this.pdfaScriptCache     = pdfaScriptCache;
     this.xrechnungRelease    = xrechnungRelease;
@@ -533,9 +608,7 @@ public final class Paniolo
                                          profile +
                                          " requires specification identifier (BT-24) " +
                                          profile.getSpecificationId() +
-                                         ", but the invoice has " +
-                                         invoice.processControl()
-                                                .specificationId());
+                                         ", but the invoice has another one");
     }
   }
 
@@ -578,33 +651,139 @@ public final class Paniolo
   }
 
   /**
-   * The content of a stream. Of XML, at most one byte more than {@link #maxXmlBytes()} is read, so
-   * that the parser reports the limit like for a byte array; a PDF is read completely.
+   * The content of a stream. At most one byte more than {@link #maxXmlBytes()} or
+   * {@link #maxPdfBytes()} is read, so that the limit is reported like for a byte array. Only the first
+   * {@value #PDF_HEADER_RANGE} bytes are read in any case if there is no PDF header within the limits,
+   * because they tell the format.
    */
   private static byte[] readAll(InputStream input) {
     Objects.requireNonNull(input,
                            "input");
     try {
-      byte[] start = input.readNBytes(PDF_HEADER_RANGE);
-      if (start.length < PDF_HEADER_RANGE) {
-        return start;
+      int pdfLimit = Math.min(maxPdfBytes(),
+                              LARGEST_ARRAY);
+      byte[] start = input.readNBytes(Math.min(PDF_HEADER_RANGE,
+                                               pdfLimit + 1));
+      if (!isPdf(start)) {
+        // Without a header so far it may be XML, or a PDF whose header follows later.
+        start = readUpTo(input,
+                         start,
+                         PDF_HEADER_RANGE);
       }
-      byte[] rest = isPdf(start) ?
-                    input.readAllBytes() :
-                    input.readNBytes(Math.max(0,
-                                              Math.min(maxXmlBytes(),
-                                                       Integer.MAX_VALUE - 16) + 1 - start.length));
-      byte[] content = Arrays.copyOf(start,
-                                     start.length + rest.length);
-      System.arraycopy(rest,
-                       0,
-                       content,
-                       start.length,
-                       rest.length);
-      return content;
+      return readUpTo(input,
+                      start,
+                      (isPdf(start) ?
+                       pdfLimit :
+                       Math.min(maxXmlBytes(),
+                                LARGEST_ARRAY)) + 1);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  /**
+   * The start of a stream and what follows, up to the given length in total.
+   */
+  private static byte[] readUpTo(InputStream input,
+                                 byte[] start,
+                                 int length)
+      throws IOException {
+    if (start.length >= length) {
+      return start;
+    }
+    byte[] rest = input.readNBytes(length - start.length);
+    byte[] content = Arrays.copyOf(start,
+                                   start.length + rest.length);
+    System.arraycopy(rest,
+                     0,
+                     content,
+                     start.length,
+                     rest.length);
+    return content;
+  }
+
+  /**
+   * The content of a document that is validated: what is checked, shown in findings, and identified in the
+   * result are the same bytes, also if the application changes its array meanwhile.
+   *
+   * @param bytes    a copy of the document, or the array itself if it is too large to be checked
+   * @param complete whether the document is within the limits; otherwise the result does not identify it,
+   *                 because a stream is not read to its end
+   */
+  private record Content(byte[] bytes, boolean complete) {
+    /**
+     * Copies the array of a caller. The limits apply before: nothing larger is copied.
+     */
+    static Content copyOf(byte[] document) {
+      return of(document,
+                true);
+    }
+
+    /**
+     * Takes an array that nobody else has.
+     */
+    static Content own(byte[] document) {
+      return of(document,
+                false);
+    }
+
+    private static Content of(byte[] document,
+                              boolean copy) {
+      if (document.length > limit(document)) {
+        return new Content(document,
+                           false);
+      }
+      byte[] bytes = copy ?
+                     document.clone() :
+                     document;
+      // The copy decides: the array may have changed since.
+      return new Content(bytes,
+                         bytes.length <= limit(bytes));
+    }
+
+    private static int limit(byte[] document) {
+      return isPdf(document) ?
+             maxPdfBytes() :
+             maxXmlBytes();
+    }
+  }
+
+  private static InputStream stream(byte[] content) {
+    return new ByteArrayInputStream(content);
+  }
+
+  /**
+   * Refuses a PDF beyond {@link #maxPdfBytes()} before it is parsed.
+   *
+   * @throws NullPointerException     if the PDF is null
+   * @throws IllegalArgumentException if the PDF is too large
+   */
+  private static byte[] checkedPdf(byte[] pdf) {
+    if (isTooLarge(Objects.requireNonNull(pdf,
+                                          "pdf"))) {
+      throw new IllegalArgumentException(pdfTooLarge());
+    }
+    return pdf;
+  }
+
+  private static boolean isTooLarge(byte[] pdf) {
+    return pdf.length > maxPdfBytes();
+  }
+
+  private static String pdfTooLarge() {
+    return "The PDF is larger than " + maxPdfBytes() + " bytes (system property " + MAX_PDF_BYTES + ")";
+  }
+
+  /**
+   * The result of a PDF beyond {@link #maxPdfBytes()}, which is not parsed.
+   */
+  private ValidationResult pdfNotChecked(String name) {
+    return new ValidationResult(name,
+                                List.of(new ValidationMessage("PANIOLO-PDF-SIZE",
+                                                              Severity.FATAL,
+                                                              pdfTooLarge() + "; it was not checked",
+                                                              "",
+                                                              ValidationMessage.Stage.HYBRID))).withStatistics(noStatistics());
   }
 
   /**
@@ -1100,6 +1279,9 @@ public final class Paniolo
    * embedded invoice XML.
    */
   private ValidationResult validateHybrid(byte[] pdf) {
+    if (isTooLarge(pdf)) {
+      return pdfNotChecked("Factur-X");
+    }
     var support  = facturX();
     var messages = new ArrayList<ValidationMessage>(support.checkContainer(pdf));
     var pdfa     = pdfa(pdf);
@@ -1114,6 +1296,7 @@ public final class Paniolo
     }
     String               name          = "Factur-X";
     ValidationStatistics xmlStatistics = null;
+    ValidatedDocument    checked       = null;
     boolean embedded = messages.stream()
                                .noneMatch(message -> "FX-NO-INVOICE".equals(message.ruleId()) ||
                                                      "FX-NOT-PDF".equals(message.ruleId()) ||
@@ -1130,10 +1313,11 @@ public final class Paniolo
       if (isZugferd1(xml)) {
         messages.add(zugferd1Outdated("/Root/Names/EmbeddedFiles/" + invoice.fileName(),
                                       ValidationMessage.Stage.HYBRID));
-        var result = zugferd1Validator().validate(xml);
+        var result = zugferd1Validator().validate(stream(xml));
         messages.addAll(result.messages());
         return ValidationResult.combine("ZUGFeRD 1.0 / " + result.profileName(),
                                         messages)
+                               .withDocument(ValidatedDocument.of(xml))
                                .withStatistics(ValidationStatistics.merge(pdfa.statistics(),
                                                                           result.statistics()));
       }
@@ -1151,9 +1335,10 @@ public final class Paniolo
                                    specificationId(type,
                                                    reader(xml)),
                                    reader(xml),
-                                   validator -> validator.validate(xml));
+                                   validator -> validator.validate(stream(xml)));
       messages.addAll(result.messages());
       xmlStatistics = result.statistics();
+      checked       = ValidatedDocument.of(xml);
       name          = "Factur-X " +
              (invoice.profile() == null ?
               invoice.fileName() :
@@ -1164,6 +1349,7 @@ public final class Paniolo
     }
     return ValidationResult.combine(name,
                                     messages)
+                           .withDocument(checked)
                            .withStatistics(ValidationStatistics.merge(pdfa.statistics(),
                                                                       xmlStatistics));
   }
@@ -1344,7 +1530,7 @@ public final class Paniolo
    * ReadResult result = paniolo.read(xml, ReadMode.LENIENT);
    * Invoice invoice = result.invoice();
    * if (!result.isExact()) {
-   *   result.warnings().forEach(w -> log.warn("{} (line {}): {}", w.code(), w.lineId(), w.message()));
+   *   result.warnings().forEach(w -> log.warn("{} (line {})", w.code(), w.lineId()));
    * }
    * }</pre>
    *
@@ -1437,7 +1623,7 @@ public final class Paniolo
                            "xml");
     PanioloStopWatch watch = super.logStart("Paniolo.read");
     ReadResult result = read(isPdf(xml) ?
-                             facturX().extract(xml)
+                             facturX().extract(checkedPdf(xml))
                                       .xml() :
                              xml,
                              null,
@@ -1450,7 +1636,8 @@ public final class Paniolo
    * Reads an invoice from a stream of XML or a Factur-X / ZUGFeRD PDF; the format is detected from
    * the content.
    *
-   * <p>The stream is read into memory, XML only up to {@link #maxXmlBytes()}, and then handled like
+   * <p>The stream is read into memory, up to {@link #maxXmlBytes()} for XML and
+   * {@link #maxPdfBytes()} for a PDF, and then handled like
    * {@link #read(byte[])}. The stream is <em>not</em> closed; the caller keeps ownership:
    *
    * <pre>{@code
@@ -1475,7 +1662,8 @@ public final class Paniolo
   /**
    * Reads an invoice from a stream of XML or a Factur-X / ZUGFeRD PDF in the given mode.
    *
-   * <p>The stream is read, XML only up to {@link #maxXmlBytes()}, and handled like
+   * <p>The stream is read, up to {@link #maxXmlBytes()} for XML and {@link #maxPdfBytes()} for a PDF,
+   * and handled like
    * {@link #read(byte[], ReadMode)}; see {@link #read(String, ReadMode)} for the modes. The stream is <em>not</em> closed.
    *
    * @param xml  the stream with the invoice XML or PDF; must not be {@code null}
@@ -1516,8 +1704,8 @@ public final class Paniolo
    * <pre>{@code
    * ImportResult received = paniolo.importInvoice(Files.readAllBytes(path), ReadMode.LENIENT);
    * if (received.isNormalized()) {
-   *   received.deviations().forEach(d -> log.warn("{} line {}: stated {}, calculated {}",
-   *                                               d.businessTerm(), d.lineId(), d.stated(), d.calculated()));
+   *   // d.stated() and d.calculated() are amounts of the invoice, for the user and not for a log
+   *   received.deviations().forEach(d -> log.warn("{} line {} differs", d.businessTerm(), d.lineId()));
    * }
    * byte[] archive = paniolo.export(received, ExportVariant.ORIGINAL, null);
    * }</pre>
@@ -1536,7 +1724,7 @@ public final class Paniolo
                            "document");
     PanioloStopWatch watch = super.logStart("Paniolo.importInvoice");
     byte[] xml = isPdf(document) ?
-                 facturX().extract(document)
+                 facturX().extract(checkedPdf(document))
                           .xml() :
                  document;
     ImportResult result = invoiceReader(xml).importXml(xml,
@@ -1685,7 +1873,8 @@ public final class Paniolo
    *
    * @param xmlOrPdf invoice XML or PDF; must not be {@code null}
    * @return the document type, or empty if the content is no electronic invoice (also for malformed
-   * XML, unreadable or encrypted PDFs, ZUGFeRD 1.0, and the profiles MINIMUM and BASIC WL)
+   * XML, PDFs that are unreadable, encrypted, or larger than {@link #maxPdfBytes()}, ZUGFeRD 1.0, and
+   * the profiles MINIMUM and BASIC WL)
    * @throws IllegalStateException if the content is a PDF and {@code paniolo-facturx} is missing
    */
   public Optional<ValidationProfile.Syntax> probe(byte[] xmlOrPdf) {
@@ -1693,6 +1882,8 @@ public final class Paniolo
                            "xmlOrPdf");
     PanioloStopWatch watch = super.logStart("Paniolo.probe");
     ValidationProfile.Syntax result = isPdf(xmlOrPdf) ?
+                                      isTooLarge(xmlOrPdf) ?
+                                      null :
                                       facturX().probeInvoice(xmlOrPdf,
                                                              Paniolo::probeXml) :
                                       probeXml(new ByteArrayInputStream(xmlOrPdf));
@@ -1910,13 +2101,18 @@ public final class Paniolo
    * @throws IllegalStateException    if the document is a PDF and {@code paniolo-facturx} is missing
    */
   public ValidationResult validate(byte[] xml) {
-    Objects.requireNonNull(xml,
-                           "xml");
-    PanioloStopWatch watch = super.logStart("Paniolo.validate");
+    return validate(Content.copyOf(Objects.requireNonNull(xml,
+                                                          "xml")));
+  }
+
+  private ValidationResult validate(Content content) {
+    byte[]           xml    = content.bytes();
+    PanioloStopWatch watch  = super.logStart("Paniolo.validate");
     ValidationResult result = isPdf(xml) ?
                               validateHybrid(xml) :
                               validateXml(xml);
     return measured(watch,
+                    content,
                     result.profileName()
                           .equals(UNKNOWN_DOCUMENT) ?
                     result :
@@ -1929,7 +2125,7 @@ public final class Paniolo
    */
   private ValidationResult validateXml(byte[] xml) {
     if (isZugferd1(xml)) {
-      return validateZugferd1(zugferd1Validator().validate(xml));
+      return validateZugferd1(zugferd1Validator().validate(stream(xml)));
     }
     var unknown = new ArrayList<ValidationMessage>();
     var type    = detect(xml,
@@ -1945,7 +2141,7 @@ public final class Paniolo
                            type,
                            specificationId,
                            reader(xml),
-                           validator -> validator.validate(xml));
+                           validator -> validator.validate(stream(xml)));
   }
 
   /**
@@ -1974,12 +2170,20 @@ public final class Paniolo
    */
   public ValidationResult validate(byte[] xml,
                                    ValidationProfile.Syntax type) {
+    return validate(Content.copyOf(Objects.requireNonNull(xml,
+                                                          "xml")),
+                    type);
+  }
+
+  private ValidationResult validate(Content content,
+                                    ValidationProfile.Syntax type) {
+    byte[]           xml    = content.bytes();
     PanioloStopWatch watch  = super.logStart("Paniolo.validate");
     String specificationId = specificationId(type,
                                              reader(xml));
     ValidationResult result = (statesXrechnung(specificationId) ?
                                validator(type) :
-                               validatorOriginalSeverities(type)).validate(xml);
+                               validatorOriginalSeverities(type)).validate(stream(xml));
     if (statesXrechnung(specificationId) &&
         !SpecificationGenerations.isEn16931Of2026(specificationId) &&
         selectXrechnung(type,
@@ -1989,6 +2193,7 @@ public final class Paniolo
                                     result);
     }
     return measured(watch,
+                    content,
                     calculated(xml,
                                result));
   }
@@ -1996,7 +2201,8 @@ public final class Paniolo
   /**
    * Validates invoice XML or a Factur-X / ZUGFeRD PDF read from a stream.
    *
-   * <p>The stream is read into memory, XML only up to {@link #maxXmlBytes()}, and handled like
+   * <p>The stream is read into memory, up to {@link #maxXmlBytes()} for XML and
+   * {@link #maxPdfBytes()} for a PDF, and handled like
    * {@link #validate(byte[])}. The stream is <em>not</em> closed; the caller keeps ownership:
    *
    * <pre>{@code
@@ -2015,7 +2221,7 @@ public final class Paniolo
    */
   public ValidationResult validate(InputStream xml) {
     PanioloStopWatch watch  = super.logStart("Paniolo.validate");
-    ValidationResult result = validate(readAll(xml));
+    ValidationResult result = validate(Content.own(readAll(xml)));
     return measured(watch,
                     result);
   }
@@ -2052,14 +2258,22 @@ public final class Paniolo
                                    FacturXProfile profile) {
     Objects.requireNonNull(profile,
                            "profile");
+    return validate(Content.copyOf(Objects.requireNonNull(xml,
+                                                          "xml")),
+                    profile);
+  }
+
+  private ValidationResult validate(Content content,
+                                    FacturXProfile profile) {
+    byte[]           xml   = content.bytes();
     PanioloStopWatch watch = super.logStart("Paniolo.validate");
     var unknown = new ArrayList<ValidationMessage>();
-    var type    = detect(Objects.requireNonNull(xml,
-                                                "xml"),
+    var type    = detect(xml,
                          unknown,
                          ValidationMessage.Stage.XML);
     if (type == null) {
       return measured(watch,
+                      content,
                       unknownDocument(unknown));
     }
     ValidationResult result = validateFacturX(profile,
@@ -2067,8 +2281,9 @@ public final class Paniolo
                                               specificationId(type,
                                                               reader(xml)),
                                               reader(xml),
-                                              validator -> validator.validate(xml));
+                                              validator -> validator.validate(stream(xml)));
     return measured(watch,
+                    content,
                     calculated(xml,
                                result));
   }
@@ -2101,8 +2316,8 @@ public final class Paniolo
   public ValidationResult validate(Invoice invoice,
                                    InvoiceSyntax syntax) {
     PanioloStopWatch watch = super.logStart("Paniolo.validate");
-    ValidationResult result = validate(toBytes(invoice,
-                                               syntax));
+    ValidationResult result = validate(Content.own(toBytes(invoice,
+                                                           syntax)));
     return measured(watch,
                     result);
   }
@@ -2149,8 +2364,10 @@ public final class Paniolo
    * totals ({@code Invoice.Builder.statedTotals}). In Germany both are only booking aids, not
    * invoices in the sense of the VAT law; use BASIC or higher for real invoices.
    *
-   * <p>The result is not validated. Check it with {@link #validate(byte[])}, ideally with
-   * {@code paniolo-pdfa} on the classpath to cover the PDF/A conformance as well.
+   * <p>The result is not validated. Check it with {@link #validate(byte[])} before you pass it on,
+   * with {@code paniolo-pdfa} on the classpath to cover the PDF/A conformance as well. A PDF with active
+   * content such as JavaScript is rejected. If the PDF comes from somebody else, use
+   * {@link Builder#strictPdfTemplates(boolean)}; see <em>PDFs of your own</em> in {@link Paniolo}.
    *
    * <p>The embedded XML is compressed and the PDF is saved with object streams; the streams of
    * {@code pdf} are taken as they are, so pass a compressed PDF to get a small file.
@@ -2162,7 +2379,8 @@ public final class Paniolo
    * @return the Factur-X PDF/A-3 document
    * @throws IllegalArgumentException if the specification identifier does not match the profile, the
    *                                  invoice content does not fit the profile, or the PDF is not
-   *                                  PDF/A, encrypted, or already contains an invoice
+   *                                  PDF/A, encrypted, has active content, or already contains an
+   *                                  invoice
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    * @see #toFacturX(Invoice, byte[], FacturXProfile, List)
    */
@@ -2199,7 +2417,8 @@ public final class Paniolo
    *
    * <p>Files already embedded in the PDF are kept. Every file name may occur only once in the PDF,
    * and the reserved names of the invoice XML ({@link PdfAttachment#INVOICE_FILE_NAMES}) cannot be
-   * used. Read the attachments back with {@link #attachments(byte[])}.
+   * used. {@link PdfAttachmentLimits} states how many files can be embedded and how large they may be.
+   * Read the attachments back with {@link #attachments(byte[])}.
    *
    * @param invoice     the invoice to embed; must not be {@code null}
    * @param pdf         PDF/A-1, -2 or -3 document with the visual invoice; must not be {@code null}
@@ -2207,8 +2426,9 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the Factur-X PDF/A-3 document
    * @throws IllegalArgumentException if the specification identifier does not match the profile, the
-   *                                  PDF is not PDF/A, encrypted or already contains an invoice, or
-   *                                  an attachment name is used twice or already in the PDF
+   *                                  PDF is not PDF/A, encrypted, has active content, or already
+   *                                  contains an invoice, an attachment name is used twice or already
+   *                                  in the PDF, or the attachments exceed {@link PdfAttachmentLimits}
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toFacturX(Invoice invoice,
@@ -2223,14 +2443,17 @@ public final class Paniolo
                            "pdf");
     Objects.requireNonNull(profile,
                            "profile");
+    PdfAttachmentLimits.check(attachments);
     checkFacturXProfile(invoice,
                         profile);
     PanioloStopWatch watch = super.logStart("Paniolo.toFacturX");
-    byte[] result = facturX().embed(pdf,
-                                    toBytes(invoice,
-                                            InvoiceSyntax.CII),
-                                    profile,
-                                    List.copyOf(attachments));
+    byte[] xml = toBytes(invoice,
+                         InvoiceSyntax.CII);
+    byte[] result = embedChecked(pdf,
+                                 template -> facturX().embed(template,
+                                                             xml,
+                                                             profile,
+                                                             List.copyOf(attachments)));
     super.logStop(watch);
     return result;
   }
@@ -2245,17 +2468,22 @@ public final class Paniolo
    *
    * <pre>{@code
    * FacturXResult result = paniolo.embedXml(pdfA, Files.readAllBytes(xml), FacturXProfile.EN16931);
-   * if (!result.isValid()) {
-   *   result.validation().messages().forEach(System.out::println);
+   * if (result.isValid()) {
+   *   Files.write(target, result.pdf());
+   * } else {
+   *   result.validation().messages().forEach(m -> log.error(m.toLogString()));   // do not pass the PDF on
    * }
-   * Files.write(target, result.pdf());
    * }</pre>
    *
    * <p><b>Checked before embedding</b> &ndash; rejected with an {@link IllegalArgumentException}:
    * <ul>
    *   <li>the profile can be embedded into a PDF ({@link FacturXProfile#isPdfWritable()}),</li>
-   *   <li>the PDF is a PDF; the container checks of embedding reject PDFs that are not PDF/A, are
-   *       encrypted, or already contain an invoice,</li>
+   *   <li>the XML has at most {@link #maxXmlBytes()} bytes, and the attachments are within
+   *       {@link PdfAttachmentLimits},</li>
+   *   <li>the PDF is a PDF; the container checks of embedding reject PDFs that do not declare PDF/A or
+   *       state another conformance level than A, B, or U, are encrypted, have active content such
+   *       as JavaScript, or already contain an invoice; with
+   *       {@link Builder#strictPdfTemplates(boolean)} also PDFs that do not conform to PDF/A,</li>
    *   <li>the XML is a well-formed UN/CEFACT CII {@code CrossIndustryInvoice}; UBL and ZUGFeRD 1.0
    *       cannot be embedded as Factur-X,</li>
    *   <li>the specification identifier (BT-24) of the XML belongs to the profile.</li>
@@ -2264,7 +2492,8 @@ public final class Paniolo
    * <p><b>Checked after embedding</b> &ndash; reported in {@link FacturXResult#validation()}, like
    * {@link #validate(byte[])} for a PDF: the container, PDF/A conformance if {@code paniolo-pdfa} is
    * present, and the XML with the rules of the profile. An invalid XML is embedded anyway, so the
-   * caller decides what to do with the findings. The validation does not check that the visual PDF
+   * caller decides what to do with the findings: an invalid result still has a PDF, which is meant for
+   * examining the findings and must not be sent as invoice. The validation does not check that the visual PDF
    * shows the content of the XML.
    *
    * <p>As with {@link #toFacturX(Invoice, byte[], FacturXProfile)}, the embedded XML is compressed
@@ -2276,8 +2505,10 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the Factur-X PDF/A-3 document and its validation
    * @throws IllegalArgumentException if the profile cannot be embedded, the PDF is no PDF/A, is
-   *                                  encrypted or already contains an invoice, the XML is not CII,
-   *                                  or its specification identifier does not match the profile
+   *                                  encrypted, has active content, or already contains an invoice,
+   *                                  the XML is not CII or larger than {@link #maxXmlBytes()},
+   *                                  its specification identifier does not match the profile, or the
+   *                                  attachments exceed {@link PdfAttachmentLimits}
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    * @see #embedXml(byte[], byte[], FacturXProfile)
    */
@@ -2293,6 +2524,9 @@ public final class Paniolo
                            "profile");
     Objects.requireNonNull(attachments,
                            "attachments");
+    // Before the XML is copied, parsed, or compressed; the validation would refuse it only in the result.
+    XmlDocuments.checkSize(xml);
+    PdfAttachmentLimits.check(attachments);
     PanioloStopWatch watch = super.logStart("Paniolo.embedXml");
     if (!profile.isPdfWritable()) {
       throw new IllegalArgumentException("Profile " + profile.getConformanceLevel() + " is exchanged as CII XML and cannot be embedded into a PDF");
@@ -2304,9 +2538,14 @@ public final class Paniolo
     if (isZugferd1(content)) {
       throw new IllegalArgumentException("ZUGFeRD 1.0 XML cannot be embedded as Factur-X; migrate it with migrateZugferd1(xml) first");
     }
-    var type = detectRoot(content);
-    if (type != ValidationProfile.Syntax.CII) {
-      throw new IllegalArgumentException("Factur-X embeds UN/CEFACT CII XML, but the XML is " + type);
+    // The messages are for logs as well, so they do not quote the XML.
+    var root = rootName(content);
+    if (root == null) {
+      throw new IllegalArgumentException("Invoice XML is not well-formed");
+    }
+    if (syntax(root.getNamespaceURI(),
+               root.getLocalPart()) != ValidationProfile.Syntax.CII) {
+      throw new IllegalArgumentException("Factur-X embeds UN/CEFACT CII XML, but the root element of the XML is not rsm:CrossIndustryInvoice");
     }
     String specificationId = guideline(reader(content).get());
     if (FacturXProfile.ofSpecificationId(specificationId) != profile) {
@@ -2314,16 +2553,23 @@ public final class Paniolo
                                          profile +
                                          " requires specification identifier (BT-24) " +
                                          profile.getSpecificationId() +
+                                         " at " +
+                                         GUIDELINE_LOCATION +
                                          ", but the XML states " +
                                          (specificationId == null ?
                                           "none" :
-                                          specificationId));
+                                          "another one"));
     }
-    byte[] result = facturX().embed(pdf,
-                                    content,
-                                    profile,
-                                    List.copyOf(attachments));
+    byte[] result = embedTemplate(pdf,
+                                  template -> facturX().embed(template,
+                                                              content,
+                                                              profile,
+                                                              List.copyOf(attachments)));
     var validation = validate(result);
+    if (strictPdfTemplates) {
+      requirePdfa("The PDF with the embedded XML",
+                  validation.messages(ValidationMessage.Stage.PDF_A));
+    }
     super.logStop(watch);
     return new FacturXResult(result,
                              validation);
@@ -2567,7 +2813,8 @@ public final class Paniolo
    * @return the Factur-X PDF/A-3 document
    * @throws IllegalArgumentException if the specification identifier does not match the profile, the
    *                                  invoice content does not fit the profile, an attachment name is
-   *                                  used twice, or the layout has a watermark
+   *                                  used twice, the attachments exceed {@link PdfAttachmentLimits}, or
+   *                                  the layout has a watermark
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toFacturX(Invoice invoice,
@@ -2583,7 +2830,8 @@ public final class Paniolo
     Objects.requireNonNull(attachments,
                            "attachments");
     requireHybridLayout(layout);
-    // Check the profile before rendering, so a wrong invoice fails fast.
+    // Check the attachments and the profile before rendering, so a wrong invoice fails fast.
+    PdfAttachmentLimits.check(attachments);
     checkFacturXProfile(invoice,
                         profile);
     return toFacturX(invoice,
@@ -2615,8 +2863,7 @@ public final class Paniolo
    */
   public PdfProducer producer(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.producer");
-    PdfProducer result = facturX().producer(Objects.requireNonNull(pdf,
-                                                                   "pdf"));
+    PdfProducer result = facturX().producer(checkedPdf(pdf));
     super.logStop(watch);
     return result;
   }
@@ -2649,8 +2896,7 @@ public final class Paniolo
    */
   public List<PdfAttachment> attachments(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.attachments");
-    List<PdfAttachment> result = facturX().attachments(Objects.requireNonNull(pdf,
-                                                                              "pdf"));
+    List<PdfAttachment> result = facturX().attachments(checkedPdf(pdf));
     super.logStop(watch);
     return result;
   }
@@ -2677,8 +2923,7 @@ public final class Paniolo
    */
   public byte[] extractXml(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.extractXml");
-    byte[] result = facturX().extract(Objects.requireNonNull(pdf,
-                                                             "pdf"))
+    byte[] result = facturX().extract(checkedPdf(pdf))
                              .xml();
     super.logStop(watch);
     return result;
@@ -2695,8 +2940,7 @@ public final class Paniolo
    */
   public byte[] extractOrderXml(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.extractOrderXml");
-    byte[] result = facturX().extractOrder(Objects.requireNonNull(pdf,
-                                                                  "pdf"));
+    byte[] result = facturX().extractOrder(checkedPdf(pdf));
     super.logStop(watch);
     return result;
   }
@@ -2712,8 +2956,7 @@ public final class Paniolo
    */
   public byte[] extractDespatchAdviceXml(byte[] pdf) {
     PanioloStopWatch watch = super.logStart("Paniolo.extractDespatchAdviceXml");
-    byte[] result = facturX().extractDespatchAdvice(Objects.requireNonNull(pdf,
-                                                                           "pdf"));
+    byte[] result = facturX().extractDespatchAdvice(checkedPdf(pdf));
     super.logStop(watch);
     return result;
   }
@@ -2805,7 +3048,7 @@ public final class Paniolo
    * @param pdf   PDF/A-1, -2 or -3 document with the visual order; must not be {@code null}
    * @return the Order-X PDF/A-3 document
    * @throws IllegalArgumentException if the order does not fit its profile, or the PDF is not PDF/A,
-   *                                  encrypted, or already contains an order
+   *                                  encrypted, has active content, or already contains an order
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    * @see #toOrderXPdf(Order, byte[], List)
    */
@@ -2838,7 +3081,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the Order-X PDF/A-3 document
    * @throws IllegalArgumentException if the order does not fit its profile, the PDF is not suitable,
-   *                                  or an attachment name is used twice or already in the PDF
+   *                                  an attachment name is used twice or already in the PDF, or the
+   *                                  attachments exceed {@link PdfAttachmentLimits}
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toOrderXPdf(Order order,
@@ -2846,13 +3090,14 @@ public final class Paniolo
                             List<PdfAttachment> attachments) {
     Objects.requireNonNull(order,
                            "order");
+    PdfAttachmentLimits.check(attachments);
     PanioloStopWatch watch = super.logStart("Paniolo.toOrderXPdf");
-    byte[] result = facturX().embedOrder(Objects.requireNonNull(pdf,
-                                                                "pdf"),
-                                         toOrderXBytes(order),
-                                         order.profile(),
-                                         order.typeCode(),
-                                         List.copyOf(attachments));
+    byte[] result = embedChecked(pdf,
+                                 template -> facturX().embedOrder(template,
+                                                                  toOrderXBytes(order),
+                                                                  order.profile(),
+                                                                  order.typeCode(),
+                                                                  List.copyOf(attachments)));
     super.logStop(watch);
     return result;
   }
@@ -2972,7 +3217,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the Order-X PDF/A-3 document
    * @throws IllegalArgumentException if the order content does not fit its profile, an attachment
-   *                                  name is used twice, or the layout has a watermark
+   *                                  name is used twice, the attachments exceed
+   *                                  {@link PdfAttachmentLimits}, or the layout has a watermark
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toOrderXPdf(Order order,
@@ -2981,6 +3227,7 @@ public final class Paniolo
     Objects.requireNonNull(attachments,
                            "attachments");
     requireHybridLayout(layout);
+    PdfAttachmentLimits.check(attachments);
     return toOrderXPdf(order,
                        toPdf(order,
                              layout),
@@ -3014,7 +3261,7 @@ public final class Paniolo
                            "xmlOrPdf");
     PanioloStopWatch watch = super.logStart("Paniolo.readOrder");
     Order result = ORDER_READER.fromBytes(isPdf(xmlOrPdf) ?
-                                          facturX().extractOrder(xmlOrPdf) :
+                                          facturX().extractOrder(checkedPdf(xmlOrPdf)) :
                                           xmlOrPdf);
     super.logStop(watch);
     return result;
@@ -3048,7 +3295,7 @@ public final class Paniolo
     Order result = ignoreUnsupported ?
                    OrderXReader.lenient()
                                .fromBytes(isPdf(xmlOrPdf) ?
-                                          facturX().extractOrder(xmlOrPdf) :
+                                          facturX().extractOrder(checkedPdf(xmlOrPdf)) :
                                           xmlOrPdf) :
                    readOrder(xmlOrPdf);
     super.logStop(watch);
@@ -3095,13 +3342,15 @@ public final class Paniolo
    * @throws IllegalStateException    if the document is a PDF and {@code paniolo-facturx} is missing
    */
   public ValidationResult validateOrder(byte[] xmlOrPdf) {
-    Objects.requireNonNull(xmlOrPdf,
-                           "xmlOrPdf");
-    PanioloStopWatch watch = super.logStart("Paniolo.validateOrder");
-    ValidationResult result = isPdf(xmlOrPdf) ?
-                              validateOrderPdf(xmlOrPdf) :
-                              validateOrderXml(xmlOrPdf);
+    Content content = Content.copyOf(Objects.requireNonNull(xmlOrPdf,
+                                                            "xmlOrPdf"));
+    byte[]           order  = content.bytes();
+    PanioloStopWatch watch  = super.logStart("Paniolo.validateOrder");
+    ValidationResult result = isPdf(order) ?
+                              validateOrderPdf(order) :
+                              validateOrderXml(order);
     return measured(watch,
+                    content,
                     result);
   }
 
@@ -3109,12 +3358,17 @@ public final class Paniolo
    * Validates an Order-X PDF: PDF/A conformance and the embedded XML.
    */
   private ValidationResult validateOrderPdf(byte[] xmlOrPdf) {
-    var pdfa     = pdfa(xmlOrPdf);
-    var messages = new ArrayList<>(pdfa.messages());
-    var result   = validateOrderXml(facturX().extractOrder(xmlOrPdf));
+    if (isTooLarge(xmlOrPdf)) {
+      return pdfNotChecked("Order-X PDF");
+    }
+    var    pdfa     = pdfa(xmlOrPdf);
+    var    messages = new ArrayList<>(pdfa.messages());
+    byte[] xml      = facturX().extractOrder(xmlOrPdf);
+    var    result   = validateOrderXml(xml);
     messages.addAll(result.messages());
     return ValidationResult.combine("Order-X PDF / " + result.profileName(),
                                     messages)
+                           .withDocument(ValidatedDocument.of(xml))
                            .withStatistics(ValidationStatistics.merge(pdfa.statistics(),
                                                                       result.statistics()));
   }
@@ -3254,7 +3508,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the PDF/A-3 delivery note
    * @throws IllegalArgumentException if the despatch advice has content CIDA cannot express, the PDF
-   *                                  is not suitable, or an attachment name is used twice
+   *                                  is not suitable, an attachment name is used twice, or the
+   *                                  attachments exceed {@link PdfAttachmentLimits}
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toDespatchAdvicePdf(DespatchAdvice advice,
@@ -3262,11 +3517,12 @@ public final class Paniolo
                                     List<PdfAttachment> attachments) {
     Objects.requireNonNull(advice,
                            "advice");
+    PdfAttachmentLimits.check(attachments);
     PanioloStopWatch watch = super.logStart("Paniolo.toDespatchAdvicePdf");
-    byte[] result = facturX().embedDespatchAdvice(Objects.requireNonNull(pdf,
-                                                                         "pdf"),
-                                                  toCiiDespatchAdviceBytes(advice),
-                                                  List.copyOf(attachments));
+    byte[] result = embedChecked(pdf,
+                                 template -> facturX().embedDespatchAdvice(template,
+                                                                           toCiiDespatchAdviceBytes(advice),
+                                                                           List.copyOf(attachments)));
     super.logStop(watch);
     return result;
   }
@@ -3341,7 +3597,8 @@ public final class Paniolo
    * @param attachments further files; may be empty, must not be {@code null}
    * @return the PDF/A-3 delivery note
    * @throws IllegalArgumentException if the despatch advice has content CIDA cannot carry, an
-   *                                  attachment name is used twice, or the layout has a watermark
+   *                                  attachment name is used twice, the attachments exceed
+   *                                  {@link PdfAttachmentLimits}, or the layout has a watermark
    * @throws IllegalStateException    if {@code paniolo-facturx} is missing
    */
   public byte[] toDespatchAdvicePdf(DespatchAdvice advice,
@@ -3350,6 +3607,7 @@ public final class Paniolo
     Objects.requireNonNull(attachments,
                            "attachments");
     requireHybridLayout(layout);
+    PdfAttachmentLimits.check(attachments);
     return toDespatchAdvicePdf(advice,
                                toPdf(advice,
                                      layout),
@@ -3414,7 +3672,7 @@ public final class Paniolo
     if (isPdf(xmlOrPdf)) {
       result = (ignoreUnsupported ?
                 CiiDespatchAdviceReader.lenient() :
-                CIDA_READER).fromBytes(facturX().extractDespatchAdvice(xmlOrPdf));
+                CIDA_READER).fromBytes(facturX().extractDespatchAdvice(checkedPdf(xmlOrPdf)));
     } else if (isCida(xmlOrPdf)) {
       result = (ignoreUnsupported ?
                 CiiDespatchAdviceReader.lenient() :
@@ -3462,13 +3720,15 @@ public final class Paniolo
    * @throws IllegalStateException    if the document is a PDF and {@code paniolo-facturx} is missing
    */
   public ValidationResult validateDespatchAdvice(byte[] xml) {
-    Objects.requireNonNull(xml,
-                           "xml");
-    PanioloStopWatch watch = super.logStart("Paniolo.validateDespatchAdvice");
-    ValidationResult result = isPdf(xml) || isCida(xml) ?
-                              validateCida(xml) :
-                              validateUblDespatchAdvice(xml);
+    Content content = Content.copyOf(Objects.requireNonNull(xml,
+                                                            "xml"));
+    byte[]           advice = content.bytes();
+    PanioloStopWatch watch  = super.logStart("Paniolo.validateDespatchAdvice");
+    ValidationResult result = isPdf(advice) || isCida(advice) ?
+                              validateCida(advice) :
+                              validateUblDespatchAdvice(advice);
     return measured(watch,
+                    content,
                     result);
   }
 
@@ -3494,7 +3754,7 @@ public final class Paniolo
                                                                                         null,
                                                                                         List.of(despatchAdviceRules),
                                                                                         Map.of())));
-    var result   = schema.validate(xml);
+    var result   = schema.validate(stream(xml));
     var messages = new ArrayList<>(result.messages());
     if (!result.isValid()) {
       return ValidationResult.combine(result.profileName(),
@@ -3522,7 +3782,7 @@ public final class Paniolo
                                       messages)
                              .withStatistics(result.statistics());
     }
-    var rules = peppol.validate(xml);
+    var rules = peppol.validate(stream(xml));
     messages.addAll(rules.messages());
     return ValidationResult.combine("Peppol BIS Despatch Advice 3",
                                     messages)
@@ -3534,16 +3794,22 @@ public final class Paniolo
     var     messages = new ArrayList<ValidationMessage>();
     boolean pdf      = isPdf(xmlOrPdf);
     ValidationStatistics statistics = null;
+    ValidatedDocument    checked    = null;
+    if (pdf && isTooLarge(xmlOrPdf)) {
+      return pdfNotChecked("CIDA despatch advice");
+    }
     if (pdf) {
       var pdfa = pdfa(xmlOrPdf);
       messages.addAll(pdfa.messages());
       statistics = pdfa.statistics();
     }
     try {
+      byte[] xml = pdf ?
+                   facturX().extractDespatchAdvice(xmlOrPdf) :
+                   xmlOrPdf;
+      checked = ValidatedDocument.of(xml);
       CiiDespatchAdviceReader.lenient()
-                             .fromBytes(pdf ?
-                                        facturX().extractDespatchAdvice(xmlOrPdf) :
-                                        xmlOrPdf);
+                             .fromBytes(xml);
       messages.add(new ValidationMessage("CIDA-NOT-CHECKED",
                                          Severity.WARNING,
                                          "CIDA has no published schema or rules; the despatch advice was only read with the Paniolo model",
@@ -3558,6 +3824,7 @@ public final class Paniolo
     }
     return ValidationResult.combine("CIDA despatch advice",
                                     messages)
+                           .withDocument(checked)
                            .withStatistics(statistics);
   }
 
@@ -3572,7 +3839,7 @@ public final class Paniolo
     }
     return compiled(new OrderXKey(profile),
                     () -> newValidator(ValidationProfile.orderX(orderXRules.get(),
-                                                                        profile.name()))).validate(xml);
+                                                                        profile.name()))).validate(stream(xml));
   }
 
   /**
@@ -3605,8 +3872,8 @@ public final class Paniolo
    *
    * @param document the ZUGFeRD 1.0 XML or PDF; must not be {@code null}
    * @return the migrated CII XML or Factur-X PDF
-   * @throws IllegalArgumentException if the document is not ZUGFeRD 1.0 or has content the model or
-   *                                  the target profile cannot carry
+   * @throws IllegalArgumentException if the document is not ZUGFeRD 1.0, has content the model or
+   *                                  the target profile cannot carry, or is a PDF with active content
    * @throws IllegalStateException    if the document is a PDF and {@code paniolo-facturx} is missing
    */
   public byte[] migrateZugferd1(byte[] document) {
@@ -3646,7 +3913,7 @@ public final class Paniolo
     PanioloStopWatch watch = super.logStart("Paniolo.migrateZugferd1");
     boolean          pdf   = isPdf(document);
     byte[] xml = pdf ?
-                 facturX().extract(document)
+                 facturX().extract(checkedPdf(document))
                           .xml() :
                  document;
     if (!isZugferd1(xml)) {
@@ -3661,9 +3928,10 @@ public final class Paniolo
     byte[] migrated = toBytes(invoice,
                               InvoiceSyntax.CII);
     byte[] result = pdf ?
-                    facturX().replaceInvoice(document,
-                                             migrated,
-                                             profile) :
+                    embedChecked(document,
+                                 template -> facturX().replaceInvoice(template,
+                                                                      migrated,
+                                                                      profile)) :
                     migrated;
     super.logStop(watch);
     return result;
@@ -3761,6 +4029,9 @@ public final class Paniolo
                                       ValidationResult result) {
     byte[] xml = document;
     if (isPdf(document)) {
+      if (isTooLarge(document)) {
+        return result;
+      }
       try {
         xml = facturX().extractForValidation(document)
                        .xml();
@@ -3800,6 +4071,25 @@ public final class Paniolo
     String text = new String(xml,
                              StandardCharsets.UTF_8);
     return text.contains("ram:GrandTotalAmount") && (text.contains("<ram:IncludedTradeTax>") || text.contains("<ram:CategoryTradeTax>"));
+  }
+
+  /**
+   * The measured result of a file, with its identification.
+   *
+   * @param result the result; for a PDF, its document is the XML in the PDF that was validated
+   */
+  private ValidationResult measured(PanioloStopWatch watch,
+                                    Content content,
+                                    ValidationResult result) {
+    if (!content.complete()) {
+      return measured(watch,
+                      result.withDocument(null));
+    }
+    var document = ValidatedDocument.of(content.bytes());
+    return measured(watch,
+                    result.withDocument(isPdf(content.bytes()) ?
+                                        document.withXml(result.document()) :
+                                        document));
   }
 
   private ValidationResult measured(PanioloStopWatch watch,
@@ -4018,7 +4308,7 @@ public final class Paniolo
                                           Function<InvoiceValidator, ValidationResult> validation) {
     if (profile.messages()
                .stream()
-               .anyMatch(message -> message.stage() != ValidationMessage.Stage.SCHEMATRON && invalidates(message.severity()))) {
+               .anyMatch(message -> (message.stage() != ValidationMessage.Stage.SCHEMATRON || InvoiceValidator.FINDINGS.equals(message.ruleId())) && invalidates(message.severity()))) {
       return profile;
     }
     var reported = new HashMap<String, Severity>();
@@ -4168,6 +4458,18 @@ public final class Paniolo
   }
 
   /**
+   * The largest PDF that is read, in bytes; see the section on document sizes in the class
+   * documentation and {@link #MAX_PDF_BYTES}.
+   *
+   * @return the limit in bytes, inclusive
+   * @throws IllegalArgumentException if the system property is not a positive integer
+   */
+  public static int maxPdfBytes() {
+    return XmlDocuments.positiveProperty(MAX_PDF_BYTES,
+                                         DEFAULT_MAX_PDF_BYTES);
+  }
+
+  /**
    * The most characters that all texts of a document may have together to be rendered as PDF; see the
    * section on document sizes in the class documentation and {@link #MAX_PDF_TEXT_LENGTH}.
    *
@@ -4213,6 +4515,67 @@ public final class Paniolo
                                                                                                  "PDF/A conformance was not checked; add the dependency io.github.nalukit:paniolo-pdfa",
                                                                                                  "",
                                                                                                  ValidationMessage.Stage.PDF_A))));
+  }
+
+  /**
+   * Embeds into a PDF like {@link #embedTemplate(byte[], UnaryOperator)}; with
+   * {@link Builder#strictPdfTemplates(boolean)}, the result must be PDF/A as well.
+   */
+  private byte[] embedChecked(byte[] pdf,
+                              UnaryOperator<byte[]> embedding) {
+    byte[] result = embedTemplate(pdf,
+                                  embedding);
+    if (strictPdfTemplates) {
+      requirePdfa("The PDF with the embedded XML",
+                  pdfa(result).messages());
+    }
+    return result;
+  }
+
+  /**
+   * Embeds into a PDF of the caller; with {@link Builder#strictPdfTemplates(boolean)}, the PDF must
+   * conform to the part of PDF/A that it declares.
+   */
+  private byte[] embedTemplate(byte[] pdf,
+                               UnaryOperator<byte[]> embedding) {
+    byte[] template = checkedPdf(pdf);
+    if (!strictPdfTemplates) {
+      return embedding.apply(template);
+    }
+    if (PdfaHolder.SUPPORT.isEmpty()) {
+      throw new IllegalStateException("Strict PDF templates require the dependency io.github.nalukit:paniolo-pdfa");
+    }
+    // The embedding refuses what can be told without the PDF/A check, which is slower.
+    byte[] result = embedding.apply(template);
+    requirePdfa("The PDF",
+                pdfa(template).messages()
+                              .stream()
+                              // Part 1 or 2 is allowed for the template.
+                              .filter(message -> !"PDFA-PART".equals(message.ruleId()))
+                              .toList());
+    return result;
+  }
+
+  private static void requirePdfa(String document,
+                                  List<ValidationMessage> findings) {
+    var violations = findings.stream()
+                             .filter(message -> message.severity() == Severity.ERROR || message.severity() == Severity.FATAL)
+                             .toList();
+    if (!violations.isEmpty()) {
+      // The texts may quote the PDF; validate reports them.
+      var first = violations.get(0)
+                            .withoutText();
+      throw new IllegalArgumentException(document +
+                                         " does not conform to PDF/A: " +
+                                         first.ruleId() +
+                                         (first.location() == null || first.location()
+                                                                           .isEmpty() ?
+                                          "" :
+                                          " at " + first.location()) +
+                                         (violations.size() > 1 ?
+                                          " (and " + (violations.size() - 1) + " more)" :
+                                          ""));
+    }
   }
 
   private record XrechnungSelection(String version, XrechnungScenario scenario) {
@@ -4375,6 +4738,7 @@ public final class Paniolo
     private boolean calculationCheck;
     private boolean en16931Check;
     private boolean ruleStatistics;
+    private boolean strictPdfTemplates;
     private UnknownDocumentHandling unknownDocuments = UnknownDocumentHandling.THROW;
     private PdfaScriptCache         pdfaScriptCache  = PdfaScriptCache.REUSE;
 
@@ -4527,6 +4891,43 @@ public final class Paniolo
      */
     public Builder en16931Check(boolean enabled) {
       this.en16931Check = enabled;
+      return this;
+    }
+
+    /**
+     * Requires that a PDF into which XML is embedded really is PDF/A. Meant for a visual PDF that comes
+     * from somebody else, e.g. an upload. Needs {@code paniolo-pdfa}.
+     *
+     * <pre>{@code
+     * Paniolo paniolo = Paniolo.builder()
+     *                          .strictPdfTemplates(true)
+     *                          .build();
+     * byte[] facturX = paniolo.toFacturX(invoice, upload, FacturXProfile.EN16931);   // PDF/A-3, checked
+     * }</pre>
+     *
+     * <p>Without it, embedding only reads from the metadata that the PDF <em>declares</em> PDF/A, which
+     * is sufficient for PDFs of your own that are known to conform. With it, two more checks run:
+     * <ul>
+     *   <li>the given PDF must conform to the part of PDF/A it declares,</li>
+     *   <li>the PDF with the embedded files must conform to PDF/A-3.</li>
+     * </ul>
+     *
+     * <p>A PDF that fails, or that cannot be checked because of its extent, is rejected with an
+     * {@link IllegalArgumentException}; without {@code paniolo-pdfa}, every embedding throws an
+     * {@link IllegalStateException}. This concerns {@code toFacturX}, {@code embedXml},
+     * {@code toOrderXPdf}, {@code toDespatchAdvicePdf}, also with a rendered page, and
+     * {@code migrateZugferd1} for a PDF. The invoice itself is not checked: {@code embedXml} still
+     * returns the findings of the rules, and the other results can be passed to the validation methods.
+     * Each check takes about as long as the PDF/A check of a validation. Off by default.
+     *
+     * <p>PDFs with active content, such as JavaScript, are rejected in any case; see
+     * <em>PDFs of your own</em> in the documentation of {@link Paniolo}.
+     *
+     * @param enabled whether PDFs are checked for PDF/A before and after embedding
+     * @return this builder
+     */
+    public Builder strictPdfTemplates(boolean enabled) {
+      this.strictPdfTemplates = enabled;
       return this;
     }
 
@@ -4758,6 +5159,7 @@ public final class Paniolo
                          calculationCheck,
                          en16931Check,
                          ruleStatistics,
+                         strictPdfTemplates,
                          unknownDocuments,
                          pdfaScriptCache,
                          configured == null ?

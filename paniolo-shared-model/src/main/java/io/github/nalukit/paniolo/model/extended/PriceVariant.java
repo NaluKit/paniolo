@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -55,13 +56,13 @@ public record PriceVariant(boolean gross, PriceType type, BigDecimal amount, Big
     if (baseQuantity != null && ModelChecks.nonNegative(baseQuantity,
                                                         "price base quantity")
                                            .signum() == 0) {
-      throw new IllegalArgumentException("price base quantity must be positive");
+      throw new ModelException("price base quantity must be positive");
     }
     adjustments = adjustments == null ?
                   List.of() :
                   List.copyOf(adjustments);
     if (!gross && !adjustments.isEmpty()) {
-      throw new IllegalArgumentException("a net price carries no allowances or charges");
+      throw new ModelException("a net price carries no allowances or charges");
     }
   }
 

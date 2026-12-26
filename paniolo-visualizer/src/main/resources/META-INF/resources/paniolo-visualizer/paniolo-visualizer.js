@@ -60,44 +60,142 @@ export class PanioloError extends Error {
 // Input
 // ------------------------------------------------------------------------------------------------
 
-async function toBytes(input) {
+/**
+ * Limits for the size of a document (XML or PDF) and of a validation report, whatever way they are
+ * passed. They are checked before the content is read or converted, and while a response arrives. The
+ * values are in bytes and may be lowered or raised before a document is loaded.
+ */
+export const inputLimits = {documentBytes: 100 * 1024 * 1024, reportBytes: 64 * 1024 * 1024};
+
+function tooLarge(name, limit) {
+    return new PanioloError('tooLarge', name + ': more than ' + limit + ' bytes');
+}
+
+/**
+ * Reads a stream up to a limit, then cancels it.
+ *
+ * @param damaged whether an error after the first bytes ends the stream instead of failing
+ * @returns the bytes, or null if there are more than the limit
+ */
+async function collect(reader, limit, damaged) {
+    const chunks = [];
+    let size = 0;
+    try {
+        for (; ;) {
+            const {done, value} = await reader.read();
+            if (done) {
+                break;
+            }
+            size += value.length;
+            if (size > limit) {
+                chunks.length = 0;
+                // not awaited: the source decides when it has ended
+                reader.cancel().catch(() => undefined);
+                return null;
+            }
+            chunks.push(value);
+        }
+    } catch (e) {
+        if (!damaged || !size) {
+            throw e;
+        }
+    }
+    const out = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+        out.set(chunk, offset);
+        offset += chunk.length;
+    }
+    return out;
+}
+
+async function readResponse(response, name, limit) {
+    const cancel = () => response.body && !response.body.locked && response.body.cancel().catch(() => undefined);
+    if (!response.ok) {
+        cancel();
+        throw new PanioloError('fetch', String(response.status));
+    }
+    // The announced length may be missing or wrong; it only saves reading what is too large anyway.
+    if (Number(response.headers.get('content-length')) > limit) {
+        cancel();
+        throw tooLarge(name, limit);
+    }
+    if (!response.body) {
+        return new Uint8Array(0);
+    }
+    let bytes;
+    try {
+        bytes = await collect(response.body.getReader(), limit, false);
+    } catch (e) {
+        throw e && e.name === 'AbortError' ? e : new PanioloError('fetch', e && e.message);
+    }
+    if (!bytes) {
+        throw tooLarge(name, limit);
+    }
+    return bytes;
+}
+
+/** Whether the bytes of an input belong to the caller, who may change them at any time. */
+function isBuffer(input) {
+    return input instanceof ArrayBuffer || ArrayBuffer.isView(input);
+}
+
+/** A copy of the bytes of a buffer. */
+function copyOf(input) {
+    // the bytes first: a view of other elements, such as Uint16Array, would be converted
+    return new Uint8Array(input instanceof ArrayBuffer ? new Uint8Array(input) :
+        new Uint8Array(input.buffer, input.byteOffset, input.byteLength));
+}
+
+/**
+ * Bytes that belong to the viewer alone: the document that is shown and the one that a report is compared
+ * with stay the same, whatever the caller does with its buffer. A buffer is copied before the function
+ * returns, but only within the limit.
+ *
+ * @param name  what is read, for the message: document or report
+ * @param limit most bytes
+ */
+async function toBytes(input, name, limit) {
+    const check = size => {
+        if (size > limit) {
+            throw tooLarge(name, limit);
+        }
+    };
     if (input == null) {
         throw new PanioloError('empty');
     }
-    if (input instanceof Uint8Array) {
-        return input;
-    }
-    if (input instanceof ArrayBuffer) {
-        return new Uint8Array(input);
-    }
-    if (ArrayBuffer.isView(input)) {
-        return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    if (isBuffer(input)) {
+        check(input.byteLength);
+        return copyOf(input);
     }
     if (typeof Blob !== 'undefined' && input instanceof Blob) {
+        check(input.size);
         return new Uint8Array(await input.arrayBuffer());
     }
     if (typeof Response !== 'undefined' && input instanceof Response) {
-        if (!input.ok) {
-            throw new PanioloError('fetch', String(input.status));
-        }
-        return new Uint8Array(await input.arrayBuffer());
+        return readResponse(input, name, limit);
     }
     if (Array.isArray(input)) {
         // e.g. a Java byte[] serialized as numbers (signed)
+        check(input.length);
         return Uint8Array.from(input, b => b & 0xff);
     }
     if (typeof input === 'string') {
+        // Base64 has 4 characters for 3 bytes, and some line breaks
+        check(input.length / 2);
         const trimmed = input.trim();
         if (trimmed.startsWith('<')) {
+            check(trimmed.length);
             // already decoded text: the BOM makes decodeText read it as UTF-8, whatever the declaration says
             const text = new TextEncoder().encode(trimmed);
+            check(text.length);
             const bytes = new Uint8Array(text.length + 3);
             bytes.set([0xef, 0xbb, 0xbf]);
             bytes.set(text, 3);
             return bytes;
         }
         if (/^[A-Za-z0-9+/=\s_-]+$/.test(trimmed)) {
-            const bytes = base64(trimmed);
+            const bytes = base64(trimmed, check);
             if (bytes) {
                 return bytes;
             }
@@ -107,9 +205,13 @@ async function toBytes(input) {
     throw new PanioloError('input');
 }
 
-function base64(text) {
+/**
+ * @param check refuses too many bytes; not needed for the content of a document that is within the limit itself
+ */
+function base64(text, check = () => {}) {
+    const clean = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    check(Math.floor(clean.replace(/=+$/, '').length * 3 / 4));
     try {
-        const clean = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
         return Uint8Array.from(atob(clean), c => c.charCodeAt(0));
     } catch (e) {
         return null;
@@ -129,9 +231,10 @@ function isPdf(bytes) {
 }
 
 /** Decodes strictly: a damaged sequence is an error, not a replacement character. */
-function strictDecode(label, bytes) {
+function strictDecode(label, bytes, partial) {
     try {
-        return new TextDecoder(label, {fatal: true}).decode(bytes);
+        // the start of a document may end within a character
+        return new TextDecoder(label, {fatal: true}).decode(bytes, {stream: partial});
     } catch (e) {
         throw new PanioloError('xml', 'invalid ' + label + ' sequence');
     }
@@ -145,22 +248,22 @@ function utf8Declaration(xml) {
     return xml.replace(/^(\s*<\?xml[^>]*?\bencoding\s*=\s*)(["'])[^"']*\2/, '$1$2UTF-8$2');
 }
 
-function decodeText(bytes) {
+function decodeText(bytes, partial = false) {
     if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
-        return strictDecode('utf-8', bytes);
+        return strictDecode('utf-8', bytes, partial);
     }
     if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-        return strictDecode('utf-16be', bytes);
+        return strictDecode('utf-16be', bytes, partial);
     }
     if (bytes[0] === 0xff && bytes[1] === 0xfe) {
-        return strictDecode('utf-16le', bytes);
+        return strictDecode('utf-16le', bytes, partial);
     }
     // without BOM the first characters '<?' reveal UTF-16 (XML 1.0, appendix F)
     if (bytes[0] === 0x3c && bytes[1] === 0x00 && bytes[2] === 0x3f && bytes[3] === 0x00) {
-        return strictDecode('utf-16le', bytes);
+        return strictDecode('utf-16le', bytes, partial);
     }
     if (bytes[0] === 0x00 && bytes[1] === 0x3c && bytes[2] === 0x00 && bytes[3] === 0x3f) {
-        return strictDecode('utf-16be', bytes);
+        return strictDecode('utf-16be', bytes, partial);
     }
     const head = latin1(bytes.subarray(0, 256));
     const declared = /^\s*<\?xml[^>]*encoding\s*=\s*["']([A-Za-z0-9._-]+)["']/.exec(head);
@@ -170,7 +273,7 @@ function decodeText(bytes) {
     } catch (e) {
         throw new PanioloError('xml', 'unsupported encoding ' + label);
     }
-    return strictDecode(label, bytes);
+    return strictDecode(label, bytes, partial);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1130,6 +1233,8 @@ function mapRoot(root) {
     return null;
 }
 
+const REPORT_ROOTS = ['report', 'schematron-output'];
+
 function isReportRoot(root) {
     return (root.localName === 'report' && /paniolo:validation-report|xoev\.de\/de\/validator\/varl/.test(root.namespaceURI || '')) ||
         root.localName === 'schematron-output';
@@ -1146,6 +1251,17 @@ const PDF_REF = /\s+(\d+)\s+R(?![A-Za-z0-9])/y;
 const PDF_KEYWORD = /[^\s()<>[\]{}/%]+/y;
 const INVOICE_FILE_NAMES = ['factur-x.xml', 'zugferd-invoice.xml', 'zugferd_invoice.xml', 'xrechnung.xml',
     'order-x.xml', 'cida.xml'];
+
+/**
+ * The names under which paniolo-facturx looks for the invoice of a PDF, and the root elements of an
+ * invoice. The viewer and the Java API must agree on whether a PDF has one invoice or several.
+ */
+const RESERVED_INVOICE_NAMES = ['factur-x.xml', 'xrechnung.xml', 'zugferd-invoice.xml', 'ZUGFeRD-invoice.xml'];
+const INVOICE_ROOTS = ['CrossIndustryInvoice', 'CrossIndustryDocument', 'Invoice', 'CreditNote'];
+/** Most embedded streams with the name of an invoice; a valid document has one. */
+const MAX_INVOICE_FILES = 10;
+/** Deepest name tree of embedded files that is followed. */
+const MAX_NAME_TREE_DEPTH = 32;
 
 class PdfParser {
     constructor(source, position) {
@@ -1356,41 +1472,12 @@ export const pdfLimits = {streamBytes: 64 * 1024 * 1024, documentBytes: 256 * 10
 async function inflate(data, budget) {
     const limit = Math.min(pdfLimits.streamBytes, budget.remaining);
     const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'));
-    const reader = stream.getReader();
-    let chunks = [];
-    let size = 0;
-    let exceeded = false;
-    try {
-        for (; ;) {
-            const {done, value} = await reader.read();
-            if (done) {
-                break;
-            }
-            size += value.length;
-            if (size > limit) {
-                exceeded = true;
-                break;
-            }
-            chunks.push(value);
-        }
-    } catch (e) {
-        // trailing bytes after the zlib stream are common; keep what was decoded
-        if (!size) {
-            throw e;
-        }
-    }
-    if (exceeded) {
-        chunks = null;
-        await reader.cancel().catch(() => undefined);
+    // trailing bytes after the zlib stream are common; what was decoded before them is kept
+    const out = await collect(stream.getReader(), limit, true);
+    if (!out) {
         throw new PanioloError('pdfTooLarge', 'more than ' + limit + ' bytes inflated');
     }
-    budget.remaining -= size;
-    const out = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) {
-        out.set(chunk, offset);
-        offset += chunk.length;
-    }
+    budget.remaining -= out.length;
     return out;
 }
 
@@ -1402,6 +1489,13 @@ function isTooLarge(e) {
 /** How often the characters of a document may be read on average; damaged objects are read again. */
 const PDF_READS = 8;
 
+/**
+ * Reads the embedded files of a PDF.
+ *
+ * @returns files: every embedded file, wherever it is; attached: the files that the catalog of the
+ *          document names, unlike those of an earlier revision; invoices: the embedded streams that the
+ *          catalog names as an invoice, as {name, data, file}, without data if it cannot be decoded
+ */
 async function readPdf(bytes) {
     const s = latin1(bytes);
     const budget = {remaining: pdfLimits.documentBytes, characters: PDF_READS * s.length};
@@ -1503,10 +1597,10 @@ async function readPdf(bytes) {
                     end--;
                 }
             }
-            objects.set(Number(match[1]), {value, data: bytes.subarray(start, end)});
+            objects.set(Number(match[1]), {value, data: bytes.subarray(start, end), at: match.index});
             header.lastIndex = end;
         } else {
-            objects.set(Number(match[1]), {value});
+            objects.set(Number(match[1]), {value, at: match.index});
             header.lastIndex = parser.p;
         }
     }
@@ -1543,9 +1637,11 @@ async function readPdf(bytes) {
             budget.characters += PDF_READS * data.length;
             // no more objects than the stream names
             for (let i = 0; i < count && 2 * i + 1 < numbers.length; i++) {
-                if (!objects.has(numbers[2 * i])) {
+                // an update of the document is appended, so the last definition of an object counts
+                const known = objects.get(numbers[2 * i]);
+                if (!known || known.at < object.at) {
                     try {
-                        objects.set(numbers[2 * i], {value: new PdfParser(data, first + numbers[2 * i + 1]).read(budget)});
+                        objects.set(numbers[2 * i], {value: new PdfParser(data, first + numbers[2 * i + 1]).read(budget), at: object.at});
                     } catch (e) {
                         if (isTooLarge(e)) {
                             throw e;
@@ -1597,32 +1693,191 @@ async function readPdf(bytes) {
         }
     }
 
+    // every stream is decoded once, whatever number of specifications refers to it
+    const decoded = new Map();
+    const contentOf = async ref => {
+        if (!decoded.has(ref)) {
+            const object = objects.get(ref);
+            let data;
+            try {
+                data = object && object.data ? await decode(object) : undefined;
+            } catch (e) {
+                if (isTooLarge(e)) {
+                    throw e;
+                }
+                // a damaged stream has no content
+            }
+            decoded.set(ref, data);
+        }
+        return decoded.get(ref);
+    };
+
     const files = [];
+    const fileOf = new Map();
     for (const {spec, ref} of specs) {
         const object = objects.get(ref);
-        if (!object || !object.data) {
-            continue;
-        }
-        let data;
-        try {
-            data = await decode(object);
-        } catch (e) {
-            if (isTooLarge(e)) {
-                throw e;
-            }
+        const data = await contentOf(ref);
+        if (!data) {
             continue;
         }
         const mime = nameOf(object.value.dict.get('Subtype'));
-        files.push(clean({
+        const file = clean({
             source: 'pdf',
             name: pdfText(resolve(spec.get('UF'))) || pdfText(resolve(spec.get('F'))) || 'attachment-' + ref,
             description: pdfText(resolve(spec.get('Desc'))),
             relationship: nameOf(spec.get('AFRelationship')),
             mime: mime && mime.includes('/') ? mime : undefined,
             data
-        }));
+        });
+        files.push(file);
+        fileOf.set(ref, file);
     }
-    return files;
+
+    // What the catalog names: its associated files (/AF) and its name tree of embedded files. As in
+    // paniolo-facturx, a specification is an invoice by its key in the tree, by /UF, or by /F, and it may
+    // hold one stream for /UF and another one for /F; software may read either.
+    const root = sections.filter(section => section.dict.has('Root')).sort((a, b) => b.at - a.at)[0];
+    const catalog = root && resolve(root.dict.get('Root'));
+    const attached = new Set();
+    const invoices = [];
+    for (const {keys, spec} of catalog && catalog.dict ? catalogFiles(catalog.dict, resolve) : []) {
+        const embedded = resolve(spec.get('EF'));
+        const refs = [...new Set(['UF', 'F'].map(name => embedded && embedded.dict && embedded.dict.get(name))
+            .filter(ref => ref && ref.ref !== undefined).map(ref => ref.ref))];
+        refs.filter(ref => fileOf.has(ref)).forEach(ref => attached.add(fileOf.get(ref)));
+        const name = [...keys, pdfText(resolve(spec.get('UF'))), pdfText(resolve(spec.get('F')))].find(n => RESERVED_INVOICE_NAMES.includes(n));
+        if (!name) {
+            continue;
+        }
+        for (const ref of refs.length ? refs : [undefined]) {
+            if (ref !== undefined && invoices.some(invoice => invoice.ref === ref)) {
+                continue;
+            }
+            if (invoices.length === MAX_INVOICE_FILES) {
+                throw new PanioloError('multipleInvoices', 'more than ' + MAX_INVOICE_FILES + ' files with the name of an invoice');
+            }
+            invoices.push({name, ref, data: ref === undefined ? undefined : await contentOf(ref), file: fileOf.get(ref)});
+        }
+    }
+    return {files, attached, invoices};
+}
+
+/** The file specifications that a catalog names, each once, with all its keys in the name tree. */
+function catalogFiles(catalog, resolve) {
+    const result = new Map();
+    const add = (value, key) => {
+        const spec = resolve(value);
+        if (spec && spec.dict) {
+            const entry = result.get(spec.dict) || {keys: [], spec: spec.dict};
+            result.set(spec.dict, entry);
+            if (key) {
+                // several keys may lead to the same file, and any of them may be the name of an invoice
+                entry.keys.push(key);
+            }
+        }
+    };
+    const associated = resolve(catalog.get('AF'));
+    if (Array.isArray(associated)) {
+        associated.forEach(value => add(value));
+    }
+    const visited = new Set();
+    const walk = (value, depth) => {
+        const node = resolve(value);
+        if (!node || !node.dict || visited.has(node) || depth > MAX_NAME_TREE_DEPTH) {
+            return;
+        }
+        visited.add(node);
+        const names = resolve(node.dict.get('Names'));
+        if (Array.isArray(names)) {
+            for (let i = 0; i + 1 < names.length; i += 2) {
+                add(names[i + 1], pdfText(resolve(names[i])));
+            }
+        }
+        const kids = resolve(node.dict.get('Kids'));
+        if (Array.isArray(kids)) {
+            kids.forEach(kid => walk(kid, depth + 1));
+        }
+    };
+    const names = resolve(catalog.get('Names'));
+    walk(names && names.dict && names.dict.get('EmbeddedFiles'), 1);
+    return [...result.values()];
+}
+
+/**
+ * The local name of the root element, read without parsing the document, or null if there is none.
+ *
+ * @param partial whether the data is only the start of the document; null then also means not yet found
+ */
+function rootNameOf(data, partial = false) {
+    let text;
+    try {
+        text = decodeText(data, partial);
+    } catch (e) {
+        return null;
+    }
+    let at = 0;
+    for (; ;) {
+        at = text.indexOf('<', at);
+        if (at < 0) {
+            return null;
+        }
+        // the start of a comment is not written in one piece, so that this script can be inlined in HTML
+        const end = text.startsWith('<?', at) ? '?>' : text.startsWith('<!' + '--', at) ? '-->' : null;
+        if (!end) {
+            const name = /^<(?:[^\s<>\/:!]+:)?([^\s<>\/:!]+)/.exec(text.substr(at, 1000));
+            return name && !(partial && at + name[0].length === text.length) ? name[1] : null;
+        }
+        const close = text.indexOf(end, at + 2);
+        if (close < 0) {
+            return null;
+        }
+        at = close + end.length;
+    }
+}
+
+/**
+ * Whether a file is a validation report, told by its root element. No more is read than needed, and never
+ * more than the limit.
+ *
+ * @returns true, false, or null if there is no root element up to the limit
+ */
+async function isReportFile(file, limit) {
+    for (const size of [Math.min(1 << 16, limit), limit]) {
+        const start = new Uint8Array(await file.slice(0, size).arrayBuffer());
+        if (isPdf(start)) {
+            return false;
+        }
+        const root = rootNameOf(start, true);
+        if (root) {
+            return REPORT_ROOTS.includes(root);
+        }
+    }
+    return null;
+}
+
+function sameBytes(a, b) {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
+/**
+ * The invoice that a PDF names, or null if it names none. Copies with the same content are one invoice.
+ * A file that is readable but no invoice does not count; a file that cannot be read counts, because
+ * nothing is known about it. Several different invoices are an error, as in paniolo-facturx: the
+ * document does not say which one applies.
+ */
+function namedInvoice(invoices) {
+    if (invoices.length < 2) {
+        return invoices[0] || null;
+    }
+    const candidates = invoices.filter(({data}) => {
+        const root = data && rootNameOf(data);
+        return !root || INVOICE_ROOTS.includes(root);
+    });
+    const first = candidates[0];
+    if (candidates.some(other => other !== first && !(first.data && other.data && sameBytes(first.data, other.data)))) {
+        throw new PanioloError('multipleInvoices', [...new Set(candidates.map(({name}) => name))].join(', '));
+    }
+    return first || invoices[0];
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1647,21 +1902,27 @@ function mapReport(root) {
         const stages = all(root, 'stage').map(stage => ({
             name: at(stage, null, 'name'),
             valid: at(stage, null, 'valid') !== 'false',
-            messages: all(stage, 'message').map(m => clean({
-                severity: (at(m, null, 'severity') || 'ERROR').toUpperCase(),
-                rule: at(m, null, 'rule'),
-                location: at(m, null, 'location'),
-                line: lineIndexOf(at(m, null, 'location')),
-                text: txt(m)
-            }))
+            messages: all(stage, 'message').map(m => {
+                const severity = (at(m, null, 'severity') || '').toUpperCase();
+                return clean({
+                    // whatever is not known as harmless counts as an error
+                    severity: SEVERITIES.includes(severity) ? severity : 'ERROR',
+                    rule: at(m, null, 'rule'),
+                    location: at(m, null, 'location'),
+                    line: lineIndexOf(at(m, null, 'location')),
+                    text: txt(m)
+                });
+            })
         }));
-        return {
+        const failed = ['fatals', 'errors'].some(name => Number(at(summary, null, name) || 0) !== 0) ||
+            stages.some(stage => !stage.valid);
+        return judged({
             profile: txt(root, 'profile'),
             created: at(root, null, 'created'),
             generator: at(root, null, 'generator'),
-            valid: at(summary, null, 'valid') === 'true',
+            document: documentOf(one(root, 'document')),
             stages
-        };
+        }, at(summary, null, 'valid') === 'true', failed);
     }
     // SVRL, also inside a KoSIT report
     const messages = [...root.getElementsByTagName('*')]
@@ -1678,11 +1939,193 @@ function mapReport(root) {
             });
         });
     const accept = [...root.getElementsByTagName('*')].find(e => e.localName === 'assessment');
-    return {
+    return judged({
         profile: undefined,
-        valid: accept ? !!one(accept, 'accept') : !messages.some(m => m.severity === 'FATAL' || m.severity === 'ERROR'),
-        stages: [{name: 'SCHEMATRON', valid: !messages.some(m => m.severity === 'FATAL' || m.severity === 'ERROR'), messages}]
+        document: undefined,
+        stages: [{name: 'SCHEMATRON', valid: true, messages}]
+    }, accept ? !!one(accept, 'accept') : !messages.some(isError), false);
+}
+
+function isError(message) {
+    return message.severity === 'FATAL' || message.severity === 'ERROR';
+}
+
+/**
+ * Adds the result to a report. A report with an error is never valid, whatever result it states.
+ *
+ * @param stated the result that the report states
+ * @param failed whether anything else in the report, apart from its findings, says that it failed
+ */
+function judged(report, stated, failed) {
+    for (const stage of report.stages) {
+        stage.valid = stage.valid && !stage.messages.some(isError);
+    }
+    const errors = failed || report.stages.some(stage => !stage.valid);
+    return {...report, valid: stated && !errors, contradictory: stated && errors};
+}
+
+/** The file that a report names as the validated one, or undefined if it names none. */
+function documentOf(el) {
+    const sha256 = (at(el, null, 'sha256') || '').toLowerCase();
+    const size = at(el, null, 'size');
+    const xml = one(el, 'xml');
+    return /^[0-9a-f]{64}$/.test(sha256) ? clean({
+        sha256,
+        size: size === undefined ? undefined : Number(size),
+        // only of a PDF: the XML in it that was validated
+        xml: xml ? documentOf(xml) : undefined
+    }) : undefined;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Assignment of a report to the document
+// ------------------------------------------------------------------------------------------------
+
+/** Round constants of SHA-256: the first 32 bits of the fractional parts of the cube roots of the first 64 primes. */
+const SHA256_K = (() => {
+    const k = [];
+    for (let n = 2; k.length < 64; n++) {
+        let prime = true;
+        for (let d = 2; d * d <= n; d++) {
+            prime = prime && n % d !== 0;
+        }
+        if (prime) {
+            const root = Math.cbrt(n);
+            k.push(((root - Math.floor(root)) * 0x100000000) | 0);
+        }
+    }
+    return Int32Array.from(k);
+})();
+
+/**
+ * SHA-256 of bytes as hexadecimal digits. crypto.subtle is missing on pages without https, such as those
+ * of an intranet or a saved file, and answers later, when another document may be shown.
+ */
+function sha256(bytes) {
+    const h = Int32Array.of(0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19);
+    const w = new Int32Array(64);
+    const block = (data, offset) => {
+        for (let i = 0; i < 16; i++, offset += 4) {
+            w[i] = data[offset] << 24 | data[offset + 1] << 16 | data[offset + 2] << 8 | data[offset + 3];
+        }
+        for (let i = 16; i < 64; i++) {
+            const x = w[i - 15];
+            const y = w[i - 2];
+            w[i] = w[i - 16] + w[i - 7] + ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ x >>> 3) +
+                ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ y >>> 10);
+        }
+        let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], j = h[7];
+        for (let i = 0; i < 64; i++) {
+            const t1 = j + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + (e & f ^ ~e & g) + SHA256_K[i] + w[i] | 0;
+            const t2 = ((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + (a & b ^ a & c ^ b & c) | 0;
+            j = g;
+            g = f;
+            f = e;
+            e = d + t1 | 0;
+            d = c;
+            c = b;
+            b = a;
+            a = t1 + t2 | 0;
+        }
+        h[0] += a;
+        h[1] += b;
+        h[2] += c;
+        h[3] += d;
+        h[4] += e;
+        h[5] += f;
+        h[6] += g;
+        h[7] += j;
     };
+    const full = bytes.length - bytes.length % 64;
+    for (let offset = 0; offset < full; offset += 64) {
+        block(bytes, offset);
+    }
+    // the rest, the bit 1, and the length in bits as 64-bit number
+    const rest = bytes.length - full;
+    const tail = new Uint8Array(rest < 56 ? 64 : 128);
+    tail.set(bytes.subarray(full));
+    tail[rest] = 0x80;
+    const view = new DataView(tail.buffer);
+    view.setUint32(tail.length - 8, Math.floor(bytes.length / 0x20000000));
+    view.setUint32(tail.length - 4, bytes.length * 8 % 0x100000000);
+    for (let offset = 0; offset < tail.length; offset += 64) {
+        block(tail, offset);
+    }
+    return Array.from(h, x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
+/**
+ * What each model was read from: { file, xml, text }. file and xml are { sha256, size }; xml is only
+ * given for the XML in a PDF. With text, the document was passed as text, so the bytes of its file are
+ * not known for sure. The digests are taken when the document is read, because the model hands out bytes that
+ * the page may change, such as those of the PDF.
+ */
+const sources = new WeakMap();
+
+function identityOf(bytes) {
+    return {sha256: sha256(bytes), size: bytes.length};
+}
+
+/**
+ * Which content of the shown document a report belongs to:
+ *
+ *   document  the file; in a PDF, the validated XML is the shown one
+ *   xml       only the XML in the PDF
+ *   pdf       the PDF, but the report does not tell which XML in it was validated
+ *   otherXml  the PDF, but other XML in it was validated than the shown one
+ *   mismatch  another file
+ *   unknown   a digest is missing, so it cannot be told
+ */
+function bindingOf(model, report) {
+    const source = sources.get(model);
+    const stated = report.document;
+    if (!source || !stated) {
+        return 'unknown';
+    }
+    const same = (content, identity) => !!content && content.sha256 === identity.sha256 &&
+        (identity.size === undefined || content.size === identity.size);
+    if (same(source.file, stated)) {
+        // Readers may find different XML in the same PDF, so its digest does not tell what is shown.
+        return !source.xml ? 'document' : !stated.xml ? 'pdf' : same(source.xml, stated.xml) ? 'document' : 'otherXml';
+    }
+    return same(source.xml, stated) ? 'xml' : source.text ? 'unknown' : 'mismatch';
+}
+
+/** The copies that the page has got of the models and reports of the viewer, one of each. */
+const copies = new WeakMap();
+
+/**
+ * What the page gets instead of a model or report that the viewer shows. The page may do with its copy
+ * what it likes: what is shown, printed, and downloaded, and the verdict on it, only change by loading.
+ */
+function copyForPage(shown) {
+    if (!shown) {
+        return null;
+    }
+    if (!copies.has(shown)) {
+        copies.set(shown, structuredClone(shown));
+    }
+    return copies.get(shown);
+}
+
+/** Whether the validated XML is the one that is shown. */
+function isBound(binding) {
+    return binding === 'document' || binding === 'xml';
+}
+
+/**
+ * How a report relates to the shown document. There is a verdict on the document only if the report
+ * belongs to it and the host page trusts the source of the report: a digest alone can be written by anyone.
+ * If the validated XML of a PDF is not known, the PDF can only be invalid.
+ */
+function statusOf(model, report, trusted) {
+    if (!model || !report) {
+        return {binding: null, trusted: false, verdict: null};
+    }
+    const binding = bindingOf(model, report);
+    const verdict = !trusted ? null : isBound(binding) ? (report.valid ? 'valid' : 'invalid') :
+        binding === 'pdf' && !report.valid ? 'invalid' : null;
+    return {binding, trusted, verdict};
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1696,17 +2139,34 @@ function mapReport(root) {
  * @returns Promise of the model: kind, syntax, profile, parties, lines, totals, attachments, xml, ...
  */
 export async function parse(input) {
-    const bytes = await toBytes(input);
+    const bytes = await toBytes(input, 'document', inputLimits.documentBytes);
     if (!bytes.length) {
         throw new PanioloError('empty');
     }
     if (isPdf(bytes)) {
-        let files;
+        let pdf;
         try {
-            files = await readPdf(bytes);
+            pdf = await readPdf(bytes);
         } catch (e) {
             throw e instanceof PanioloError ? e : new PanioloError('pdf', e.message);
         }
+        const {files, attached} = pdf;
+        const show = (model, file, data) => {
+            sources.set(model, {file: identityOf(bytes), xml: identityOf(data)});
+            model.container = 'PDF';
+            model.pdf = bytes;
+            model.xmlFileName = file.name;
+            model.attachments = [...(model.attachments || []), ...files.filter(f => f !== file)];
+            return model;
+        };
+        const invoice = namedInvoice(pdf.invoices);
+        if (invoice) {
+            if (!invoice.data) {
+                throw new PanioloError('pdf', invoice.name + ' cannot be read');
+            }
+            return show(fromXml(decodeText(invoice.data)), invoice.file || invoice, invoice.data);
+        }
+        // No file has the name of an invoice, e.g. an order, a despatch advice, or a PDF of other software.
         const candidates = [...files.filter(f => INVOICE_FILE_NAMES.includes(f.name.toLowerCase())),
             ...files.filter(f => /xml/i.test(f.mime || '') || /\.xml$/i.test(f.name))];
         let damaged = null;
@@ -1719,15 +2179,20 @@ export async function parse(input) {
                 damaged = damaged || (e instanceof PanioloError && e.code === 'xml' && /sequence|encoding/.test(e.detail || '') ? e : null);
                 continue;
             }
-            model.container = 'PDF';
-            model.pdf = bytes;
-            model.xmlFileName = file.name;
-            model.attachments = [...(model.attachments || []), ...files.filter(f => f !== file)];
-            return model;
+            if (INVOICE_ROOTS.includes(rootNameOf(file.data))) {
+                const other = candidates.find(f => f !== file && (attached.has(f) || !attached.has(file)) &&
+                    INVOICE_ROOTS.includes(rootNameOf(f.data)) && !sameBytes(f.data, file.data));
+                if (other) {
+                    throw new PanioloError('multipleInvoices', file.name + ', ' + other.name);
+                }
+            }
+            return show(model, file, file.data);
         }
         throw damaged || new PanioloError('pdfNoXml');
     }
     const model = fromXml(decodeText(bytes));
+    const text = typeof input === 'string' && input.trim().startsWith('<');
+    sources.set(model, {file: identityOf(text ? new TextEncoder().encode(input) : bytes), text});
     model.container = 'XML';
     return model;
 }
@@ -1746,7 +2211,7 @@ function fromXml(text) {
  * Reads a validation report: the Paniolo report (ValidationResult.toXml()), a KoSIT report, or SVRL.
  */
 export async function parseReport(input) {
-    const doc = parseXml(decodeText(await toBytes(input)));
+    const doc = parseXml(decodeText(await toBytes(input, 'report', inputLimits.reportBytes)));
     if (!isReportRoot(doc.documentElement)) {
         throw new PanioloError('notReport', doc.documentElement.localName);
     }
@@ -1952,6 +2417,25 @@ const TEXTS = {
         copied: 'Kopiert',
         valid: 'Gültig',
         invalid: 'Ungültig',
+        xmlValid: 'XML gültig',
+        xmlInvalid: 'XML ungültig',
+        pdfInvalid: 'PDF ungültig',
+        report: {
+            separate: 'Prüfbericht separat geladen',
+            unknown: 'Prüfbericht nicht zuordenbar',
+            mismatch: 'Prüfbericht gehört nicht zu diesem Dokument',
+            pdf: 'Angezeigte Daten nicht bestätigt',
+            otherXml: 'Angezeigte Daten wurden nicht geprüft',
+            separateNote: 'Der Bericht gehört laut Prüfsumme zu diesem Dokument. Seine Herkunft ist nicht bestätigt.',
+            unknownNote: 'Ob der Bericht zu diesem Dokument gehört, ist nicht prüfbar, weil eine Prüfsumme fehlt.',
+            mismatchNote: 'Die Prüfsumme im Bericht passt nicht zu diesem Dokument. Die Befunde gehören zu einer anderen Datei.',
+            documentNote: 'Geprüft wurden die PDF-Datei und das angezeigte XML.',
+            pdfNote: 'Der Bericht gehört zur PDF-Datei. Er nennt nicht, welches XML darin geprüft wurde.',
+            otherXmlNote: 'Der Bericht gehört zur PDF-Datei. Geprüft wurde darin aber ein anderes XML als das angezeigte.',
+            xmlNote: 'Geprüft wurde nur das enthaltene XML, nicht die PDF-Datei.',
+            contradictoryNote: 'Der Bericht widerspricht sich: Er nennt das Ergebnis „gültig“, enthält aber Fehler.',
+            stated: 'Ergebnis laut Bericht'
+        },
         findings: 'Befunde',
         noFindings: 'Keine Befunde.',
         severity: {FATAL: 'Fehler', ERROR: 'Fehler', WARNING: 'Warnung', INFO: 'Hinweis'},
@@ -1975,8 +2459,10 @@ const TEXTS = {
             notReport: 'Dieses XML ist kein Prüfbericht.',
             pdf: 'Das PDF kann nicht gelesen werden.',
             pdfEncrypted: 'Das PDF ist verschlüsselt und kann nicht gelesen werden.',
+            tooLarge: 'Die Datei ist zu groß und wird nicht gelesen.',
             pdfTooLarge: 'Das PDF enthält zu große komprimierte Daten und wird nicht gelesen.',
             pdfNoXml: 'Das PDF enthält keine eingebettete E-Rechnung (Factur-X / ZUGFeRD).',
+            multipleInvoices: 'Das PDF enthält mehrere unterschiedliche Rechnungen. Es ist nicht eindeutig, welche gilt; deshalb wird keine angezeigt.',
             fetch: 'Das Dokument konnte nicht geladen werden.',
             unknown: 'Das Dokument kann nicht angezeigt werden.'
         }
@@ -2051,7 +2537,24 @@ const TEXTS = {
         hidePreview: 'Close preview', originalPdf: 'Original PDF', embeddedIn: 'embedded in the PDF',
         externalLink: 'External reference', size: 'Size',
         print: 'Print', downloadXml: 'XML', downloadPdf: 'PDF', copy: 'Copy', copied: 'Copied',
-        valid: 'Valid', invalid: 'Invalid', findings: 'Findings', noFindings: 'No findings.',
+        valid: 'Valid', invalid: 'Invalid', xmlValid: 'XML valid', xmlInvalid: 'XML invalid', pdfInvalid: 'PDF invalid',
+        report: {
+            separate: 'Validation report loaded separately',
+            unknown: 'Validation report cannot be assigned',
+            mismatch: 'Validation report belongs to another document',
+            pdf: 'Shown data not confirmed',
+            otherXml: 'Shown data was not validated',
+            separateNote: 'By its digest, the report belongs to this document. Its source is not confirmed.',
+            unknownNote: 'It cannot be checked whether the report belongs to this document, because a digest is missing.',
+            mismatchNote: 'The digest in the report does not match this document. The findings belong to another file.',
+            documentNote: 'The PDF file and the shown XML were validated.',
+            pdfNote: 'The report belongs to the PDF file. It does not state which XML in it was validated.',
+            otherXmlNote: 'The report belongs to the PDF file, but other XML in it was validated than the shown one.',
+            xmlNote: 'Only the embedded XML was validated, not the PDF file.',
+            contradictoryNote: 'The report contradicts itself: it states the result “valid”, but contains errors.',
+            stated: 'Result stated by the report'
+        },
+        findings: 'Findings', noFindings: 'No findings.',
         severity: {FATAL: 'Error', ERROR: 'Error', WARNING: 'Warning', INFO: 'Info'},
         stage: 'Stage', line: 'Line', goToLine: 'Go to line',
         dropHint: 'Drop an e-invoice (XML or PDF) here or', choose: 'choose a file',
@@ -2069,8 +2572,10 @@ const TEXTS = {
             notReport: 'This XML is not a validation report.',
             pdf: 'The PDF cannot be read.',
             pdfEncrypted: 'The PDF is encrypted and cannot be read.',
+            tooLarge: 'The file is too large and is not read.',
             pdfTooLarge: 'The PDF contains too much compressed data and is not read.',
             pdfNoXml: 'The PDF contains no embedded e-invoice (Factur-X / ZUGFeRD).',
+            multipleInvoices: 'The PDF contains several different invoices. It is ambiguous which one applies, so none is shown.',
             fetch: 'The document could not be loaded.',
             unknown: 'The document cannot be shown.'
         }
@@ -2146,7 +2651,24 @@ const TEXTS = {
         hidePreview: "Fermer l'aperçu", originalPdf: 'PDF original', embeddedIn: 'intégré au PDF',
         externalLink: 'Référence externe', size: 'Taille',
         print: 'Imprimer', downloadXml: 'XML', downloadPdf: 'PDF', copy: 'Copier', copied: 'Copié',
-        valid: 'Valide', invalid: 'Non valide', findings: 'Constats', noFindings: 'Aucun constat.',
+        valid: 'Valide', invalid: 'Non valide', xmlValid: 'XML valide', xmlInvalid: 'XML non valide', pdfInvalid: 'PDF non valide',
+        report: {
+            separate: 'Rapport de contrôle chargé séparément',
+            unknown: 'Rapport de contrôle non attribuable',
+            mismatch: 'Le rapport de contrôle concerne un autre document',
+            pdf: 'Données affichées non confirmées',
+            otherXml: "Les données affichées n'ont pas été contrôlées",
+            separateNote: "D'après son empreinte, le rapport concerne ce document. Son origine n'est pas confirmée.",
+            unknownNote: "Il n'est pas possible de vérifier si le rapport concerne ce document, car une empreinte manque.",
+            mismatchNote: "L'empreinte indiquée dans le rapport ne correspond pas à ce document. Les constats concernent un autre fichier.",
+            documentNote: 'Le fichier PDF et le XML affiché ont été contrôlés.',
+            pdfNote: "Le rapport concerne le fichier PDF. Il n'indique pas quel XML y a été contrôlé.",
+            otherXmlNote: 'Le rapport concerne le fichier PDF, mais un autre XML que celui affiché y a été contrôlé.',
+            xmlNote: 'Seul le XML intégré a été contrôlé, pas le fichier PDF.',
+            contradictoryNote: 'Le rapport se contredit : il indique le résultat « valide », mais contient des erreurs.',
+            stated: 'Résultat indiqué par le rapport'
+        },
+        findings: 'Constats', noFindings: 'Aucun constat.',
         severity: {FATAL: 'Erreur', ERROR: 'Erreur', WARNING: 'Avertissement', INFO: 'Information'},
         stage: 'Étape', line: 'Ligne', goToLine: 'Aller à la ligne',
         dropHint: 'Déposez une facture électronique (XML ou PDF) ici ou', choose: 'choisissez un fichier',
@@ -2164,8 +2686,10 @@ const TEXTS = {
             notReport: 'Ce XML n’est pas un rapport de contrôle.',
             pdf: 'Le PDF ne peut pas être lu.',
             pdfEncrypted: 'Le PDF est chiffré et ne peut pas être lu.',
+            tooLarge: "Le fichier est trop volumineux et n'est pas lu.",
             pdfTooLarge: "Le PDF contient trop de données compressées et n'est pas lu.",
             pdfNoXml: 'Le PDF ne contient pas de facture électronique intégrée (Factur-X / ZUGFeRD).',
+            multipleInvoices: "Le PDF contient plusieurs factures différentes. Il n'est pas clair laquelle s'applique ; aucune n'est affichée.",
             fetch: 'Le document n’a pas pu être chargé.',
             unknown: 'Le document ne peut pas être affiché.'
         }
@@ -2756,15 +3280,23 @@ function icon(name) {
 const TAB_ORDER = ['overview', 'lines', 'details', 'attachments', 'validation', 'xml'];
 
 class Renderer {
-    constructor(model, report, f) {
+    /**
+     * @param status how the report relates to the document, see statusOf
+     */
+    constructor(model, report, f, status) {
         this.m = model;
         this.r = report;
+        this.status = status;
+        // the lines of a report are lines of this document only if it belongs to the document
+        this.bound = isBound(status.binding);
+        // the findings are those of other data
+        this.foreign = status.binding === 'mismatch' || status.binding === 'otherXml';
         this.f = f;
         this.t = f.t;
         this.isInvoice = model.kind === 'invoice' || model.kind === 'creditNote';
         this.isDespatch = model.kind === 'despatchAdvice';
         this.findingsByLine = new Map();
-        for (const stage of (report && report.stages) || []) {
+        for (const stage of (this.bound && report.stages) || []) {
             for (const message of stage.messages) {
                 if (message.line) {
                     const key = String(message.line);
@@ -2788,7 +3320,7 @@ class Renderer {
         const counts = {
             lines: this.countLines(this.m.lines || []),
             attachments: (this.m.attachments || []).length + (this.m.pdf ? 1 : 0),
-            validation: this.r ? this.findingCount() : undefined
+            validation: this.r && !this.foreign ? this.findingCount() : undefined
         };
         return TAB_ORDER.filter(tab => (!allowed || allowed.includes(tab)) &&
             (tab !== 'validation' || this.r) &&
@@ -2810,10 +3342,11 @@ class Renderer {
     header(withActions) {
         const m = this.m;
         const t = this.t;
-        const status = this.r ? html`<span class="chip ${this.r.valid ? 'ok' : 'bad'}"
+        const shown = this.r && this.verdict();
+        const status = shown ? html`<span class="chip report ${shown.style}"
                                            data-action="tab"
                                            data-tab="validation">
-        ${icon(this.r.valid ? 'check' : 'alert')}${this.r.valid ? t.valid : t.invalid}${this.findingCount() ? html` · ${this.findingCount()}` : ''}</span>` : '';
+        ${icon(shown.icon)}${shown.title}${this.status.verdict && this.findingCount() ? html` · ${this.findingCount()}` : ''}</span>` : '';
         const headline = m.totals && (this.isInvoice ? m.totals.payable || m.totals.taxInclusive :
             m.totals.taxInclusive || m.totals.taxExclusive || m.totals.lineTotal);
         const typeLabel = this.f.documentType(m.typeCode);
@@ -3569,9 +4102,43 @@ class Renderer {
 
     // -- validation ---------------------------------------------------------------------------------
 
+    /**
+     * How the report is shown: with its verdict on the document, or, if there is none, as a report that
+     * was loaded separately.
+     */
+    verdict() {
+        const t = this.t;
+        const {binding, verdict} = this.status;
+        if (verdict) {
+            const valid = verdict === 'valid';
+            return {
+                style: valid ? 'ok' : 'bad',
+                icon: valid ? 'check' : 'alert',
+                title: binding === 'xml' ? (valid ? t.xmlValid : t.xmlInvalid) : binding === 'pdf' ? t.pdfInvalid :
+                    valid ? t.valid : t.invalid
+            };
+        }
+        return this.foreign ? {style: 'warn', icon: 'alert', title: t.report[binding]} :
+            {style: 'neutral', icon: 'info', title: t.report[binding === 'unknown' || binding === 'pdf' ? binding : 'separate']};
+    }
+
+    /** What the reader has to know about the report and the document, one sentence each. */
+    reportNotes() {
+        const t = this.t.report;
+        const {binding, trusted, verdict} = this.status;
+        return [
+            binding === 'document' && this.m.container === 'PDF' ? t.documentNote : binding === 'document' ? '' : t[binding + 'Note'],
+            trusted || binding === 'mismatch' || binding === 'unknown' ? '' : t.separateNote,
+            this.r.contradictory && !this.foreign ? t.contradictoryNote : '',
+            !verdict && !this.foreign && !this.r.contradictory ?
+                t.stated + ': ' + (this.r.valid ? this.t.valid : this.t.invalid) : ''
+        ].filter(Boolean);
+    }
+
     validation() {
         const r = this.r;
         const t = this.t;
+        const shown = this.verdict();
         const counts = {};
         for (const stage of r.stages) {
             for (const msg of stage.messages) {
@@ -3579,10 +4146,12 @@ class Renderer {
             }
         }
         return html`
-            <section class="card verdict ${r.valid ? 'ok' : 'bad'}">
-                <div class="verdict-icon">${icon(r.valid ? 'check' : 'alert')}</div>
-                <div>
-                    <div class="verdict-title">${r.valid ? t.valid : t.invalid}</div>
+            <section class="card verdict ${shown.style}">
+                <div class="verdict-icon">${icon(shown.icon)}</div>
+                <div class="verdict-text">
+                    <div class="verdict-title">${shown.title}</div>
+                    ${this.reportNotes().map(note => html`
+                        <div class="verdict-note">${note}</div>`)}
                     <div class="muted small">
                         ${[r.profile, r.generator, r.created ? new Date(r.created).toLocaleString(this.f.locale) : ''].filter(Boolean).join(' · ')}
                     </div>
@@ -3593,9 +4162,9 @@ class Renderer {
             </section>
             ${r.stages.map(stage => html`
                 <section class="card">
-                    <h3>${t.stage}: ${stage.name} ${icon(stage.valid ? 'check' : 'alert')}</h3>
+                    <h3>${t.stage}: ${stage.name} ${this.status.verdict ? icon(stage.valid ? 'check' : 'alert') : ''}</h3>
                     ${stage.messages.length ? html`
-                        <ul class="findings">${stage.messages.map(x => this.finding(x, true))}</ul>` : html`<p class="muted">
+                        <ul class="findings">${stage.messages.map(x => this.finding(x, this.bound))}</ul>` : html`<p class="muted">
                         ${t.noFindings}</p>`}
                 </section>`)}`;
     }
@@ -3746,6 +4315,7 @@ h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; colo
 .chip.ok { color: var(--p-ok); background: var(--p-ok-bg); border-color: transparent; cursor: pointer; }
 .chip.bad { color: var(--p-bad); background: var(--p-bad-bg); border-color: transparent; cursor: pointer; }
 .chip.warn { color: var(--p-warn); background: var(--p-warn-bg); border-color: transparent; }
+.chip.report { cursor: pointer; }
 .head-facts { grid-area: facts; display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; align-items: flex-end; }
 .head-facts dt { font-size: 0.78em; color: var(--p-muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .head-facts dd { margin: 0; font-weight: 600; font-size: 1.05em; }
@@ -3836,9 +4406,13 @@ a { color: var(--p-accent); }
 .verdict { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .verdict.ok { background: var(--p-ok-bg); border-color: transparent; }
 .verdict.bad { background: var(--p-bad-bg); border-color: transparent; }
+.verdict.warn { background: var(--p-warn-bg); border-color: transparent; }
 .verdict-icon { font-size: 1.8em; display: flex; }
+.verdict-text { flex: 1 1 320px; min-width: 0; }
 .verdict.ok .verdict-icon { color: var(--p-ok); }
 .verdict.bad .verdict-icon { color: var(--p-bad); }
+.verdict.warn .verdict-icon { color: var(--p-warn); }
+.verdict-note { margin: 2px 0; }
 .verdict-title { font-weight: 700; font-size: 1.15em; }
 .verdict-counts { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
 .findings { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
@@ -3947,11 +4521,15 @@ const Base = typeof HTMLElement !== 'undefined' ? HTMLElement : class {
  *
  * Attributes: lang (de, en, fr; default: closest lang or the browser language), theme (auto, light,
  * dark; default auto), src (URL to fetch the document from), report-src (URL of a validation
- * report), tabs (comma-separated subset of overview, lines, details, attachments, validation, xml),
- * dropzone (lets users drop or choose files).
+ * report), report-trusted (the page vouches for the source of report-src), tabs (comma-separated
+ * subset of overview, lines, details, attachments, validation, xml), dropzone (lets users drop or
+ * choose files).
  *
- * Properties and methods: load(input, { report }), loadReport(input), clear(), print(), model,
- * report, tab.
+ * Properties and methods: load(input, { report, trusted }), loadReport(input, { trusted }), clear(),
+ * print(), model, report, reportStatus, tab.
+ *
+ * A report gives a verdict on the document only if it names the digest of the document and the page
+ * vouches for its source with trusted or report-trusted.
  *
  * Events: paniolo-load (detail: { model, title }), paniolo-error (detail: { error, code, message }),
  * paniolo-tab (detail: { tab }).
@@ -3974,6 +4552,7 @@ export class PanioloViewer extends Base {
         this._root.appendChild(this._view);
         this._model = null;
         this._report = null;
+        this._trusted = false;
         this._error = null;
         this._loading = false;
         this._tab = 'overview';
@@ -3982,6 +4561,8 @@ export class PanioloViewer extends Base {
         this._reportSequence = 0;
         this._selection = 0;
         this._errorOfReport = false;
+        this._sourceChanged = false;
+        this._requests = {document: null, report: null};
         this._root.addEventListener('click', e => this._onClick(e));
         this._root.addEventListener('keydown', e => this._onKey(e));
         this._root.addEventListener('change', e => this._onChange(e));
@@ -4008,21 +4589,36 @@ export class PanioloViewer extends Base {
     }
 
     static get observedAttributes() {
-        return ['lang', 'theme', 'src', 'report-src', 'tabs', 'dropzone'];
+        return ['lang', 'theme', 'src', 'report-src', 'report-trusted', 'tabs', 'dropzone'];
     }
 
-    /** The view model of the shown document, or null. */
+    /** The view model of the shown document, or null; a copy, so changing it does not change what is shown. */
     get model() {
-        return this._model;
+        return copyForPage(this._model);
     }
 
-    /** The validation report, or null. */
+    /** The validation report, or null; a copy like the model. */
     get report() {
-        return this._report;
+        return copyForPage(this._report);
     }
 
+    /** Setting a report (bytes) loads it, without vouching for its source. */
     set report(value) {
         this.loadReport(value);
+    }
+
+    /**
+     * How the report relates to the shown document: { binding, trusted, verdict }. binding is 'document' (the
+     * report belongs to the file), 'xml' (only to the XML in the PDF), 'pdf' (to the PDF, without telling which
+     * XML in it was validated), 'otherXml' (to the PDF, but not to the shown XML), 'mismatch' (to another file),
+     * 'unknown', or null without a document or report; verdict is 'valid', 'invalid', or null if the report
+     * gives no verdict on the document.
+     */
+    get reportStatus() {
+        // read when needed, so the order of the attributes does not matter
+        const trusted = this._trusted === 'report-src' ?
+            this.hasAttribute('report-trusted') && this.getAttribute('report-trusted') !== 'false' : this._trusted;
+        return statusOf(this._model, this._report, trusted);
     }
 
     /** Setting a document (bytes) loads it. */
@@ -4055,9 +4651,13 @@ export class PanioloViewer extends Base {
             if (this.getAttribute('report-src')) {
                 this._fetch(this.getAttribute('report-src'), true);
             }
+        } else if (this._sourceChanged && (this._model || this._loading) && this.getAttribute('report-src')) {
+            this._render();
+            this._fetch(this.getAttribute('report-src'), true);
         } else {
             this._render();
         }
+        this._sourceChanged = false;
     }
 
     disconnectedCallback() {
@@ -4065,7 +4665,15 @@ export class PanioloViewer extends Base {
     }
 
     attributeChangedCallback(name, previous, value) {
-        if (previous === value || !this.isConnected) {
+        if (previous === value) {
+            return;
+        }
+        if (name === 'report-src') {
+            // also while the viewer is not in the page: its report must not come back with it
+            this._dropSourceReport();
+            this._sourceChanged = !this.isConnected;
+        }
+        if (!this.isConnected) {
             return;
         }
         if (name === 'src' && value) {
@@ -4081,11 +4689,13 @@ export class PanioloViewer extends Base {
      * Loads and shows a document.
      *
      * @param input Uint8Array, ArrayBuffer, Blob, Response, XML text, or Base64
-     * @param options { report }: a validation report as bytes, optional
-     * @returns Promise of the model; rejected if the document cannot be read (the viewer shows the error)
+     * @param options { report, trusted }, optional: a validation report as bytes, and true if the page vouches for
+     *                its source, e.g. because its own server has validated the document
+     * @returns Promise of the model, a copy as from the property model; rejected if the document cannot be read (the
+     *          viewer shows the error)
      */
     async load(input, options) {
-        return this._load(input, options, this._select());
+        return copyForPage(await this._load(input, options, this._select()));
     }
 
     /**
@@ -4096,6 +4706,8 @@ export class PanioloViewer extends Base {
         const sequence = ++this._sequence;
         this._selection++;
         this._reportSequence++;
+        this._abort('document');
+        this._abort('report');
         this._report = null;
         this._loading = true;
         this._error = null;
@@ -4103,17 +4715,53 @@ export class PanioloViewer extends Base {
         return sequence;
     }
 
+    /**
+     * The attribute report-src has changed or is gone: the report of the previous source, its verdict, its
+     * error, and its download end at once. A report that the page has passed itself stays.
+     */
+    _dropSourceReport() {
+        if (this._requests.report) {
+            this._reportSequence++;
+            this._abort('report');
+        }
+        if (this._report && this._trusted === 'report-src') {
+            this._report = null;
+        }
+        if (this._errorOfReport === 'report-src') {
+            this._dropReportError();
+        }
+        // not only when the next report arrives
+        this._render();
+    }
+
+    /** Ends a download of the viewer (src, report-src) that is outdated. */
+    _abort(kind) {
+        const request = this._requests[kind];
+        this._requests[kind] = null;
+        if (request) {
+            request.abort();
+        }
+    }
+
     async _load(input, options, sequence) {
         const reportSequence = this._reportSequence;
+        let ofReport = false;
         try {
+            // taken before anything is awaited: the page may reuse its buffer or object meanwhile
+            const trusted = !!options && options.trusted === true;
+            const passed = options && options.report;
+            const reportInput = isBuffer(passed) && passed.byteLength <= inputLimits.reportBytes ? copyOf(passed) : passed;
             const model = await parse(input);
             let report = null;
-            if (options && options.report && reportSequence === this._reportSequence) {
+            if (reportInput && reportSequence === this._reportSequence) {
                 try {
-                    report = await parseReport(options.report);
+                    report = await parseReport(reportInput);
                 } catch (error) {
                     // a report that a newer choice has replaced meanwhile neither fails the document nor shows an error
                     if (reportSequence === this._reportSequence) {
+                        // the document is fine: another report, or none, shows it
+                        ofReport = true;
+                        this._setModel(model);
                         throw error;
                     }
                 }
@@ -4121,29 +4769,46 @@ export class PanioloViewer extends Base {
             if (sequence !== this._sequence) {
                 return model;
             }
-            this._revokePreviews();
-            this._model = model;
+            this._setModel(model);
             if (report && reportSequence === this._reportSequence) {
                 this._report = report;
+                this._trusted = trusted;
             }
             this._loading = false;
-            const allowed = this._allowedTabs();
-            this._tab = allowed && !allowed.includes('overview') ? allowed[0] : 'overview';
             this._render();
             this.dispatchEvent(new CustomEvent('paniolo-load', {
-                bubbles: true, composed: true, detail: {model, title: this._renderer().title()}
+                bubbles: true, composed: true, detail: {
+                    // copied only if a listener asks for it
+                    get model() {
+                        return copyForPage(model);
+                    },
+                    title: this._renderer().title()
+                }
             }));
             return model;
         } catch (error) {
             if (sequence === this._sequence) {
-                this._fail(error);
+                this._fail(error, ofReport);
             }
             throw error;
         }
     }
 
-    /** Loads a validation report for the shown document. */
-    async loadReport(input) {
+    _setModel(model) {
+        this._revokePreviews();
+        this._model = model;
+        const allowed = this._allowedTabs();
+        this._tab = allowed && !allowed.includes('overview') ? allowed[0] : 'overview';
+    }
+
+    /**
+     * Loads a validation report for the shown document.
+     *
+     * @param input   the report as bytes; null removes the report
+     * @param options { trusted }, optional: true if the page vouches for the source of the report
+     */
+    async loadReport(input, options) {
+        this._abort('report');
         if (input == null) {
             this._reportSequence++;
             this._report = null;
@@ -4151,23 +4816,29 @@ export class PanioloViewer extends Base {
             this._render();
             return null;
         }
-        return this._loadReport(input, this._sequence, ++this._reportSequence);
+        return copyForPage(await this._loadReport(input, this._sequence, ++this._reportSequence,
+            !!options && options.trusted === true));
     }
 
-    /** Attaches a report to the document generation and report request it was started for. */
-    async _loadReport(input, sequence, reportSequence) {
+    /**
+     * Attaches a report to the document generation and report request it was started for.
+     *
+     * @param trusted true, false, or 'report-src' if the attribute report-trusted decides
+     */
+    async _loadReport(input, sequence, reportSequence, trusted) {
         const current = () => sequence === this._sequence && reportSequence === this._reportSequence;
         try {
             const report = await parseReport(input);
             if (current()) {
                 this._report = report;
+                this._trusted = trusted;
                 this._dropReportError();
                 this._render();
             }
             return report;
         } catch (error) {
             if (current()) {
-                this._fail(error, true);
+                this._fail(error, trusted === 'report-src' ? trusted : true);
             }
             throw error;
         }
@@ -4175,6 +4846,8 @@ export class PanioloViewer extends Base {
 
     /** Removes the document. */
     clear() {
+        this._abort('document');
+        this._abort('report');
         this._sequence++;
         this._selection++;
         this._reportSequence++;
@@ -4192,7 +4865,7 @@ export class PanioloViewer extends Base {
             return;
         }
         const f = new Formatter(this.language);
-        const renderer = new Renderer(this._model, this._report, f);
+        const renderer = new Renderer(this._model, this._report, f, this.reportStatus);
         const body = this._content(renderer, true);
         const css = CSS.replace(/:host\(([^)]*)\)/g, '.host$1').replace(/:host/g, '.host');
         const frame = document.createElement('iframe');
@@ -4215,20 +4888,30 @@ export class PanioloViewer extends Base {
 
     async _fetch(url, report) {
         // the choice counts from the moment of the request, not from the arrival of the answer
+        if (report) {
+            this._abort('report');
+        }
+        const kind = report ? 'report' : 'document';
         const sequence = report ? this._sequence : this._select();
         const reportSequence = report ? ++this._reportSequence : this._reportSequence;
         const current = () => sequence === this._sequence && (!report || reportSequence === this._reportSequence);
+        const request = new AbortController();
+        this._requests[kind] = request;
         try {
-            const response = await fetch(url, {credentials: 'same-origin'});
+            const response = await fetch(url, {credentials: 'same-origin', signal: request.signal});
             if (report) {
-                await this._loadReport(response, sequence, reportSequence);
+                await this._loadReport(response, sequence, reportSequence, 'report-src');
             } else {
                 await this._load(response, undefined, sequence);
             }
         } catch (error) {
             // shown by load or loadReport; a network error is shown here, unless a newer choice replaced it
             if (!(error instanceof PanioloError) && current()) {
-                this._fail(new PanioloError('fetch', error.message), report);
+                this._fail(new PanioloError('fetch', error.message), report ? 'report-src' : false);
+            }
+        } finally {
+            if (this._requests[kind] === request) {
+                this._requests[kind] = null;
             }
         }
     }
@@ -4236,10 +4919,38 @@ export class PanioloViewer extends Base {
     async _loadFiles(files) {
         // the choice counts from the selection, not from the end of reading the files
         const selection = ++this._selection;
+        // before anything is read: each file as a document, and all of them together, because the content
+        // tells which one is the report
+        const {documentBytes, reportBytes} = inputLimits;
+        const large = files.find(file => file.size > documentBytes);
+        if (large || files.reduce((sum, file) => sum + file.size, 0) > documentBytes + reportBytes) {
+            this._select();
+            this._fail(large ? tooLarge(large.name, documentBytes) : tooLarge(files.length + ' files', documentBytes + reportBytes));
+            return;
+        }
         let documentFile = null;
         let reportFile = null;
         for (const file of files) {
+            if (file.size > reportBytes) {
+                const report = await isReportFile(file, reportBytes);
+                if (selection !== this._selection) {
+                    return;
+                }
+                if (report) {
+                    // not read any further: loading it reports the size and keeps the document
+                    reportFile = file;
+                    continue;
+                }
+                if (report === null) {
+                    this._select();
+                    this._fail(tooLarge(file.name, reportBytes));
+                    return;
+                }
+            }
             const bytes = new Uint8Array(await file.arrayBuffer());
+            if (selection !== this._selection) {
+                return;
+            }
             if (!isPdf(bytes)) {
                 try {
                     if (isReportRoot(parseXml(decodeText(bytes)).documentElement)) {
@@ -4251,9 +4962,6 @@ export class PanioloViewer extends Base {
                 }
             }
             documentFile = documentFile || bytes;
-        }
-        if (selection !== this._selection) {
-            return;
         }
         try {
             if (documentFile) {
@@ -4298,7 +5006,7 @@ export class PanioloViewer extends Base {
     }
 
     _renderer() {
-        return new Renderer(this._model, this._report, new Formatter(this.language));
+        return new Renderer(this._model, this._report, new Formatter(this.language), this.reportStatus);
     }
 
     _render() {

@@ -223,7 +223,7 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `ExportableTransaction.getSender` | mapped | BG-4 Invoice.seller | see TradeParty |
 | `ExportableTransaction.getRecipient` | mapped | BG-7 Invoice.buyer | see TradeParty |
 | `ExportableTransaction.getPayee` | mapped | BG-10 Invoice.payee | name, identifier and legal registration only; EN 16931 has no payee address or contact |
-| `ExportableTransaction.getDeliveryAddress` | mapped | BG-13 DeliveryInformation | name, location identifier and address; tax and contact data of the ship-to party are lost |
+| `ExportableTransaction.getDeliveryAddress` | mapped | BG-13 DeliveryInformation | name, location identifier and address, each if stated; an address without country is lost, as are tax and contact data of the ship-to party |
 | `ExportableTransaction.getInvoicee` | decision | ExtendedInformation.invoicee | EXTENDED only |
 | `TradeParty.getName` | mapped | BT-27 / BT-44 Party.name |  |
 | `TradeParty.getStreet` | mapped | BT-35 / BT-50 Address.street |  |
@@ -315,7 +315,7 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `ExportableTransaction.getTotalPrepaidAmount` | mapped | BT-113 Invoice.paidAmount |  |
 | `ExportableTransaction.getRoundingAmount` | mapped | BT-114 Invoice.roundingAmount |  |
 | `TradeSettlementPayment.getPaymentMeansCode` | mapped | BT-81 PaymentInstruction.meansCode | PaymentMeansCode.of(code) |
-| `TradeSettlementPayment.getPaymentMeansInformation` | mapped | BT-82 PaymentInstruction.meansText |  |
+| `TradeSettlementPayment.getPaymentMeansInformation` | mapped | BT-82 PaymentInstruction.meansText | one text per invoice, that of the first credit transfer; a different text of a further one is lost |
 | `TradeSettlementPayment.getOwnIBAN` | mapped | BT-84 CreditTransfer.iban |  |
 | `TradeSettlementPayment.getOwnBIC` | mapped | BT-86 CreditTransfer.bic |  |
 | `TradeSettlementPayment.getAccountName` | mapped | BT-85 CreditTransfer.accountName |  |
@@ -333,7 +333,7 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `CashDiscount.getAsXRechnung` | mapped | Invoice.cashDiscounts | CashDiscount.parse |
 | `CashDiscount.getAsCII` | lost | - | the same discount as text; not needed |
 
-`TradeParty.getBankDetails()` of the recipient is not part of the export interfaces. Next to a direct debit, Mustang's import keeps the debited account and accounts of the payee there without their role. The adapter reports every account other than the debited one as loss.
+`TradeParty.getBankDetails()` of the recipient is not part of the export interfaces. Next to a direct debit, Mustang's import keeps the debited account and accounts of the payee there without their role. The adapter reports every account other than the debited one as loss. An account with the same IBAN is taken as a copy of the debited account and is not reported, even if the source stated it as account of the payee, too. If the application knows that the accounts are those of the payee, e.g. because Mustang read the invoice from UBL, `MustangInvoiceAdapter.builder().recipientAccountsAsPayee(true)` maps them to BG-17 next to the direct debit. A payment means code or text of these accounts that differs from the direct debit is reported as loss; see [accounts next to a direct debit](../paniolo-mustang/README.md#usage).
 
 ### References
 

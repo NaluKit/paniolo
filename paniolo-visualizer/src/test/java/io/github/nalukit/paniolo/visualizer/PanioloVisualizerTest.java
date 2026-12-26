@@ -168,6 +168,13 @@ class PanioloVisualizerTest {
                                Base64.getEncoder()
                                      .encodeToString(report) +
                                "</script>"));
+      // The caller has to confirm the source of the report.
+      assertTrue(html.contains("trusted: false }"));
+      assertTrue(VISUALIZER.toHtml(sample("invoice-invalid-cii.xml"),
+                                   report,
+                                   true,
+                                   Locale.ENGLISH)
+                           .contains("trusted: true }"));
     }
 
     @Test
@@ -191,6 +198,57 @@ class PanioloVisualizerTest {
                          .matcher(html)
                          .find());
       assertFalse(html.contains("<link"));
+    }
+
+    @Test
+    @DisplayName("takes a document and a report up to the limits")
+    void limitsTheSize()
+        throws IOException {
+      byte[] document = sample("invoice-ubl.xml");
+      byte[] report   = sample("validation-report.xml");
+      try {
+        System.setProperty(PanioloVisualizer.MAX_DOCUMENT_BYTES,
+                           "" + document.length);
+        System.setProperty(PanioloVisualizer.MAX_REPORT_BYTES,
+                           "" + report.length);
+        String html = VISUALIZER.toHtml(document,
+                                        report,
+                                        Locale.ENGLISH);
+        // the page has the same limits
+        assertTrue(html.contains("inputLimits.documentBytes = " + document.length + ";"));
+        assertTrue(html.contains("inputLimits.reportBytes = " + report.length + ";"));
+
+        System.setProperty(PanioloVisualizer.MAX_REPORT_BYTES,
+                           "" + (report.length - 1));
+        assertRejected("The validation report is larger than " + (report.length - 1) +
+                       " bytes (system property paniolo.visualizer.maxReportBytes)",
+                       document,
+                       report);
+        System.setProperty(PanioloVisualizer.MAX_DOCUMENT_BYTES,
+                           "" + (document.length - 1));
+        assertRejected("The document is larger than " + (document.length - 1) +
+                       " bytes (system property paniolo.visualizer.maxDocumentBytes)",
+                       document,
+                       null);
+        System.setProperty(PanioloVisualizer.MAX_DOCUMENT_BYTES,
+                           "0");
+        assertRejected("System property paniolo.visualizer.maxDocumentBytes must be a positive integer: 0",
+                       document,
+                       null);
+      } finally {
+        System.clearProperty(PanioloVisualizer.MAX_DOCUMENT_BYTES);
+        System.clearProperty(PanioloVisualizer.MAX_REPORT_BYTES);
+      }
+    }
+
+    private void assertRejected(String message,
+                                byte[] document,
+                                byte[] report) {
+      assertEquals(message,
+                   assertThrows(IllegalArgumentException.class,
+                                () -> VISUALIZER.toHtml(document,
+                                                        report,
+                                                        Locale.ENGLISH)).getMessage());
     }
 
     @Test

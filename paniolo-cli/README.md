@@ -28,16 +28,16 @@ For daily use, put a small wrapper on the `PATH`, e.g. `~/bin/paniolo`:
 
 ```sh
 #!/bin/sh
-exec java -jar /opt/paniolo/paniolo-cli-2.0.1-all.jar "$@"
+exec java -jar /opt/paniolo/paniolo-cli-3.0.0-all.jar "$@"
 ```
 
 The default source build uses `HEAD-SNAPSHOT`; replace the wrapper's file name with the version
 you built or downloaded. To build a different version, add `-Drevision=<version>` to Maven.
 The examples below describe the current source; the released API is documented in the
-[versioned reference](../docs/api/2.0.1.md).
+[versioned reference](../docs/api/3.0.0.md).
 
 The build attaches this jar with the classifier `all`; the plain artifact `paniolo-cli` contains
-only the CLI classes. The release `2.0.1` is available as a download from GitHub Packages (see
+only the CLI classes. The release `3.0.0` is available as a download from GitHub Packages (see
 below); see also the [installation status](../README.md#installation).
 
 Unlike the library modules, `paniolo-cli` is **not published to Maven Central**. The CI workflow
@@ -58,7 +58,7 @@ GitHub token with the `read:packages` scope in a `<server>` entry with the id of
 | `to-xml FILE --syntax UBL\|CII`                                                                                                                                 | `toBytes(invoice, syntax)`                                                                 |
 | `to-facturx FILE --pdf PDF --profile PROFILE [--attach FILE]...`                                                                                                | `toFacturX(invoice, pdfA, profile, attachments)`                                           |
 | `to-facturx FILE --profile PROFILE [layout options]`                                                                                                            | `toFacturX(invoice, profile, layout, attachments)`: renders the page                       |
-| `embed-xml XML --pdf PDF --profile PROFILE [--attach FILE]...`                                                                                                  | `embedXml(pdfA, xml, profile, attachments)`: XML byte for byte, findings on stderr, exit 1 if invalid |
+| `embed-xml XML --pdf PDF --profile PROFILE [--attach FILE]... [--report FILE]`                                                                                  | `embedXml(pdfA, xml, profile, attachments)`: XML byte for byte, findings on stderr without their texts, exit 1 if invalid; `--report FILE` writes the complete report |
 | `to-pdf FILE [--lang de\|en\|fr] [--logo FILE [--logo-position LEFT\|RIGHT]] [--no-sender-address] [--font FILE [--bold-font FILE]] [--accent RGB] [--footer TEXT] [--watermark TEXT] [--pdf-profile PREVIEW\|PREVIEW_2_0\|PDF_A_1B\|PDF_A_3B]` | `toPdf(invoice, layout)` of [`paniolo-facturx`](../paniolo-facturx/docs/pdf-layout.md)        |
 | `extract-xml PDF`                                                                                                                                               | `extractXml(pdf)`                                                                          |
 | `attachments PDF [--extract DIR [--overwrite]]`                                                                                                                               | `attachments(pdf)`                                                                         |
@@ -84,18 +84,18 @@ print their usage and options when invoked without required arguments (exit code
 not currently have a standalone `--help` option. Enum values such as profiles and syntaxes are
 case-insensitive (`--profile en16931`).
 
-- **Input**: the commands that write a document (`to-xml`, `to-facturx`, `order to-xml`, ...)
-  accept the [Paniolo JSON](../paniolo-json/README.md) of the model or any document the facade can
-  read; the input is read strictly, so a document with deviating amounts is rejected instead of being
-  written with other amounts. To convert such a document on purpose, run `read --lenient FILE -o
-  invoice.json` (warnings and deviations go to standard error; `--keep-line-values` rejects a
-  changed price or quantity, `--fail-on-deviation` any listed amount difference, including a
-  retained BT-131 within price-rounding tolerance) and
-  `to-xml` on the JSON. `to-xml` converts between UBL and CII through the model. `read` followed by `to-xml`
-  writes the loaded model again; unsupported input fields and original XML formatting are not
-  preserved. For `to-facturx`, the invoice's specification identifier (BT-24) must match
-  `--profile`; choosing a profile does not rewrite the identifier. The Java facade's `importInvoice` / `export` methods are not exposed as CLI commands.
-- **Output**: results go to standard output unless `-o FILE` is given. `-` as input file reads
+- **Input**: the commands that write a document (`to-xml`, `to-facturx`, `order to-xml`, ...) accept the
+  [Paniolo JSON](../paniolo-json/README.md) of the model or any document the facade can read; the input
+  is read strictly, so a document with deviating amounts is rejected instead of being written with other
+  amounts. To convert such a document on purpose, run `read --lenient FILE -o invoice.json` (warnings and
+  deviations go to standard error; `--keep-line-values` rejects a changed price or quantity,
+  `--fail-on-deviation` any listed amount difference, including a retained BT-131 within price-rounding
+  tolerance) and `to-xml` on the JSON. `to-xml` converts between UBL and CII through the model. `read`
+  followed by `to-xml` writes the loaded model again; unsupported input fields and original XML
+  formatting are not preserved. For `to-facturx`, the invoice's specification identifier (BT-24) must
+  match `--profile`; choosing a profile does not rewrite the identifier. The Java facade's
+  `importInvoice` / `export` methods are not exposed as CLI commands.
+- **Output**: results go to standard output unless `-o FILE` (`--output FILE`) is given. `-` as input file reads
   standard input, so commands can be piped.
 - **Validation profile**: automatic invoice validation uses the facade's rules. Standalone
   EN 16931 and Peppol invoices are checked with additional XRechnung rules, whose findings are
@@ -116,6 +116,10 @@ case-insensitive (`--profile en16931`).
   [what differs](../paniolo/docs/validation.md#write-and-validate-for-zugferd-25).
 - **Rules**: `--rules`, `--facturx-rules`, `--extended-ctc-fr-rules`, `--order-x-rules`, and
   `--despatch-advice-rules` configure the facade like the methods of `Paniolo.builder()`.
+- **Report in the browser**: `visualize --validate` shows the document as valid or invalid. With `--report FILE`,
+  the page shows the findings, but no verdict on the document, because the source of the file is not known; a
+  report of another document is marked as such. See
+  [validation reports](../paniolo-visualizer/README.md#validation-reports).
 - **Calculation check**: `--calculation-check` adds the optional recalculation of the amounts
   (`Paniolo.Builder.calculationCheck(true)`) to `validate` and `visualize --validate`; its
   `PANIOLO-CALC-` findings are warnings or information and do not change validity. They can change
@@ -124,6 +128,11 @@ case-insensitive (`--profile en16931`).
   PDFs, against the rules of EN 16931 as well (`Paniolo.Builder.en16931Check(true)`); their errors make
   the invoice invalid (exit code `1`). See
   [EN 16931 check](../paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well).
+- **PDFs from others**: `--strict-pdf-templates` checks that the PDF given with `--pdf`, or a ZUGFeRD 1.0
+  PDF to migrate, really conforms to PDF/A, and the PDF written as well
+  (`Paniolo.Builder.strictPdfTemplates(true)`). If not, nothing is written and the exit code is `3`.
+  Without it, only the declaration in the metadata is read. PDFs with active content, such as
+  JavaScript, are always rejected; see [PDFs from others](../paniolo-facturx/README.md#pdfs-from-others).
 - **Unknown documents**: `--unknown-documents THROW|REPORT_INVALID` selects what `validate` does with
   a document whose type it cannot detect (`Paniolo.Builder.unknownDocuments`). `THROW` (default)
   lists it as `error` with exit code `3`; `REPORT_INVALID`, the Mustang compatible mode, as
@@ -135,11 +144,18 @@ case-insensitive (`--profile en16931`).
   checks and the failures per rule. Text shows them as `statistics ...` lines below the file,
   JSON as object `statistics`, XML as element `statistics`. Slower; meant for audits.
 - **Size of files**: XML may have at most 20 MiB, like in the library; the system property
-  `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, an attachment, or
-  the list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). Both are set in bytes, e.g.
-  `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML. `validate` reports larger XML as `invalid` with the finding `XML-PARSE`;
-  a larger list of `--expectations` is wrong usage with exit code `2`, and any other larger file a
-  processing error with exit code `3`.
+  `paniolo.xml.maxBytes` changes it. Every other file, such as a PDF, JSON, a logo, an attachment, or the
+  list of `--expectations`, may have at most 512 MiB (`paniolo.cli.maxFileBytes`). `--attach` takes up to
+  1,000 files of up to 100 MiB each and 256 MiB together; with more files none is read, and reading ends
+  as soon as they are too large. No PDF or report is written then. A PDF that is read, validated, or used
+  as visual document may in addition have at most 100 MiB, like in the library (`paniolo.pdf.maxBytes`),
+  and JSON at most 100 MiB and 5,000,000 tokens (`paniolo.json.maxBytes`, `paniolo.json.maxTokens`); for
+  a PDF or JSON of more than 512 MiB, raise both. `visualize` takes documents of up to 100 MiB and
+  reports of up to 64 MiB (`paniolo.visualizer.maxDocumentBytes`, `paniolo.visualizer.maxReportBytes`).
+  They are set in bytes, e.g. `java -Dpaniolo.xml.maxBytes=52428800 -jar ...` for 50 MiB of XML.
+  `validate` reports larger XML as `invalid` with the finding `XML-PARSE` and a PDF of more than 100 MiB
+  with `PANIOLO-PDF-SIZE`; a larger list of `--expectations` is wrong usage with exit code `2`, and any
+  other larger file a processing error with exit code `3`.
 - **Text output**: control characters in values of a document are shown as Unicode escapes; written
   documents and the content of JSON stay the same.
 - **Logging**: only errors are logged; `--verbose` logs details and prints stack traces.
@@ -290,8 +306,21 @@ paniolo to-xml invoice.json --syntax UBL -o invoice.xml
 paniolo to-facturx invoice.json --pdf layout.pdf --profile XRECHNUNG --attach timesheet.pdf -o factur-x.pdf
 paniolo validate factur-x.pdf
 
-# Embed XML of another system unchanged; findings on stderr, exit code 1 if invalid
-paniolo embed-xml received.xml --pdf layout.pdf --profile EN16931 -o factur-x.pdf
+# Embed XML of another system unchanged; findings on stderr, exit code 1 if invalid.
+# The PDF is written in this case, too: pass it on only after exit code 0
+paniolo embed-xml received.xml --pdf layout.pdf --profile EN16931 -o factur-x.pdf && cp factur-x.pdf outbox/
+
+# stderr has severity, rule, and location of the findings, e.g. for a log. The texts may quote the invoice,
+# such as amounts or a bank account: they are only in the XML report, for those who may see the invoice
+# The report needs a file of its own: a path or link to the PDF or to a file that is read is refused
+# The PDF is written first, to its file or to standard output, and the report after that. Exit code 3 means that at
+# least one of them is missing: an earlier report is only replaced once the PDF is written.
+# A new report can be read only by its owner; a file that is replaced keeps its permissions. On Windows, the
+# files get the permissions of the directory, and a redirected standard stream is not recognized as the report
+paniolo embed-xml received.xml --pdf layout.pdf --profile EN16931 --report findings.xml -o factur-x.pdf
+
+# The same with a visual PDF from somebody else: it must really conform to PDF/A
+paniolo embed-xml received.xml --pdf upload.pdf --profile EN16931 --strict-pdf-templates -o factur-x.pdf
 
 # Factur-X without a PDF of your own: Paniolo renders the page
 paniolo to-facturx invoice.json --profile XRECHNUNG --logo logo.png --footer "Amtsgericht Berlin HRB 12345 B" -o factur-x.pdf

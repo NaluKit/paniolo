@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -58,7 +59,8 @@ public record Attachment(byte[] content, String mimeCode, String filename) {
                      .clone();
     if (!ALLOWED_MIME_CODES.contains(ModelChecks.required(mimeCode,
                                                           "mimeCode"))) {
-      throw new IllegalArgumentException("Unsupported attachment MIME code: " + mimeCode);
+      throw ModelException.of("Unsupported attachment MIME code: {}",
+                              mimeCode);
     }
     ModelChecks.required(filename,
                          "filename");

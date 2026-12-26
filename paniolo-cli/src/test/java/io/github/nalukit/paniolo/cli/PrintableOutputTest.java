@@ -267,7 +267,8 @@ class PrintableOutputTest {
                                   "ram:GrandTotalAmount",
                                   "&#27;[31mred"))).all();
     assertPrintable(output);
-    assertTrue(output.contains("\\u001B[31mred"),
+    // The findings are written without the values.
+    assertTrue(output.contains("XSD (cvc-") && !output.contains("[31mred"),
                output);
   }
 

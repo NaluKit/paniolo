@@ -19,6 +19,7 @@ package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.Payee;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -45,7 +46,7 @@ public record PaymentTerm(String description, LocalDate dueDate, BigDecimal part
    */
   public PaymentTerm {
     if (description == null && dueDate == null && partialAmount == null && penalty == null && discount == null && payee == null) {
-      throw new IllegalArgumentException("An EXTENDED payment term requires a description, a due date, a partial amount, a penalty, a discount, or a payee");
+      throw new ModelException("An EXTENDED payment term requires a description, a due date, a partial amount, a penalty, a discount, or a payee");
     }
     if (description != null) {
       ModelChecks.required(description,

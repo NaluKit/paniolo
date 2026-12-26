@@ -39,8 +39,10 @@ import java.util.stream.Collectors;
  * @param profileName name of the selected profile or combined validation
  * @param messages    findings in reporting order; copied to an immutable list
  * @param statistics  execution statistics of the rules, or null if not collected (the default)
+ * @param document    the file that was validated, or null if it is not known, e.g. because text was
+ *                    validated or a document was too large to be checked
  */
-public record ValidationResult(String profileName, List<ValidationMessage> messages, Duration duration, ValidationStatistics statistics) {
+public record ValidationResult(String profileName, List<ValidationMessage> messages, Duration duration, ValidationStatistics statistics, ValidatedDocument document) {
   /**
    * Namespace of the XML report written by {@link #toXml()}.
    */
@@ -58,6 +60,25 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
    */
   public ValidationResult {
     messages = List.copyOf(messages);
+  }
+
+  /**
+   * Result without the validated file.
+   *
+   * @param profileName name of the selected profile or combined validation
+   * @param messages    findings in reporting order
+   * @param duration    time the validation took, or null if not measured
+   * @param statistics  execution statistics of the rules, or null if not collected
+   */
+  public ValidationResult(String profileName,
+                          List<ValidationMessage> messages,
+                          Duration duration,
+                          ValidationStatistics statistics) {
+    this(profileName,
+         messages,
+         duration,
+         statistics,
+         null);
   }
 
   /**
@@ -114,12 +135,13 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
     return new ValidationResult(profileName,
                                 messages,
                                 duration,
-                                statistics);
+                                statistics,
+                                document);
   }
 
   /**
    * Copy of this result with other findings, e.g. with an added information; profile name,
-   * duration, and statistics are kept.
+   * duration, statistics, and document are kept.
    *
    * @param messages the findings in reporting order
    * @return the copy
@@ -128,7 +150,21 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
     return new ValidationResult(profileName,
                                 messages,
                                 duration,
-                                statistics);
+                                statistics,
+                                document);
+  }
+
+  /**
+   * Copy of this result whose findings do not quote the document, see
+   * {@link ValidationMessage#withoutText()}, e.g. for the response of a service or a report for others.
+   * Validity, the rules, their severity, and the locations are the same.
+   *
+   * @return the copy
+   */
+  public ValidationResult withoutTexts() {
+    return withMessages(messages.stream()
+                                .map(ValidationMessage::withoutText)
+                                .toList());
   }
 
   /**
@@ -141,7 +177,22 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
     return new ValidationResult(profileName,
                                 messages,
                                 duration,
-                                statistics);
+                                statistics,
+                                document);
+  }
+
+  /**
+   * Copy of this result that states the validated file.
+   *
+   * @param document the file, or null
+   * @return the copy
+   */
+  public ValidationResult withDocument(ValidatedDocument document) {
+    return new ValidationResult(profileName,
+                                messages,
+                                duration,
+                                statistics,
+                                document);
   }
 
   /**
@@ -201,6 +252,7 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
    * <report xmlns="urn:io:github:nalukit:paniolo:validation-report:1"
    *         generator="Paniolo 1.0.0" created="2026-10-29T10:15:30.123Z" duration="PT0.042S">
    *   <profile>EN16931 XRechnung (CII)</profile>
+   *   <document sha256="9f86d081884c7d65..." size="10940"/>
    *   <summary valid="false" fatals="1" errors="0" warnings="0" infos="0"/>
    *   <stage name="SCHEMATRON" valid="false">
    *     <message severity="FATAL" rule="BR-DE-15" location="/...">text</message>
@@ -209,7 +261,9 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
    * }</pre>
    *
    * <p>{@code created} is the time the report is written, {@code duration} the time the validation
-   * took; it is left out if not measured. Collected {@link #statistics() statistics} follow the
+   * took; it is left out if not measured. {@code document} identifies the {@linkplain #document() file}
+   * that was validated, for a PDF with the validated XML in it as element {@code xml}; it is left out if
+   * not known. Collected {@link #statistics() statistics} follow the
    * summary as element {@code statistics}. A character of the document that XML 1.0 cannot contain is
    * written as Unicode escape.
    *
@@ -231,8 +285,26 @@ public record ValidationResult(String profileName, List<ValidationMessage> messa
        .element("profile",
                 profileName == null || profileName.isBlank() ?
                 "-" :
-                XmlBuilder.withoutForbidden(profileName))
-       .start("summary")
+                XmlBuilder.withoutForbidden(profileName));
+    if (document != null) {
+      xml.start("document")
+         .attribute("sha256",
+                    document.sha256())
+         .attribute("size",
+                    document.size());
+      if (document.xml() != null) {
+        xml.start("xml")
+           .attribute("sha256",
+                      document.xml()
+                              .sha256())
+           .attribute("size",
+                      document.xml()
+                              .size())
+           .end();
+      }
+      xml.end();
+    }
+    xml.start("summary")
        .attribute("valid",
                   isValid())
        .attribute("fatals",

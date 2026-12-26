@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.extended;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 /**
  * Individual product instance of an invoice line in the Factur-X profile EXTENDED.
  *
@@ -31,7 +33,7 @@ public record ProductInstance(String batchId, String serialId) {
    */
   public ProductInstance {
     if ((batchId == null || batchId.isBlank()) && (serialId == null || serialId.isBlank())) {
-      throw new IllegalArgumentException("A product instance requires a batch or serial number");
+      throw new ModelException("A product instance requires a batch or serial number");
     }
   }
 }

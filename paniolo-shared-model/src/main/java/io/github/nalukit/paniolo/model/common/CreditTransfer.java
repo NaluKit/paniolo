@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 
 /**
  * Credit transfer account (BG-17).
@@ -183,7 +184,7 @@ public record CreditTransfer(String iban, String accountName, String bic, Accoun
      */
     public CreditTransfer build() {
       if (iban != null && proprietaryId != null) {
-        throw new IllegalArgumentException("A credit transfer account has either an iban or a proprietaryId (BT-84), not both");
+        throw new ModelException("A credit transfer account has either an iban or a proprietaryId (BT-84), not both");
       }
       return proprietaryId == null ?
              new CreditTransfer(iban,

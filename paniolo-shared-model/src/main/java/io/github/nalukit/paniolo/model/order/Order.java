@@ -23,6 +23,7 @@ import io.github.nalukit.paniolo.model.common.InvoiceNote;
 import io.github.nalukit.paniolo.model.common.InvoicePeriod;
 import io.github.nalukit.paniolo.model.common.Party;
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.CurrencyCode;
 import io.github.nalukit.paniolo.model.common.value.PaymentMeansCode;
 import io.github.nalukit.paniolo.model.extended.DocumentReference;
@@ -127,7 +128,8 @@ public record Order(String number, LocalDate issueDate, OrderTypeCode typeCode, 
                                                                  requisitionReference,
                                                                  catalogueReference }) {
       if (reference != null && reference.issueDate() != null) {
-        throw new IllegalArgumentException("Order-X references carry no date: " + reference.id());
+        throw ModelException.of("Order-X references carry no date: {}",
+                                reference.id());
       }
     }
     if (adjustments != null) {
@@ -136,42 +138,43 @@ public record Order(String number, LocalDate issueDate, OrderTypeCode typeCode, 
                       .exemptionReason() != null ||
             adjustment.tax()
                       .exemptionReasonCode() != null) {
-          throw new IllegalArgumentException("Order-X has no VAT exemption reason");
+          throw new ModelException("Order-X has no VAT exemption reason");
         }
       }
     }
     if (notes != null &&
         notes.stream()
              .anyMatch(note -> note.contentCode() != null)) {
-      throw new IllegalArgumentException("Order-X notes have no content code");
+      throw new ModelException("Order-X notes have no content code");
     }
     var ids = new HashSet<String>();
     for (OrderLine line : lines == null ?
                           List.<OrderLine>of() :
                           lines) {
       if (!ids.add(line.id())) {
-        throw new IllegalArgumentException("Duplicate order line id: " + line.id());
+        throw ModelException.of("Duplicate order line id: {}",
+                                line.id());
       }
     }
     if ((projectReference == null) != (projectName == null)) {
-      throw new IllegalArgumentException("Order-X needs project reference and project name together");
+      throw new ModelException("Order-X needs project reference and project name together");
     }
     if (paymentMeansText != null && paymentMeansCode == null) {
-      throw new IllegalArgumentException("A payment means text requires the payment means code");
+      throw new ModelException("A payment means text requires the payment means code");
     }
     if (details != null && details.isEmpty()) {
       details = null;
     }
     if (details != null) {
       if (details.requestedDeliveryTime() != null && requestedDeliveryDate == null) {
-        throw new IllegalArgumentException("A requested delivery time requires the requested delivery date");
+        throw new ModelException("A requested delivery time requires the requested delivery date");
       }
       if (details.requestedDespatchTime() != null && requestedDespatchDate == null) {
-        throw new IllegalArgumentException("A requested despatch time requires the requested despatch date");
+        throw new ModelException("A requested despatch time requires the requested despatch date");
       }
       // Totals are calculated from the lines; only a response without lines states its own.
       if (details.statedTotals() != null && lines != null && !lines.isEmpty()) {
-        throw new IllegalArgumentException("Stated totals are only allowed for an order without lines");
+        throw new ModelException("Stated totals are only allowed for an order without lines");
       }
     }
     notes               = notes == null ?

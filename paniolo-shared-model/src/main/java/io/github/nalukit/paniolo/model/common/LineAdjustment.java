@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.AllowanceChargeIdentification;
 
 import java.math.BigDecimal;
@@ -51,13 +52,15 @@ public record LineAdjustment(boolean charge, BigDecimal amount, BigDecimal baseA
     // The percentage is not restricted either: corrections state negative percentages of negative bases.
     // It needs the base it refers to (PEPPOL-EN16931-R041); no base is derived from other amounts.
     if (percentage != null && baseAmount == null) {
-      throw new IllegalArgumentException("line adjustment percentage (BT-138 / BT-143) " + percentage.toPlainString() + " requires the base amount (BT-137 / BT-142)");
+      throw ModelException.of("line adjustment percentage (BT-138 / BT-143) {} requires the base amount (BT-137 / BT-142)",
+                              percentage.toPlainString());
     }
     if ((reason == null || reason.isBlank()) && (reasonCode == null || reasonCode.isBlank())) {
-      throw new IllegalArgumentException("line adjustment reason or reason code must not be blank");
+      throw new ModelException("line adjustment reason or reason code must not be blank");
     }
     if (!charge && reasonCode != null && AllowanceChargeIdentification.of(reasonCode) == null) {
-      throw new IllegalArgumentException("Unknown UNTDID 5189 allowance reason code: " + reasonCode);
+      throw ModelException.of("Unknown UNTDID 5189 allowance reason code: {}",
+                              reasonCode);
     }
   }
 

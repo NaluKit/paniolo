@@ -30,7 +30,7 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
 - [What Paniolo can do](#what-paniolo-can-do)
 - [Scope](#scope)
 - [Installation](#installation)
-- [Versioned API reference and reproducible quickstart](docs/api/2.0.1.md)
+- [Versioned API reference and reproducible quickstart](docs/api/3.0.0.md)
 - [Using Paniolo](#using-paniolo): [send an invoice](#send-an-xrechnung),
   [receive an invoice](#receive-and-process-an-invoice), [Factur-X](#create-a-factur-x--zugferd-pdf),
   [ZUGFeRD 1.0](#migrate-zugferd-10), [Order-X](#orders-order-x),
@@ -225,11 +225,11 @@ Technical references: [XRechnung](https://xeinkauf.de/xrechnung/),
 ## Installation
 
 For a complete, runnable example with a pinned source commit, exact Maven coordinates, and the
-expected output, see the [versioned API reference and reproducible quickstart](docs/api/2.0.1.md)
-(release `2.0.1` at `1182b9ea892e`). It also documents the facade, model, optional
+expected output, see the [versioned API reference and reproducible quickstart](docs/api/3.0.0.md)
+(release `3.0.0` at `ffd1b3e65c88`). It also documents the facade, model, optional
 modules, validation results, and how to generate the full JavaDoc for that baseline.
 
-The reference above describes release `2.0.1` and uses its Maven Central artifacts. Each release
+The reference above describes release `3.0.0` and uses its Maven Central artifacts. Each release
 gets its own reference `docs/api/<version>.md` whose quickstart
 uses the published Maven Central artifacts of exactly that version (see
 [releases and security](#releases-and-security)).
@@ -240,12 +240,12 @@ Paniolo needs **Java 21** or newer, at build and at run time; there is no build 
 versions. If an application cannot leave Java 11 or 17, run Paniolo in its own Java 21 process (the
 [CLI](#command-line) or a small service around the facade) and exchange XML, PDF, or JSON with it.
 
-The Maven group ID is `io.github.nalukit`. The current release is `2.0.1` on Maven Central. The
+The Maven group ID is `io.github.nalukit`. The current release is `3.0.0` on Maven Central. The
 development version `HEAD-SNAPSHOT` is built with `mvn install` from the repository root (see
 [building](#building-and-testing)).
 This README and the module READMEs describe the current source tree, including unreleased
-features. Dependency snippets use the published release `2.0.1`; its exact API is documented
-in the [versioned reference](docs/api/2.0.1.md). To use the current source after `mvn install`,
+features. Dependency snippets use the published release `3.0.0`; its exact API is documented
+in the [versioned reference](docs/api/3.0.0.md). To use the current source after `mvn install`,
 use `HEAD-SNAPSHOT` consistently for all Paniolo dependencies, or set `-Drevision=<version>` when
 building and use that version throughout the application.
 
@@ -255,7 +255,7 @@ Most applications need only `paniolo`:
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>2.0.1</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
@@ -345,9 +345,14 @@ if (result.isValid()) {
   byte[] xml = PANIOLO.toBytes(invoice, InvoiceSyntax.UBL);     // or InvoiceSyntax.CII
   send(xml);
 } else {
-  result.messages().forEach(m -> log.error("{} {}: {}", m.severity(), m.ruleId(), m.message()));
+  result.messages().forEach(m -> log.error(m.toLogString()));   // e.g. FATAL BR-DE-15 at /Invoice[1]
 }
 ```
+
+The messages of the findings may quote the invoice, such as amounts, names, or bank accounts.
+`toLogString()` therefore has only severity, rule, and location. Show `m.message()` and `result.toXml()` to
+those who may see the invoice, and use `result.withoutTexts()` for the response to others; see
+[findings in logs](paniolo/docs/validation.md#findings-in-logs-and-responses).
 
 The model's defaults are EUR, invoice type `380`, and the XRechnung 3 process identifiers.
 Validation checks whether the completed invoice satisfies the XRechnung rules. Both syntaxes are
@@ -598,8 +603,8 @@ paniolo validate corpus/negative -r --expect invalid --summary      # regression
 paniolo inventory archive -r --summary-only                         # formats, profiles, producers
 ```
 
-The global options `--calculation-check`, `--en16931-check`, `--rule-statistics`, and
-`--unknown-documents` switch on the optional behavior of the [configuration](#configuration). See the
+The global options `--calculation-check`, `--en16931-check`, `--rule-statistics`,
+`--strict-pdf-templates`, and `--unknown-documents` switch on the optional behavior of the [configuration](#configuration). See the
 [module README](paniolo-cli/README.md) for all commands, report formats, and exit codes.
 
 ### Configuration
@@ -630,6 +635,7 @@ Paniolo paniolo = Paniolo.builder()
 | `calculationCheck(true)`         | Invoice validations also recalculate the amounts (stage `CALCULATION`, warnings only)                    | Official rules only                                                                 |
 | `en16931Check(true)`             | CII of the Factur-X profiles BASIC and EN 16931 is also checked against the rules of EN 16931, whose errors make it invalid; see [EN 16931 check](paniolo/docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well) | Rules of the profile only |
 | `ruleStatistics(true)`           | Results carry `statistics()`: fired rules per Schematron stylesheet, PDF/A checks; slower, for audits    | `statistics()` is null                                                              |
+| `strictPdfTemplates(true)`       | A PDF into which XML is embedded must really conform to PDF/A, before and after embedding; for PDFs from others, needs `paniolo-pdfa` | Only the PDF/A declaration in the metadata is read |
 | `pdfaScriptCache(CLEAR_AFTER_CHECK)` | The PDF/A check releases the rules veraPDF compiled for the validating thread after every check; see [`paniolo-pdfa`](paniolo-pdfa/README.md#compiled-rules-per-thread) | `REUSE`: kept per thread for later checks; `Paniolo.releasePdfaScriptCache()` releases them on demand |
 | `unknownDocuments(REPORT_INVALID)` | Undetectable documents give an invalid result (`XML-PARSE`, `PANIOLO-UNKNOWN-DOCUMENT`), as in Mustang | `IllegalArgumentException` (`THROW`)                                                |
 
@@ -666,6 +672,7 @@ Paniolo never downloads rules at runtime. Settings for the whole JVM, such as th
 | `toOrderX(order)`, `toOrderXBytes(order)`, `toOrderXPdf(order, pdfA[, attachments])`                                  | Write Order-X orders, order changes, and order responses as XML or PDF/A-3                                |
 | `toOrderXPdf(order[, layout, attachments])`                                                                           | Order-X PDF/A-3 with rendered pages (`paniolo-facturx`)                                                |
 | `readOrder(xmlOrPdf[, ignoreUnsupported])`, `validateOrder(xmlOrPdf)`                                                 | Read and validate Order-X; see [Order-X](paniolo-facturx/README.md#order-x)                               |
+| `extractOrderXml(pdf)`, `extractDespatchAdviceXml(pdf)`                                                               | Embedded Order-X or CIDA XML of a PDF, byte for byte                                                      |
 | `toDespatchAdvice(advice)`, `toDespatchAdviceBytes(advice)`                                                           | Despatch advice as UBL DespatchAdvice; see [despatch advice](paniolo/docs/ubl.md#despatch-advice)   |
 | `toCiiDespatchAdvice(advice)`, `toCiiDespatchAdviceBytes(advice)`, `toDespatchAdvicePdf(advice, pdfA[, attachments])` | CIDA delivery notes as XML and PDF/A-3; see [delivery note](paniolo-facturx/README.md#delivery-note-cida) |
 | `toDespatchAdvicePdf(advice[, layout, attachments])`                                                                  | CIDA delivery note PDF/A-3 with rendered pages (`paniolo-facturx`)                                     |
@@ -912,7 +919,8 @@ stay open. Documents with a document type declaration (DTD), which no invoice sy
 accepted. The UBL reader accepts `Invoice` and `CreditNote`.
 
 Amounts, quantities, and rates must have the form of `xs:decimal`: digits with an optional sign and
-decimal point, no exponent, no thousands separators, and up to 64 characters.
+decimal point, no exponent, no thousands separators, and up to 64 characters. The same length applies to
+numbers in JSON and to the numbers of a model that is written as XML, both counted without exponent.
 
 Readers map the elements the model supports. Depending on the content, unsupported values are
 reported as warnings, rejected, or ignored; a successful read alone does not prove lossless import. Because the model
@@ -1339,7 +1347,7 @@ Hybrid invoices (a PDF/A-3 document with embedded CII XML) need the optional mod
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>2.0.1</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
@@ -1381,16 +1389,41 @@ invoice model, and the result is validated right away.
 
 ```java
 FacturXResult result = paniolo.embedXml(pdfA, xml, FacturXProfile.EN16931);
-Files.write(target, result.pdf());          // extractXml(result.pdf()) returns exactly xml
-result.validation().messages();             // container, PDF/A (with paniolo-pdfa), XML rules
+if (result.isValid()) {                     // container, PDF/A (with paniolo-pdfa), XML rules
+  Files.write(target, result.pdf());        // extractXml(result.pdf()) returns exactly xml
+} else {
+  result.validation().messages().forEach(m -> log.error(m.toLogString()));   // do not pass the PDF on
+}
 ```
 
-Before embedding, `embedXml` rejects a profile that cannot be embedded (`EXTENDED_CTC_FR`), input
-that is no PDF, a PDF that is not PDF/A, encrypted, or already contains an invoice, XML that is
-not CII (UBL, ZUGFeRD 1.0, malformed XML), and a specification identifier (BT-24) of another
-profile, each with an `IllegalArgumentException` naming the problem. XML that violates the rules
-of its profile is embedded anyway and reported in `result.validation()`. A valid result means a
-valid XML and container; whether the visual PDF shows the same content is not checked.
+Before embedding, `embedXml` rejects a profile that cannot be embedded (`EXTENDED_CTC_FR`), XML that
+is larger than `paniolo.xml.maxBytes`,
+[too many or too large attachments](#document-sizes-and-system-properties), input that is no PDF, a
+PDF that is not PDF/A, states another conformance level than A, B, or U, is encrypted, has active
+content, or already contains an invoice, XML that is not CII (UBL, ZUGFeRD 1.0, malformed XML), and
+a specification identifier (BT-24) of another profile, each with an `IllegalArgumentException`
+naming the problem. XML that violates the rules of its profile is embedded anyway and reported in
+`result.validation()`. A valid result means a valid XML and container; whether the visual PDF shows
+the same content is not checked. `result.pdf()` also returns the PDF of an invalid result, for
+examining the findings; do not send or archive it as invoice. `toFacturX`, `toOrderXPdf`, and
+`toDespatchAdvicePdf` return only the PDF: check it with `validate`, `validateOrder`, or
+`validateDespatchAdvice` before you pass it on. Without `paniolo-pdfa`, a result can be valid
+although PDF/A was not checked (`PDFA-NOT-CHECKED`).
+
+**PDFs from others.** Everything on the pages of the given PDF gets into the result. A PDF with
+active content is therefore rejected: JavaScript, actions that start by themselves or that start
+programs, open files, or send forms, XFA forms, and sound, video, or 3D. Links to a place in the
+document or to a web address are allowed. Whether the PDF really conforms to PDF/A is not checked by
+default; Paniolo only reads the declaration in its metadata. If you do not know the source of the
+PDF, for example for an upload, require the check with `paniolo-pdfa` on the classpath:
+
+```java
+Paniolo strict = Paniolo.builder().strictPdfTemplates(true).build();
+byte[] facturX = strict.toFacturX(invoice, upload, FacturXProfile.EN16931);
+// IllegalArgumentException: the PDF or the result does not conform to PDF/A, with the first rule;
+//                           validate returns all findings with their texts
+// IllegalStateException:    paniolo-pdfa is missing
+```
 
 A PDF passed to `toFacturX(invoice, pdf, profile)` must already be PDF/A (part 1, 2, or 3) and
 show the invoice; Paniolo does not convert arbitrary PDFs to PDF/A. The embedded files are
@@ -1545,19 +1578,31 @@ XML of up to 50 MiB:
 | System property                           | Default               | Meaning                                                                                                  |
 |-------------------------------------------|-----------------------|----------------------------------------------------------------------------------------------------------|
 | `paniolo.xml.maxBytes`                    | 20971520 (20 MiB)     | Largest XML in bytes, standalone or in a PDF, attachments inside the XML included; `Paniolo.maxXmlBytes()` |
+| `paniolo.pdf.maxBytes`                    | 104857600 (100 MiB)   | Largest PDF in bytes that is read, validated, or used as visual document; `Paniolo.maxPdfBytes()`        |
 | `paniolo.pdf.maxTextLength`               | 2000000               | Most characters of all texts of a rendered document, about 300 pages; `Paniolo.maxPdfTextLength()`       |
+| `paniolo.json.maxBytes`                   | 104857600 (100 MiB)   | Largest JSON in bytes that [`PanioloJson`](paniolo-json/README.md#size-limits) reads; `JsonLimits`       |
+| `paniolo.json.maxTokens`                  | 5000000               | Most tokens (names, values, beginnings and ends) of a JSON document; `JsonLimits`                        |
+| `paniolo.visualizer.maxDocumentBytes`     | 104857600 (100 MiB)   | Largest document in a standalone HTML page of [`PanioloVisualizer`](paniolo-visualizer/README.md#limits) |
+| `paniolo.visualizer.maxReportBytes`       | 67108864 (64 MiB)     | Largest validation report in a standalone HTML page                                                      |
 | `paniolo.validation.maxVatBreakdowns`     | 200                   | Most VAT breakdowns of a document to validate                                                            |
 | `paniolo.validation.maxVatComparisons`    | 200000                | With more than 10 VAT breakdowns: most breakdowns multiplied by lines, allowances, and charges           |
+| `paniolo.validation.maxFindings`          | 10000                 | Most findings of the Schematron rules for a document, with 1,000 characters each on average              |
 | `paniolo.validatorCache.capacity`         | by heap, 4 to 32      | Compiled rule sets that are kept; see [memory and heap sizing](#memory-and-heap-sizing)                  |
 | `paniolo.validatorCache.compilationLimit` | 1                     | Rule sets that are compiled at the same time                                                             |
-| `paniolo.cli.maxFileBytes`                | 536870912 (512 MiB)   | Largest file other than XML that the [command line](paniolo-cli/README.md) reads                         |
+| `paniolo.cli.maxFileBytes`                | 536870912 (512 MiB)   | Largest file other than XML that the [command line](paniolo-cli/README.md) reads; `paniolo.pdf.maxBytes` applies to PDFs and `paniolo.json.maxBytes` to JSON as well |
 
-The properties of the cache are read once, when `Paniolo` is loaded, the others for every document.
-Reading and rendering reject a larger document with an `IllegalArgumentException` that names the
-value; `validate` reports it as a finding. Nothing is shortened silently. The number of invoice lines
-is not limited. The class documentation of
-[`Paniolo`](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java) describes the supported
-documents in detail.
+Up to 1,000 further files can be embedded into a PDF, with up to 100 MiB each and 256 MiB together; the same
+applies when they are read. These limits are fixed (`PdfAttachmentLimits`).
+
+The properties of the cache are read once, when `Paniolo` is loaded, those of JSON when a `PanioloJson` is
+created, and the others for every document. Reading and rendering reject a larger document with an
+`IllegalArgumentException` that names the value; `validate` reports it as a finding. A stream is read up to
+one byte beyond the limit, or up to 1,029 bytes if a smaller limit for PDFs ends before the header `%PDF-`;
+reading a PDF from a stream needs up to twice its size as heap for a moment. A document with more findings
+than allowed is invalid, even if all findings listed are warnings, because the rules were not evaluated
+completely. Nothing is shortened silently. The number of invoice lines is not limited. The class
+documentation of [`Paniolo`](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java) describes the
+supported documents in detail.
 
 The time to validate grows with the size of the document and the number of its findings; Paniolo sets
 no time limit. An application with a time budget runs the call in an executor with a timeout.
@@ -1631,10 +1676,10 @@ but spends its time compiling rules instead of validating.
 
 Both properties are read once, when `Paniolo` is loaded.
 
-The [performance comparison](docs/performance-comparison.md) with Paniolo 2.0.0 and Mustangproject
-2.27.0 (24 December 2026) measures both official releases anew on fixed inputs. Eight separate
-Paniolo instances in one 512 MiB JVM validate 4,133.5 documents/s,
-P95 7.59 ms. Cache diagnostics and earlier release/SNAPSHOT
+The [performance comparison](docs/performance-comparison.md) with Paniolo 2.0.1 and Mustangproject
+2.27.0 (25 December 2026) measures both official releases anew on fixed inputs. Eight separate
+Paniolo instances in one 512 MiB JVM validate 4,072.5 documents/s,
+P95 7.74 ms. Cache diagnostics and earlier release/SNAPSHOT
 observations retain their own dates and configurations.
 
 ### Recommended configuration
@@ -1812,9 +1857,9 @@ dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versio
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
 `benchmark`). The [performance comparison](docs/performance-comparison.md) measures Paniolo
-2.0.0 and Mustangproject 2.27.0 anew (24 December 2026): import, validation, PDF embedding and
+2.0.1 and Mustangproject 2.27.0 anew (25 December 2026): import, validation, PDF embedding and
 extraction, parallel load, the fixed XML corpus and very large invoices. The 58.29 MiB invoice
-is valid in 20.324 s with Paniolo when the XML limit is explicitly raised to 256 MiB;
+is valid in 20.316 s with Paniolo when the XML limit is explicitly raised to 256 MiB;
 the default is 20 MiB. The 300-s process limit, native phase timings and default-limit
 checks are documented separately. Historical studies remain dated.
 

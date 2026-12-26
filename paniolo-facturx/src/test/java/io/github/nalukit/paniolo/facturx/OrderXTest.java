@@ -309,6 +309,9 @@ class OrderXTest {
     }
     // The packaged Order-X rules check the XML.
     var result = PANIOLO.validateOrder(pdf);
+    assertEquals(io.github.nalukit.paniolo.validation.ValidatedDocument.of(pdf)
+                                                                       .withXml(io.github.nalukit.paniolo.validation.ValidatedDocument.of(PANIOLO.extractOrderXml(pdf))),
+                 result.document());
     assertTrue(result.isValid(),
                () -> result.messages()
                            .toString());

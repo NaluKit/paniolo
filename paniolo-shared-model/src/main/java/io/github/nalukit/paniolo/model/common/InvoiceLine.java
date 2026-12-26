@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.common;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.Country;
 import io.github.nalukit.paniolo.model.common.value.UnitCode;
 import io.github.nalukit.paniolo.model.extended.LineExtension;
@@ -116,7 +117,7 @@ public record InvoiceLine(String id, String name, BigDecimal quantity, UnitCode 
     if (ModelChecks.nonNegative(priceBaseQuantity,
                                 "priceBaseQuantity")
                    .signum() == 0) {
-      throw new IllegalArgumentException("priceBaseQuantity must be positive");
+      throw new ModelException("priceBaseQuantity must be positive");
     }
     // BR-FXEXT-CO-04: EXTENDED subtotal (GROUP) and information lines need no VAT category; they
     // structure lines whose own categories count.
@@ -125,12 +126,14 @@ public record InvoiceLine(String id, String name, BigDecimal quantity, UnitCode 
       throw new NullPointerException("tax");
     }
     if (objectSchemeId != null && objectId == null) {
-      throw new IllegalArgumentException("Line " + id + ": objectSchemeId requires objectId");
+      throw ModelException.of("Line {}: objectSchemeId requires objectId",
+                              id);
     }
     // Further invoiced objects follow the one of the line, which a reader takes as BT-128.
     if (objectId == null && extended != null && !extended.furtherObjectIdentifiers()
                                                          .isEmpty()) {
-      throw new IllegalArgumentException("Line " + id + ": further object identifiers require objectId (BT-128)");
+      throw ModelException.of("Line {}: further object identifiers require objectId (BT-128)",
+                              id);
     }
     adjustments     = adjustments == null ?
                       List.of() :
@@ -149,15 +152,18 @@ public record InvoiceLine(String id, String name, BigDecimal quantity, UnitCode 
       extended = null;
     }
     if (extended != null && extended.accountingTypeCode() != null && buyerAccountingReference == null) {
-      throw new IllegalArgumentException("Line " + id + ": an accounting type code requires the line accounting reference (BT-133)");
+      throw ModelException.of("Line {}: an accounting type code requires the line accounting reference (BT-133)",
+                              id);
     }
     if (extended != null && !extended.additionalAccountingAccounts()
                                      .isEmpty() && buyerAccountingReference == null) {
-      throw new IllegalArgumentException("Line " + id + ": further accounting accounts require the line accounting reference (BT-133)");
+      throw ModelException.of("Line {}: further accounting accounts require the line accounting reference (BT-133)",
+                              id);
     }
     // EXTENDED states a line note by its text, its content code, or both (BR-FXEXT-01).
     if (extended != null && extended.noteSubjectCode() != null && note == null && extended.noteContentCode() == null) {
-      throw new IllegalArgumentException("Line " + id + ": a note subject code requires a line note (BT-127) or a note content code");
+      throw ModelException.of("Line {}: a note subject code requires a line note (BT-127) or a note content code",
+                              id);
     }
     // BR-28 (gross price not negative) depends on the profile as well; the invoice checks it.
     // A zero discount carries no information; UBL needs an amount whenever a gross price is given.
@@ -165,27 +171,32 @@ public record InvoiceLine(String id, String name, BigDecimal quantity, UnitCode 
       priceDiscount = null;
     }
     if (priceDiscount != null && grossPrice == null) {
-      throw new IllegalArgumentException("Line " + id + ": priceDiscount (BT-147) requires grossPrice (BT-148)");
+      throw ModelException.of("Line {}: priceDiscount (BT-147) requires grossPrice (BT-148)",
+                              id);
     }
     if (extended != null && !extended.priceAdjustments()
                                      .isEmpty()) {
       if (grossPrice == null) {
-        throw new IllegalArgumentException("Line " + id + ": gross price adjustments require grossPrice (BT-148)");
+        throw ModelException.of("Line {}: gross price adjustments require grossPrice (BT-148)",
+                                id);
       }
       // The EXTENDED parts and the EN 16931 discount describe the same price reduction.
       BigDecimal stated = extended.priceAdjustmentDiscount();
       if (stated.compareTo(priceDiscount == null ?
                            BigDecimal.ZERO :
                            priceDiscount) != 0) {
-        throw new IllegalArgumentException("Line " + id + ": priceDiscount (BT-147) " + (priceDiscount == null ?
-                                                                                          "0" :
-                                                                                          priceDiscount.toPlainString()) +
-                                           " is not the allowances minus the charges of the gross price adjustments, " + stated.toPlainString());
+        throw ModelException.of("Line {}: priceDiscount (BT-147) {} is not the allowances minus the charges of the gross price adjustments, {}",
+                                id,
+                                priceDiscount == null ?
+                                "0" :
+                                priceDiscount.toPlainString(),
+                                stated.toPlainString());
       }
     }
     // BR-64: a standard identifier needs its scheme.
     if (standardItemId != null && (standardItemSchemeId == null || standardItemSchemeId.isBlank())) {
-      throw new IllegalArgumentException("Line " + id + ": standardItemId requires standardItemSchemeId");
+      throw ModelException.of("Line {}: standardItemId requires standardItemSchemeId",
+                              id);
     }
     if (statedNetAmount != null) {
       statedNetAmount = ModelChecks.money(statedNetAmount);
@@ -202,7 +213,9 @@ public record InvoiceLine(String id, String name, BigDecimal quantity, UnitCode 
       if (statedNetAmount.subtract(exact)
                          .abs()
                          .compareTo(tolerance) > 0) {
-        throw new IllegalArgumentException("Line " + id + ": stated net amount " + statedNetAmount.toPlainString() + " differs from quantity x net price by more than the rounding of the net price explains");
+        throw ModelException.of("Line {}: stated net amount {} differs from quantity x net price by more than the rounding of the net price explains",
+                                id,
+                                statedNetAmount.toPlainString());
       }
     }
     if (!subLines.isEmpty()) {
@@ -217,10 +230,14 @@ public record InvoiceLine(String id, String name, BigDecimal quantity, UnitCode 
                                                  priceBaseQuantity,
                                                  LineAdjustment.netEffect(adjustments));
       if (net.compareTo(sum) != 0) {
-        throw new IllegalArgumentException("Line " + id + ": net amount " + net.toPlainString() + " differs from the sum of its sub-lines " + sum.toPlainString() + " (BR-DEX-02)");
+        throw ModelException.of("Line {}: net amount {} differs from the sum of its sub-lines {} (BR-DEX-02)",
+                                id,
+                                net.toPlainString(),
+                                sum.toPlainString());
       }
       if (extended != null) {
-        throw new IllegalArgumentException("Line " + id + ": sub-lines of the XRechnung extension and EXTENDED line information cannot be combined");
+        throw ModelException.of("Line {}: sub-lines of the XRechnung extension and EXTENDED line information cannot be combined",
+                                id);
       }
     }
   }
@@ -362,6 +379,10 @@ public record InvoiceLine(String id, String name, BigDecimal quantity, UnitCode 
                                            BigDecimal netUnitPrice,
                                            BigDecimal priceBaseQuantity,
                                            List<LineAdjustment> adjustments) {
+    ModelChecks.calculable(quantity,
+                           "The quantity");
+    ModelChecks.calculable(netUnitPrice,
+                           "The net price");
     BigDecimal amount = quantity.multiply(netUnitPrice)
                                 .divide(priceBaseQuantity,
                                         10,
@@ -572,7 +593,8 @@ public record InvoiceLine(String id, String name, BigDecimal quantity, UnitCode 
       this.unitCode = unitCode == null ?
                       null :
                       java.util.Optional.ofNullable(UnitCode.of(unitCode))
-                                        .orElseThrow(() -> new IllegalArgumentException("Unknown unit code: " + unitCode));
+                                        .orElseThrow(() -> ModelException.of("Unknown unit code: {}",
+                                                                             unitCode));
       return this;
     }
 

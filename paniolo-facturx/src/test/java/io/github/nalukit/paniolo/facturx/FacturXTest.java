@@ -136,9 +136,19 @@ class FacturXTest {
                                           InvoiceTypeCode.CODE_380)
                                  .buyerReference(null)
                                  .build();
-    var result = PANIOLO.validate(PANIOLO.toFacturX(invoice,
-                                                    TestPdfs.pdfA2b(),
-                                                    FacturXProfile.BASIC));
+    byte[] pdf = PANIOLO.toFacturX(invoice,
+                                   TestPdfs.pdfA2b(),
+                                   FacturXProfile.BASIC);
+    var result = PANIOLO.validate(pdf);
+    // The result names the PDF and the XML in it that was validated.
+    assertEquals(io.github.nalukit.paniolo.validation.ValidatedDocument.of(pdf)
+                                                                       .withXml(io.github.nalukit.paniolo.validation.ValidatedDocument.of(PANIOLO.extractXml(pdf))),
+                 result.document());
+    // Without an invoice, there is no XML to name.
+    byte[] visual = TestPdfs.pdfA2b();
+    assertEquals(io.github.nalukit.paniolo.validation.ValidatedDocument.of(visual),
+                 PANIOLO.validate(visual)
+                        .document());
     assertTrue(result.isValid(),
                () -> result.messages()
                            .toString());

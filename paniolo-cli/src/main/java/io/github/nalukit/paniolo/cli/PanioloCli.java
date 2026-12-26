@@ -50,6 +50,7 @@ import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
@@ -102,7 +103,6 @@ public final class PanioloCli {
 
   private final Io          io;
   private final PrintStream err;
-  private final PanioloJson json = PanioloJson.create();
   @Option(names = "--rules", paramLabel = "DIR", scope = ScopeType.INHERIT, description = "Extracted KoSIT XRechnung validator configuration instead of the packaged rules.")
   Path rules;
   @Option(names = "--facturx-version", paramLabel = "VERSION", defaultValue = "ZUGFERD_2_6", scope = ScopeType.INHERIT, description = "Factur-X / ZUGFeRD release to write and validate CII for: ${COMPLETION-CANDIDATES}. ZUGFERD_2_6 (default) is Factur-X 1.10.0; ZUGFERD_2_5, Factur-X 1.09.2, is for receivers that still check against the older rules.")
@@ -121,12 +121,15 @@ public final class PanioloCli {
   boolean en16931Check;
   @Option(names = "--rule-statistics", scope = ScopeType.INHERIT, description = "Add execution statistics to validation reports: per Schematron stylesheet the active patterns, fired rules, failed asserts, and successful reports, per PDF/A check the checks and failures per rule. Slower; for audits and diagnosis.")
   boolean ruleStatistics;
+  @Option(names = "--strict-pdf-templates", scope = ScopeType.INHERIT, description = "Check that a PDF into which XML is embedded conforms to PDF/A, before and after embedding, and write nothing if it does not. Meant for PDFs of unknown origin; without it, only the PDF/A declaration in the metadata is read.")
+  boolean strictPdfTemplates;
   @Option(names = "--unknown-documents", paramLabel = "MODE", defaultValue = "THROW", scope = ScopeType.INHERIT, description = "Documents whose type validate cannot detect (malformed XML, unsupported root element): ${COMPLETION-CANDIDATES}. THROW (default) reports them as processing error (exit code 3); REPORT_INVALID, the Mustang compatible mode, as invalid with a FATAL finding XML-PARSE or PANIOLO-UNKNOWN-DOCUMENT (exit code 1).")
   UnknownDocumentHandling unknownDocuments;
   @Option(names = { "-v",
                     "--verbose" }, scope = ScopeType.INHERIT, description = "Log details and print stack traces of errors to standard error.")
   boolean verbose;
   private       Paniolo     paniolo;
+  private       PanioloJson json;
 
   PanioloCli(InputStream in,
              PrintStream out,
@@ -301,7 +304,7 @@ public final class PanioloCli {
       return EXIT_INVALID;
     }
     io.writeJson(output,
-                 json.toPrettyJson(result.invoice()));
+                 json().toPrettyJson(result.invoice()));
     return EXIT_OK;
   }
 
@@ -350,7 +353,9 @@ public final class PanioloCli {
   @Command(name = "embed-xml",
            description = { "Creates a Factur-X / ZUGFeRD PDF/A-3 from existing CII XML: embeds the XML byte for byte into a PDF/A document.",
                            "Unlike to-facturx, the XML is not read and written again. Profile and XML are checked before embedding; " +
-                           "the result is validated (container, PDF/A, XML) and the findings are printed to standard error. " +
+                           "the result is validated (container, PDF/A, XML) and the findings are printed to standard error, " +
+                           "with severity, rule, and location, but without their texts, which may quote the invoice (see --report). " +
+                           "The PDF is also written if it is invalid (exit code 1); do not pass it on then. " +
                            "Valid means valid XML and container, not that the PDF shows the same content." })
   int embedXml(
       @Option(names = "--pdf", required = true, paramLabel = "FILE", description = "PDF/A-1, -2, or -3 document with the visual representation of the invoice.") Path pdf,
@@ -360,7 +365,16 @@ public final class PanioloCli {
                         "--attach" }, paramLabel = "FILE", description = "Further file to embed, e.g. a time sheet; repeatable.") List<Path> attachments,
       @Option(names = { "-o",
                         "--output" }, paramLabel = "FILE", description = "PDF file; standard output if not given.") Path output,
+      @Option(names = "--report", paramLabel = "FILE", description = "File for the complete XML validation report; its texts may quote the invoice.") Path report,
       @Parameters(paramLabel = "FILE", description = "CII invoice XML; - for standard input.") Path file) {
+    // before anything is read or written
+    var target = report == null ?
+                 null :
+                 ReportTarget.of(report,
+                                 output,
+                                 embeddedFiles(file,
+                                               pdf,
+                                               attachments));
     byte[] xml = io.readDocument(file);
     // The PDF contains the XML as it is, so it must be complete.
     Io.checkXmlSize(file,
@@ -371,23 +385,31 @@ public final class PanioloCli {
                                               attachments(attachments));
     for (ValidationMessage message : result.validation()
                                            .messages()) {
-      err.println(message.severity()
-                         .name()
-                         .toLowerCase(Locale.ROOT) +
-                  " " +
-                  Printable.value(message.ruleId()) +
-                  (message.location() == null || message.location()
-                                                        .isEmpty() ?
-                   "" :
-                   " at " + Printable.value(message.location())) +
-                  ": " +
-                  Printable.message(message.message()));
+      err.println(Printable.value(message.toLogString()));
     }
-    io.write(output,
-             result.pdf());
+    if (target == null) {
+      io.write(output,
+               result.pdf());
+    } else {
+      target.write(io,
+                   result.validation()
+                         .toXml(),
+                   result.pdf());
+    }
     return result.isValid() ?
            EXIT_OK :
            EXIT_INVALID;
+  }
+
+  private static List<Path> embeddedFiles(Path xml,
+                                          Path pdf,
+                                          List<Path> attachments) {
+    var files = new ArrayList<>(List.of(xml,
+                                        pdf));
+    if (attachments != null) {
+      files.addAll(attachments);
+    }
+    return files;
   }
 
   @Command(name = "to-pdf",
@@ -487,7 +509,8 @@ public final class PanioloCli {
 
   @Command(name = "visualize",
            description = { "Writes a standalone HTML page that shows an invoice, order, or despatch advice (XML or PDF) in the browser.",
-                           "The page contains the Paniolo web component and the document and needs no network access. " + "With --validate or --report, the validation result is shown as well." })
+                           "The page contains the Paniolo web component and the document and needs no network access. " + "With --validate or --report, the validation result is shown as well.",
+                           "The page shows the document as valid or invalid only with --validate." })
   int visualize(
       @Option(names = { "-l",
                         "--lang" }, paramLabel = "LANG", defaultValue = "de", description = "Language of the labels: de, en, or fr; default: ${DEFAULT-VALUE}.") String language,
@@ -509,6 +532,8 @@ public final class PanioloCli {
              PanioloVisualizer.create()
                               .toHtml(document,
                                       validationReport,
+                                      // a report of a file may come from anywhere
+                                      source != null && source.report == null,
                                       Locale.forLanguageTag(language)));
     return EXIT_OK;
   }
@@ -562,6 +587,7 @@ public final class PanioloCli {
       paniolo = builder.calculationCheck(calculationCheck)
                        .en16931Check(en16931Check)
                        .ruleStatistics(ruleStatistics)
+                       .strictPdfTemplates(strictPdfTemplates)
                        .unknownDocuments(unknownDocuments)
                        .build();
     }
@@ -572,7 +598,13 @@ public final class PanioloCli {
     return io;
   }
 
+  /**
+   * JSON with the limits of the system properties; created on first use.
+   */
   PanioloJson json() {
+    if (json == null) {
+      json = PanioloJson.create();
+    }
     return json;
   }
 
@@ -587,8 +619,8 @@ public final class PanioloCli {
    */
   private Invoice invoice(byte[] content) {
     return Io.isJson(content) ?
-           json.read(content,
-                     Invoice.class) :
+           json().read(content,
+                       Invoice.class) :
            paniolo().read(content);
   }
 

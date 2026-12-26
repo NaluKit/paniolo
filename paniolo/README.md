@@ -30,7 +30,7 @@ the repository root with `mvn install`, use `HEAD-SNAPSHOT` instead; see
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>2.0.1</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
@@ -110,8 +110,8 @@ examples, in the Javadoc of [`Paniolo`](src/main/java/io/github/nalukit/paniolo/
 | `toPdf`                                                                                                                                                               | Render the visual PDF/A-3b document of an invoice, order, quotation, or despatch advice without XML; needs `paniolo-facturx`                                                  |
 | `toReportPdf`                                                                                                                                                         | Render a validation report as PDF/A-3b; needs `paniolo-facturx`                                                                                                    |
 | `migrateZugferd1`                                                                                                                                                     | Migrate ZUGFeRD 1.0 XML or PDF to Factur-X / ZUGFeRD 2                                                                                                                |
-| `toOrderX`, `toOrderXBytes`, `toOrderXPdf`, `readOrder`, `validateOrder`                                                                                              | Order-X documents; see [Order-X](../paniolo-facturx/README.md#order-x)                                                                                                |
-| `toDespatchAdvice`, `toDespatchAdviceBytes`, `toCiiDespatchAdvice`, `toCiiDespatchAdviceBytes`, `toDespatchAdvicePdf`, `readDespatchAdvice`, `validateDespatchAdvice` | Despatch advices in UBL and CIDA; see [despatch advice](docs/ubl.md#despatch-advice)                                                                 |
+| `toOrderX`, `toOrderXBytes`, `toOrderXPdf`, `readOrder`, `validateOrder`, `extractOrderXml` | Order-X documents; see [Order-X](../paniolo-facturx/README.md#order-x)                                                                                                |
+| `toDespatchAdvice`, `toDespatchAdviceBytes`, `toCiiDespatchAdvice`, `toCiiDespatchAdviceBytes`, `toDespatchAdvicePdf`, `readDespatchAdvice`, `validateDespatchAdvice`, `extractDespatchAdviceXml` | Despatch advices in UBL and CIDA; see [despatch advice](docs/ubl.md#despatch-advice)                                                                 |
 
 ## Configuration
 
@@ -141,6 +141,7 @@ Paniolo paniolo = Paniolo.builder()
 | `calculationCheck`    | Official rules only; with it, amounts are recalculated (stage `CALCULATION`, warnings only) |
 | `en16931Check`        | Factur-X BASIC and EN 16931: rules of the profile only; with it, the rules of EN 16931 as well; see [EN 16931 check](docs/validation.md#check-basic-and-en-16931-against-en-16931-as-well) |
 | `ruleStatistics`      | `ValidationResult.statistics()` is null; with it, fired rules and PDF/A checks are counted |
+| `strictPdfTemplates`  | Embedding reads only whether a PDF declares PDF/A; with it, the PDF and the result are checked with `paniolo-pdfa` and rejected if they do not conform; see [PDFs from others](../paniolo-facturx/README.md#pdfs-from-others) |
 | `pdfaScriptCache` | `REUSE`: veraPDF's compiled rules stay cached per validating thread; `CLEAR_AFTER_CHECK` releases them after each check; see [`paniolo-pdfa`](../paniolo-pdfa/README.md#compiled-rules-per-thread) |
 | `unknownDocuments`    | `THROW`: undetectable documents raise `IllegalArgumentException`; `REPORT_INVALID` (Mustang compatible) returns an invalid result |
 
@@ -156,8 +157,9 @@ Paniolo paniolo = Paniolo.builder()
   instance. A validator that was dropped because the heap ran short is compiled again on its next
   use (0.1 to 4 seconds); results do not change. See
   [memory and heap sizing](../README.md#memory-and-heap-sizing).
-- **Document sizes**: XML may have up to 20 MiB, a rendered document up to 2,000,000 characters of
-  text. The system properties `paniolo.xml.maxBytes` and `paniolo.pdf.maxTextLength` change this;
+- **Document sizes**: XML may have up to 20 MiB, a PDF up to 100 MiB, a rendered document up to
+  2,000,000 characters of text. The system properties `paniolo.xml.maxBytes`, `paniolo.pdf.maxBytes`,
+  and `paniolo.pdf.maxTextLength` change this;
   see [document sizes and system properties](../README.md#document-sizes-and-system-properties).
 - **Numbers and PDFs**: amounts and quantities must have the form of `xs:decimal`, and a PDF must
   contain exactly one unambiguous invoice.

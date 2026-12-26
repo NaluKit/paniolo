@@ -1,16 +1,19 @@
 # Library Comparison
 
-Reviewed on **24 December 2026** against published **Paniolo 2.0.0**
-(`8c4736cd6d12ad21c5e215b17e1a77ae40aac647`) and **Mustangproject 2.27.0**
-(`41bbf47dcd72590bb01e8308ae3defaeb8134d64`). Both release records were fetched;
-Mustang 2.27.0 remains its latest release. The other candidates' documentation and release
-metadata were checked again. The [expanded Java library catalogue](docs/library-comparison/catalogue.md)
-records the selected versions, including ESJ 1.3.0 and phive-rules 5.1.4.
+Updated on **25 December 2026** to published **Paniolo 2.0.1**
+(`d05563133c75c66c7685e8aa4624abcf8c08a29e`). The comparison reference remains
+**Mustangproject 2.27.0** (`41bbf47dcd72590bb01e8308ae3defaeb8134d64`).
+Paniolo 2.0.1 is a performance-focused patch with no new features; the feature comparison
+retains the review of **24 December 2026**. The other candidates' documentation and release
+metadata were not reviewed again for this patch update. The
+[expanded Java library catalogue](docs/library-comparison/catalogue.md) retains that baseline,
+including ESJ 1.3.0 and phive-rules 5.1.4.
 
 This feature comparison uses documentation and selected sources. The separate
-[performance comparison](docs/performance-comparison.md) measures Paniolo 2.0.0 and
-Mustangproject 2.27.0 anew on 24 December 2026, with the new defaults and explicit
-large-document settings. Earlier studies retain their dates and versions. The other
+[performance comparison](docs/performance-comparison.md) records measurements of Paniolo 2.0.0 and
+Mustangproject 2.27.0 on 24 December 2026, with the new defaults and explicit
+large-document settings. No new benchmark was run for 2.0.1, and those results are not
+relabeled as 2.0.1 measurements. Earlier studies retain their dates and versions. The other
 candidates have no new joint runtime or conformance test here. “Not documented” means
 insufficient evidence, rather than proof that an integration cannot provide a function.
 
@@ -44,7 +47,24 @@ Sources: [scope and API](README.md#scope), [module POMs](pom.xml),
 [import API](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java),
 [viewer](paniolo-visualizer/README.md), [adapter](paniolo-mustang/README.md).
 
-## Changes in Paniolo 2.0.0
+## Patch update: Paniolo 2.0.1
+
+- **PDF extraction and reading:** an embedded invoice is decoded once instead of twice when
+  the PDF contains one invoice file. PDFs with several different invoices remain rejected.
+- **CII and UBL reading:** CII line price groups are looked up once, and decimal checks avoid
+  regular expressions. The documented accepted input and resulting invoice data are unchanged.
+- **Mustang adapter corrections:** invoices without a delivery date or ship-to party can be
+  mapped without delivery information. Additional direct debits and recipient bank accounts
+  other than the debited account are reported as `MappingLoss`; strict conversion rejects
+  these losses instead of silently accepting them. Partial ship-to values are also reported.
+
+The public API, model, JSON format, rule packages and defaults are unchanged from 2.0.0.
+No additional feature advantage or measured speed factor is inferred from this patch.
+Sources: [2.0.1 release](https://github.com/NaluKit/paniolo/releases/tag/2.0.1),
+[2.0.1 changelog](https://github.com/NaluKit/paniolo/blob/2.0.1/CHANGELOG.md),
+[2.0.1 API and compatibility notes](https://github.com/NaluKit/paniolo/blob/2.0.1/docs/api/2.0.1.md).
+
+## Features introduced in Paniolo 2.0.0, retained in 2.0.1
 
 | Area | Paniolo 2.0.0 | Scope and comparison |
 | --- | --- | --- |
@@ -81,7 +101,7 @@ See the [complete migration notes](https://github.com/NaluKit/paniolo/blob/2.0.0
 
 ## Paniolo and Mustangproject in detail
 
-| Area | Paniolo 2.0.0 | Mustangproject 2.27.0 | Practical difference |
+| Area | Paniolo 2.0.1 | Mustangproject 2.27.0 | Practical difference |
 | --- | --- | --- | --- |
 | Integration model | Immutable records, builders, one facade | Mutable invoice classes and `IExportableTransaction` interfaces | Paniolo centralizes model checks; Mustang can expose existing application objects through interfaces. [P1, M1] |
 | Java baseline | Java 21 required | Library POM targets Java 11; dependency/runtime compatibility must also be checked | Paniolo requires an upgrade or a separate Java 21 service for older applications. Mustang's recommended build JDK is not its declared bytecode target. [P2, M2] |
@@ -101,7 +121,7 @@ See the [complete migration notes](https://github.com/NaluKit/paniolo/blob/2.0.0
 | Received documents | STRICT, LENIENT, LENIENT_KEEP_LINES; original XML/stated amounts via `importInvoice`; stricter PDF and decimal input in 2.0.0 | Invoice import with configurable recalculation behavior | Check warnings and preserved values separately from validation acceptance. [P4, P8, M1] |
 | Quotations | PDF, optional lines, conversion to invoice, JSON and CLI; **since 1.0.0**, no quotation XML | Equivalent workflow not established in reviewed sources | A documented Paniolo workflow, not a claim that Mustang cannot represent any quotation data. [P5] |
 | JSON and command line | Optional JSON module, including seller representatives since 1.5.0; CLI for conversion, validation, PDF and visualization | Jackson integration and CLI actions | These capabilities exist in both ecosystems; commands and models differ. [P1, P8, M2, M4] |
-| Migration | Adapter built against 2.27.0; discount-base/deduplication and missing-rate mappings corrected; losses reported | Existing application interfaces and objects remain usable | Profile decisions and loss handling remain necessary; older 2.26.0 use has documented test-matrix limits. [P6] |
+| Migration | Adapter built against 2.27.0; corrected discount/missing-rate mappings; 2.0.1 fixes absent delivery information and reports additional direct-debit/account values as losses | Existing application interfaces and objects remain usable | Profile decisions and loss handling remain necessary; older 2.26.0 use has documented test-matrix limits. [P6, P8] |
 
 The extraction recheck found **all 24 Order-X documents extractable with both
 libraries, with byte-identical XML**. There is no Paniolo extraction disadvantage from those
@@ -177,7 +197,7 @@ Oxalis-NG. Source-only or inaccessible projects are marked separately.
 | Requirement | Candidates and trade-off |
 | --- | --- |
 | Existing Mustang application with no migration budget | Keep Mustang; use Paniolo's adapter only after checking profile mappings and losses. |
-| Java 21, immutable business objects, direct UBL/CII output, optional PDF | Paniolo 2.0.0; use the versioned API reference for the released behavior. |
+| Java 21, immutable business objects, direct UBL/CII output, optional PDF | Paniolo 2.0.1; use the versioned API reference for the released behavior. |
 | New ZUGFeRD 1.0 output | Mustang has a version-1 provider; Paniolo deliberately offers migration instead. |
 | Hybrid-PDF intake and carrier validation | Kaltblut, potentially combined with phive for XML business rules. |
 | Dependency-free XML processing or Polish KSeF | Imixs; UBL output needs a different component. |
@@ -187,6 +207,9 @@ Oxalis-NG. Source-only or inaccessible projects are marked separately.
 | Swiss payment slips | Swiss QR Bill alongside the invoice processor. |
 
 ## Release engineering and CI/CD
+
+The assessment and test counts below retain the reviewed **2.0.0 release evidence**.
+The 2.0.1 release evidence was not independently downloaded or recounted for this patch update.
 
 Paniolo documents Java 21/25 regression jobs, a separate browser job, release dry run,
 dependency checks and deployment/evidence steps. Mustang also has CI: its tagged workflow
@@ -219,6 +242,10 @@ Evidence of automation does not establish a general correctness, security or per
 
 ## Sources and review method
 
+For the 25 December patch update, Paniolo 2.0.1 release metadata, changelog and versioned API
+were checked. The comparison of feature scope, external libraries, performance and release
+test results retains the following dated baseline; no complete comparison was repeated.
+
 Paniolo 2.0.0 and Mustang 2.27.0 release metadata, selected tagged sources, build configuration
 and documented changes were checked on 24 December. Documentation and release metadata for
 the 41 catalogue repositories were fetched again; newer selected versions and the distinction
@@ -235,10 +262,10 @@ rule applicability or benchmark result.
 | P2 | [Parent modules](pom.xml), [model POM](paniolo-shared-model/pom.xml), [XML POM](paniolo/pom.xml), [PDF POM](paniolo-facturx/pom.xml), [viewer POM](paniolo-visualizer/pom.xml) |
 | P3 | [Paniolo viewer](paniolo-visualizer/README.md) |
 | P4 | [Paniolo facade: importInvoice, read and export](paniolo/src/main/java/io/github/nalukit/paniolo/Paniolo.java) |
-| P5 | [Release history and feature versions](CHANGELOG.md), [2.0.0 API](https://github.com/NaluKit/paniolo/blob/2.0.0/docs/api/2.0.0.md) |
+| P5 | [Release history and feature versions](CHANGELOG.md), [2.0.1 API](https://github.com/NaluKit/paniolo/blob/2.0.1/docs/api/2.0.1.md) |
 | P6 | [Mustang adapter](paniolo-mustang/README.md), [migration guide](docs/migration-mustang.md) |
 | P7 | [Attachment and decoding limits](paniolo-facturx/README.md#attachments), [viewer limits](paniolo-visualizer/README.md#limits), [1.0.1 changelog](CHANGELOG.md) |
-| P8 | [Tagged 2.0.0 changelog](https://github.com/NaluKit/paniolo/blob/2.0.0/CHANGELOG.md) |
+| P8 | [Tagged 2.0.1 changelog](https://github.com/NaluKit/paniolo/blob/2.0.1/CHANGELOG.md) |
 | M1 | [Published library sources 2.27.0](https://repo.maven.apache.org/maven2/org/mustangproject/library/2.27.0/library-2.27.0-sources.jar) |
 | M2 | [Tagged parent POM](https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/pom.xml), [library POM](https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/library/pom.xml) |
 | M3 | [CII-to-UBL path](https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java) |

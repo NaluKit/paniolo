@@ -283,4 +283,38 @@ class XmlElementTest {
                                                   e.getMessage());
     }
   }
+
+  @Test
+  void locationsOfSeveralElementsAreThoseOfEachElement()
+      throws Exception {
+    var document = XmlDocuments.create();
+    var root     = document.createElement("a");
+    document.appendChild(root);
+    var elements = new java.util.ArrayList<org.w3c.dom.Element>();
+    elements.add(root);
+    for (String name : new String[] { "b",
+                                      "c",
+                                      "b" }) {
+      var child = document.createElement(name);
+      root.appendChild(document.createTextNode(" "));
+      root.appendChild(child);
+      elements.add(child);
+      for (int i = 0; i < 2; i++) {
+        var grandchild = document.createElement("d");
+        child.appendChild(grandchild);
+        elements.add(grandchild);
+      }
+    }
+    elements.add(null);
+    elements.add(document.createElement("detached"));
+    var locations = XmlElement.locations(elements);
+    for (var element : elements) {
+      if (element != null) {
+        org.junit.jupiter.api.Assertions.assertEquals(XmlElement.location(element),
+                                                      locations.get(element));
+      }
+    }
+    org.junit.jupiter.api.Assertions.assertEquals("/a/b[2]/d[1]",
+                                                  locations.get(elements.get(8)));
+  }
 }

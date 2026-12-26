@@ -17,13 +17,16 @@
  */
 package io.github.nalukit.paniolo.validation;
 
+import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.xml.util.XmlDocuments;
 import io.github.nalukit.paniolo.xml.util.XmlElement;
 import net.sf.saxon.Configuration;
 import net.sf.saxon.TransformerFactoryImpl;
+import net.sf.saxon.jaxp.TransformerImpl;
 import net.sf.saxon.lib.Feature;
 import net.sf.saxon.om.NodeInfo;
 import net.sf.saxon.trans.XPathException;
+import net.sf.saxon.tree.util.Navigator;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -36,6 +39,7 @@ import org.xml.sax.SAXParseException;
 import org.xml.sax.helpers.DefaultHandler;
 
 import javax.xml.XMLConstants;
+import javax.xml.transform.ErrorListener;
 import javax.xml.transform.Source;
 import javax.xml.transform.Templates;
 import javax.xml.transform.TransformerException;
@@ -43,6 +47,7 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.sax.SAXResult;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
+import javax.xml.validation.Validator;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -63,11 +68,16 @@ import java.util.Map;
  *
  * <p>The schema, if present, runs first, up to 1,000 findings. Schema errors prevent Schematron
  * execution; otherwise all configured stylesheets run in order, even if an earlier stylesheet reports
- * errors.
+ * errors. They end with the {@code FATAL} finding {@value #FINDINGS} when they have reported more
+ * findings together than {@link Paniolo#MAX_FINDINGS} allows.
  * Created with {@link #InvoiceValidator(ValidationProfile, boolean)} and {@code true}, every result
  * also carries {@link ValidationStatistics}; its stylesheet list is empty if none ran.
  */
 public final class InvoiceValidator {
+  /**
+   * Identifier of the finding that says that the check ended early because of too many findings.
+   */
+  public static final  String              FINDINGS = "PANIOLO-FINDINGS";
   private static final System.Logger       LOGGER = System.getLogger(InvoiceValidator.class.getName());
   private static final String              SVRL   = "http://purl.oclc.org/dsdl/svrl";
   /**
@@ -86,6 +96,11 @@ public final class InvoiceValidator {
    */
   static final         int                 MAX_SCHEMA_FINDINGS = 1_000;
   /**
+   * Characters a finding of the rules may have on average, with its location; usual ones have 200 to
+   * 400.
+   */
+  static final         int                 FINDING_LENGTH      = 1_000;
+  /**
    * Beginnings of the codes of XPath errors that depend on the values of the document: types and
    * numbers of items, casts, arithmetic, dates, and arguments of functions.
    */
@@ -95,6 +110,10 @@ public final class InvoiceValidator {
                                                                     "FOCA",
                                                                     "FODT");
   private static final int                 MAX_ERROR_LENGTH = 300;
+  /**
+   * Property of the schema validator with the element it checks, if the document is a tree.
+   */
+  private static final String              CURRENT_ELEMENT  = "http://apache.org/xml/properties/dom/current-element-node";
   private final        ValidationProfile   profile;
   private final        Schema              schema;
   private final        List<Templates>     rules;
@@ -287,6 +306,49 @@ public final class InvoiceValidator {
                           MAX_ERROR_LENGTH) + "...";
   }
 
+  /**
+   * The node for which a rule failed, as far as Saxon tells it.
+   */
+  private static String location(XPathException e) {
+    var context = e.getXPathContext();
+    return context != null && context.getContextItem() instanceof NodeInfo node ?
+           Navigator.getPath(node) :
+           "";
+  }
+
+  /**
+   * The element that the validator checks at the moment, or null if it does not tell.
+   */
+  private static Element currentElement(Validator validator) {
+    try {
+      return validator.getProperty(CURRENT_ELEMENT) instanceof Element element ?
+             element :
+             null;
+    } catch (SAXException e) {
+      return null;
+    }
+  }
+
+  /**
+   * Adds the locations of their elements to the findings of the schema: a document tree has no lines.
+   */
+  private static void locate(List<ValidationMessage> messages,
+                             List<Element> elements) {
+    var locations = XmlElement.locations(elements);
+    for (int i = 0; i < elements.size(); i++) {
+      String location = locations.get(elements.get(i));
+      if (location != null) {
+        var message = messages.get(i);
+        messages.set(i,
+                     new ValidationMessage(message.ruleId(),
+                                           message.severity(),
+                                           message.message(),
+                                           location,
+                                           message.stage()));
+      }
+    }
+  }
+
   private static String location(SAXParseException e) {
     // Without a position, e.g. when the XML is too large.
     return e.getLineNumber() < 0 ?
@@ -309,12 +371,17 @@ public final class InvoiceValidator {
   /**
    * Validates encoded XML. XML that is not well-formed is reported as fatal finding.
    *
-   * @param xml the XML document
-   * @return the findings with the measured duration
+   * @param xml the XML document; copied, so a later change does not affect the result
+   * @return the findings with the measured duration, and the digest of the document unless it is larger than
+   *         {@link Paniolo#maxXmlBytes()}
    * @throws ValidationException if the validation cannot be executed
    */
   public ValidationResult validate(byte[] xml) {
-    return validate(new ByteArrayInputStream(xml));
+    if (xml.length > Paniolo.maxXmlBytes()) {
+      return validate(new ByteArrayInputStream(xml));
+    }
+    byte[] content = xml.clone();
+    return validate(new ByteArrayInputStream(content)).withDocument(ValidatedDocument.of(content));
   }
 
   /**
@@ -413,6 +480,8 @@ public final class InvoiceValidator {
     }
     if (schema != null) {
       var validator = schema.newValidator();
+      // The findings of the schema are the first ones; their elements in the same order.
+      var elements  = new ArrayList<Element>();
       validator.setErrorHandler(new ErrorHandler() {
         @Override
         public void warning(SAXParseException e)
@@ -439,7 +508,7 @@ public final class InvoiceValidator {
                          Severity severity)
             throws SAXException {
           if (messages.size() == MAX_SCHEMA_FINDINGS) {
-            messages.add(new ValidationMessage("PANIOLO-FINDINGS",
+            messages.add(new ValidationMessage(FINDINGS,
                                                Severity.FATAL,
                                                "The document has more than " + MAX_SCHEMA_FINDINGS + " findings of the schema; the check ended and further findings are not listed",
                                                "",
@@ -451,6 +520,7 @@ public final class InvoiceValidator {
                                              e.getMessage(),
                                              location(e),
                                              ValidationMessage.Stage.XSD));
+          elements.add(currentElement(validator));
         }
       });
       try {
@@ -468,6 +538,8 @@ public final class InvoiceValidator {
         throw new ValidationException("Cannot validate XML schema",
                                       e);
       }
+      locate(messages,
+             elements);
     }
     var statistics = new ArrayList<SchematronStatistics>();
     if (!result(messages,
@@ -484,14 +556,31 @@ public final class InvoiceValidator {
       throw new ValidationException("Cannot prepare invoice XML for Schematron",
                                     e);
     }
-    for (int index = 0; index < rules.size(); index++) {
+    var budget = new FindingBudget(XmlDocuments.positiveProperty(Paniolo.MAX_FINDINGS,
+                                                                 Paniolo.DEFAULT_MAX_FINDINGS));
+    for (int index = 0; index < rules.size() && !budget.exceeded; index++) {
       Templates rule = rules.get(index);
       try {
         var transformer = rule.newTransformer();
         transformer.setURIResolver(this::lookupDocument);
-        var report = new SvrlHandler();
-        transformer.transform(invoice,
-                              new SAXResult(report));
+        // Saxon would print errors and messages to the error output, with values of the document. An
+        // error that matters ends the transformation and is a finding or an exception.
+        transformer.setErrorListener(new Silent());
+        if (transformer instanceof TransformerImpl saxon) {
+          saxon.getUnderlyingController()
+               .setMessageHandler(message -> {
+               });
+        }
+        var report = new SvrlHandler(budget);
+        try {
+          transformer.transform(invoice,
+                                new SAXResult(report));
+        } catch (TransformerException e) {
+          // The handler ends the transformation; its findings so far are reported.
+          if (!budget.exceeded) {
+            throw e;
+          }
+        }
         if (!report.isSvrl()) {
           throw new IllegalStateException("Schematron stylesheet did not return an SVRL report");
         }
@@ -533,9 +622,16 @@ public final class InvoiceValidator {
         messages.add(new ValidationMessage("PANIOLO-RULES",
                                            Severity.FATAL,
                                            "The rules " + ruleNames.get(index) + " cannot be evaluated for this document: " + shortened(e.getMessage()),
-                                           "",
+                                           location((XPathException) e),
                                            ValidationMessage.Stage.SCHEMATRON));
       }
+    }
+    if (budget.exceeded) {
+      messages.add(new ValidationMessage(FINDINGS,
+                                         Severity.FATAL,
+                                         "The document has more than " + budget.findings + " findings of the rules, or their texts have more than " + budget.characters + " characters (system property " + Paniolo.MAX_FINDINGS + "); the check ended and further findings are not listed",
+                                         "",
+                                         ValidationMessage.Stage.SCHEMATRON));
     }
     return result(messages,
                   statistics);
@@ -599,12 +695,72 @@ public final class InvoiceValidator {
 
 
   /**
+   * The findings and characters that all stylesheets together may report for one document.
+   */
+  private static final class FindingBudget {
+    private final int     findings;
+    private final long    characters;
+    private       int     usedFindings;
+    private       long    usedCharacters;
+    private       boolean exceeded;
+
+    private FindingBudget(int findings) {
+      this.findings   = findings;
+      this.characters = (long) findings * FINDING_LENGTH;
+    }
+
+    private void finding()
+        throws SAXException {
+      usedFindings++;
+      check();
+    }
+
+    private void characters(int length)
+        throws SAXException {
+      usedCharacters += length;
+      check();
+    }
+
+    private void check()
+        throws SAXException {
+      if (usedFindings > findings || usedCharacters > characters) {
+        exceeded = true;
+        throw new SAXException("Too many findings");
+      }
+    }
+  }
+
+
+
+  /**
+   * Prints nothing.
+   */
+  private static final class Silent
+      implements ErrorListener {
+    @Override
+    public void warning(TransformerException e) {
+    }
+
+    @Override
+    public void error(TransformerException e) {
+    }
+
+    @Override
+    public void fatalError(TransformerException e) {
+    }
+  }
+
+
+
+  /**
    * Collects failed asserts and successful reports while the SVRL report is written, without
-   * building a tree. The text of a finding is its first svrl:text, trimmed.
+   * building a tree. The text of a finding is its first svrl:text, trimmed. Ends the transformation
+   * when the budget is exceeded; the finding that exceeds it is neither kept nor counted.
    */
   private static final class SvrlHandler
       extends DefaultHandler {
     private final List<Finding> findings = new ArrayList<>();
+    private final FindingBudget budget;
     private       int           activePatterns;
     private       int           firedRules;
     private       int           failedAsserts;
@@ -614,6 +770,10 @@ public final class InvoiceValidator {
     private       StringBuilder text;
     private       boolean       hasText;
     private       int           textDepth;
+
+    private SvrlHandler(FindingBudget budget) {
+      this.budget = budget;
+    }
 
     private static String value(Attributes attributes,
                                 String name) {
@@ -635,7 +795,8 @@ public final class InvoiceValidator {
     public void startElement(String uri,
                              String localName,
                              String qName,
-                             Attributes attributes) {
+                             Attributes attributes)
+        throws SAXException {
       if (svrl == null) {
         svrl = SVRL.equals(uri) && "schematron-output".equals(localName);
         return;
@@ -650,12 +811,13 @@ public final class InvoiceValidator {
       switch (localName) {
         case "active-pattern" -> activePatterns++;
         case "fired-rule" -> firedRules++;
-        case "failed-assert" -> failedAsserts++;
-        case "successful-report" -> successfulReports++;
         default -> {
         }
       }
       if (finding == null && ("failed-assert".equals(localName) || "successful-report".equals(localName))) {
+        budget.finding();
+        budget.characters(value(attributes,
+                                "location").length());
         finding = new org.xml.sax.helpers.AttributesImpl(attributes);
         text    = new StringBuilder();
         hasText = false;
@@ -668,8 +830,10 @@ public final class InvoiceValidator {
     @Override
     public void characters(char[] ch,
                            int start,
-                           int length) {
+                           int length)
+        throws SAXException {
       if (textDepth > 0) {
+        budget.characters(length);
         text.append(ch,
                     start,
                     length);
@@ -685,6 +849,12 @@ public final class InvoiceValidator {
         return;
       }
       if (finding != null && SVRL.equals(uri) && ("failed-assert".equals(localName) || "successful-report".equals(localName))) {
+        boolean successful = "successful-report".equals(localName);
+        if (successful) {
+          successfulReports++;
+        } else {
+          failedAsserts++;
+        }
         String flag = finding.getIndex("flag") >= 0 ?
                       finding.getValue("flag") :
                       value(finding,
@@ -696,7 +866,7 @@ public final class InvoiceValidator {
                                      .trim(),
                                  value(finding,
                                        "location"),
-                                 "successful-report".equals(localName)));
+                                 successful));
         finding = null;
       }
     }

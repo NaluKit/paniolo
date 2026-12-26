@@ -14,9 +14,9 @@ without it keep a PDF-free class path.
 | Further embedded files, e.g. time sheets                          | `toFacturX(..., attachments)`, `attachments`                                    |
 | Software that produced a PDF                                      | `producer`                                                                      |
 | ZUGFeRD 1.0 PDFs                                                  | `read(pdf)`, `migrateZugferd1`                                                  |
-| Order-X PDFs (`order-x.xml`)                                      | `toOrderXPdf`, `readOrder(pdf)`, `validateOrder(pdf)`                           |
-| PDF delivery notes (`cida.xml`)                                   | `toDespatchAdvicePdf`, `readDespatchAdvice(pdf)`, `validateDespatchAdvice(pdf)` |
-| Rendered pages: PDF/A-3b, PDF/A-1b, preview ([PDF layout](docs/pdf-layout.md)) | `toPdf`, `toReportPdf`, `toFacturX(invoice, profile)`, `toOrderXPdf(order)`     |
+| Order-X PDFs (`order-x.xml`)                                      | `toOrderXPdf`, `readOrder(pdf)`, `validateOrder(pdf)`, `extractOrderXml` |
+| PDF delivery notes (`cida.xml`)                                   | `toDespatchAdvicePdf`, `readDespatchAdvice(pdf)`, `validateDespatchAdvice(pdf)`, `extractDespatchAdviceXml` |
+| Rendered pages: PDF/A-3b, PDF/A-1b, preview ([PDF layout](docs/pdf-layout.md)) | `toPdf`, `toReportPdf`, `toFacturX(invoice, profile)`, `toOrderXPdf(order)`, `toDespatchAdvicePdf(advice)` |
 
 The visual part comes from you as a PDF/A-1, -2, or -3 document; Paniolo adds the XML, the
 association, and the XMP metadata. Without a PDF of your own, this module renders the pages from
@@ -32,7 +32,7 @@ creating the final invoice; see [PDF profiles](../README.md#pdf-profiles-of-topd
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>2.0.1</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
@@ -51,11 +51,12 @@ Invoice read = paniolo.read(facturX);
 var result = paniolo.validate(facturX);
 ```
 
-`toFacturX` rejects an invoice whose specification identifier (BT-24) does not match the
-profile, an invoice with lines for MINIMUM or BASIC WL (and one without lines for the other
-profiles), a PDF that is not PDF/A, an encrypted PDF, and a PDF that already contains an invoice;
-ZUGFeRD 1.0 PDFs are converted with `migrateZugferd1`. MINIMUM and BASIC WL are embedded with the
-relationship `Data`, the other profiles with `Alternative`, as required in Germany. See
+`toFacturX` rejects an invoice whose specification identifier (BT-24) does not match the profile, an
+invoice with lines for MINIMUM or BASIC WL (and one without lines for the other profiles), a PDF
+that is not PDF/A, an encrypted PDF, a PDF with [active content](#pdfs-from-others), and a PDF that
+already contains an invoice; ZUGFeRD 1.0 PDFs are converted with `migrateZugferd1`. MINIMUM and
+BASIC WL are embedded with the relationship `Data`, the other profiles with `Alternative`, as
+required in Germany. See
 [profiles without lines](../README.md#profiles-without-lines-minimum-and-basic-wl) for building such
 invoices.
 
@@ -65,6 +66,49 @@ that BT-24 matches the profile. Business-rule violations do not prevent embeddin
 `FacturXResult` carries the PDF and its validation (container, optional PDF/A, XML), which the
 caller must inspect.
 `extractXml` returns exactly the embedded bytes.
+
+```java
+FacturXResult result = paniolo.embedXml(pdfA, xml, FacturXProfile.EN16931);
+if (!result.isValid()) {
+  // result.pdf() exists, but only for examining the findings: do not send or archive it as invoice
+  throw new IllegalStateException("Not sent: " + result.validation().messages());
+}
+send(result.pdf());
+```
+
+## PDFs from others
+
+The pages of the given PDF, and everything that belongs to them, are taken over into the result. This
+applies to `toFacturX`, `embedXml`, `toOrderXPdf`, `toDespatchAdvicePdf`, and `migrateZugferd1`.
+
+**Active content** is rejected with an `IllegalArgumentException` that names it and its location, e.g.
+`The PDF has active content that is not taken over: an action JavaScript that starts by itself at
+/Root/OpenAction; remove it from the PDF before embedding`. Paniolo does not remove it by itself.
+
+| Rejected                                                                                                                       | Allowed                                                                  |
+|--------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| JavaScript, in the document or in an action                                                                                    |                                                                          |
+| Actions that start by themselves, e.g. when the document is opened or printed, a page is shown, or a field is changed (`/OpenAction`, `/AA`) | `/OpenAction` with a place in the document                               |
+| Every other type of action, also after another one (`/Next`), e.g. `Launch`, `GoToR`, `GoToE`, `SubmitForm`, `ImportData`, `Hide` | On a click: `GoTo`, `Thread`, `URI`, and `Named` for the next, previous, first, and last page |
+| XFA forms; annotations `Screen`, `Movie`, `Sound`, `3D`, and `RichMedia`                                                       | Other annotations and forms                                              |
+
+Files embedded in the PDF and attachments are not looked into.
+
+**PDF/A** is by default only read from the metadata: a PDF that declares PDF/A-1, -2, or -3 is
+accepted, whether it conforms or not. That is sufficient for PDFs of your own that are known to
+conform. For a PDF from somebody else, require the check:
+
+```java
+Paniolo strict = Paniolo.builder()
+                        .strictPdfTemplates(true)   // needs paniolo-pdfa
+                        .build();
+byte[] facturX = strict.toFacturX(invoice, upload, FacturXProfile.EN16931);
+```
+
+The given PDF must then conform to the part of PDF/A it declares, and the result to PDF/A-3;
+otherwise an `IllegalArgumentException` names the first violation and nothing is returned. Without
+`paniolo-pdfa`, an `IllegalStateException` is thrown. The option does not check the invoice: inspect
+the result of `embedXml`, or validate the PDF, before you pass it on.
 
 ## What is written
 
@@ -92,7 +136,8 @@ attributes (BT-128, BT-132, BT-133, BT-154 to BT-156, BT-158, BT-159, BG-32).
   in the document's `EmbeddedFiles` name tree and in the catalog's `/AF` array. Existing
   attachments are kept.
 - The XMP metadata is rewritten: `pdfaid:part` becomes 3 (the conformance letter A, B, or U of
-  the input is kept), the `fx:` properties and the PDF/A extension schema for the Factur-X
+  the input is kept; without one it is B, and a PDF that states anything else is rejected), the
+  `fx:` properties and the PDF/A extension schema for the Factur-X
   namespace `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#` are added, and title,
   author, subject, keywords, creator, producer, and dates are mirrored from the document
   information dictionary, as PDF/A requires. Other XMP content of the input is not carried over.
@@ -126,14 +171,22 @@ List<PdfAttachment> attachments = paniolo.attachments(facturX);   // all files e
   `/AF` array, with MIME type, size, dates, `AFRelationship` (`AfRelationship`: Source, Data,
   Alternative, Supplement, Unspecified), and optional description, so the result stays PDF/A-3.
   PDF/A-3 allows any file type.
-- File names must be unique in the PDF, including attachments of the input PDF, which are kept;
-  the invoice file names (`factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml`) and paths are
-  rejected, and a MIME type is required.
+- File names must be unique in the PDF, including attachments of the input PDF, which are kept; the
+  file names of the document XML (`factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml`,
+  `order-x.xml`, `cida.xml`) and paths are rejected, and a MIME type is required.
 - `PdfAttachment.of(attachment)` takes the attachment of a supporting document (BG-24) as
   supplementary file; the invoice XML keeps its own copy.
 - `attachments(pdf)` also returns files of other producers: names lose any path, invalid MIME types
   become `application/octet-stream`, a missing relationship becomes `UNSPECIFIED`.
-- `attachments(pdf)` reads up to 1,000 attachments of up to 100 MiB each and 256 MiB together,
+- Up to 1,000 attachments of up to 100 MiB each and 256 MiB together can be embedded at once
+  (`PdfAttachmentLimits`); the files that the PDF has before do not count, so with them a PDF can have
+  more than `attachments(pdf)` reads. More are rejected with an `IllegalArgumentException` before the
+  PDF is parsed or rendered. So is XML larger than `paniolo.xml.maxBytes`, also XML that Paniolo writes
+  itself, e.g. with large supporting documents (BG-24). Both apply to direct calls of `FacturXSupport` as well.
+- The size of the result also counts: attachments that can hardly be compressed may make it larger than
+  100 MiB (`paniolo.pdf.maxBytes`). The PDF is written then, but the validation reports the `FATAL`
+  finding `PANIOLO-PDF-SIZE`.
+- `attachments(pdf)` reads up to 1,000 attachments of up to 100 MiB each and 256 MiB together as well,
   measured by their decoded content, with the filters Flate, LZW, ASCII85, ASCIIHex, and RunLength.
   Other PDFs are rejected with an `IllegalArgumentException` (exit code `3` in the CLI).
 
@@ -146,7 +199,7 @@ The profile comes from `ConformanceLevel` of that generation, otherwise from the
 name `xrechnung.xml` or the specification identifier (BT-24) of the invoice, including the
 ZUGFeRD 2.0 identifiers such as `urn:zugferd.de:2p0:basic`. ZUGFeRD 1.0 (`ZUGFeRD-invoice.xml`) is
 read and can be migrated, see below. The embedded XML may have up to 20 MiB; the system property
-`paniolo.xml.maxBytes` changes this
+`paniolo.xml.maxBytes` changes this. The PDF itself may have up to 100 MiB (`paniolo.pdf.maxBytes`)
 ([document sizes](../README.md#document-sizes-and-system-properties)).
 
 A PDF must contain exactly one unambiguous invoice. Several files with the same content are one

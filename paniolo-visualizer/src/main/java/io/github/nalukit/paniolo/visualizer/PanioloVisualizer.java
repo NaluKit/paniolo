@@ -58,6 +58,30 @@ public final class PanioloVisualizer {
    */
   public static final String TAG_NAME = "paniolo-viewer";
 
+  /**
+   * System property with the most bytes of a document in a standalone HTML page. It is read for every
+   * page.
+   */
+  public static final String MAX_DOCUMENT_BYTES = "paniolo.visualizer.maxDocumentBytes";
+
+  /**
+   * System property with the most bytes of a validation report in a standalone HTML page. It is read
+   * for every page.
+   */
+  public static final String MAX_REPORT_BYTES = "paniolo.visualizer.maxReportBytes";
+
+  /**
+   * Default of {@link #MAX_DOCUMENT_BYTES}: 100 MiB, like {@code inputLimits.documentBytes} of the web
+   * component.
+   */
+  public static final int DEFAULT_MAX_DOCUMENT_BYTES = 100 * 1024 * 1024;
+
+  /**
+   * Default of {@link #MAX_REPORT_BYTES}: 64 MiB, like {@code inputLimits.reportBytes} of the web
+   * component.
+   */
+  public static final int DEFAULT_MAX_REPORT_BYTES = 64 * 1024 * 1024;
+
   private static final Set<String> LANGUAGES = Set.of("de",
                                                       "en",
                                                       "fr");
@@ -85,6 +109,32 @@ public final class PanioloVisualizer {
     } catch (IOException e) {
       throw new UncheckedIOException("cannot read " + SCRIPT_RESOURCE,
                                      e);
+    }
+  }
+
+  private static int limit(String property,
+                           int defaultValue) {
+    String value = System.getProperty(property);
+    if (value == null || value.isBlank()) {
+      return defaultValue;
+    }
+    try {
+      int parsed = Integer.parseInt(value.trim());
+      if (parsed > 0) {
+        return parsed;
+      }
+    } catch (NumberFormatException ignored) {
+      // reported below
+    }
+    throw new IllegalArgumentException("System property " + property + " must be a positive integer: " + value);
+  }
+
+  private static void checkSize(String name,
+                                byte[] content,
+                                int limit,
+                                String property) {
+    if (content != null && content.length > limit) {
+      throw new IllegalArgumentException("The " + name + " is larger than " + limit + " bytes (system property " + property + ")");
     }
   }
 
@@ -132,11 +182,8 @@ public final class PanioloVisualizer {
   }
 
   /**
-   * Writes a standalone HTML page that shows the document and, optionally, a validation report.
-   *
-   * <p>The page contains the script and the Base64 encoded document and needs no network access.
-   * The document is read in the browser when the page is opened; a document the component cannot
-   * read is shown as an error message.
+   * Writes a standalone HTML page that shows the document and, optionally, a validation report whose
+   * source is not confirmed: the page shows its findings, but no verdict on the document.
    *
    * @param document         the document as bytes: XML or PDF
    * @param validationReport the Paniolo validation report ({@code ValidationResult.toXml()}) or an
@@ -144,18 +191,69 @@ public final class PanioloVisualizer {
    * @param locale           the language of the labels; German, English, and French are supported,
    *                         other languages fall back to English
    * @return the HTML page
+   * @throws IllegalArgumentException if the document or the report is too large
+   * @see #toHtml(byte[], byte[], boolean, Locale)
    */
   public String toHtml(byte[] document,
                        byte[] validationReport,
+                       Locale locale) {
+    return toHtml(document,
+                  validationReport,
+                  false,
+                  locale);
+  }
+
+  /**
+   * Writes a standalone HTML page that shows the document and, optionally, a validation report.
+   *
+   * <p>The page shows the document as valid or invalid only if the report states the digest of the
+   * document, as the report of a validated file does, and {@code trusted} is true. Pass true only for a
+   * report your application has created itself or received from a source it trusts: anyone can write a
+   * report with a matching digest.
+   *
+   * <p>The page contains the script and the Base64 encoded document and needs no network access.
+   * The document is read in the browser when the page is opened; a document the component cannot
+   * read is shown as an error message.
+   *
+   * <p>The document may have up to {@value #DEFAULT_MAX_DOCUMENT_BYTES} bytes and the report up to
+   * {@value #DEFAULT_MAX_REPORT_BYTES}, as in the web component; the system properties
+   * {@value #MAX_DOCUMENT_BYTES} and {@value #MAX_REPORT_BYTES} change the values, also those of the
+   * page.
+   *
+   * @param document         the document as bytes: XML or PDF
+   * @param validationReport the Paniolo validation report ({@code ValidationResult.toXml()}) or an
+   *                         SVRL report as bytes, or {@code null}
+   * @param trusted          true if the source of the report is trusted
+   * @param locale           the language of the labels; German, English, and French are supported,
+   *                         other languages fall back to English
+   * @return the HTML page
+   * @throws IllegalArgumentException if the document or the report is too large
+   */
+  public String toHtml(byte[] document,
+                       byte[] validationReport,
+                       boolean trusted,
                        Locale locale) {
     Objects.requireNonNull(document,
                            "document");
     Objects.requireNonNull(locale,
                            "locale");
+    int documentBytes = limit(MAX_DOCUMENT_BYTES,
+                              DEFAULT_MAX_DOCUMENT_BYTES);
+    int reportBytes = limit(MAX_REPORT_BYTES,
+                            DEFAULT_MAX_REPORT_BYTES);
+    checkSize("document",
+              document,
+              documentBytes,
+              MAX_DOCUMENT_BYTES);
+    checkSize("validation report",
+              validationReport,
+              reportBytes,
+              MAX_REPORT_BYTES);
     String language = LANGUAGES.contains(locale.getLanguage()) ?
                       locale.getLanguage() :
                       "en";
-    var html = new StringBuilder(script.length() + document.length * 4 / 3 + 2048);
+    var html = new StringBuilder((int) Math.min(1 << 30,
+                                                script.length() + document.length * 4L / 3 + 4096));
     html.append("<!doctype html>\n")
         .append("<html lang=\"")
         .append(language)
@@ -189,6 +287,12 @@ public final class PanioloVisualizer {
     html.append("<script type=\"module\">\n")
         .append(escapeScript(script))
         .append("\n")
+        .append("inputLimits.documentBytes = ")
+        .append(documentBytes)
+        .append(";\n")
+        .append("inputLimits.reportBytes = ")
+        .append(reportBytes)
+        .append(";\n")
         .append("const bytes = id => {\n")
         .append("  const data = document.getElementById(id);\n")
         .append("  return data ? Uint8Array.from(atob(data.textContent.trim()), c => c.charCodeAt(0)) : null;\n")
@@ -197,7 +301,9 @@ public final class PanioloVisualizer {
         .append(TAG_NAME)
         .append("');\n")
         .append("viewer.addEventListener('paniolo-load', e => { document.title = e.detail.title; });\n")
-        .append("viewer.load(bytes('paniolo-document'), { report: bytes('paniolo-report') }).catch(() => {});\n")
+        .append("viewer.load(bytes('paniolo-document'), { report: bytes('paniolo-report'), trusted: ")
+        .append(trusted)
+        .append(" }).catch(() => {});\n")
         .append("</script>\n")
         .append("</body>\n")
         .append("</html>\n");

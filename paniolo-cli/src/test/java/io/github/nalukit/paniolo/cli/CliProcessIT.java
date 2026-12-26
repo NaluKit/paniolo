@@ -28,6 +28,8 @@ import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecifica
 import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -311,6 +313,50 @@ class CliProcessIT {
                run.outText());
   }
 
+  /**
+   * A redirected stream is a file as well: the report neither takes the place of the PDF on standard output
+   * nor of the invoice from standard input.
+   */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void theReportDoesNotReplaceTheFileOfAStandardStream() throws IOException {
+    byte[] xml = Paniolo.create()
+                        .extractXml(hybrid);
+    Path target = file("stream.pdf");
+    for (boolean collision : new boolean[] { true,
+                                             false }) {
+      Path report = collision ?
+                    target :
+                    file("stream-report.xml");
+      var run = runWith(xml,
+                        ProcessBuilder.Redirect.to(target.toFile()),
+                        "embed-xml",
+                        "-",
+                        "--pdf",
+                        file("visual.pdf").toString(),
+                        "--profile",
+                        "en16931",
+                        "--report",
+                        report.toString());
+      assertEquals(collision ?
+                   3 :
+                   0,
+                   run.exitCode(),
+                   run.err());
+      if (collision) {
+        assertTrue(run.err()
+                      .contains("--report and --output need different files"),
+                   run.err());
+        assertEquals(0,
+                     Files.size(target));
+      } else {
+        assertTrue(Paniolo.isPdf(Files.readAllBytes(target)));
+        assertTrue(Files.readString(report)
+                        .contains("<document sha256="));
+      }
+    }
+  }
+
   @Test
   void extractXmlFromStandardInputWritesExactlyTheEmbeddedXml() throws IOException {
     byte[] expected = Paniolo.create()
@@ -407,24 +453,8 @@ class CliProcessIT {
 
   @Test
   void aPdfWithTooManyAttachmentsIsRefusedWithExitCodeThree() throws IOException {
-    var args = new ArrayList<String>(List.of("to-facturx",
-                                             file("invoice.json").toString(),
-                                             "--pdf",
-                                             file("visual.pdf").toString(),
-                                             "--profile",
-                                             "en16931"));
-    for (int i = 0; i < 1_001; i++) {
-      Path attachment = file("many-" + i + ".txt");
-      Files.writeString(attachment,
-                        "x");
-      args.add("--attach");
-      args.add(attachment.toString());
-    }
     Path pdf = file("many.pdf");
-    args.add("-o");
-    args.add(pdf.toString());
-    assertEquals(0,
-                 run(args.toArray(String[]::new)).exitCode());
+    PanioloCliTest.writeManyFiles(pdf);
 
     var run = run("attachments",
                   pdf.toString());

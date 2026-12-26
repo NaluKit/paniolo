@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.facturx;
 
+import io.github.nalukit.paniolo.config.FacturXProfile;
+import io.github.nalukit.paniolo.config.PdfAttachment;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -211,6 +213,33 @@ class AttachmentBudgetTest {
                  SUPPORT.attachments(separate(2,
                                               10))
                         .size());
+  }
+
+  /**
+   * What is embedded with the largest total size can be read again.
+   */
+  @Test
+  void theLargestTotalSizeIsEmbedded() {
+    int mebibyte = 1024 * 1024;
+    byte[] pdf = SUPPORT.embed(TestPdfs.pdfA2b(),
+                               new byte[1],
+                               FacturXProfile.EN16931,
+                               List.of(PdfAttachment.of("a.bin",
+                                                        new byte[100 * mebibyte],
+                                                        "application/octet-stream"),
+                                       PdfAttachment.of("b.bin",
+                                                        new byte[100 * mebibyte],
+                                                        "application/octet-stream"),
+                                       PdfAttachment.of("c.bin",
+                                                        new byte[56 * mebibyte],
+                                                        "application/octet-stream")));
+    assertEquals(List.of(100 * mebibyte,
+                         100 * mebibyte,
+                         56 * mebibyte),
+                 SUPPORT.attachments(pdf)
+                        .stream()
+                        .map(PdfAttachment::size)
+                        .toList());
   }
 
   @Test

@@ -27,14 +27,29 @@ import io.github.nalukit.paniolo.validation.ValidationMessage;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
 /**
  * Service provider for Factur-X / ZUGFeRD PDF handling, implemented by {@code paniolo-facturx}
  * and found with {@link java.util.ServiceLoader}. Keeps PDF libraries out of the facade.
  * Implementations must be thread-safe.
+ *
+ * <p>The methods that embed or replace XML take the given PDF over into their result. They reject a PDF
+ * with active content, such as JavaScript or actions that start by themselves, with an
+ * {@link IllegalArgumentException}. They read whether the PDF declares PDF/A; whether it conforms is the
+ * task of {@link PdfaSupport}.
+ *
+ * <p>They also reject XML with more bytes than the system property {@code paniolo.xml.maxBytes} allows, and
+ * attachments beyond {@link io.github.nalukit.paniolo.config.PdfAttachmentLimits}, with an
+ * {@link IllegalArgumentException} that names the limit and before they parse the PDF.
  */
 public interface FacturXSupport {
+  /**
+   * Most bytes that the contents of a PDF whose PDF/A conformance is checked may expand to, images
+   * excepted: 512 MiB. The PDF documents embedded in it count as well.
+   */
+  long MAX_PDFA_CONTENTS = 512L * 1024 * 1024;
 
   /**
    * Embeds the CII XML into a PDF/A document and returns the Factur-X PDF/A-3 document.
@@ -200,8 +215,20 @@ public interface FacturXSupport {
   }
 
   /**
+   * Whether {@link #checkBeforePdfa(byte[], AtomicLong)} really checks a PDF: it finds a PDF whose contents
+   * expand to more than is left, and it subtracts what the PDF needs. {@code paniolo-pdfa} runs the PDF/A
+   * check only behind an implementation that returns true, whichever other ones are installed; without one,
+   * it reports the fatal finding {@code PDFA-NOT-CHECKED}.
+   *
+   * @return true if the implementation enforces the limits; the default is false
+   */
+  default boolean limitsPdfa() {
+    return false;
+  }
+
+  /**
    * Checks whether the PDF can be given to a PDF/A check: it has to be readable, and its contents
-   * must have a supported extent. The default finds nothing.
+   * must have a supported extent. The default finds nothing, see {@link #limitsPdfa()}.
    *
    * @param pdf the PDF document
    * @return the fatal finding of stage {@code PDF_A} that says why the PDF/A check cannot run, or an
@@ -209,6 +236,21 @@ public interface FacturXSupport {
    */
   default List<ValidationMessage> checkBeforePdfa(byte[] pdf) {
     return List.of();
+  }
+
+  /**
+   * Checks like {@link #checkBeforePdfa(byte[])} a PDF that is checked together with others, such as a
+   * document and those embedded in it, within one limit for all of them. The default does not share
+   * the limit, see {@link #limitsPdfa()}.
+   *
+   * @param pdf  the PDF document
+   * @param left the bytes the contents may still expand to, {@link #MAX_PDFA_CONTENTS} for the first
+   *             document; what this document needs is subtracted
+   * @return the fatal finding, or an empty list, like {@link #checkBeforePdfa(byte[])}
+   */
+  default List<ValidationMessage> checkBeforePdfa(byte[] pdf,
+                                                  AtomicLong left) {
+    return checkBeforePdfa(pdf);
   }
 
   /**

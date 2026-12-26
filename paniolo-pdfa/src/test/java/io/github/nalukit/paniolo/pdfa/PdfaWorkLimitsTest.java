@@ -480,7 +480,7 @@ class PdfaWorkLimitsTest {
                                                 () -> PDFA.validate(pdf));
     assertTrue(findings.stream()
                        .anyMatch(finding -> finding.ruleId()
-                                                   .equals("PDFA-PARSE") && finding.severity() == Severity.FATAL),
+                                                   .equals("PDFA-LIMIT") && finding.severity() == Severity.FATAL),
                findings::toString);
   }
 
@@ -595,7 +595,7 @@ class PdfaWorkLimitsTest {
       many.object(100 + i,
                   "<</Type/Font/Subtype/Type1/BaseFont/ABCDEF+T/FontDescriptor 7 0 R>>");
     }
-    assertEquals(List.of("PDFA-PARSE"),
+    assertEquals(List.of("PDFA-LIMIT"),
                  assertTimeoutPreemptively(LIMIT,
                                            () -> rules(many.withTable())));
   }

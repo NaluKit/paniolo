@@ -17,6 +17,8 @@
  */
 package io.github.nalukit.paniolo.model.extended;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Objects;
@@ -39,7 +41,7 @@ public record TaxExchangeRate(BigDecimal rate, LocalDate date) {
     Objects.requireNonNull(rate,
                            "exchange rate");
     if (rate.signum() <= 0) {
-      throw new IllegalArgumentException("Exchange rate must be positive");
+      throw new ModelException("Exchange rate must be positive");
     }
   }
 }

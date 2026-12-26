@@ -10,7 +10,7 @@ It requires Java 21.
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-json</artifactId>
-  <version>2.0.1</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
@@ -31,6 +31,34 @@ import tools.jackson.databind.json.JsonMapper;
 
 JsonMapper mapper = PanioloJson.configure(JsonMapper.builder()).build();
 ```
+
+### Size limits
+
+`PanioloJson` reads documents of up to 100 MiB and 5,000,000 tokens and rejects a larger one with an
+`IllegalArgumentException` while reading it. Every property name, every value, and every beginning and end
+of an object or array is a token; an invoice line has about 25 to 60. `byte[]` and streams count as they
+are, a string as if it were encoded in UTF-8. Change the limits for an instance, or the defaults with the
+system properties `paniolo.json.maxBytes` and `paniolo.json.maxTokens`, which are read when an instance is
+created:
+
+```java
+PanioloJson json = PanioloJson.create(JsonLimits.defaults()
+                                                .withMaxBytes(10 * 1024 * 1024));
+```
+
+In Jackson the limits belong to the factory of a mapper. **An own mapper has them only if its factory is
+configured as well**; otherwise Jackson's own defaults apply, which limit neither the size nor the tokens:
+
+```java
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.databind.json.JsonMapper;
+
+JsonFactory factory = PanioloJson.configure(JsonFactory.builder(), JsonLimits.defaults()).build();
+JsonMapper mapper = PanioloJson.configure(JsonMapper.builder(factory)).build();
+```
+
+The limits then apply to everything this mapper reads. It reports a larger document with Jackson's
+`StreamConstraintsException`. Other mappers of the application are not affected.
 
 ## Format
 
@@ -56,7 +84,7 @@ complete XRechnung example (business-rule validation is separate):
   currencies, and the other enums use their constant names, which are their
   codes. Dates are ISO 8601.
 - Amounts are JSON numbers with their scale (`100.00`) and without exponent; on loading, numbers
-  and strings (`"100.00"`) are read exactly as `BigDecimal`.
+  and strings (`"100.00"`) are read exactly as `BigDecimal`, with up to 64 characters without exponent.
 - Attachments are Base64. `null` values are left out; on loading, missing lists are empty.
   Components added to the model later, such as the payee identifier schemes
   (`identifierSchemeId`, `legalRegistrationSchemeId`), are therefore simply absent in older JSON
@@ -75,12 +103,21 @@ complete XRechnung example (business-rule validation is separate):
 - Loading invokes the record constructors, not the builders. Builder defaults are not applied:
   required values such as `typeCode`, `currencyCode`, `processControl`, and `paidAmount` must be
   supplied explicitly. Missing lists are empty as described above.
-- Loading runs the checks of the model, like the builders: a blank address value or inconsistent
-  stated totals is rejected with the message of the model, e.g.
-  `postalCode must not be blank (Address)`. The model requires only the country for an invoice
-  address; city, post code, and other profile requirements are checked by XML validation.
-- Unknown properties, unknown codes, malformed JSON, and trailing content raise an
-  `IllegalArgumentException` that names the property or position.
+- Loading runs the checks of the model, like the builders: a blank address value or inconsistent stated
+  totals is rejected with the message of the model, the type, and the location, e.g.
+  `postalCode must not be blank (Address) at …["seller"]->…["address"] (line 1, column 514)`. Values that
+  the model names, such as amounts and line ids, are replaced by `...`:
+  `Total VAT amount ... differs from the sum of the VAT breakdown ... (BR-CO-14)`. The model requires only
+  the country for an invoice address; city, post code, and other profile requirements are checked by XML
+  validation.
+- Unknown properties, properties that an object has twice, unknown codes, malformed JSON, and trailing
+  content raise an `IllegalArgumentException` that names the property or position. Its message does not
+  quote the JSON, except for property names, unknown codes, and invalid dates.
+- Countries and the other enums without a code of their own are read by their constant name only, e.g. `"DE"`. A
+  number, also as text, is an unknown value and not the position in the enum.
+- A document beyond the [size limits](#size-limits) raises an `IllegalArgumentException`, e.g.
+  `The JSON is larger than 104857600 bytes`. A stream is read up to one byte beyond the limit and never
+  closed; if it fails, `read` throws an `UncheckedIOException` with the original `IOException`.
 - The JSON is a storage format of Paniolo, not a standard for electronic invoices: exchange
   invoices as XRechnung or Factur-X. The property names follow the model and change with it.
 - `PanioloJson` is immutable and thread-safe. Register `PanioloJsonModule` once when building a
@@ -109,11 +146,10 @@ The changed defaults of Jackson 3 and the checks of the format are described in
 mvn -pl paniolo-json -am verify
 ```
 
-Tests cover the format, all codes of all code lists, JSON stored with 1.0.0-rc01, hand-written
-JSON, invalid documents, and an own mapper with an own module (`OwnMapperTest`).
-`JsonFixturesTest` in `paniolo-facturx` loads and writes JSON of further documents stored with
-1.0.0-rc01 byte for byte.
-`JsonRoundTripTest` in `paniolo-facturx` stores and loads the test invoices of all Factur-X
-profiles (including EXTENDED with sub-lines, MINIMUM and BASIC WL, and read ZUGFeRD 1.0
-documents), all Order-X documents, and a despatch advice.
-`QuotationJsonTest` stores and loads a quotation with optional lines and checks the model rules on load.
+Tests cover the format, all codes of all code lists, JSON stored with 1.0.0-rc01, hand-written JSON, invalid
+documents, the size limits (`JsonLimitsTest`), and an own mapper with an own module (`OwnMapperTest`).
+`JsonFixturesTest` in `paniolo-facturx` loads and writes JSON of further documents stored with 1.0.0-rc01
+byte for byte. `JsonRoundTripTest` in `paniolo-facturx` stores and loads the test invoices of all Factur-X
+profiles (including EXTENDED with sub-lines, MINIMUM and BASIC WL, and read ZUGFeRD 1.0 documents), all
+Order-X documents, and a despatch advice. `QuotationJsonTest` stores and loads a quotation with optional
+lines and checks the model rules on load.

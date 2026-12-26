@@ -146,7 +146,10 @@
                 const button = document.createElement('button');
                 button.textContent = label;
                 // the host application passes the document as bytes
-                button.onclick = async () => viewer.load(await bytes(file), {report: report ? await bytes(report) : null});
+                button.onclick = async () => viewer.load(await bytes(file), {
+                    report: report ? await bytes(report) : null,
+                    trusted: true   // the samples are part of the project; never set it for reports of users
+                });
                 document.getElementById('samples').append(button);
             }
 

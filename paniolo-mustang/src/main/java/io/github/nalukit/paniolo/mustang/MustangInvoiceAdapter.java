@@ -64,6 +64,7 @@ import io.github.nalukit.paniolo.model.extended.ProductCharacteristic;
 import io.github.nalukit.paniolo.model.extended.ProductInstance;
 import io.github.nalukit.paniolo.model.extended.TaxExchangeRate;
 import io.github.nalukit.paniolo.model.extended.TypedDocumentReference;
+import org.mustangproject.BankDetails;
 import org.mustangproject.FileAttachment;
 import org.mustangproject.IncludedNote;
 import org.mustangproject.TradeParty;
@@ -116,7 +117,7 @@ import java.util.function.Predicate;
  * <pre>{@code
  * MustangInvoiceAdapter adapter = MustangInvoiceAdapter.create();             // XRechnung 3
  * MustangMapping mapping = adapter.map(mustangInvoice);
- * mapping.losses().forEach(loss -> log.warn("not carried over: {}", loss));
+ * mapping.losses().forEach(loss -> log.warn("not carried over: {}", loss.getter()));   // the loss has the value
  * byte[] xml = Paniolo.create().toBytes(mapping.invoice(), InvoiceSyntax.UBL);
  *
  * Invoice invoice = adapter.toInvoice(mustangInvoice);   // fails if a value would be lost
@@ -130,6 +131,8 @@ import java.util.function.Predicate;
  *
  * <p>No value is dropped silently: every value without Paniolo counterpart in the target profile is
  * listed in {@link MustangMapping#losses()}, and {@link #toInvoice} refuses to map such an invoice.
+ * What Mustang itself does not state cannot be reported, e.g. that an account next to a direct debit
+ * has two roles, see {@link Builder#recipientAccountsAsPayee(boolean)}.
  * {@link #FIELDS} documents the mapping of every getter. Content of the Factur-X profile EXTENDED
  * (fax numbers, invoicer and invoicee, line hierarchy, several price allowances, product
  * characteristics, ...) is carried over only if the target profile is EXTENDED.
@@ -150,12 +153,15 @@ public final class MustangInvoiceAdapter {
   private final ProcessControl processControl;
   private final ZoneId         zone;
   private final boolean        extended;
+  private final boolean        recipientAccountsAsPayee;
 
   private MustangInvoiceAdapter(ProcessControl processControl,
-                                ZoneId zone) {
-    this.processControl = processControl;
-    this.zone           = zone;
-    this.extended       = processControl.isExtended();
+                                ZoneId zone,
+                                boolean recipientAccountsAsPayee) {
+    this.processControl           = processControl;
+    this.zone                     = zone;
+    this.extended                 = processControl.isExtended();
+    this.recipientAccountsAsPayee = recipientAccountsAsPayee;
   }
 
   /**
@@ -580,7 +586,8 @@ public final class MustangInvoiceAdapter {
 
     /**
      * The delivery (BG-13), or null if the invoice has neither a delivery date nor a ship-to party,
-     * e.g. for services billed for a period.
+     * e.g. for services billed for a period. Mustang's UBL import creates a ship-to party for every
+     * delivery, also without any value if only the delivery date is stated.
      */
     private DeliveryInformation delivery() {
       var builder = DeliveryInformation.create()
@@ -590,16 +597,19 @@ public final class MustangInvoiceAdapter {
         unsupported(shipTo,
                     IZUGFeRDExportableTradeParty.class,
                     "the ship-to party " + shipTo.getName());
+        String  locationId = shipTo.getGlobalID() != null ?
+                             shipTo.getGlobalID() :
+                             shipTo.getID();
+        Address address    = shipToAddress("IZUGFeRDExportableTradeParty.get",
+                                           shipTo.getStreet(),
+                                           shipTo.getAdditionalAddress(),
+                                           shipTo.getAdditionalAddressExtension(),
+                                           shipTo.getZIP(),
+                                           shipTo.getLocation(),
+                                           shipTo.getCountry());
         builder.partyName(shipTo.getName())
-               .locationId(shipTo.getGlobalID() != null ?
-                           shipTo.getGlobalID() :
-                           shipTo.getID())
-               .address(address(shipTo.getStreet(),
-                                shipTo.getAdditionalAddress(),
-                                shipTo.getAdditionalAddressExtension(),
-                                shipTo.getZIP(),
-                                shipTo.getLocation(),
-                                shipTo.getCountry()));
+               .locationId(locationId)
+               .address(address);
         var mapped = new HashSet<>(Set.of("getName",
                                           "getStreet",
                                           "getAdditionalAddress",
@@ -618,15 +628,22 @@ public final class MustangInvoiceAdapter {
                  "the ship-to party " + shipTo.getName(),
                  "EN 16931 keeps name, location identifier without scheme, and address of the ship-to party " + shipTo.getName() + " only",
                  mapped);
+        if (t.getDeliveryDate() == null && shipTo.getName() == null && locationId == null && address == null) {
+          return null;
+        }
       } else if (t.getShipToOrganisationName() != null || t.getShipToStreet() != null) {
         builder.partyName(t.getShipToOrganisationName())
                .locationId(t.getShipToOrganisationID())
-               .address(address(t.getShipToStreet(),
-                                null,
-                                null,
-                                t.getShipToZIP(),
-                                t.getShipToLocation(),
-                                t.getShipToCountry()));
+               .address(shipToAddress("IExportableTransaction.getShipTo",
+                                      t.getShipToStreet(),
+                                      null,
+                                      null,
+                                      t.getShipToZIP(),
+                                      t.getShipToLocation(),
+                                      t.getShipToCountry()));
+        if (t.getDeliveryDate() == null && t.getShipToOrganisationName() == null && t.getShipToOrganisationID() == null && t.getShipToCountry() == null) {
+          return null;
+        }
       } else {
         String reason = "a ship-to party needs a name or a street";
         lost("IExportableTransaction.getShipToOrganisationID",
@@ -646,6 +663,50 @@ public final class MustangInvoiceAdapter {
         }
       }
       return builder.build();
+    }
+
+    /**
+     * The deliver-to address (BG-15), or null without country (BT-80), which every address needs. The
+     * other values of an address without country are reported.
+     */
+    private Address shipToAddress(String getters,
+                                  String street,
+                                  String additionalStreet,
+                                  String additionalLine,
+                                  String postalCode,
+                                  String city,
+                                  String country) {
+      if (country != null) {
+        return address(street,
+                       additionalStreet,
+                       additionalLine,
+                       postalCode,
+                       city,
+                       country);
+      }
+      String subject = "the address of the ship-to party";
+      String reason  = "a deliver-to address needs a country (BT-80)";
+      lost(getters + "Street",
+           street,
+           subject,
+           reason);
+      lost(getters + "AdditionalAddress",
+           additionalStreet,
+           subject,
+           reason);
+      lost(getters + "AdditionalAddressExtension",
+           additionalLine,
+           subject,
+           reason);
+      lost(getters + "ZIP",
+           postalCode,
+           subject,
+           reason);
+      lost(getters + "Location",
+           city,
+           subject,
+           reason);
+      return null;
     }
 
     private static Address address(String street,
@@ -1181,39 +1242,31 @@ public final class MustangInvoiceAdapter {
       if (!payments.isEmpty()) {
         var first = payments.getFirst();
         builder.meansCode(PaymentMeansCode.of(first.getPaymentMeansCode()))
-               .meansText(first.getPaymentMeansInformation() != null ?
-                          first.getPaymentMeansInformation() :
-                          first.getOwnPaymentInfoText());
+               .meansText(meansText(first));
         for (var payment : payments) {
           unsupported(payment,
                       IZUGFeRDTradeSettlementPayment.class,
                       "a credit transfer");
-          String proprietary = newer(payment,
-                                     IZUGFeRDTradeSettlementPayment.class,
-                                     "getProprietaryID",
-                                     String.class);
-          if (proprietary != null && proprietary.isBlank()) {
-            proprietary = null;
-          }
-          if (payment.getOwnIBAN() != null) {
-            builder.addCreditTransfer(new CreditTransfer(payment.getOwnIBAN(),
-                                                         payment.getAccountName(),
-                                                         payment.getOwnBIC()));
-            // An account of BG-17 is either an IBAN or a proprietary number: the IBAN wins.
-            lost("IZUGFeRDTradeSettlementPayment.getProprietaryID",
-                 proprietary,
-                 "a credit transfer account",
-                 "an account of a credit transfer has either an IBAN or a proprietary account number; the IBAN is used");
-          } else if (proprietary != null) {
-            builder.addCreditTransfer(CreditTransfer.proprietary(proprietary,
-                                                                 payment.getAccountName(),
-                                                                 payment.getOwnBIC()));
-          }
+          creditTransfer(builder,
+                         payment,
+                         "IZUGFeRDTradeSettlementPayment");
           if (payment != first && !Objects.equals(payment.getPaymentMeansCode(),
                                                   first.getPaymentMeansCode())) {
             lost("IZUGFeRDTradeSettlementPayment.getPaymentMeansCode",
                  payment.getPaymentMeansCode(),
                  "EN 16931 has one payment means code per invoice; " + first.getPaymentMeansCode() + " is used");
+          }
+          if (payment != first && !hasPresetText(payment) && differs(meansText(payment),
+                                                                     meansText(first))) {
+            Object number = accountNumber(payment);
+            lost(payment.getPaymentMeansInformation() != null ?
+                 "IZUGFeRDTradeSettlementPayment.getPaymentMeansInformation" :
+                 "IZUGFeRDTradeSettlementPayment.getOwnPaymentInfoText",
+                 meansText(payment),
+                 number == null ?
+                 "a credit transfer" :
+                 "the credit transfer account " + number,
+                 "EN 16931 has one payment means text per invoice; that of the first credit transfer is used");
           }
         }
         for (var debit : debits) {
@@ -1238,7 +1291,8 @@ public final class MustangInvoiceAdapter {
                      other.getIBAN()),
              "EN 16931 has one direct debit per invoice; the first one is used");
       }
-      recipientAccounts(debit);
+      recipientAccounts(builder,
+                        debit);
       return builder.meansCode(PaymentMeansCode.of(debit.getPaymentMeansCode()))
                     .meansText(debit.getPaymentMeansInformation())
                     .directDebit(new DirectDebit(debit.getMandate(),
@@ -1248,12 +1302,49 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
-     * Reports the accounts that Mustang's import keeps at the recipient of an invoice with a direct
-     * debit. The list is not part of the export interfaces and mixes both roles: the debited account
-     * (BT-91) of a CII invoice as well as an account of the payee (BG-17). An account other than the
-     * debited one is therefore reported and not mapped.
+     * Adds the account as account of the payee (BG-17).
+     *
+     * @return whether the account has a number and was added
      */
-    private void recipientAccounts(IZUGFeRDTradeSettlementDebit debit) {
+    private boolean creditTransfer(PaymentInstruction.Builder builder,
+                                   IZUGFeRDTradeSettlementPayment account,
+                                   String getters) {
+      String proprietary = newer(account,
+                                 IZUGFeRDTradeSettlementPayment.class,
+                                 "getProprietaryID",
+                                 String.class);
+      if (proprietary != null && proprietary.isBlank()) {
+        proprietary = null;
+      }
+      if (account.getOwnIBAN() != null) {
+        builder.addCreditTransfer(new CreditTransfer(account.getOwnIBAN(),
+                                                     account.getAccountName(),
+                                                     account.getOwnBIC()));
+        // An account of BG-17 is either an IBAN or a proprietary number: the IBAN wins.
+        lost(getters + ".getProprietaryID",
+             proprietary,
+             "a credit transfer account",
+             "an account of a credit transfer has either an IBAN or a proprietary account number; the IBAN is used");
+        return true;
+      }
+      if (proprietary != null) {
+        builder.addCreditTransfer(CreditTransfer.proprietary(proprietary,
+                                                             account.getAccountName(),
+                                                             account.getOwnBIC()));
+        return true;
+      }
+      return false;
+    }
+
+    /**
+     * Handles the accounts that Mustang's import keeps at the recipient of an invoice with a direct
+     * debit. The list is not part of the export interfaces and mixes both roles: the debited account
+     * (BT-91) of a CII invoice as well as an account of the payee (BG-17). Without
+     * {@link Builder#recipientAccountsAsPayee(boolean)}, an account other than the debited one is
+     * therefore reported and not mapped, and the same account is taken as a copy of the debited one.
+     */
+    private void recipientAccounts(PaymentInstruction.Builder builder,
+                                   IZUGFeRDTradeSettlementDebit debit) {
       if (!(t.getRecipient() instanceof TradeParty recipient) || recipient.getBankDetails() == null) {
         return;
       }
@@ -1261,6 +1352,14 @@ public final class MustangInvoiceAdapter {
       String reason  = "Mustang's import keeps the debited account and accounts of the payee at the recipient without their role; only the debited account of the direct debit is used";
       for (var account : recipient.getBankDetails()) {
         if (account == null) {
+          continue;
+        }
+        otherPaymentMeans(account,
+                          debit,
+                          recipient);
+        if (recipientAccountsAsPayee && creditTransfer(builder,
+                                                       account,
+                                                       "TradeParty.getBankDetails")) {
           continue;
         }
         if (!sameAccount(account.getOwnIBAN(),
@@ -1286,6 +1385,71 @@ public final class MustangInvoiceAdapter {
              subject,
              reason);
       }
+    }
+
+    /**
+     * Reports the payment means code (BT-81) and text (BT-82) of an account at the recipient that differ
+     * from those of the direct debit, which the invoice states. The values that Mustang gives every new
+     * {@link BankDetails} are not reported: its import leaves them if it does not read the source's.
+     */
+    private void otherPaymentMeans(BankDetails account,
+                                   IZUGFeRDTradeSettlementDebit debit,
+                                   TradeParty recipient) {
+      String  code       = account.getPaymentMeansCode();
+      String  text       = account.getPaymentMeansInformation();
+      boolean presetText = hasPresetText(account);
+      boolean presetCode = presetText && Objects.equals(code,
+                                                        new BankDetails().getPaymentMeansCode());
+      Object  number     = accountNumber(account);
+      String  subject    = "the bank account " + (number == null ?
+                                                  "" :
+                                                  number + " ") + "of the recipient " + recipient.getName();
+      if (!presetCode && differs(code,
+                                 debit.getPaymentMeansCode())) {
+        lost("TradeParty.getBankDetails.getPaymentMeansCode",
+             code,
+             subject,
+             "EN 16931 has one payment means code per invoice; " + debit.getPaymentMeansCode() + " of the direct debit is used");
+      }
+      if (!presetText && differs(text,
+                                 debit.getPaymentMeansInformation())) {
+        lost("TradeParty.getBankDetails.getPaymentMeansInformation",
+             text,
+             subject,
+             "EN 16931 has one payment means text per invoice; that of the direct debit is used");
+      }
+    }
+
+    /**
+     * Whether the payment means text is the one that Mustang gives every new {@link BankDetails}, so that
+     * nobody may have stated it.
+     */
+    private static boolean hasPresetText(IZUGFeRDTradeSettlementPayment account) {
+      return account instanceof BankDetails && Objects.equals(account.getPaymentMeansInformation(),
+                                                              new BankDetails().getPaymentMeansInformation());
+    }
+
+    /**
+     * The payment means text (BT-82) of a credit transfer.
+     */
+    private static String meansText(IZUGFeRDTradeSettlementPayment payment) {
+      return payment.getPaymentMeansInformation() != null ?
+             payment.getPaymentMeansInformation() :
+             payment.getOwnPaymentInfoText();
+    }
+
+    private Object accountNumber(IZUGFeRDTradeSettlementPayment account) {
+      return firstOf(account.getOwnIBAN(),
+                     newer(account,
+                           IZUGFeRDTradeSettlementPayment.class,
+                           "getProprietaryID",
+                           String.class));
+    }
+
+    private static boolean differs(String value,
+                                   String used) {
+      return value != null && !value.isBlank() && (used == null || !value.strip()
+                                                                         .equals(used.strip()));
     }
 
     private static boolean sameAccount(String first,
@@ -2361,6 +2525,7 @@ public final class MustangInvoiceAdapter {
   public static final class Builder {
     private ProcessControl processControl = ProcessControl.xrechnung();
     private ZoneId         zone           = ZoneId.systemDefault();
+    private boolean        recipientAccountsAsPayee;
 
     private Builder() {
     }
@@ -2393,13 +2558,47 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
+     * States the role of the accounts at the recipient ({@code TradeParty.getBankDetails}) of an
+     * invoice with a direct debit. Mustang's import keeps them there without their role: after
+     * reading CII, the debited account (BT-91) again; after reading UBL, the accounts of the payee
+     * ({@code cac:PayeeFinancialAccount}, BG-17).
+     *
+     * <ul>
+     *   <li>{@code false} (default): the role is unknown. An account with the IBAN of the debited
+     *       account is taken as its copy and is <em>not</em> reported, even if the source stated it
+     *       as account of the payee, too; every other account is reported as loss.
+     *   <li>{@code true}: every account is an account of the payee and is mapped to BG-17 next to the
+     *       direct debit (BG-19), also if both have the same IBAN.
+     * </ul>
+     *
+     * <p>Set it only if the application knows the role, e.g. in an adapter for invoices that Mustang
+     * read from UBL; for CII, the account of the buyer would become an account of the payee. The
+     * debited account is taken from Mustang as it is: Mustang 2.27.0 does not read
+     * {@code cac:PayerFinancialAccount} and states the account of the payee instead. XRechnung does
+     * not allow accounts of the payee next to a direct debit ({@code BR-DE-25-b}); the adapter maps
+     * them anyway, and the validation reports it. Without a direct debit the option has no effect.
+     *
+     * <p>An invoice has one payment means code (BT-81) and text (BT-82), those of the direct debit. Whatever
+     * the option says, a different code or text of an account is reported as loss, except for the values
+     * that Mustang gives every new {@code BankDetails}, code 58 with "SEPA credit transfer".
+     *
+     * @param recipientAccountsAsPayee whether the accounts at the recipient are those of the payee
+     * @return this builder
+     */
+    public Builder recipientAccountsAsPayee(boolean recipientAccountsAsPayee) {
+      this.recipientAccountsAsPayee = recipientAccountsAsPayee;
+      return this;
+    }
+
+    /**
      * Creates the adapter.
      *
      * @return the immutable adapter
      */
     public MustangInvoiceAdapter build() {
       return new MustangInvoiceAdapter(processControl,
-                                       zone);
+                                       zone,
+                                       recipientAccountsAsPayee);
     }
   }
 }

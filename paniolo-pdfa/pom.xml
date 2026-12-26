@@ -20,6 +20,13 @@
       <artifactId>paniolo</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- Checks the extent of a PDF before veraPDF reads it; found through ServiceLoader. -->
+    <dependency>
+      <groupId>io.github.nalukit</groupId>
+      <artifactId>paniolo-facturx</artifactId>
+      <version>${project.version}</version>
+      <scope>runtime</scope>
+    </dependency>
     <!-- veraPDF is dual licensed (GPLv3+ / MPL-2.0); Paniolo uses it under MPL-2.0. -->
     <dependency>
       <groupId>org.verapdf</groupId>
@@ -33,12 +40,6 @@
           <artifactId>jackson-databind</artifactId>
         </exclusion>
       </exclusions>
-    </dependency>
-    <dependency>
-      <groupId>io.github.nalukit</groupId>
-      <artifactId>paniolo-facturx</artifactId>
-      <version>${project.version}</version>
-      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>

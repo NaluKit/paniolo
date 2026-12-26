@@ -29,6 +29,21 @@ import java.util.Objects;
  * {@code paniolo-pdfa} is present, and the embedded XML with the rules of the profile. It does
  * <em>not</em> cover whether the visual PDF shows the same content as the XML; that remains the
  * responsibility of whoever created the PDF.
+ *
+ * <p>The PDF is also there if the result is invalid, so that the findings can be examined. Send or
+ * archive it as invoice only if {@link #isValid()} is true:
+ *
+ * <pre>{@code
+ * FacturXResult result = paniolo.embedXml(pdfA, xml, FacturXProfile.EN16931);
+ * if (!result.isValid()) {
+ *   result.validation().messages().forEach(m -> log.error(m.toLogString()));
+ *   throw new IllegalStateException("Not sent: the document is invalid");
+ * }
+ * send(result.pdf());
+ * }</pre>
+ *
+ * <p>Without {@code paniolo-pdfa} a result can be valid although its PDF/A conformance was not checked;
+ * it then has the information {@code PDFA-NOT-CHECKED}.
  */
 public final class FacturXResult {
   private final byte[]           pdf;
@@ -51,7 +66,7 @@ public final class FacturXResult {
   }
 
   /**
-   * Returns the Factur-X PDF/A-3 document.
+   * Returns the Factur-X PDF/A-3 document, also if it is invalid; see {@link #isValid()}.
    *
    * @return a copy of the PDF bytes
    */

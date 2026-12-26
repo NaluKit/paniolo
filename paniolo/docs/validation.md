@@ -299,14 +299,41 @@ filters by stage, and `ValidationResult.combine(...)` joins the findings of seve
 Validation runs in order: XML parsing, XSD validation, then Schematron execution. XSD
 errors stop the process before Schematron runs.
 
-`ValidationResult` contains the profile name, immutable findings, the duration, and optional
-execution statistics. Each finding has:
+`ValidationResult` contains the profile name, immutable findings, the duration, optional execution
+statistics, and the digest and size of the validated file (`document()`, see
+[XML report](#xml-report)). Each finding has:
 
 - The original rule identifier, where available.
 - Severity: `INFO`, `WARNING`, `ERROR`, or `FATAL`.
-- A message and location, where supplied by the parser or rule artifacts.
+- A message and location, where supplied by the parser or rule artifacts. The location of a schema finding
+  is the path of its element; the message starts with the code of the error (`cvc-…`).
 - A stage: `XML`, `XSD`, or `SCHEMATRON`; results of the facade for PDFs also contain `PDF_A`
   and `HYBRID`, and with the calculation check `CALCULATION`.
+
+#### Findings in logs and responses
+
+A message may quote the document: the schema validator names the value that is wrong, e.g. a bank account,
+and rules name amounts. Two methods leave everything out that may contain values:
+
+```java
+result.messages().forEach(finding -> log.warn(finding.toLogString()));
+// ERROR XSD (cvc-datatype-valid.1.2.1) at /rsm:CrossIndustryInvoice/.../ram:LineTotalAmount
+// FATAL BR-DE-15 at /Invoice[1]
+
+String response = result.withoutTexts().toXml();   // same validity, rules, severities, and locations
+```
+
+- `ValidationMessage.toLogString()` is one line with severity, rule identifier, code of a schema error, and
+  location, at most 500 characters of it.
+- `ValidationResult.withoutTexts()` is a copy for responses and reports to callers that must not see the
+  document. Its messages are empty, or the code of a schema error.
+- Names that the document chooses freely are left out of the location: those of embedded files, of fonts in
+  a PDF, and the identifiers of lines. The names of XML elements stay.
+- `message()`, `toString()`, and `toXml()` of the original result keep the complete texts for those who may
+  see the document. Do not write them to logs that others read.
+
+Paniolo does not write errors of the rules to the error output. If a rule cannot be evaluated for a document,
+the finding is `PANIOLO-RULES`, usually with the element for which it failed as location.
 
 #### Finding identifiers of Paniolo
 
@@ -320,7 +347,8 @@ official rule applies:
 | `PANIOLO-NUMBER-LENGTH`       | fatal    | A number has more than 64 characters                                                          |
 | `PANIOLO-VAT-BREAKDOWNS`      | fatal    | The document has more VAT breakdowns than configured                                          |
 | `PANIOLO-LINE-DEPTH`          | fatal    | Sub-lines are nested more than 100 levels deep                                                |
-| `PANIOLO-FINDINGS`            | fatal    | The check against the schema ended after 1,000 findings                                       |
+| `PANIOLO-PDF-SIZE`            | fatal    | The PDF is larger than `paniolo.pdf.maxBytes` and was not checked                             |
+| `PANIOLO-FINDINGS`            | fatal    | The check ended after 1,000 findings of the schema, or 10,000 of the rules (`paniolo.validation.maxFindings`); further findings are not listed |
 | `PANIOLO-RULES`               | fatal    | The rules cannot be evaluated for the values of the document, e.g. an amount is stated twice  |
 | `PANIOLO-PRICE-INCL-VAT-DE`   | warning  | A seller in Germany states a price including VAT (Factur-X 1.10.0)                            |
 | `PANIOLO-CALC-*`              | warning, information | [Calculation check](../../README.md#optional-calculation-check)                   |
@@ -362,6 +390,7 @@ statistics `statistics()` is null.
 <report xmlns="urn:io:github:nalukit:paniolo:validation-report:1"
         generator="Paniolo 1.0.0" created="2026-10-29T10:15:30.123Z" duration="PT0.042S">
   <profile>Factur-X EN16931 / Factur-X EN16931</profile>
+  <document sha256="9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" size="10940"/>
   <summary valid="false" fatals="1" errors="0" warnings="0" infos="1"/>
   <stage name="HYBRID" valid="true">
     <message severity="INFO" rule="FX-PRODUCER" location="/Info">Produced by ...</message>
@@ -375,6 +404,24 @@ statistics `statistics()` is null.
 - `generator` names the Paniolo version, `created` the time the report was written, and `duration`
   the time the validation took; `duration` is missing for results without measured time, e.g. of
   `combine(...)`.
+- `document` identifies the validated file by its SHA-256 digest and its size in bytes, so that the report can
+  be matched with the document later. For a PDF, it is the PDF, and its element `xml` identifies the XML in it
+  that was validated, in the same way:
+
+  ```xml
+  <document sha256="…" size="184320">
+    <xml sha256="…" size="10940"/>
+  </document>
+  ```
+
+  Another reader may find other XML in a PDF that was manipulated, so compare `xml` with the data you use.
+  `xml` is missing if no invoice in the PDF could be validated. `document()` returns the same as
+  `ValidatedDocument`. A `byte[]` is copied before the validation, unless it is beyond the size limit, so findings and
+  digest belong to the same bytes even if the application reuses its array.
+
+  `document` is missing if the file is not known: for XML passed as `String`, for a document beyond the size limit,
+  for results of `combine(...)`, and in reports up to Paniolo 2.0.1. The digest shows which file was validated, not
+  who wrote the report.
 - `summary` counts the findings per severity; `valid` is `isValid()`.
 - `statistics` follows the summary only for results with `statistics()`, i.e. validators created
   with `new InvoiceValidator(profile, true)` or a facade with `ruleStatistics(true)`: one

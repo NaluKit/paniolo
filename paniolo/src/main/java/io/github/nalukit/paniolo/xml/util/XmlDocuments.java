@@ -393,6 +393,19 @@ public final class XmlDocuments {
   }
 
   /**
+   * Refuses XML that is embedded as it is if it has more than {@link #maxBytes()} bytes.
+   *
+   * @param xml the XML
+   * @throws IllegalArgumentException if it is larger; the message names the limit
+   */
+  public static void checkSize(byte[] xml) {
+    int limit = maxBytes();
+    if (xml.length > limit) {
+      throw new IllegalArgumentException("The XML is larger than " + limit + " bytes (system property " + MAX_BYTES_PROPERTY + ")");
+    }
+  }
+
+  /**
    * The most elements and attributes of a received document, comments and processing instructions
    * included: one for each 16 of the bytes allowed, at least 1,000. Invoices have about 25 in 1,024
    * bytes, this allows 64.

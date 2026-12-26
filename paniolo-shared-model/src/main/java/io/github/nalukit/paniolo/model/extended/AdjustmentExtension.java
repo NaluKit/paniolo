@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.model.extended;
 
 import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
+import io.github.nalukit.paniolo.model.common.validation.ModelException;
 import io.github.nalukit.paniolo.model.common.value.UnitCode;
 
 import java.math.BigDecimal;
@@ -37,17 +38,18 @@ public record AdjustmentExtension(Integer sequenceNumber, BigDecimal baseQuantit
    */
   public AdjustmentExtension {
     if (sequenceNumber == null && baseQuantity == null) {
-      throw new IllegalArgumentException("EXTENDED allowance or charge details require a sequence number or a base quantity");
+      throw new ModelException("EXTENDED allowance or charge details require a sequence number or a base quantity");
     }
     if (sequenceNumber != null && sequenceNumber < 1) {
-      throw new IllegalArgumentException("allowance or charge sequence number must be positive: " + sequenceNumber);
+      throw ModelException.of("allowance or charge sequence number must be positive: {}",
+                              sequenceNumber);
     }
     if (baseQuantity != null) {
       ModelChecks.nonNegative(baseQuantity,
                               "allowance or charge base quantity");
     }
     if (baseQuantityUnit != null && baseQuantity == null) {
-      throw new IllegalArgumentException("A base quantity unit requires the base quantity");
+      throw new ModelException("A base quantity unit requires the base quantity");
     }
   }
 

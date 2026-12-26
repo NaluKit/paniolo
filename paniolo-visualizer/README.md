@@ -27,7 +27,7 @@ component and the document, e.g. for archives or e-mails; the CLI does the same 
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-visualizer</artifactId>
-  <version>2.0.1</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
@@ -58,7 +58,8 @@ The view has these tabs:
 - **Attachments**: files embedded in the XML and in the PDF, with download and preview (PDF and
   images), and the original PDF.
 - **Validation** (with a report): verdict, findings per stage with rule ID and location; findings
-  that belong to a line are marked there and link to it.
+  that belong to a line are marked there and link to it. The verdict and the links need a report that
+  belongs to the document, see [validation reports](#validation-reports).
 - **XML**: the formatted source, to copy or download.
 
 EXTENDED codes that qualify another value are shown with their label and code: the document
@@ -84,14 +85,15 @@ as cards.
 
 ### Attributes
 
-| Attribute    | Meaning                                                                                            |
-|--------------|----------------------------------------------------------------------------------------------------|
-| `lang`       | `de`, `en`, `fr`, or a locale such as `de-AT`; default: the closest `lang` or the browser language |
-| `theme`      | `auto` (default, follows `prefers-color-scheme`), `light`, `dark`                                  |
-| `src`        | URL to fetch the document from (same-origin credentials)                                           |
-| `report-src` | URL to fetch a validation report from                                                              |
-| `tabs`       | comma-separated subset of `overview,lines,details,attachments,validation,xml`                      |
-| `dropzone`   | shows a drop area and a file picker; dropped reports are recognized                                |
+| Attribute        | Meaning                                                                                            |
+|------------------|----------------------------------------------------------------------------------------------------|
+| `lang`           | `de`, `en`, `fr`, or a locale such as `de-AT`; default: the closest `lang` or the browser language |
+| `theme`          | `auto` (default, follows `prefers-color-scheme`), `light`, `dark`                                  |
+| `src`            | URL to fetch the document from (same-origin credentials)                                           |
+| `report-src`     | URL to fetch a validation report from                                                              |
+| `report-trusted` | the page vouches for the source of `report-src`, see [validation reports](#validation-reports)     |
+| `tabs`           | comma-separated subset of `overview,lines,details,attachments,validation,xml`                      |
+| `dropzone`       | shows a drop area and a file picker; dropped reports are recognized                                |
 
 ### Methods and properties
 
@@ -100,22 +102,72 @@ const viewer = document.querySelector('paniolo-viewer');
 
 await viewer.load(bytes);                        // Uint8Array, ArrayBuffer, Blob, Response, XML text, or Base64
 await viewer.load(bytes, {report: reportBytes});
-await viewer.loadReport(reportBytes);            // add a report later
+await viewer.load(bytes, {report: reportBytes, trusted: true});   // the page vouches for the source of the report
+await viewer.loadReport(reportBytes);            // add a report later; {trusted: true} as second argument
 viewer.model;                                    // the view model of the document (see below)
 viewer.report;                                   // the parsed report
+viewer.reportStatus;                             // { binding, trusted, verdict }, see below
 viewer.tab = 'lines';                            // select a tab
 viewer.print();
 viewer.clear();
 ```
 
-`load` returns the model and is rejected if the document cannot be read; the component shows the
-error in any case. The module also exports the parser for use without the component:
+`load` returns the model and is rejected if the document or the report cannot be read; the component shows
+the error in any case. If only the report fails, the document is kept: `loadReport` with a correct report,
+or with `null`, shows it. A new document, `clear()`, or a new report ends the downloads of `src` and
+`report-src` that it replaces; a `Response` passed to `load` or `loadReport` belongs to the caller and is
+read to its end or to the [limit](#limits), but no longer shown. The module also exports the parser for use without the component:
 
 ```js
 import {parse, parseReport} from '/paniolo-visualizer/paniolo-visualizer.js';
 
 const model = await parse(bytes);   // { kind, syntax, profile, number, seller, buyer, lines, totals, attachments, xml, ... }
 ```
+
+### Validation reports
+
+A report shows the document as valid or invalid only if both conditions are met:
+
+- **It belongs to the document.** `ValidationResult.toXml()` states the SHA-256 digest and the size of the
+  validated file, and the viewer compares them with the document it shows. For a PDF, the report also states the
+  digest of the XML that was validated in it; it must be the XML that the viewer shows.
+- **The page vouches for its source**, with `trusted: true` in `load` or `loadReport`, or with the attribute
+  `report-trusted` for `report-src`. Anyone can write a report with a matching digest, so set it only for reports
+  that your own server has created. Files that a user drops or chooses are never trusted.
+
+| `reportStatus.binding` | The report                                                                 | Shown                                                                               |
+|------------------------|----------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| `document`             | belongs to the shown file, and in a PDF to the shown XML                   | trusted: valid or invalid; otherwise "loaded separately", with the result it states |
+| `xml`                  | belongs only to the XML in the shown PDF                                   | the same, but as "XML valid" or "XML invalid"                                       |
+| `pdf`                  | belongs to the shown PDF, but does not state which XML in it was validated | trusted and invalid: "PDF invalid"; otherwise "shown data not confirmed"            |
+| `otherXml`             | belongs to the shown PDF, but other XML in it was validated                | a warning, without the result                                                       |
+| `unknown`              | states no digest: older Paniolo reports, KoSIT reports, and SVRL           | "cannot be assigned", with the result it states                                     |
+| `mismatch`             | belongs to another file                                                    | a warning, without the result                                                       |
+| `null`                 | there is no report or no document                                          | nothing                                                                             |
+
+`reportStatus.verdict` is `valid`, `invalid`, or `null` without a verdict. Findings are linked with the lines of the
+document only for `document` and `xml`.
+
+The XML is compared because the viewer and the server read a PDF in different ways: in a PDF that was manipulated on
+purpose, they may find different invoices. If the XML differs, let the server extract it, validate that, and
+show the XML with its report instead of the PDF.
+
+When `report-src` changes or is removed, its report and verdict end at once. A verdict returns only after the next
+report has been loaded and matched; a download that fails does not bring the previous one back. A report that the
+page passes with `load` or `loadReport` does not depend on the attributes.
+
+The viewer copies the bytes it is given, so the page may reuse its buffer after the call. It also hands out copies:
+`viewer.model`, `viewer.report`, the results of `load` and `loadReport`, and `detail.model` of `paniolo-load` belong to
+the page. Changing them changes neither what is shown, previewed, printed, or downloaded nor `reportStatus`; only
+loading does. The page gets one copy per loaded document and report, however often it asks, with the bytes of the PDF
+and the attachments. It is made when the page first asks for it, so a page that only uses `src` needs no memory
+for it.
+
+A report with a `FATAL` or `ERROR` finding, with such findings in its summary, or with a failed stage is never
+valid; if it states that it is, the viewer points out the contradiction (`report.contradictory`).
+
+A document that is passed as text matches a report only if its UTF-8 bytes are those of the validated file;
+otherwise the binding is `unknown`. Pass the bytes of the file.
 
 ### Events
 
@@ -124,7 +176,7 @@ All events bubble and cross the shadow boundary.
 | Event           | `detail`                                                                                                                                                                                                                        |
 |-----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `paniolo-load`  | `{ model, title }`, e.g. title `Invoice R-2026-001` in English                                                                                                                                                                  |
-| `paniolo-error` | `{ error, code, message }`; codes: `empty`, `input`, `xml`, `unknownRoot`, `isReport`, `notReport`, `lineHierarchy`, `invalidBoolean`, `pdf`, `pdfEncrypted`, `pdfNoXml`, `pdfTooLarge`, `fetch`; `unknown` for any other error |
+| `paniolo-error` | `{ error, code, message }`; codes: `empty`, `input`, `xml`, `unknownRoot`, `isReport`, `notReport`, `lineHierarchy`, `invalidBoolean`, `pdf`, `pdfEncrypted`, `pdfNoXml`, `multipleInvoices`, `pdfTooLarge`, `tooLarge`, `fetch`; `unknown` for any other error |
 | `paniolo-tab`   | `{ tab }`                                                                                                                                                                                                                       |
 
 ### Styling
@@ -163,11 +215,18 @@ String withReport = visualizer.toHtml(pdfOrXml,
                                       paniolo.validate(pdfOrXml)
                                              .toXml()
                                              .getBytes(StandardCharsets.UTF_8),
+                                      true,                         // the report is from this application
                                       Locale.ENGLISH);              // with the validation result
 String js = visualizer.script();                                    // serve the component yourself
 ```
 
-The page contains the script and the Base64 encoded document and opens offline.
+Without the argument `true`, the page shows the findings, but no verdict on the document, see
+[validation reports](#validation-reports). `pdfOrXml` must be the bytes that were validated.
+
+The page contains the script and the Base64 encoded document and opens offline. `toHtml` rejects a
+document of more than 100 MiB or a report of more than 64 MiB with an `IllegalArgumentException`; the system
+properties `paniolo.visualizer.maxDocumentBytes` and `paniolo.visualizer.maxReportBytes` change these limits,
+also those of the page.
 
 ## Privacy and embedding
 
@@ -185,7 +244,8 @@ The Java tests check the HTML and the script as text. `ViewerBrowserTest` runs t
 `<paniolo-viewer>` in a browser (Playwright for Java, a local HTTP server, no network): UBL, CII, and
 Factur-X PDF load; sub-lines, attachments, and the validation report appear; the language switches
 between German, English, and French; values of an invoice are shown as written; empty, malformed,
-unknown, and broken PDF input end in the error view, after which the viewer loads the next document.
+unknown, broken PDF, and too large input end in the error view, after which the viewer loads the next
+document; an answer without end is read up to the limit, and outdated downloads are aborted.
 It needs a browser and therefore runs with a profile, and in the CI job `visualizer-browser`:
 
 ```sh
@@ -196,6 +256,28 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
 ## Limits
 
 - Encrypted PDFs are not read. PDF streams with filters other than `FlateDecode` are skipped.
+- A PDF with several different invoices is not shown; it ends with the error code `multipleInvoices`, as the
+  Java API rejects it. Files with the name of an invoice (`factur-x.xml`, `xrechnung.xml`,
+  `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml`) are compared by content, whichever of several names of a
+  file it is: copies are one invoice, and a file with another root element, such as an attachment, does not
+  count. The viewer finds the objects of a PDF by scanning it, not with its cross-reference table, so for a
+  PDF that was manipulated on purpose it may still find another invoice than other software. Validate
+  documents of unknown origin on the server.
+- A document may have up to 100 MiB and a validation report up to 64 MiB, whatever way they get into the
+  viewer or the parser: `load`, `loadReport`, `parse`, `parseReport`, `src`, `report-src`, dropped or chosen
+  files, and standalone HTML. The size is checked before the input is read or converted; a response is read
+  up to the limit, whatever length it announces. Text counts in UTF-8, Base64 with the bytes it stands for.
+  Files that are dropped or chosen together may have the sum of both limits, and each of them the limit of a
+  document, because only the content tells which one is the report. Of a file larger than a report may be,
+  the viewer first reads the start, up to the root element; if it is a report, the rest is not read.
+  Anything larger ends with the error code `tooLarge`. The exported object `inputLimits` (`documentBytes`,
+  `reportBytes`, in bytes) changes the limits before a document is loaded:
+
+  ```js
+  import {inputLimits} from '/paniolo-visualizer/paniolo-visualizer.js';
+
+  inputLimits.documentBytes = 20 * 1024 * 1024;
+  ```
 - A PDF may have up to 64 MiB of decoded content per stream and 256 MiB per document. A larger or a
   badly damaged PDF is not read in part; it ends with the error code `pdfTooLarge`. The exported
   object `pdfLimits` of the module (`streamBytes`, `documentBytes`, in bytes) changes the sizes before
@@ -210,6 +292,7 @@ mvn verify -P browser-tests -pl paniolo-visualizer -Dpaniolo.browser.channel=chr
   characters are shown as they are in the document, without the format of the language.
 - The component shows the data; it does not validate. Validate with the `Paniolo` facade (or
   `paniolo validate -f xml`) and pass the report.
+- A verdict is as reliable as the page that shows it: a standalone HTML file from others may state anything.
 - No PDF rendering of the visualization (Mustang uses Apache FOP for that); print to PDF with the
   browser, or render an archivable PDF/A on the server with
   [`paniolo-facturx`](../paniolo-facturx/docs/pdf-layout.md).

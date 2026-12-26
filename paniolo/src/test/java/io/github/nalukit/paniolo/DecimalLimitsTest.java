@@ -18,6 +18,13 @@
 package io.github.nalukit.paniolo;
 
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
+import io.github.nalukit.paniolo.model.common.InvoiceLine;
+import io.github.nalukit.paniolo.model.common.ProcessControl;
+import io.github.nalukit.paniolo.model.common.TaxCategory;
+import io.github.nalukit.paniolo.model.common.value.CurrencyCode;
+import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
+import io.github.nalukit.paniolo.model.extended.ExtendedInformation;
+import io.github.nalukit.paniolo.model.extended.TaxExchangeRate;
 import io.github.nalukit.paniolo.xml.ReadMode;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -209,5 +216,47 @@ class DecimalLimitsTest {
                 .length() < 500,
                () -> e.getMessage()
                       .length() + " characters");
+  }
+
+  @Test
+  void aModelWithAHugeExponentIsNotWritten() {
+    for (String number : List.of("1E+400000000",
+                                 "1E-400000000",
+                                 "1".repeat(65))) {
+      var invoice = TestInvoices.builder(InvoiceTypeCode.CODE_380,
+                                         "R-1")
+                                .processControl(ProcessControl.facturXExtended())
+                                .taxCurrencyCode(CurrencyCode.USD)
+                                .taxAmountInTaxCurrency(BigDecimal.ONE)
+                                .extended(ExtendedInformation.create()
+                                                             .taxExchangeRate(new TaxExchangeRate(new BigDecimal(number),
+                                                                                                  null))
+                                                             .build())
+                                .build();
+      String message = rejectedInTime(() -> PANIOLO.toXml(invoice,
+                                                          InvoiceSyntax.CII)).getMessage();
+      assertTrue(message.startsWith("The number of ram:ConversionRate has ") && message.endsWith(" characters without exponent, at most 64 are allowed"),
+                 message);
+    }
+  }
+
+  @Test
+  void aLineWithAHugeQuantityIsNotWritten() {
+    for (InvoiceSyntax syntax : InvoiceSyntax.values()) {
+      String message = rejectedInTime(() -> PANIOLO.toXml(TestInvoices.builder(InvoiceTypeCode.CODE_380,
+                                                                               "R-1")
+                                                                      .addLine(InvoiceLine.create()
+                                                                                          .id("huge")
+                                                                                          .name("Beratung")
+                                                                                          .quantity(new BigDecimal("8E+200000000"))
+                                                                                          .unitCode("HUR")
+                                                                                          .netUnitPrice(BigDecimal.TEN)
+                                                                                          .tax(TaxCategory.standard(new BigDecimal("19")))
+                                                                                          .build())
+                                                                      .build(),
+                                                          syntax)).getMessage();
+      assertTrue(message.contains(" has 200000001 characters without exponent, at most "),
+                 message);
+    }
   }
 }

@@ -17,6 +17,7 @@
  */
 package io.github.nalukit.paniolo.xml.util;
 
+import io.github.nalukit.paniolo.model.common.validation.ModelChecks;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -28,8 +29,13 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -50,7 +56,7 @@ public final class XmlElement {
   /**
    * Longest text of a decimal, far above any amount, quantity, or rate of a document.
    */
-  public static final int MAX_DECIMAL_LENGTH = 64;
+  public static final int MAX_DECIMAL_LENGTH = ModelChecks.MAX_DECIMAL_LENGTH;
 
   /**
    * Most characters of a value and of a location that a message about a decimal quotes.
@@ -390,6 +396,61 @@ public final class XmlElement {
                              steps);
   }
 
+  /**
+   * The locations of several elements, as {@link #location(Element)} gives them. The children of an element
+   * are counted once, however many of the elements are among them.
+   *
+   * @param elements the elements; null entries are ignored
+   * @return the location of each element, by identity
+   */
+  public static Map<Element, String> locations(Collection<Element> elements) {
+    // The elements and those that contain them; each parent is walked once.
+    Map<Node, String> steps   = new IdentityHashMap<>();
+    Set<Node>         parents = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (Element element : elements) {
+      for (Node node = element; node instanceof Element && steps.putIfAbsent(node,
+                                                                             "") == null; node = node.getParentNode()) {
+        if (node.getParentNode() == null) {
+          steps.put(node,
+                    node.getNodeName());
+        } else {
+          parents.add(node.getParentNode());
+        }
+      }
+    }
+    for (Node parent : parents) {
+      var count     = new HashMap<String, Integer>();
+      var positions = new IdentityHashMap<Node, Integer>();
+      for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+        if (child instanceof Element) {
+          int position = count.merge(child.getNodeName(),
+                                     1,
+                                     Integer::sum);
+          if (steps.containsKey(child)) {
+            positions.put(child,
+                          position);
+          }
+        }
+      }
+      positions.forEach((child, position) -> steps.put(child,
+                                                       child.getNodeName() + (count.get(child.getNodeName()) > 1 ?
+                                                                              "[" + position + "]" :
+                                                                              "")));
+    }
+    Map<Element, String> locations = new IdentityHashMap<>();
+    for (Element element : elements) {
+      if (element != null && !locations.containsKey(element)) {
+        var path = new ArrayList<String>();
+        for (Node node = element; node instanceof Element; node = node.getParentNode()) {
+          path.addFirst(steps.get(node));
+        }
+        locations.put(element,
+                      "/" + String.join("/",
+                                        path));
+      }
+    }
+    return locations;
+  }
 
   /**
    * The bytes of the Base64 text of this element ({@code xs:base64Binary}). XML white space (space,
