@@ -467,7 +467,7 @@ final class MustangFields {
       new FieldMapping("IZUGFeRDTradeSettlementPayment.getPaymentMeansInformation",
                        FieldMapping.Status.MAPPED,
                        "BT-82 PaymentInstruction.meansText",
-                       "getOwnPaymentInfoText if null"),
+                       "of the first credit transfer, getOwnPaymentInfoText if null; a different text of a further one is reported as loss"),
       new FieldMapping("IZUGFeRDTradeSettlementPayment.getOwnIBAN",
                        FieldMapping.Status.MAPPED,
                        "BT-84 CreditTransfer.iban",

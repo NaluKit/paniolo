@@ -125,6 +125,9 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- `paniolo-mustang`: with several credit transfers, only the payment means text (BT-82) of the first one was mapped,
+  and a different text of a further one was dropped. It is now reported as `MappingLoss`, as a different code
+  already was.
 - `paniolo-visualizer`: when `report-src` was removed or changed, the verdict of the previous report stayed until the
   next one was loaded, or for good. It now ends at once.
 - The result of `validate`, `validateOrder`, `validateDespatchAdvice`, and `InvoiceValidator.validate` belongs to one

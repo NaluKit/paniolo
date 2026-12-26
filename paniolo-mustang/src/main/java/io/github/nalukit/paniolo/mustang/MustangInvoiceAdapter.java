@@ -1242,9 +1242,7 @@ public final class MustangInvoiceAdapter {
       if (!payments.isEmpty()) {
         var first = payments.getFirst();
         builder.meansCode(PaymentMeansCode.of(first.getPaymentMeansCode()))
-               .meansText(first.getPaymentMeansInformation() != null ?
-                          first.getPaymentMeansInformation() :
-                          first.getOwnPaymentInfoText());
+               .meansText(meansText(first));
         for (var payment : payments) {
           unsupported(payment,
                       IZUGFeRDTradeSettlementPayment.class,
@@ -1257,6 +1255,18 @@ public final class MustangInvoiceAdapter {
             lost("IZUGFeRDTradeSettlementPayment.getPaymentMeansCode",
                  payment.getPaymentMeansCode(),
                  "EN 16931 has one payment means code per invoice; " + first.getPaymentMeansCode() + " is used");
+          }
+          if (payment != first && !hasPresetText(payment) && differs(meansText(payment),
+                                                                     meansText(first))) {
+            Object number = accountNumber(payment);
+            lost(payment.getPaymentMeansInformation() != null ?
+                 "IZUGFeRDTradeSettlementPayment.getPaymentMeansInformation" :
+                 "IZUGFeRDTradeSettlementPayment.getOwnPaymentInfoText",
+                 meansText(payment),
+                 number == null ?
+                 "a credit transfer" :
+                 "the credit transfer account " + number,
+                 "EN 16931 has one payment means text per invoice; that of the first credit transfer is used");
           }
         }
         for (var debit : debits) {
@@ -1385,18 +1395,12 @@ public final class MustangInvoiceAdapter {
     private void otherPaymentMeans(BankDetails account,
                                    IZUGFeRDTradeSettlementDebit debit,
                                    TradeParty recipient) {
-      var     preset     = new BankDetails();
       String  code       = account.getPaymentMeansCode();
       String  text       = account.getPaymentMeansInformation();
-      boolean presetText = Objects.equals(text,
-                                          preset.getPaymentMeansInformation());
+      boolean presetText = hasPresetText(account);
       boolean presetCode = presetText && Objects.equals(code,
-                                                        preset.getPaymentMeansCode());
-      Object  number     = firstOf(account.getOwnIBAN(),
-                                   newer(account,
-                                         IZUGFeRDTradeSettlementPayment.class,
-                                         "getProprietaryID",
-                                         String.class));
+                                                        new BankDetails().getPaymentMeansCode());
+      Object  number     = accountNumber(account);
       String  subject    = "the bank account " + (number == null ?
                                                   "" :
                                                   number + " ") + "of the recipient " + recipient.getName();
@@ -1414,6 +1418,32 @@ public final class MustangInvoiceAdapter {
              subject,
              "EN 16931 has one payment means text per invoice; that of the direct debit is used");
       }
+    }
+
+    /**
+     * Whether the payment means text is the one that Mustang gives every new {@link BankDetails}, so that
+     * nobody may have stated it.
+     */
+    private static boolean hasPresetText(IZUGFeRDTradeSettlementPayment account) {
+      return account instanceof BankDetails && Objects.equals(account.getPaymentMeansInformation(),
+                                                              new BankDetails().getPaymentMeansInformation());
+    }
+
+    /**
+     * The payment means text (BT-82) of a credit transfer.
+     */
+    private static String meansText(IZUGFeRDTradeSettlementPayment payment) {
+      return payment.getPaymentMeansInformation() != null ?
+             payment.getPaymentMeansInformation() :
+             payment.getOwnPaymentInfoText();
+    }
+
+    private Object accountNumber(IZUGFeRDTradeSettlementPayment account) {
+      return firstOf(account.getOwnIBAN(),
+                     newer(account,
+                           IZUGFeRDTradeSettlementPayment.class,
+                           "getProprietaryID",
+                           String.class));
     }
 
     private static boolean differs(String value,

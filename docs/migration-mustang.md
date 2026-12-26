@@ -315,7 +315,7 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `ExportableTransaction.getTotalPrepaidAmount` | mapped | BT-113 Invoice.paidAmount |  |
 | `ExportableTransaction.getRoundingAmount` | mapped | BT-114 Invoice.roundingAmount |  |
 | `TradeSettlementPayment.getPaymentMeansCode` | mapped | BT-81 PaymentInstruction.meansCode | PaymentMeansCode.of(code) |
-| `TradeSettlementPayment.getPaymentMeansInformation` | mapped | BT-82 PaymentInstruction.meansText |  |
+| `TradeSettlementPayment.getPaymentMeansInformation` | mapped | BT-82 PaymentInstruction.meansText | one text per invoice, that of the first credit transfer; a different text of a further one is lost |
 | `TradeSettlementPayment.getOwnIBAN` | mapped | BT-84 CreditTransfer.iban |  |
 | `TradeSettlementPayment.getOwnBIC` | mapped | BT-86 CreditTransfer.bic |  |
 | `TradeSettlementPayment.getAccountName` | mapped | BT-85 CreditTransfer.accountName |  |

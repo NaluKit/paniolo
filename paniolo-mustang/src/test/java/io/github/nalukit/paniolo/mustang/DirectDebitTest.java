@@ -38,7 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Direct debits and the accounts that Mustang's import keeps at the recipient next to them.
+ * Direct debits and the accounts that Mustang's import keeps at the recipient next to them, and the one
+ * payment means code and text of an invoice.
  */
 class DirectDebitTest {
   private static final Paniolo PANIOLO = Paniolo.create();
@@ -410,6 +411,74 @@ class DirectDebitTest {
                                .creditTransfers()
                                .size());
     }
+  }
+
+  /**
+   * Without a direct debit, code and text of the first credit transfer are used.
+   */
+  @Test
+  void reportsAnotherTextOfAFurtherCreditTransfer() {
+    Invoice invoice = withTransfers(means(DEBITED,
+                                          "58",
+                                          "Text A"),
+                                    means(OTHER,
+                                          "58",
+                                          "Text B"));
+    var mapping = adapter.map(invoice);
+    assertEquals(List.of("IZUGFeRDTradeSettlementPayment.getPaymentMeansInformation"),
+                 getters(mapping));
+    assertEquals(List.of("Text B"),
+                 values(mapping));
+    assertTrue(mapping.losses()
+                      .getFirst()
+                      .subject()
+                      .contains(OTHER));
+    assertEquals("Text A",
+                 mapping.invoice()
+                        .paymentInstruction()
+                        .meansText());
+    assertEquals(2,
+                 mapping.invoice()
+                        .paymentInstruction()
+                        .creditTransfers()
+                        .size());
+    assertThrows(IllegalArgumentException.class,
+                 () -> adapter.toInvoice(invoice));
+    // The text of a new BankDetails is used for the first one, but a stated text is not dropped for it.
+    assertEquals(List.of("Text B"),
+                 values(adapter.map(withTransfers(new BankDetails(DEBITED),
+                                                  means(OTHER,
+                                                        "58",
+                                                        "Text B")))));
+  }
+
+  @Test
+  void acceptsFurtherCreditTransfersWithoutAnotherText() {
+    for (var further : List.of(means(OTHER,
+                                     "58",
+                                     "Text A"),
+                               means(OTHER,
+                                     "58",
+                                     null),
+                               new BankDetails(OTHER))) {
+      assertEquals(2,
+                   adapter.toInvoice(withTransfers(means(DEBITED,
+                                                         "58",
+                                                         "Text A"),
+                                                   further))
+                          .paymentInstruction()
+                          .creditTransfers()
+                          .size());
+    }
+  }
+
+  private static Invoice withTransfers(BankDetails... accounts) {
+    Invoice invoice = withDebits();
+    for (var account : accounts) {
+      invoice.getSender()
+             .addBankDetails(account);
+    }
+    return invoice;
   }
 
   private static BankDetails means(String iban,

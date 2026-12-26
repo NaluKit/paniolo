@@ -152,6 +152,9 @@ and handles newer versions explicitly:
   discount (BT-147), as when reading.
 - Settlements other than credit transfers and direct debits are reported as loss; EN 16931 has
   one payment means per invoice, so a second one, also a second direct debit, is reported as well.
+  Several credit transfers keep their accounts; code and text are those of the first one, and a different
+  code or text of a further one is reported. The text that Mustang gives every new `BankDetails`
+  (`SEPA credit transfer`) is not reported for a further one.
 - Mustang's XML fragments (`getSettlementXML`, `getPaymentXML`, `getAsCII`) are not used.
 
 ## Tests
