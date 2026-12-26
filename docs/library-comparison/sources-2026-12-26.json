@@ -1,0 +1,83 @@
+{
+  "review_date": "2026-12-26",
+  "timezone": "Europe/Berlin",
+  "checked_at": "2026-12-26T13:27:06.059444+01:00",
+  "method": "Paniolo-only version and documented behavior update to 3.0.0; feature categories retained. Other candidates and their selected versions were not re-reviewed.",
+  "previous_source_register": "sources-2026-12-24.json",
+  "external_catalogue_review_date": "2026-12-24",
+  "reference_commits": {
+    "Paniolo 3.0.0": "2868ec46fbfbea56002e086d0ae88747de730387",
+    "Mustangproject 2.27.0": "41bbf47dcd72590bb01e8308ae3defaeb8134d64"
+  },
+  "release": {
+    "tag": "3.0.0",
+    "url": "https://github.com/NaluKit/paniolo/releases/tag/3.0.0",
+    "published_at": "2026-12-26T12:14:39Z",
+    "commit": "2868ec46fbfbea56002e086d0ae88747de730387"
+  },
+  "selected_file_contents": [
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.0/README.md",
+      "commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+      "sha256": "727e533fd6873cba64cc9b5f81828887c3da8cbc82c6fbade22ea5cbccb1ffea",
+      "snapshot_method": "git show at the public release tag; tagged document also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.0/CHANGELOG.md",
+      "commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+      "sha256": "b1faa094f666e0b5cc4a74273569c67860913bc36068a96df6110266eb626ce7",
+      "snapshot_method": "git show at the public release tag; tagged document also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.0/docs/api/3.0.0.md",
+      "commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+      "sha256": "de88dd0090aa07d60ace043c10f7ddea3b299fcee4a332204c4de4cacda80d9d",
+      "snapshot_method": "git show at the public release tag; tagged document also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo-visualizer/README.md",
+      "commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+      "sha256": "c1c574548e3fa97d07fdca780f0941db52cc0a4bae386306dd0131926ad1db2e",
+      "snapshot_method": "git show at the public release tag; tagged document also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo-facturx/README.md",
+      "commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+      "sha256": "67266b0995dec9ba65322b63a49a1a550aa7526862d27de41d08d30073374dda",
+      "snapshot_method": "git show at the public release tag; tagged document also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo-json/README.md",
+      "commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+      "sha256": "9fe580d89e8bd60637a714d80e07059afb25404164a9cf4db30b572df07963c8",
+      "snapshot_method": "git show at the public release tag; tagged document also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo-mustang/README.md",
+      "commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+      "sha256": "16708e6896619cc080bdaf96d3bc67c48cb500de79ef2b07fbdbe9ac510e54d1",
+      "snapshot_method": "git show at the public release tag; tagged document also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo/docs/validation.md",
+      "commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+      "sha256": "d3e51cb677283fbe7a6e28406f323d0a79dfe79ca70100a5d357c1427a318118",
+      "snapshot_method": "git show at the public release tag; tagged document also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.0/test-paniolo-invoice-corpus/README.md",
+      "commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+      "sha256": "1a36139e3fe9c698c23f45ad1d7fa899ebd9c9726944aa02ce3e4eef0fa517f6",
+      "snapshot_method": "git show at the public release tag; tagged document also reviewed through GitHub"
+    }
+  ],
+  "performance": {
+    "new_measurements": false,
+    "latest_dated_release_study": "Paniolo 2.0.1 and Mustangproject 2.27.0, 25 December 2026",
+    "historical_files_unchanged": true
+  },
+  "release_test_evidence": {
+    "new_release_archive_downloaded_or_recounted": false,
+    "retained_verified_evidence": "Paniolo 2.0.0, 24 December 2026; explicitly labeled historical"
+  }
+}

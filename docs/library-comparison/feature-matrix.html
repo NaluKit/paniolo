@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Paniolo library comparison</title>
-<meta name="description" content="Comparison matrix of Paniolo 2.0.0 with Java libraries for e-invoicing (Paniolo updated on 24 December 2026).">
+<meta name="description" content="Comparison matrix of Paniolo 3.0.0 with Java libraries for e-invoicing (Paniolo updated on 26 December 2026).">
 <link rel="alternate" hreflang="de" href="index.html">
 <style>
 :root{
@@ -63,10 +63,10 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <body>
 <header>
   <h1>Paniolo compared with Java libraries for e-invoicing</h1>
-  <p class="sub">Paniolo updated on 24 December 2026 · Paniolo 2.0.0 · Mustangproject 2.27.0 · Documentation and source comparison · separate Mustang performance study</p>
+  <p class="sub">Paniolo updated on 26 December 2026 · Paniolo 3.0.0 · Mustangproject 2.27.0 · Documentation and source comparison · separate Mustang performance study</p>
   <p>Paniolo covers a large part of invoice processing. The clearest gaps are additional national formats, a broader validation catalogue and general PDF functions. Its strengths are the invoice model, direct UBL and CII writers, traceable import handling and the browser viewer.</p>
   <nav class="nav" aria-label="Sections">
-    <a href="catalogue.md">Full catalogue (German)</a><a href="#releasing">CI/CD</a><a href="#release">New in 2.0.0</a><a href="#matrix">Feature matrix</a><a href="#others">Other libraries</a><a href="#gaps">Missing capabilities</a>
+    <a href="catalogue.md">Full catalogue (German)</a><a href="#releasing">CI/CD</a><a href="#release">Version 3.0.0</a><a href="#matrix">Feature matrix</a><a href="#others">Other libraries</a><a href="#gaps">Missing capabilities</a>
     <a href="#differences">Technical differences</a><a href="#strengths">Strengths</a><a href="#limits">Limits</a>
     <a href="index.html" hreflang="de" lang="de">Deutsch</a>
   </nav>
@@ -74,7 +74,15 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <main>
 
 <section id="release">
-  <h2>Paniolo 2.0.0 and Mustangproject 2.27.0</h2>
+  <h2>Paniolo 3.0.0 and Mustangproject 2.27.0</h2>
+  <p>Document families and the feature matrix remain the same. The 26 December update covers Paniolo; other libraries retain the 24 December review.</p>
+  <ul class="l">
+    <li><b>3.0.0: limits and PDF templates.</b> PDF/JSON default to 100 MiB, JSON to 5,000,000 tokens, Schematron to 10,000 findings; XML to embed is limited to 20 MiB. Viewer documents have 100 MiB and reports 64 MiB. Embedding and migration reject active PDF content; optional <code>strictPdfTemplates(true)</code> checks actual conformance with the PDF/A module.</li>
+    <li><b>Reports and viewer.</b> <code>ValidationResult.document()</code> states the SHA-256 digest and size of the validated bytes; for PDFs, also the XML's digest and size. A viewer verdict needs a matching document/XML and an explicitly trusted source (<code>trusted: true</code>/<code>report-trusted</code>). Older reports, KoSIT and SVRL remain displayable without a bound verdict.</li>
+    <li><b>Migration.</b> Constructors remain; <code>ValidationResult</code> record patterns and report-schema consumers need the new component. Model JSON is unchanged; duplicate properties and numeric enum values are rejected. Logging can omit document text. The Mustang adapter reports further payment losses; <code>recipientAccountsAsPayee(true)</code> makes the account role explicit.</li>
+  </ul>
+  <p class="src"><a href="https://github.com/NaluKit/paniolo/blob/3.0.0/CHANGELOG.md#migration-to-300">Migration to 3.0.0</a> · <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo-visualizer/README.md#validation-reports">Viewer report trust</a></p>
+  <h3>Capabilities retained since 2.0.0</h3>
   <ul class="l">
     <li><b>Factur-X release:</b> 1.10.0 / ZUGFeRD 2.6 is now the default. <code>facturXVersion(FacturXVersion.ZUGFERD_2_5)</code> selects both writer and rules for 2.5.2. A custom rule directory replaces rules only. The new package states an effective date of 4 January 2027.</li>
     <li><b>EXTENDED prices:</b> Prices including VAT and old/new gross and net price groups are read, written and shown in PDF/viewer line details. Writing for 2.5 rejects the new price fields. This does not establish full field parity with Mustang.</li>
@@ -91,10 +99,10 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
       <li>2.0.0 reads JSON of 1.6.0. The reverse fails when new JSON contains a <code>LineExtension</code> with <code>priceVariants</code>.</li>
       <li>Account for document limits, stricter input and escaped control characters in CLI text; use JSON for machine-readable findings. The <a href="../performance-comparison.md">2.0.0 performance study</a> distinguishes the 20 MiB default from explicitly configured large-invoice runs.</li>
     </ul>
-    <p><a href="https://github.com/NaluKit/paniolo/blob/2.0.0/CHANGELOG.md#migration-to-200">Complete migration notes</a> · <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/README.md#document-sizes-and-system-properties">Document sizes and system properties</a></p>
+    <p><a href="https://github.com/NaluKit/paniolo/blob/3.0.0/CHANGELOG.md#migration-to-200">Complete migration notes</a> · <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/README.md#document-sizes-and-system-properties">Document sizes and system properties</a></p>
   </details>
-  <p>Mustang 2.27.0 also supports ZUGFeRD 2.6 and CII HTML/PDF rendering. The separate <a href="../performance-comparison.md">performance and load study of 24 December</a> measures Paniolo 2.0.0 and Mustang 2.27.0 anew and repeats the 24 byte-equal Order-X extractions. Settings and new limits are stated there. The other candidates have no joint runtime or conformance test here; ZUGFeRD 2.6 does not mean EN 16931:2026 support.</p>
-  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/CHANGELOG.md">Paniolo 2.0.0</a>, <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/docs/api/2.0.0.md">API</a>, <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/paniolo/docs/validation.md">validation</a>, <a href="https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0">Mustang 2.27.0</a>, <a href="https://github.com/bsnsoft/esj/releases/tag/v1.3.0">ESJ 1.3.0</a>, <a href="sources-2026-12-24.json">source register</a>.</p>
+  <p>Mustang 2.27.0 also supports ZUGFeRD 2.6 and CII HTML/PDF rendering. The separate <a href="../performance-comparison.md">performance comparison</a> retains dated measurements, most recently Paniolo 2.0.1 and Mustang 2.27.0 on 25 December. This update adds no 3.0.0 measurements. ZUGFeRD 2.6 does not mean EN 16931:2026 support.</p>
+  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/CHANGELOG.md">Paniolo 3.0.0</a>, <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/docs/api/3.0.0.md">API</a>, <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo/docs/validation.md">validation</a>, <a href="https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0">Mustang 2.27.0</a>, <a href="https://github.com/bsnsoft/esj/releases/tag/v1.3.0">ESJ 1.3.0</a>, <a href="sources-2026-12-26.json">source register</a>.</p>
 </section>
 
 <section id="matrix">
@@ -111,7 +119,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <label><input type="checkbox" id="diff"> only rows where Paniolo has no ✓</label></div>
   <div class="wrap"><table class="matrix" id="t1"></table></div>
   <p class="src">Count = number of ✓ out of 23 rows; it says nothing about quality or field coverage. Profile names do not prove complete field parity.
-  Sources: <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>, <a href="https://github.com/bsnsoft/esj/blob/v1.3.0/README.md">ESJ 1.3.0</a>.</p>
+  Sources: <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo/README.md">Paniolo</a>, <a href="https://github.com/ZUGFeRD/mustangproject">Mustang</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/library/src/main/java/org/mustangproject/CII/CIIToUBL.java">CIIToUBL</a>, <a href="https://github.com/jcodeforge/invoice4j">invoice4j</a>, <a href="https://github.com/imixs/e-invoice">Imixs</a>, <a href="https://github.com/codebarista-de/gallop">Gallop</a>, <a href="https://github.com/konik-io/konik">Konik</a>, <a href="https://github.com/bsnsoft/esj/blob/v1.3.0/README.md">ESJ 1.3.0</a>.</p>
   <ul class="l">
     <li>Order-X, delivery notes, calculation, validation and PDF rendering are <b>not exclusive</b> to Paniolo; Mustang offers them as well.</li>
     <li>invoice4j lists Peppol and digital signatures as planned in its <a href="https://github.com/jcodeforge/invoice4j#roadmap">roadmap</a>; they do not count as an existing advantage.</li>
@@ -153,7 +161,7 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 <section id="limits">
   <h2>6. Further limits of Paniolo</h2>
   <ul class="l">
-    <li><b>Known import boundaries in 2.0.0:</b> The published 386-file corpus documents four valid files that cannot be imported (VAT category B and three ZUGFeRD 1 COMFORT cases without a line VAT block). The rule baseline now has 291 accepted and 95 rejected files; fidelity exceptions include empty attachments and cross-syntax exports. <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/test-paniolo-invoice-corpus/README.md">Corpus and limits</a>.</li>
+    <li><b>Known import boundaries in 3.0.0:</b> The published 386-file corpus documents four valid files that cannot be imported (VAT category B and three ZUGFeRD 1 COMFORT cases without a line VAT block). The rule baseline now has 291 accepted and 95 rejected files; fidelity exceptions include empty attachments and cross-syntax exports. <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/test-paniolo-invoice-corpus/README.md">Corpus and limits</a>.</li>
 
     <li><b>No complete model of every valid document:</b> for example, tax category <b>B</b> is currently not supported. Successful XML validation and successful model import are different checks.</li>
     <li><b>Order-X EXTENDED</b> is written with the COMFORT content, not with all EXTENDED fields.</li>
@@ -162,10 +170,11 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
     <li><b>EN 16931:2026 / XRechnung 4.0</b> are not supported. Technical support for new schemas in other libraries is not the same as complete business rule validation.</li>
     <li><b>The browser viewer</b> displays validation results but does not run invoice validation in the browser itself.</li>
   </ul>
-  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/README.md#scope">Paniolo scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/paniolo-rules/README.md">rules documentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/2.0.0/paniolo-visualizer/README.md">viewer</a>.</p>
+  <p class="src">Sources: <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/README.md#scope">Paniolo scope</a>, <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo-rules/README.md">rules documentation</a>, <a href="https://github.com/NaluKit/paniolo/blob/3.0.0/paniolo-visualizer/README.md">viewer</a>.</p>
 </section>
 <section id="releasing">
   <h2>7. Release engineering and CI/CD</h2>
+  <p><b>Historical CI evidence for Paniolo 2.0.0, checked on 24 December.</b> No 3.0.0 test archive was downloaded or recounted for this version update.</p>
   <p>Paniolo 2.0.0 was published by successful push run 51565105358. Java 21/25 verification with the invoice corpus, the separate viewer/browser job, script checks, release dry run, dependency scan and deployment passed. The PR/scheduled jobs were conditionally skipped in that push run. Mustang also has Java 11/Maven CI; an equivalent evidence chain is not established by tag 2.27.0.</p>
   <p>The outer checksums and all <b>735 file hashes</b> of the freshly downloaded test archive agree: <b>1,971 individual cases</b> per Java version, no errors/failures and one conditional SBOM test skipped; the viewer/browser job has <b>52 cases</b> without errors/failures/skips. Job counts are not added as unique tests. These are published release results, not a new local product test run. SBOMs now also inventory bundled fonts, rule archives and embedded components.</p>
   <p class="src"><a href="https://github.com/NaluKit/paniolo/blob/2.0.0/.github/workflows/build.yaml">Paniolo workflow</a>, <a href="https://github.com/NaluKit/paniolo/actions/runs/51565105358">successful release run</a>, <a href="https://github.com/NaluKit/paniolo/releases/tag/2.0.0">release evidence</a>, <a href="https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/.github/workflows/maven.yml">Mustang CI</a>, <a href="catalogue.md#release-prozess-und-cicd">detailed comparison</a>.</p>
@@ -173,11 +182,11 @@ footer{padding-bottom:40px;color:var(--muted);font-size:.84rem;margin-top:30px}
 </main>
 <footer>
   A <b>?</b> is not proof that a capability is impossible. The libraries have different purposes (XML building block, validation engine, complete invoice processing); the comparison does not rate their quality.
-  Reviewed on 24 December 2026: published Paniolo 2.0.0 and Mustangproject 2.27.0, with a fresh documentation review of other candidates. Release/source baselines are in the source register. New runtime measurements with Mustang are in the separate performance report.
+  Paniolo 3.0.0 updated on 26 December 2026; other libraries and selected versions retain the 24 December review. The source register and dated runtime/CI evidence remain separate.
 </footer>
 
 <script>
-const LIBS=["Paniolo 2.0.0","Mustang 2.27.0","invoice4j 0.5.0","Imixs 1.0.3","Gallop","Konik (EOL)","ESJ 1.3.0"];
+const LIBS=["Paniolo 3.0.0","Mustang 2.27.0","invoice4j 0.5.0","Imixs 1.0.3","Gallop","Konik (EOL)","ESJ 1.3.0"];
 const Y=["y"],N=["n"],U=["u"];
 const T=n=>["t",n],I=(n)=>["o",n],UN=n=>["u",n];
 const M=[
