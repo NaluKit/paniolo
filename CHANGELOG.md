@@ -6,6 +6,10 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-26
+
+See the [API reference for 3.0.0](docs/api/3.0.0.md).
+
 ### Migration to 3.0.0
 
 The artifacts, packages and class names are the same as in 2.0.1, and the JSON format of the model does not
@@ -1499,7 +1503,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/2.0.1...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/3.0.0...HEAD
+[3.0.0]: https://github.com/NaluKit/paniolo/releases/tag/3.0.0
 [2.0.1]: https://github.com/NaluKit/paniolo/releases/tag/2.0.1
 [2.0.0]: https://github.com/NaluKit/paniolo/releases/tag/2.0.0
 [1.6.0]: https://github.com/NaluKit/paniolo/releases/tag/1.6.0

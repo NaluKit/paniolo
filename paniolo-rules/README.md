@@ -15,7 +15,7 @@ unless `Paniolo.builder()` names another release, for example with `facturXRules
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-rules</artifactId>
-  <version>2.0.1</version>
+  <version>3.0.0</version>
 </dependency>
 ```
 
