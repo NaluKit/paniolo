@@ -8,7 +8,12 @@ reference in `docs/api/<version>.md`.
 
 ## [3.0.0] - 2026-12-26
 
-See the [API reference for 3.0.0](docs/api/3.0.0.md).
+Protects applications that process documents from others: it limits the size of PDFs, JSON, and findings, rejects
+PDFs with active content when XML is embedded into them, and keeps values of documents out of logs and error
+messages. Validation results state the digest of the validated file, and the visualizer shows a verdict only for
+a report that belongs to the document. It is a major release because the record `ValidationResult` has a new
+component and documents are handled more strictly; see
+[Migration to 3.0.0](CHANGELOG.md#migration-to-300) and the [API reference for 3.0.0](docs/api/3.0.0.md).
 
 ### Migration to 3.0.0
 
