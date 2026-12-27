@@ -20,6 +20,10 @@ What the facade covers:
   needed (with [`paniolo-facturx`](../paniolo-facturx/docs/pdf-layout.md)): PDF/A-3b by default,
   PDF/A-1b or a PDF 1.7 / 2.0 preview through `PdfLayout.withProfile`.
 
+Guides with complete examples are on the website: [create an XRechnung](https://www.nalukit.org/content/paniolo/quickstart.html),
+[validate an XRechnung](https://www.nalukit.org/content/paniolo/validate-xrechnung.html), and
+[convert UBL to CII](https://www.nalukit.org/content/paniolo/convert-ubl-cii.html).
+
 ## Dependency
 
 For the published release, add the dependency below. After installing the current source from

@@ -4,6 +4,8 @@
 core is `<paniolo-viewer>`, a web component without dependencies that takes the document **as bytes**,
 reads it in the browser, and renders it. It runs in any web application (plain HTML, Angular, React,
 Vue, GWT/J2CL, server-rendered pages) and needs no server, no network access, and no build step.
+Try it with your own invoice in the [live demo](https://www.nalukit.org/content/paniolo/demo.html); the file stays in
+your browser.
 
 ```html
 <script type="module"

@@ -7,7 +7,8 @@ Order-X, and any rules you compile yourself. It is based on Saxon-HE.
 > Most applications use the validation through the [`Paniolo`](../README.md) facade, which
 > detects the document type and selects the profile (`paniolo.validate(xml)`). Use
 > `InvoiceValidator` directly when you want to choose the profile yourself or validate without the
-> facade.
+> facade. The website has a complete example with typical rule violations and their fixes:
+> [validate an XRechnung in Java](https://www.nalukit.org/content/paniolo/validate-xrechnung.html).
 
 ## Validate against XRechnung
 

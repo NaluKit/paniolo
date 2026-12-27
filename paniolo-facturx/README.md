@@ -26,6 +26,10 @@ A preview with a watermark can use a placeholder invoice number such as `DRAFT`;
 still needs a non-blank number. The preview does not allocate a final number. Assign it before
 creating the final invoice; see [PDF profiles](../README.md#pdf-profiles-of-topdf).
 
+Guides with complete examples are on the website:
+[create a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/create-zugferd-pdf.html) and
+[read a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/read-zugferd-pdf.html).
+
 ## Dependency
 
 ```xml

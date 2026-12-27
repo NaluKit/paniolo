@@ -2,7 +2,8 @@
 
 The package `io.github.nalukit.paniolo.xml` of [`paniolo`](../README.md) contains the shared XML
 writer and reader interfaces and XML utilities used by the [UBL](ubl.md) and [CII](cii.md)
-adapters. Applications using the `Paniolo` facade do not need them directly.
+adapters. Applications using the `Paniolo` facade do not need them directly; the website shows how to
+[convert UBL to CII with the facade](https://www.nalukit.org/content/paniolo/convert-ubl-cii.html).
 
 ## Writer interface
 

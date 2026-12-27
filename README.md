@@ -12,6 +12,13 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.nalukit/paniolo.svg?colorB=44cc11)](https://central.sonatype.com/artifact/io.github.nalukit/paniolo)
 [![Build & Deploy](https://github.com/NaluKit/paniolo/actions/workflows/build.yaml/badge.svg?branch=main)](https://github.com/NaluKit/paniolo/actions/workflows/build.yaml)
 
+**[Website](https://www.nalukit.org/content/paniolo/index.html)** ·
+[Quickstart](https://www.nalukit.org/content/paniolo/quickstart.html) ·
+[Live demo](https://www.nalukit.org/content/paniolo/demo.html) ·
+[API reference](https://www.nalukit.org/content/paniolo/api.html) ·
+[Releases](https://www.nalukit.org/content/paniolo/releases.html) ·
+[Deutsch](https://www.nalukit.org/de/content/paniolo/index.html)
+
 Paniolo is a Java 21 library for electronic invoices and related business documents in Germany
 and the EU. It **creates, reads, converts, and validates** XRechnung and EN 16931 invoices in UBL
 and CII, Factur-X / ZUGFeRD hybrid PDFs, Order-X orders, and despatch advices (delivery notes).
@@ -27,6 +34,7 @@ ValidationResult result = paniolo.validate(xml);              // official KoSIT 
 Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFeRD 1.0 or a Factur-X PDF
 ```
 
+- [Guides on the website](#guides-on-the-website)
 - [What Paniolo can do](#what-paniolo-can-do)
 - [Scope](#scope)
 - [Installation](#installation)
@@ -44,6 +52,26 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
   [document sizes](#document-sizes-and-system-properties),
   [memory and heap sizing](#memory-and-heap-sizing), [logging](#logging), [building](#building-and-testing), [releases and security](#releases-and-security),
   [license](#license), [the name](#the-name)
+
+## Guides on the website
+
+The [Paniolo website](https://www.nalukit.org/content/paniolo/index.html) has step-by-step guides with complete, runnable examples and
+their output, in English and [German](https://www.nalukit.org/de/content/paniolo/index.html):
+
+| Task                                                  | English                                                                                          | German                                                                                              |
+|-------------------------------------------------------|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| Create an XRechnung                                   | [Create an XRechnung in Java](https://www.nalukit.org/content/paniolo/quickstart.html)           | [XRechnung in Java erstellen](https://www.nalukit.org/de/content/paniolo/quickstart.html)           |
+| Validate an XRechnung and fix typical rule violations | [Validate an XRechnung in Java](https://www.nalukit.org/content/paniolo/validate-xrechnung.html) | [XRechnung in Java validieren](https://www.nalukit.org/de/content/paniolo/validate-xrechnung.html)  |
+| Create a ZUGFeRD / Factur-X PDF                       | [Create a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/create-zugferd-pdf.html)  | [ZUGFeRD-PDF in Java erzeugen](https://www.nalukit.org/de/content/paniolo/create-zugferd-pdf.html)  |
+| Read a ZUGFeRD / Factur-X PDF and extract its XML     | [Read a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/read-zugferd-pdf.html)      | [ZUGFeRD-PDF in Java auslesen](https://www.nalukit.org/de/content/paniolo/read-zugferd-pdf.html)    |
+| Convert between UBL and CII                           | [Convert UBL to CII in Java](https://www.nalukit.org/content/paniolo/convert-ubl-cii.html)       | [UBL in CII umwandeln mit Java](https://www.nalukit.org/de/content/paniolo/convert-ubl-cii.html)    |
+| View an invoice in the browser                        | [XRechnung and ZUGFeRD viewer: live demo](https://www.nalukit.org/content/paniolo/demo.html)     | [Viewer für XRechnung und ZUGFeRD: Live-Demo](https://www.nalukit.org/de/content/paniolo/demo.html) |
+
+It also shows the [formats and modules](https://www.nalukit.org/content/paniolo/formats.html), the
+[performance comparison](https://www.nalukit.org/content/paniolo/comparison.html) and the
+[library comparison](https://www.nalukit.org/content/paniolo/library-comparison.html), and lists all
+[releases](https://www.nalukit.org/content/paniolo/releases.html). The website describes the latest release, this README the current
+source tree including unreleased features.
 
 ## The name
 
@@ -101,7 +129,8 @@ Beyond the formats, Paniolo:
   PDF of your own;
 - **shows** invoices, orders, and despatch advices in the browser with the web component
   `<paniolo-viewer>` of [`paniolo-visualizer`](paniolo-visualizer/README.md), which takes the
-  document as bytes (XML or PDF) and can be embedded in any web application;
+  document as bytes (XML or PDF) and can be embedded in any web application; try it in the
+  [live demo](https://www.nalukit.org/content/paniolo/demo.html);
 - **localizes** all code lists (units, countries, payment means, ...) in English and German;
 - **follows the Factur-X / ZUGFeRD releases**: ZUGFeRD 2.6 / Factur-X 1.10.0 by default, and
   ZUGFeRD 2.5 / Factur-X 1.09.2 for receivers that still check against the older rules, for writing
@@ -359,6 +388,9 @@ Validation checks whether the completed invoice satisfies the XRechnung rules. B
 accepted for XRechnung; UBL is common for Peppol and public authorities, CII is the syntax of
 Factur-X / ZUGFeRD.
 
+Step by step on the website: [create an XRechnung in Java](https://www.nalukit.org/content/paniolo/quickstart.html) and
+[validate it and fix typical rule violations](https://www.nalukit.org/content/paniolo/validate-xrechnung.html).
+
 ### Receive and process an invoice
 
 One call validates whatever you receive, and one reads it: UBL, CII, ZUGFeRD 1.0, or a hybrid PDF.
@@ -407,6 +439,8 @@ if (result.isValid()) {
   `PANIOLO-UNKNOWN-DOCUMENT` (with the root element), profile name `Unknown document`. Documents with
   a supported root element are validated the same in both modes.
 
+Step by step on the website: [read a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/read-zugferd-pdf.html).
+
 ### Create a Factur-X / ZUGFeRD PDF
 
 There are two ways to get the visual part. Either create the PDF/A document with your own
@@ -435,6 +469,8 @@ Choose the profile your recipient expects and the matching `ProcessControl` fact
 `facturXMinimum()`, `facturXBasicWl()`, `facturXBasic()`, `en16931()`, `facturXExtended()`, or
 `xrechnung()`. MINIMUM and BASIC WL have no lines and are only booking aids in Germany. See
 [Factur-X / ZUGFeRD](#factur-x--zugferd) and the [module README](paniolo-facturx/README.md).
+
+Step by step on the website: [create a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/create-zugferd-pdf.html).
 
 ### PDF profiles of `toPdf`
 
@@ -1038,6 +1074,8 @@ Factur-X / ZUGFeRD document, build the invoice with the identifier of the target
 `ProcessControl.en16931()` or `ProcessControl.facturXExtended()`, and choose a profile whose rules
 the content meets. Writing a profile rejects content that the profile cannot carry before any
 output is written (e.g. "Factur-X profile MINIMUM does not allow: …").
+
+Step by step on the website: [convert UBL to CII in Java](https://www.nalukit.org/content/paniolo/convert-ubl-cii.html).
 
 ### Importing received invoices with their original amounts
 
@@ -1962,6 +2000,7 @@ web-site were traced and edited for the project; see the
 [branding README](docs/branding/README.md#origin-and-rights).
 
 ## To get in touch with the developer
+The documentation is on the [Paniolo website](https://www.nalukit.org/content/paniolo/index.html).
 Please visit us [nalu@element.io](https://app.element.io/#/room/#Nalukit42_Lobby:gitter.im) (former Gitter room).
 
 

@@ -6,6 +6,9 @@ implementation of `IExportableTransaction`) to the Paniolo `Invoice`. An existin
 integration keeps building its Mustang objects and lets Paniolo write, validate, and embed the
 invoice. The Paniolo core does not depend on Mustang; only this module does.
 
+To compare both libraries, see the [feature matrix](https://www.nalukit.org/content/paniolo/library-comparison.html)
+and the [measured performance](https://www.nalukit.org/content/paniolo/comparison.html) on the website.
+
 ## Dependency
 
 ```xml

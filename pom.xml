@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xmlns="http://maven.apache.org/POM/4.0.0"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
 
   <modelVersion>4.0.0</modelVersion>
 
@@ -12,12 +13,15 @@
 
   <name>paniolo-parent</name>
   <description>Java library for electronic invoice generation and validation</description>
-  <url>https://github.com/nalukit/paniolo</url>
+  <!-- The modules inherit these addresses unchanged; by default, Maven appends the artifact ID. -->
+  <url>https://www.nalukit.org/content/paniolo/index.html</url>
 
-  <scm>
+  <scm child.scm.connection.inherit.append.path="false"
+       child.scm.developerConnection.inherit.append.path="false"
+       child.scm.url.inherit.append.path="false">
     <connection>scm:git@github.com:nalukit/paniolo.git</connection>
     <developerConnection>scm:git:git@github.com:nalukit/paniolo.git</developerConnection>
-    <url>scm:git:https://github.com/nalukit/paniolo</url>
+    <url>https://github.com/NaluKit/paniolo</url>
   </scm>
 
   <issueManagement>

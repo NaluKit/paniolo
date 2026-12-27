@@ -11,9 +11,13 @@ reference in `docs/api/<version>.md`.
 - `<paniolo-viewer>` shows codes and file names in parentheses without a space before the closing one, `(58)`
   instead of `(58 )`. This concerns the payment means, the VAT category of a line, the document type, the name of
   the XML file in a PDF, and the reason codes of allowances and charges.
+- The project and source code links in the POMs of the modules no longer lead to missing pages: Maven appended the
+  artifact ID to the inherited address. The project link now opens the [Paniolo website](https://www.nalukit.org/content/paniolo/index.html).
 
 ### Documentation
 
+- Link the guides, the live demo and the comparisons on the website from the README, the module READMEs and the
+  documentation of validation, XML and PDF layout.
 - Correct the differences between Factur-X 1.09.2 and 1.10.0: `PEPPOL-EN16931-R008` (no empty elements) is
   gone from BASIC only and stays a warning in EN 16931 and EXTENDED, and the profile schemas of 1.10.0 no
   longer require `ram:ApplicableHeaderTradeDelivery`.
