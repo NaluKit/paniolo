@@ -937,8 +937,10 @@ two cents are no rounding. Run [validation](#validating-xml) first for documents
 
 Empty optional elements, such as a seller written as `<ram:SellerTradeParty><ram:ID/>...`, an empty
 `ram:GlobalID`, `cbc:EndpointID`, or `cac:PartyIdentification/cbc:ID`, count as absent in all read
-modes and give no warning. EN 16931 and Factur-X allow them; XRechnung and Peppol forbid them
-(`PEPPOL-EN16931-R008`), which validation reports.
+modes and give no `ReadWarning`. XRechnung and Peppol forbid them (`PEPPOL-EN16931-R008`), which
+validation reports; the Factur-X rules for EN 16931 and EXTENDED report them as a warning. This also
+concerns the delivery group that CII requires even without delivery data, see
+[Empty delivery group](paniolo/docs/validation.md#empty-delivery-group).
 
 CII and ZUGFeRD 1.0 readers preserve schemes on party and deliver-to identifiers, including
 `schemeID` on `ram:ID`. A normalized CII export writes qualified identifiers as `ram:GlobalID`;

@@ -14,6 +14,13 @@ reference in `docs/api/<version>.md`.
 
 ### Documentation
 
+- Correct the differences between Factur-X 1.09.2 and 1.10.0: `PEPPOL-EN16931-R008` (no empty elements) is
+  gone from BASIC only and stays a warning in EN 16931 and EXTENDED, and the profile schemas of 1.10.0 no
+  longer require `ram:ApplicableHeaderTradeDelivery`.
+- Describe how the rules treat the empty delivery group of an invoice without delivery data: the Factur-X
+  rules report a warning, the KoSIT rules exempt the element, and the invoice is valid in both. The behavior
+  does not change; tests cover both Factur-X releases. See
+  [Empty delivery group](paniolo/docs/validation.md#empty-delivery-group).
 - Align the library comparison with the verified 3.0.0 performance and CI evidence, and separate
   historical performance studies from the current release results.
 - Record the fresh Paniolo 3.0.0 / Mustangproject 2.27.0 performance study of 26 December 2026,

@@ -683,7 +683,8 @@ public record Invoice(String number, LocalDate issueDate, InvoiceTypeCode typeCo
 
     /**
      * Sets {@link Invoice#delivery() delivery}. Without delivery information CII still carries one
-     * empty {@code ram:ApplicableHeaderTradeDelivery}, as the schema requires it.
+     * empty {@code ram:ApplicableHeaderTradeDelivery}, as the CII schema D16B requires it. The Factur-X
+     * rules may report this element with the warning {@code PEPPOL-EN16931-R008}; the invoice is valid.
      *
      * @param delivery delivery information (BG-13), or null
      * @return this builder
