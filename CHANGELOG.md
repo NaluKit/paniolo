@@ -18,6 +18,12 @@ reference in `docs/api/<version>.md`.
   prefix and it states a project reference (BT-11, document type 50). For XRechnung 1.2 the same finding was a warning.
   The rule `UBL-SR-43` of these old releases compared the name with its prefix; Paniolo now uses the expression that the
   rule has since XRechnung 2.1. The packaged rules are unchanged.
+- `paniolo-mustang`: an account of the seller next to a direct debit with the same payment means code, e.g. `59`, no
+  longer replaces the direct debit. The adapter reported the direct debit as loss, so `toInvoice` refused the invoice;
+  now it maps the account to BG-17 next to the direct debit (BG-19) with mandate, creditor identifier, and debited
+  account. A different payment means code or text of such an account is reported as loss. If all accounts of the seller
+  state another code, e.g. `58`, the direct debit is still reported as loss. See
+  [Accounts next to a direct debit](paniolo-mustang/README.md#usage).
 - `<paniolo-viewer>` shows codes and file names in parentheses without a space before the closing one, `(58)`
   instead of `(58 )`. This concerns the payment means, the VAT category of a line, the document type, the name of
   the XML file in a PDF, and the reason codes of allowances and charges.

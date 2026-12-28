@@ -118,9 +118,18 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   after reading UBL, whatever the invoice states. An invoice that really states exactly these values cannot
   be distinguished from that.
 
+  Accounts at the seller (`getTradeSettlement`) have a known role: they are accounts of the payee. If one of
+  them has the payment means code of the direct debit, e.g. `59`, or none, they become BG-17 next to the direct
+  debit, whatever the option says and also with the IBAN of the debited account. A different code or text is
+  reported as loss; the text that Mustang gives every new `BankDetails` is not. If all of them state another
+  code, the invoice has two payment means: the credit transfer is mapped and the direct debit is reported as
+  loss. This includes the code `58` of a new `BankDetails`, which Mustang exports for an account at the seller;
+  set the code of the direct debit if the account belongs to it.
+
   The debited account is taken from Mustang as it is. If an invoice names both accounts with different
   numbers, Mustang 2.27.0 can state the account of the payee as the debited account, which the adapter
-  cannot detect, whatever the option says: read such an invoice with Paniolo instead.
+  cannot detect, whatever the option says: read such an invoice with Paniolo instead. The same applies to a
+  direct debit that names only the account of the payee: Mustang 2.27.0 states it as the debited account.
 - **Delivery.** An invoice with neither a delivery date nor a ship-to party is mapped without delivery
   information (BG-13). A ship-to party without address, as Mustang's UBL import creates it if the invoice
   states only the delivery date, the name, or the location identifier, is mapped with the values it has. An
@@ -155,6 +164,7 @@ and handles newer versions explicitly:
   discount (BT-147), as when reading.
 - Settlements other than credit transfers and direct debits are reported as loss; EN 16931 has
   one payment means per invoice, so a second one, also a second direct debit, is reported as well.
+  Accounts of the payee [next to a direct debit](#usage) are no second one if they have its code.
   Several credit transfers keep their accounts; code and text are those of the first one, and a different
   code or text of a further one is reported. The text that Mustang gives every new `BankDetails`
   (`SEPA credit transfer`) is not reported for a further one.

@@ -1239,7 +1239,8 @@ public final class MustangInvoiceAdapter {
       }
       var builder = PaymentInstruction.create()
                                       .remittanceInformation(t.getPaymentReference());
-      if (!payments.isEmpty()) {
+      if (!payments.isEmpty() && !nextToDirectDebit(payments,
+                                                    debits)) {
         var first = payments.getFirst();
         builder.meansCode(PaymentMeansCode.of(first.getPaymentMeansCode()))
                .meansText(meansText(first));
@@ -1273,7 +1274,7 @@ public final class MustangInvoiceAdapter {
           lost("IExportableTransaction.getTradeSettlement",
                firstOf(debit.getMandate(),
                        debit.getIBAN()),
-               "the invoice has a credit transfer; EN 16931 has one payment means per invoice, the direct debit is lost");
+               "the invoice has a credit transfer with another payment means code; EN 16931 has one payment means per invoice, the direct debit is lost");
         }
         lost("IExportableTransaction.getCreditorReferenceID",
              t.getCreditorReferenceID(),
@@ -1291,6 +1292,11 @@ public final class MustangInvoiceAdapter {
                      other.getIBAN()),
              "EN 16931 has one direct debit per invoice; the first one is used");
       }
+      for (var payment : payments) {
+        sellerAccount(builder,
+                      payment,
+                      debit);
+      }
       recipientAccounts(builder,
                         debit);
       return builder.meansCode(PaymentMeansCode.of(debit.getPaymentMeansCode()))
@@ -1299,6 +1305,64 @@ public final class MustangInvoiceAdapter {
                                                  t.getCreditorReferenceID(),
                                                  debit.getIBAN()))
                     .build();
+    }
+
+    /**
+     * Whether the accounts of the seller are accounts of the payee (BG-17) next to the direct debit (BG-19):
+     * at least one of them has the payment means code of the direct debit or none. If all state another code,
+     * e.g. {@code 58}, the invoice has two payment means, and EN 16931 has one.
+     */
+    private static boolean nextToDirectDebit(List<IZUGFeRDTradeSettlementPayment> payments,
+                                             List<IZUGFeRDTradeSettlementDebit> debits) {
+      return !debits.isEmpty() && payments.stream()
+                                          .anyMatch(payment -> !differs(payment.getPaymentMeansCode(),
+                                                                        debits.getFirst()
+                                                                              .getPaymentMeansCode()));
+    }
+
+    /**
+     * Adds an account of the seller next to a direct debit as account of the payee (BG-17). A payment means
+     * code (BT-81) or text (BT-82) that differs from the direct debit is reported.
+     */
+    private void sellerAccount(PaymentInstruction.Builder builder,
+                               IZUGFeRDTradeSettlementPayment account,
+                               IZUGFeRDTradeSettlementDebit debit) {
+      unsupported(account,
+                  IZUGFeRDTradeSettlementPayment.class,
+                  "a credit transfer");
+      Object number  = accountNumber(account);
+      String subject = number == null ?
+                       "a credit transfer" :
+                       "the credit transfer account " + number;
+      if (!creditTransfer(builder,
+                          account,
+                          "IZUGFeRDTradeSettlementPayment")) {
+        String reason = "an account of the payee needs an IBAN or a proprietary account number";
+        lost("IZUGFeRDTradeSettlementPayment.getAccountName",
+             account.getAccountName(),
+             subject,
+             reason);
+        lost("IZUGFeRDTradeSettlementPayment.getOwnBIC",
+             account.getOwnBIC(),
+             subject,
+             reason);
+      }
+      if (differs(account.getPaymentMeansCode(),
+                  debit.getPaymentMeansCode())) {
+        lost("IZUGFeRDTradeSettlementPayment.getPaymentMeansCode",
+             account.getPaymentMeansCode(),
+             subject,
+             "EN 16931 has one payment means code per invoice; " + debit.getPaymentMeansCode() + " of the direct debit is used");
+      }
+      if (!hasPresetText(account) && differs(meansText(account),
+                                             debit.getPaymentMeansInformation())) {
+        lost(account.getPaymentMeansInformation() != null ?
+             "IZUGFeRDTradeSettlementPayment.getPaymentMeansInformation" :
+             "IZUGFeRDTradeSettlementPayment.getOwnPaymentInfoText",
+             meansText(account),
+             subject,
+             "EN 16931 has one payment means text per invoice; that of the direct debit is used");
+      }
     }
 
     /**
@@ -2577,6 +2641,8 @@ public final class MustangInvoiceAdapter {
      * {@code cac:PayerFinancialAccount} and states the account of the payee instead. XRechnung does
      * not allow accounts of the payee next to a direct debit ({@code BR-DE-25-b}); the adapter maps
      * them anyway, and the validation reports it. Without a direct debit the option has no effect.
+     * Accounts at the seller are not concerned: next to a direct debit with the same payment means code,
+     * they are accounts of the payee whatever the option says.
      *
      * <p>An invoice has one payment means code (BT-81) and text (BT-82), those of the direct debit. Whatever
      * the option says, a different code or text of an account is reported as loss, except for the values
