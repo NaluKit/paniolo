@@ -418,7 +418,10 @@ the profile are checked by validation. Invoice seller and buyer addresses can co
 of it back; payment terms with a partial amount, discount, or penalty go to `extended()`, the first
 plain term to `paymentTerms` and `dueDate`; a term with its own payee is an EXTENDED term, too, and
 so is every further plain term with description or due date (e.g. instalments without amount, as
-Mustang writes them).
+Mustang writes them). If the first plain term has no due date and the further ones state exactly one,
+the term with this date goes to `paymentTerms` and `dueDate` instead, so the due date does not depend
+on the order; several different due dates stay in `extended()`. The base date of a cash discount is
+never the due date.
 
 With document allowances, charges, or logistics service charges, the writer splits the taxable
 amount of every VAT category (BT-116) into the amount of the regular lines of the category (`LineTotalBasisAmount`) and the rest

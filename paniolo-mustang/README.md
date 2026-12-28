@@ -87,6 +87,15 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   are paired one to one with the equal entries of `getCashDiscounts`, which Mustang's import fills
   from the same lines, so each cash discount is written once; a line that names a cash discount but
   is not readable as one stays in the text and is reported.
+- **Several payment terms.** If the first term states no due date and the further ones without cash discount
+  state exactly one, that term gives BT-20 and BT-9, and the first one becomes an additional payment term; so
+  the due date does not depend on the order. Several different due dates are kept, none is chosen, and a
+  differing `getDueDate` is reported. For an invoice with a cash discount term, Mustang's CII import sets
+  `getDueDate` to the base date of the cash discount
+  ([issue 1410](https://github.com/ZUGFeRD/mustangproject/issues/1410)). The adapter does not report this
+  value if the invoice is an `org.mustangproject.Invoice`, no payment term has discount terms, and the value is
+  the last base date in `getCashDiscounts`; any other differing value is reported. A base date other than the
+  issue date, and an amount of a cash discount other than the percentage of its base amount, are reported.
 - **Accounts next to a direct debit.** Mustang's import keeps the accounts of an invoice with a direct
   debit at the recipient (`TradeParty.getBankDetails`, not part of the export interfaces): the
   debited account (BT-91) as well as accounts of the payee (BG-17), without stating which is which.
@@ -167,7 +176,8 @@ and handles newer versions explicitly:
   Accounts of the payee [next to a direct debit](#usage) are no second one if they have its code.
   Several credit transfers keep their accounts; code and text are those of the first one, and a different
   code or text of a further one is reported. The text that Mustang gives every new `BankDetails`
-  (`SEPA credit transfer`) is not reported for a further one.
+  (`SEPA credit transfer`) is not reported for a further one. An account with neither an IBAN nor a
+  proprietary account number is not mapped; its name and BIC are reported as loss.
 - Mustang's XML fragments (`getSettlementXML`, `getPaymentXML`, `getAsCII`) are not used.
 
 ## Tests

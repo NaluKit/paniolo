@@ -1004,21 +1004,26 @@ function ciiDocument(d) {
 /**
  * Splits the payment terms as the Java reader does: terms with a partial amount, penalty, discount,
  * or payee are additional terms; the first plain term carries the payment terms text (BT-20) and
- * the due date (BT-9); further plain terms with text or date are additional terms too. A document
- * with additional terms only has no due date.
+ * the due date (BT-9). If it states no due date and the further plain terms state exactly one, the
+ * first term with this date carries both instead. Further plain terms with text or date are
+ * additional terms too. A document with additional terms only has no due date.
  */
 function ciiPaymentTerms(terms) {
     const structured = t => ['PartialPaymentAmount', 'ApplicableTradePaymentPenaltyTerms',
         'ApplicableTradePaymentDiscountTerms', 'PayeeTradeParty'].some(name => one(t, name));
-    let main;
+    const due = t => ciiDate(one(t, 'DueDateDateTime'));
+    const plain = terms.filter(t => !structured(t));
+    const dated = plain.filter(due);
+    const main = plain[0] && !due(plain[0]) && new Set(dated.map(due)).size === 1 ? dated[0] : plain[0];
     const additional = [];
     for (const term of terms) {
-        if (!structured(term) && !main) {
-            main = term;
-        } else if (structured(term) || txt(term, 'Description') || one(term, 'DueDateDateTime')) {
+        if (term === main) {
+            continue;
+        }
+        if (structured(term) || txt(term, 'Description') || one(term, 'DueDateDateTime')) {
             additional.push(clean({
                 description: txt(term, 'Description'),
-                dueDate: ciiDate(one(term, 'DueDateDateTime')),
+                dueDate: due(term),
                 partialAmount: txt(term, 'PartialPaymentAmount'),
                 discountPercent: txt(term, 'ApplicableTradePaymentDiscountTerms/CalculationPercent'),
                 discountAmount: txt(term, 'ApplicableTradePaymentDiscountTerms/ActualDiscountAmount'),

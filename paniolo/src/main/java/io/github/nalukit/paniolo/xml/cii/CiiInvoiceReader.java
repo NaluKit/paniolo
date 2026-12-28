@@ -83,6 +83,7 @@ import io.github.nalukit.paniolo.xml.util.XmlElement;
 import org.w3c.dom.Document;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -647,6 +648,45 @@ public final class CiiInvoiceReader
     return new DocumentReference(document.text("ram:IssuerAssignedID"),
                                  document.text("ram:LineID"),
                                  document.basicDate("ram:FormattedIssueDateTime/qdt:DateTimeString"));
+  }
+
+  /**
+   * Returns true if the payment term has a partial amount, a penalty, a discount, or its own payee,
+   * which only the EXTENDED payment terms hold.
+   */
+  private static boolean structured(XmlElement term) {
+    return term.find("ram:PartialPaymentAmount") != null || term.find("ram:ApplicableTradePaymentPenaltyTerms") != null || term.find("ram:ApplicableTradePaymentDiscountTerms") != null || term.find("ram:PayeeTradeParty") != null;
+  }
+
+  private static LocalDate dueDate(XmlElement term) {
+    return term.basicDate("ram:DueDateDateTime/udt:DateTimeString");
+  }
+
+  /**
+   * The plain payment term of the invoice (BT-20, BT-9): the first one. If it states no due date and
+   * the further ones state exactly one, the first term with this date; several different due dates
+   * give no reason to choose one of them.
+   *
+   * @param plainTerms the payment terms that are not {@link #structured(XmlElement)}
+   * @return the term, or null if there is none
+   */
+  private static XmlElement invoiceTerms(List<XmlElement> plainTerms) {
+    if (plainTerms.isEmpty()) {
+      return null;
+    }
+    var first = plainTerms.getFirst();
+    if (dueDate(first) != null) {
+      return first;
+    }
+    var dated = plainTerms.stream()
+                          .filter(term -> dueDate(term) != null)
+                          .toList();
+    return dated.stream()
+                .map(CiiInvoiceReader::dueDate)
+                .distinct()
+                .count() == 1 ?
+           dated.getFirst() :
+           first;
   }
 
   private static PaymentTermsAdjustment paymentTermsAdjustment(XmlElement terms,
@@ -1316,15 +1356,25 @@ public final class CiiInvoiceReader
                                                                                exemptions),
                                                    adjustmentExtension(adjustment)));
     }
-    // Terms with a partial amount, penalty, or discount are EXTENDED terms; the first plain term
-    // carries BT-20, BT-9 and the mandate reference, further plain terms are EXTENDED terms too.
-    var        extended = ExtendedInformation.create();
+    // One plain term carries BT-20 and BT-9; terms with a partial amount, penalty, discount, or payee
+    // and the further plain terms are EXTENDED terms.
+    var extended = ExtendedInformation.create();
     headerOtherTaxes.forEach(extended::addOtherTax);
-    XmlElement terms    = null;
-    for (var term : settlement.children("ram:SpecifiedTradePaymentTerms")) {
-      if (term.find("ram:PartialPaymentAmount") != null || term.find("ram:ApplicableTradePaymentPenaltyTerms") != null || term.find("ram:ApplicableTradePaymentDiscountTerms") != null || term.find("ram:PayeeTradeParty") != null) {
+    var paymentTerms = settlement.children("ram:SpecifiedTradePaymentTerms");
+    var plainTerms   = paymentTerms.stream()
+                                   .filter(term -> !structured(term))
+                                   .toList();
+    var terms         = invoiceTerms(plainTerms);
+    var cashDiscounts = new ArrayList<CashDiscount>();
+    for (var term : paymentTerms) {
+      if (term == terms) {
+        var parsed = readContext.paymentTerms(term.text("ram:Description"));
+        cashDiscounts.addAll(parsed.discounts());
+        builder.paymentTerms(parsed.text())
+               .dueDate(dueDate(term));
+      } else if (structured(term)) {
         extended.addPaymentTerm(new PaymentTerm(term.text("ram:Description"),
-                                                term.basicDate("ram:DueDateDateTime/udt:DateTimeString"),
+                                                dueDate(term),
                                                 term.decimal("ram:PartialPaymentAmount"),
                                                 paymentTermsAdjustment(term.find("ram:ApplicableTradePaymentPenaltyTerms"),
                                                                        "ram:ActualPenaltyAmount"),
@@ -1332,25 +1382,34 @@ public final class CiiInvoiceReader
                                                                        "ram:ActualDiscountAmount"),
                                                 payee(term.find("ram:PayeeTradeParty"),
                                                       readContext)));
-      } else if (terms == null) {
-        terms = term;
-      } else if (term.text("ram:Description") != null || term.find("ram:DueDateDateTime") != null) {
-        // A repeated mandate reference (as Mustang writes it in every term) belongs to the first term.
-        extended.addPaymentTerm(new PaymentTerm(term.text("ram:Description"),
-                                                term.basicDate("ram:DueDateDateTime/udt:DateTimeString"),
-                                                null,
-                                                null,
-                                                null));
+      } else {
+        String description = term.text("ram:Description");
+        if (term == plainTerms.getFirst()) {
+          // The cash discount lines of the first plain term belong to the invoice, also if a later
+          // term carries the due date.
+          var parsed = readContext.paymentTerms(description);
+          if (!parsed.discounts()
+                     .isEmpty()) {
+            cashDiscounts.addAll(parsed.discounts());
+            description = parsed.text();
+          }
+        }
+        // A repeated mandate reference (as Mustang writes it in every term) is no term of its own.
+        if (description != null || term.find("ram:DueDateDateTime") != null) {
+          extended.addPaymentTerm(new PaymentTerm(description,
+                                                  dueDate(term),
+                                                  null,
+                                                  null,
+                                                  null));
+        }
       }
     }
-    String mandate = null;
-    if (terms != null) {
-      var parsed = readContext.paymentTerms(terms.text("ram:Description"));
-      builder.paymentTerms(parsed.text())
-             .cashDiscounts(parsed.discounts())
-             .dueDate(terms.basicDate("ram:DueDateDateTime/udt:DateTimeString"));
-      mandate = terms.text("ram:DirectDebitMandateID");
-    }
+    builder.cashDiscounts(cashDiscounts);
+    String mandate = plainTerms.stream()
+                               .map(term -> term.text("ram:DirectDebitMandateID"))
+                               .filter(Objects::nonNull)
+                               .findFirst()
+                               .orElse(null);
     var means = settlement.children("ram:SpecifiedTradeSettlementPaymentMeans");
     if (!means.isEmpty()) {
       builder.paymentInstruction(paymentInstruction(means,

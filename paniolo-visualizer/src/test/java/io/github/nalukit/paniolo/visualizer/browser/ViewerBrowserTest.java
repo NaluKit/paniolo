@@ -837,6 +837,7 @@ class ViewerBrowserTest {
                                          "<udt:DateTimeString format=\"203\">202611141530</udt:DateTimeString>");
       case "cii-bad-hour" -> cii.replaceFirst("<udt:DateTimeString format=\"102\">20240828</udt:DateTimeString>",
                                               "<udt:DateTimeString format=\"204\">20261114253045</udt:DateTimeString>");
+      case "terms-n", "terms-nt", "terms-tn", "terms-nd", "terms-dn", "terms-t", "terms-d", "terms-nl", "terms-tnl" -> paymentTerms(kind.substring(6));
       case "effective-net-price" -> new String(resource("/samples/invoice-extended-display.xml"),
                                                StandardCharsets.UTF_8).replaceFirst("(</ram:UltimateCustomerOrderReferencedDocument>)(\\s*</ram:SpecifiedLineTradeAgreement>)",
                                                                                     "$1<ram:EffectiveNetProductTradePrice><ram:ChargeAmount>47.25</ram:ChargeAmount>"
@@ -953,6 +954,30 @@ class ViewerBrowserTest {
     return new String(resource("/samples/invoice-extended-display.xml"),
                       StandardCharsets.UTF_8).replaceFirst("(<ram:ChargeIndicator>\\s*<udt:Indicator>)false(</udt:Indicator>)",
                                                            "$1" + value + "$2");
+  }
+
+  /**
+   * The payment terms of the EXTENDED sample in the order of the letters: (n)et term, (l)ater net term,
+   * (t)ext, and cash (d)iscount.
+   */
+  private static String paymentTerms(String order) throws IOException {
+    String due   = "<ram:DueDateDateTime><udt:DateTimeString format=\"102\">%s</udt:DateTimeString></ram:DueDateDateTime>";
+    var    terms = new StringBuilder();
+    for (char kind : order.toCharArray()) {
+      terms.append("<ram:SpecifiedTradePaymentTerms>")
+           .append(switch (kind) {
+             case 'n' -> "<ram:Description>net</ram:Description>" + due.formatted("20250224");
+             case 'l' -> "<ram:Description>later</ram:Description>" + due.formatted("20250303");
+             case 't' -> "<ram:Description>text</ram:Description>";
+             default -> "<ram:Description>discount</ram:Description><ram:ApplicableTradePaymentDiscountTerms><ram:BasisDateTime>" +
+                        "<udt:DateTimeString format=\"102\">20250109</udt:DateTimeString></ram:BasisDateTime>" +
+                        "<ram:CalculationPercent>3.00</ram:CalculationPercent></ram:ApplicableTradePaymentDiscountTerms>";
+           })
+           .append("</ram:SpecifiedTradePaymentTerms>");
+    }
+    return new String(resource("/samples/invoice-extended-display.xml"),
+                      StandardCharsets.UTF_8).replaceFirst("(?s)<ram:SpecifiedTradePaymentTerms>.*</ram:SpecifiedTradePaymentTerms>",
+                                                           Matcher.quoteReplacement(terms.toString()));
   }
 
   private static String display(String value) throws IOException {
@@ -1431,6 +1456,42 @@ class ViewerBrowserTest {
                  page.evaluate("() => document.getElementById('v').model.lines.find(l => l.priceVariants).netPrice"));
     assertEquals("110.00",
                  page.evaluate("() => document.getElementById('v').model.lines.find(l => l.priceVariants).grossPrice"));
+    assertNoProblems();
+  }
+
+  /**
+   * The due date does not depend on the order of the payment terms, as in the Java reader.
+   */
+  @Test
+  void showsTheOnlyDueDateInEveryOrderOfThePaymentTerms() {
+    var expected = Map.of("n",
+                          "2025-02-24|net|",
+                          "nt",
+                          "2025-02-24|net|text",
+                          "tn",
+                          "2025-02-24|net|text",
+                          "nd",
+                          "2025-02-24|net|discount",
+                          "dn",
+                          "2025-02-24|net|discount",
+                          "t",
+                          "|text|",
+                          "d",
+                          "||discount",
+                          "nl",
+                          "2025-02-24|net|later",
+                          "tnl",
+                          "|text|net,later");
+    expected.forEach((order, view) -> {
+      shown("terms-" + order);
+      assertEquals(view,
+                   page.evaluate("""
+                       () => {
+                         const m = document.getElementById('v').model;
+                         return [m.dueDate, m.payment.terms, (m.payment.additionalTerms || []).map(t => t.description).join()].join('|');
+                       }"""),
+                   order);
+    });
     assertNoProblems();
   }
 

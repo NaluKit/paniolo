@@ -188,6 +188,47 @@ class PaymentTermsTest {
                          .paymentTerms());
   }
 
+  /**
+   * E28: a cash discount before the term with the due date, as Mustang's own export of the same
+   * invoice is read.
+   */
+  @Test
+  void takesTheDueDateAfterACashDiscountAsMustangsOwnExport() {
+    Invoice invoice = mustangInvoice();
+    invoice.setPaymentTermDescription(null)
+           .setDueDate(null)
+           .addPaymentTerms(new PaymentTerms("Skonto",
+                                             null,
+                                             discount()))
+           .addPaymentTerms(new PaymentTerms("Zahlbar innerhalb von 14 Tagen",
+                                             date(2026,
+                                                  11,
+                                                  10)));
+    var provider = new ZUGFeRD2PullProvider();
+    provider.setProfile(Profiles.getByName("EXTENDED"));
+    provider.generateXML(invoice);
+    var exported = PANIOLO.read(provider.getXML());
+    var mapped = MustangInvoiceAdapter.builder()
+                                      .processControl(ProcessControl.facturXExtended())
+                                      .zone(ZoneId.systemDefault())
+                                      .build()
+                                      .toInvoice(invoice);
+    assertEquals("Zahlbar innerhalb von 14 Tagen",
+                 mapped.paymentTerms());
+    assertEquals(LocalDate.of(2026,
+                              11,
+                              10),
+                 mapped.dueDate());
+    assertEquals(exported.paymentTerms(),
+                 mapped.paymentTerms());
+    assertEquals(exported.dueDate(),
+                 mapped.dueDate());
+    assertEquals(exported.extended()
+                         .paymentTerms(),
+                 mapped.extended()
+                       .paymentTerms());
+  }
+
   @Test
   void reportsEachAdditionalTermOutsideExtended() {
     var mapping = MustangInvoiceAdapter.builder()

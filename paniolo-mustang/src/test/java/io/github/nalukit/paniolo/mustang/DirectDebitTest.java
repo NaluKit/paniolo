@@ -649,6 +649,37 @@ class DirectDebitTest {
                  values(adapter.map(invoice)));
   }
 
+  /**
+   * Without a direct debit as well, an account without number is reported, wherever it is in the list.
+   */
+  @Test
+  void reportsACreditTransferWithoutNumber() {
+    var complete = new BankDetails(OTHER);
+    var noNumber = new BankDetails(null,
+                                   "BYLADEM1001").setAccountName("Muster GmbH");
+    for (var accounts : List.of(List.of(complete,
+                                        noNumber),
+                                List.of(noNumber,
+                                        complete))) {
+      Invoice invoice = withTransfers(accounts.toArray(BankDetails[]::new));
+      var     mapping = adapter.map(invoice);
+      assertEquals(List.of("IZUGFeRDTradeSettlementPayment.getAccountName",
+                           "IZUGFeRDTradeSettlementPayment.getOwnBIC"),
+                   getters(mapping));
+      assertEquals(List.of("Muster GmbH",
+                           "BYLADEM1001"),
+                   values(mapping));
+      assertEquals(List.of(new CreditTransfer(OTHER,
+                                              null,
+                                              null)),
+                   mapping.invoice()
+                          .paymentInstruction()
+                          .creditTransfers());
+      assertThrows(IllegalArgumentException.class,
+                   () -> adapter.toInvoice(invoice));
+    }
+  }
+
   private static Invoice withSellerAccounts(BankDetails... accounts) {
     Invoice invoice = withDebit("Lastschrift",
                                 List.of());

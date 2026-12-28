@@ -24,6 +24,24 @@ reference in `docs/api/<version>.md`.
   account. A different payment means code or text of such an account is reported as loss. If all accounts of the seller
   state another code, e.g. `58`, the direct debit is still reported as loss. See
   [Accounts next to a direct debit](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: the name and BIC of a credit transfer account with neither an IBAN nor a proprietary account
+  number were dropped without a `MappingLoss` if the invoice had another account, so `toInvoice` accepted the
+  invoice. They are now reported as loss.
+- The due date of a CII invoice (BT-9) no longer depends on the order of its payment terms. If the first plain term has
+  only text and the further plain terms state exactly one due date, `Invoice.dueDate` and `Invoice.paymentTerms` are now
+  those of the term with the date, and the text is kept in `ExtendedInformation.paymentTerms`; before, `dueDate` was
+  null and the date was found there only. Several different due dates are kept as before and none is chosen, and the base
+  date of a cash discount is never the due date. `<paniolo-viewer>` shows the same. See
+  [Profile EXTENDED](paniolo-facturx/README.md#profile-extended).
+- `paniolo-mustang`: an invoice with several payment terms that Mustang imported from CII is no longer refused only
+  because of their order. The adapter takes the only due date of the terms as BT-9, and it no longer reports `getDueDate`
+  if Mustang's import has set it to the base date of a cash discount
+  ([Mustang issue 1410](https://github.com/ZUGFeRD/mustangproject/issues/1410)). Different due dates are still reported
+  as loss, and so is a differing `getDueDate` of other implementations of `IExportableTransaction`. See
+  [Several payment terms](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: a base date other than the issue date and a stated amount other than the percentage of the base
+  amount were dropped without a `MappingLoss` for an entry of `getCashDiscounts`. They are now reported as loss, so
+  `toInvoice` refuses such an invoice.
 - `<paniolo-viewer>` shows codes and file names in parentheses without a space before the closing one, `(58)`
   instead of `(58 )`. This concerns the payment means, the VAT category of a line, the document type, the name of
   the XML file in a PDF, and the reason codes of allowances and charges.

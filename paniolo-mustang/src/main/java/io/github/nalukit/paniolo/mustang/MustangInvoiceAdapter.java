@@ -1248,9 +1248,8 @@ public final class MustangInvoiceAdapter {
           unsupported(payment,
                       IZUGFeRDTradeSettlementPayment.class,
                       "a credit transfer");
-          creditTransfer(builder,
-                         payment,
-                         "IZUGFeRDTradeSettlementPayment");
+          payeeAccount(builder,
+                       payment);
           if (payment != first && !Objects.equals(payment.getPaymentMeansCode(),
                                                   first.getPaymentMeansCode())) {
             lost("IZUGFeRDTradeSettlementPayment.getPaymentMeansCode",
@@ -1334,19 +1333,8 @@ public final class MustangInvoiceAdapter {
       String subject = number == null ?
                        "a credit transfer" :
                        "the credit transfer account " + number;
-      if (!creditTransfer(builder,
-                          account,
-                          "IZUGFeRDTradeSettlementPayment")) {
-        String reason = "an account of the payee needs an IBAN or a proprietary account number";
-        lost("IZUGFeRDTradeSettlementPayment.getAccountName",
-             account.getAccountName(),
-             subject,
-             reason);
-        lost("IZUGFeRDTradeSettlementPayment.getOwnBIC",
-             account.getOwnBIC(),
-             subject,
-             reason);
-      }
+      payeeAccount(builder,
+                   account);
       if (differs(account.getPaymentMeansCode(),
                   debit.getPaymentMeansCode())) {
         lost("IZUGFeRDTradeSettlementPayment.getPaymentMeansCode",
@@ -1363,6 +1351,29 @@ public final class MustangInvoiceAdapter {
              subject,
              "EN 16931 has one payment means text per invoice; that of the direct debit is used");
       }
+    }
+
+    /**
+     * Adds an account of the seller as account of the payee (BG-17). Without a number it is no account, and
+     * its name and BIC are reported.
+     */
+    private void payeeAccount(PaymentInstruction.Builder builder,
+                              IZUGFeRDTradeSettlementPayment account) {
+      if (creditTransfer(builder,
+                         account,
+                         "IZUGFeRDTradeSettlementPayment")) {
+        return;
+      }
+      String subject = "a credit transfer";
+      String reason  = "an account of the payee needs an IBAN or a proprietary account number";
+      lost("IZUGFeRDTradeSettlementPayment.getAccountName",
+           account.getAccountName(),
+           subject,
+           reason);
+      lost("IZUGFeRDTradeSettlementPayment.getOwnBIC",
+           account.getOwnBIC(),
+           subject,
+           reason);
     }
 
     /**
@@ -1532,13 +1543,22 @@ public final class MustangInvoiceAdapter {
                     IZUGFeRDPaymentTerms.class,
                     "the payment terms");
       }
+      // Mustang's extended payment terms start with getPaymentTerms; Mustang writes the further ones
+      // as additional payment terms, which only the profile EXTENDED has.
+      var extendedTerms = list(t.getExtendedPaymentTerms());
+      // The index of the term of the invoice; 0 is getPaymentTerms.
+      int invoiceIndex = invoiceTerms(terms,
+                                      extendedTerms);
+      var invoiceTerms = invoiceIndex == 0 ?
+                         terms :
+                         extendedTerms.get(invoiceIndex);
       // As in Mustang's export: the payment terms object wins over description and due date.
       String description = terms == null ?
                            t.getPaymentTermDescription() :
-                           terms.getDescription();
+                           invoiceTerms.getDescription();
       Date   due         = terms == null ?
                            t.getDueDate() :
-                           terms.getDueDate();
+                           invoiceTerms.getDueDate();
       if (terms != null) {
         lost("IExportableTransaction.getPaymentTermDescription",
              t.getPaymentTermDescription() != null && !t.getPaymentTermDescription()
@@ -1548,19 +1568,35 @@ public final class MustangInvoiceAdapter {
              "the payment terms object (getPaymentTerms) has another description, which Mustang writes instead");
         lost("IExportableTransaction.getDueDate",
              t.getDueDate() != null && !Objects.equals(date(t.getDueDate()),
-                                                       date(terms.getDueDate())) ?
+                                                       date(due)) && !importedBaseDate(extendedTerms) ?
              t.getDueDate() :
              null,
-             "the payment terms object (getPaymentTerms) has another due date, which Mustang writes instead");
+             (invoiceIndex == 0 ?
+              "the payment terms object (getPaymentTerms)" :
+              "the only payment term with a due date (getExtendedPaymentTerms)") + " has another due date, which Mustang writes instead");
       }
       builder.dueDate(date(due));
-      var stated    = statedCashDiscounts(description,
-                                          terms == null ?
-                                          "IExportableTransaction.getPaymentTermDescription" :
-                                          "IExportableTransaction.getPaymentTerms");
+      var stated = statedCashDiscounts(description,
+                                       terms == null ?
+                                       "IExportableTransaction.getPaymentTermDescription" :
+                                       "IExportableTransaction.getPaymentTerms");
+      var statedDiscounts = new ArrayList<CashDiscount>();
+      // The cash discount lines of the first term belong to the invoice, also if a later term
+      // carries the due date.
+      String firstText = null;
+      if (invoiceIndex > 0) {
+        var first = statedCashDiscounts(terms.getDescription(),
+                                        "IExportableTransaction.getPaymentTerms");
+        statedDiscounts.addAll(first.discounts());
+        firstText = first.discounts()
+                         .isEmpty() ?
+                    terms.getDescription() :
+                    first.text();
+      }
+      statedDiscounts.addAll(stated.discounts());
       var discounts = new ArrayList<CashDiscount>();
-      if (terms != null && terms.getDiscountTerms() != null) {
-        var discount = terms.getDiscountTerms();
+      if (terms != null && invoiceTerms.getDiscountTerms() != null) {
+        var discount = invoiceTerms.getDiscountTerms();
         unsupported(discount,
                     IZUGFeRDPaymentDiscountTerms.class,
                     "the cash discount terms");
@@ -1571,9 +1607,6 @@ public final class MustangInvoiceAdapter {
         cashDiscountLine(discount,
                          discounts);
       }
-      // Mustang's extended payment terms start with getPaymentTerms; Mustang writes the further ones
-      // as additional payment terms, which only the profile EXTENDED has.
-      var extendedTerms = list(t.getExtendedPaymentTerms());
       for (int index = 0; index < extendedTerms.size(); index++) {
         var term = extendedTerms.get(index);
         if (index == 0) {
@@ -1593,14 +1626,26 @@ public final class MustangInvoiceAdapter {
                        "-") :
                null,
                "Mustang writes the first extended payment term as getPaymentTerms; this one differs from getPaymentTerms and is not written by Mustang either");
+          if (invoiceIndex == 0 || firstText == null && terms.getDiscountTerms() == null) {
+            continue;
+          }
+          // Another term is the one of the invoice: the first one is an additional term.
+          term = terms;
+        }
+        String text = index == 0 ?
+                      firstText :
+                      term.getDescription();
+        String name = "the payment term " + (index + 1) + (text == null ?
+                                                           "" :
+                                                           " (" + text + ")");
+        if (index > 0) {
+          unsupported(term,
+                      IZUGFeRDPaymentTerms.class,
+                      name);
+        }
+        if (index > 0 && index == invoiceIndex) {
           continue;
         }
-        String name = "the payment term " + (index + 1) + (term.getDescription() == null ?
-                                                           "" :
-                                                           " (" + term.getDescription() + ")");
-        unsupported(term,
-                    IZUGFeRDPaymentTerms.class,
-                    name);
         if (!extended) {
           lost("IExportableTransaction.getExtendedPaymentTerms",
                name,
@@ -1609,10 +1654,10 @@ public final class MustangInvoiceAdapter {
         }
         var adjustment = paymentTermsDiscount(term.getDiscountTerms(),
                                               name);
-        if (term.getDescription() == null && term.getDueDate() == null && adjustment == null) {
+        if (text == null && term.getDueDate() == null && adjustment == null) {
           continue;
         }
-        info.addPaymentTerm(new PaymentTerm(term.getDescription(),
+        info.addPaymentTerm(new PaymentTerm(text,
                                             date(term.getDueDate()),
                                             null,
                                             null,
@@ -1624,8 +1669,71 @@ public final class MustangInvoiceAdapter {
                                  .isEmpty() ?
                            description :
                            stated.text())
-             .cashDiscounts(mergedCashDiscounts(stated.discounts(),
+             .cashDiscounts(mergedCashDiscounts(statedDiscounts,
                                                 discounts));
+    }
+
+    /**
+     * The payment term of the invoice (BT-20, BT-9): getPaymentTerms, as in Mustang's export. If it
+     * states no due date and the further terms without cash discount state exactly one, the first term
+     * with this date, as a reader of the written invoice takes it. Several different due dates give no
+     * reason to choose one of them.
+     *
+     * @param terms         getPaymentTerms, or null
+     * @param extendedTerms getExtendedPaymentTerms, whose first entry is getPaymentTerms
+     * @return the index of the payment term in extendedTerms, 0 for getPaymentTerms
+     */
+    private int invoiceTerms(IZUGFeRDPaymentTerms terms,
+                             List<IZUGFeRDPaymentTerms> extendedTerms) {
+      if (terms == null || terms.getDueDate() != null) {
+        return 0;
+      }
+      // Mustang's import drops the cash discount of a term; the list keeps the date until which it
+      // applies.
+      var discountDates = list(t.getCashDiscounts()).stream()
+                                                    .map(discount -> date(value(discount,
+                                                                                "getDueDate",
+                                                                                Date.class)))
+                                                    .toList();
+      int       result  = 0;
+      LocalDate dueDate = null;
+      for (int index = 1; index < extendedTerms.size(); index++) {
+        var term = extendedTerms.get(index);
+        var due  = date(term.getDueDate());
+        if (due == null || term.getDiscountTerms() != null || discountDates.contains(due) || due.equals(dueDate)) {
+          continue;
+        }
+        if (dueDate != null) {
+          return 0;
+        }
+        result  = index;
+        dueDate = due;
+      }
+      return result;
+    }
+
+    /**
+     * Returns true if getDueDate is not the due date of the invoice but the base date of a cash
+     * discount: Mustang's import of CII (2.27, issue 1410) sets it so if the last payment term has a
+     * cash discount. It is recognized narrowly: an invoice of Mustang, whose payment terms have no
+     * cash discount, as the import drops it there, and the last base date of the list of cash
+     * discounts. The base date itself is not lost by that, see {@link #cashDiscountLine}.
+     */
+    private boolean importedBaseDate(List<IZUGFeRDPaymentTerms> extendedTerms) {
+      if (!(t instanceof org.mustangproject.Invoice) || extendedTerms.stream()
+                                                                     .anyMatch(term -> term == null || term.getDiscountTerms() != null)) {
+        return false;
+      }
+      LocalDate base = null;
+      for (var discount : list(t.getCashDiscounts())) {
+        var stated = date(value(discount,
+                                "getBasisDateTime",
+                                Date.class));
+        if (stated != null) {
+          base = stated;
+        }
+      }
+      return base != null && base.equals(date(t.getDueDate()));
     }
 
     /**
@@ -1754,7 +1862,12 @@ public final class MustangInvoiceAdapter {
                                                                                     .get(0)
                                                                                     .reason());
       }
-      BigDecimal basis   = basisAmount(discount);
+      BigDecimal basis   = value(discount,
+                                 "getBasisAmount",
+                                 BigDecimal.class);
+      baseDateAndAmount(discount,
+                        basis,
+                        subject);
       if (basis == null) {
         discounts.addAll(parsed);
         return;
@@ -1801,17 +1914,59 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
-     * The base amount of a cash discount object, or null if it has none or its class has no getter
-     * for it (older Mustang versions). The getter is called through the nearest public class that
-     * declares it, so a non-public subclass does not hide it; a getter that cannot be called is
-     * reported as loss, never treated as a missing base amount.
+     * Reports what the cash discount of the model does not hold: a base date other than the issue
+     * date, from which its period counts, and an amount other than the percentage of the base amount.
      */
-    private BigDecimal basisAmount(IZUGFeRDCashDiscount discount) {
+    private void baseDateAndAmount(IZUGFeRDCashDiscount discount,
+                                   BigDecimal basis,
+                                   String subject) {
+      LocalDate base = date(value(discount,
+                                  "getBasisDateTime",
+                                  Date.class));
+      if (base != null && !base.equals(date(t.getIssueDate()))) {
+        lost("IExportableTransaction.getCashDiscounts",
+             base,
+             subject,
+             "the cash discount period of the payment terms (BT-20) counts from the issue date, not from this base date");
+      }
+      // Asked only if it is set: otherwise the getter calculates the amount and stores it in the object.
+      if (!Boolean.TRUE.equals(value(discount,
+                                     "hasSetActualAmount",
+                                     Boolean.class))) {
+        return;
+      }
+      BigDecimal amount  = value(discount,
+                                 "getActualAmount",
+                                 BigDecimal.class);
+      BigDecimal percent = value(discount,
+                                 "getPercent",
+                                 BigDecimal.class);
+      if (amount != null && (basis == null || percent == null || basis.multiply(percent)
+                                                                      .movePointLeft(2)
+                                                                      .setScale(2,
+                                                                                RoundingMode.HALF_UP)
+                                                                      .compareTo(amount) != 0)) {
+        lost("IExportableTransaction.getCashDiscounts",
+             amount,
+             subject,
+             "the cash discount of the payment terms (BT-20) has no amount, and this one is not the percentage of the base amount");
+      }
+    }
+
+    /**
+     * A value of a cash discount object that is not part of the interface, or null if it has none or
+     * its class has no such getter (older Mustang versions). The getter is called through the nearest
+     * public class that declares it, so a non-public subclass does not hide it; a getter that cannot
+     * be called is reported as loss, never treated as a missing value.
+     */
+    private <T> T value(IZUGFeRDCashDiscount discount,
+                        String name,
+                        Class<T> valueType) {
       Method getter = null;
       for (Class<?> type = discount.getClass(); type != null && getter == null; type = type.getSuperclass()) {
         if (Modifier.isPublic(type.getModifiers())) {
           try {
-            getter = type.getMethod("getBasisAmount");
+            getter = type.getMethod(name);
           } catch (NoSuchMethodException e) {
             // Not declared by this class: try its superclass.
           }
@@ -1821,15 +1976,16 @@ public final class MustangInvoiceAdapter {
         return null;
       }
       try {
-        return getter.invoke(discount) instanceof BigDecimal amount ?
-               amount :
+        Object value = getter.invoke(discount);
+        return valueType.isInstance(value) ?
+               valueType.cast(value) :
                null;
       } catch (ReflectiveOperationException | RuntimeException e) {
         lost("IExportableTransaction.getCashDiscounts",
              discount.getClass()
                      .getName(),
              "the cash discount of the list of cash discounts",
-             "the base amount (getBasisAmount) cannot be read: " + e);
+             name + " cannot be read: " + e);
         return null;
       }
     }
