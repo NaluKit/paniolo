@@ -435,6 +435,11 @@ the term with this date goes to `paymentTerms` and `dueDate` instead, so the due
 on the order; several different due dates stay in `extended()`. The base date of a cash discount is
 never the due date.
 
+The model keeps the period of a cash discount or late payment penalty in days (`periodDays`); the reader
+converts weeks. Another unit, e.g. a month, has no fixed number of days: strict reading rejects the
+document, although it is valid, and lenient reading keeps the discount or penalty without period and
+reports it as `READ-CASH-DISCOUNT`.
+
 With document allowances, charges, or logistics service charges, the writer splits the taxable
 amount of every VAT category (BT-116) into the amount of the regular lines of the category (`LineTotalBasisAmount`) and the rest
 (`AllowanceChargeBasisAmount`, charges minus allowances), as

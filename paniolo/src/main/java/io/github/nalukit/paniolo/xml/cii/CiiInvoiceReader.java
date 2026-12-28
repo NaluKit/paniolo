@@ -690,15 +690,14 @@ public final class CiiInvoiceReader
   }
 
   private static PaymentTermsAdjustment paymentTermsAdjustment(XmlElement terms,
-                                                               String amountName) {
+                                                               String amountName,
+                                                               ReadContext readContext) {
     if (terms == null) {
       return null;
     }
-    BigDecimal days = terms.decimal("ram:BasisPeriodMeasure");
     return new PaymentTermsAdjustment(terms.basicDate("ram:BasisDateTime/udt:DateTimeString"),
-                                      days == null ?
-                                      null :
-                                      days.intValueExact(),
+                                      readContext.periodDays(terms,
+                                                             "the period"),
                                       terms.decimal("ram:BasisAmount"),
                                       terms.decimal("ram:CalculationPercent"),
                                       terms.decimal(amountName));
@@ -1377,9 +1376,11 @@ public final class CiiInvoiceReader
                                                 dueDate(term),
                                                 term.decimal("ram:PartialPaymentAmount"),
                                                 paymentTermsAdjustment(term.find("ram:ApplicableTradePaymentPenaltyTerms"),
-                                                                       "ram:ActualPenaltyAmount"),
+                                                                       "ram:ActualPenaltyAmount",
+                                                                       readContext),
                                                 paymentTermsAdjustment(term.find("ram:ApplicableTradePaymentDiscountTerms"),
-                                                                       "ram:ActualDiscountAmount"),
+                                                                       "ram:ActualDiscountAmount",
+                                                                       readContext),
                                                 payee(term.find("ram:PayeeTradeParty"),
                                                       readContext)));
       } else {

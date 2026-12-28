@@ -76,8 +76,8 @@ In all modes, amounts and quantities must have the form of `xs:decimal`, without
 
 All modes report values the model does not keep or interpret, without changing an amount:
 `READ-CASH-DISCOUNT` (a payment terms line that looks like a cash discount, kept as text, or a base date or amount
-of a ZUGFeRD 1.0 cash discount that is not kept; a period in months is reported by lenient reading only and
-rejected by strict reading),
+of a ZUGFeRD 1.0 cash discount that is not kept; a period in months, also in Factur-X EXTENDED, is reported by
+lenient reading only and rejected by strict reading),
 `READ-IDENTIFIER` (a further identifier of a business term with one identifier), and
 `READ-SPECIFICATION-VERSION` (a document of EN 16931:2026, read with the business terms of
 EN 16931:2017). The writers reject invoices whose specification identifier states EN 16931:2026.

@@ -23,11 +23,19 @@ import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
 import io.github.nalukit.paniolo.model.extended.ExtendedInformation;
 import io.github.nalukit.paniolo.model.extended.PaymentTerm;
 import io.github.nalukit.paniolo.model.extended.PaymentTermsAdjustment;
+import io.github.nalukit.paniolo.xml.ReadMode;
+import io.github.nalukit.paniolo.xml.ReadResult;
+import io.github.nalukit.paniolo.xml.ReadWarning;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -69,5 +77,99 @@ class PaymentTermsDiscountTest {
                  invoice.dueDate());
     assertEquals(without.totals(),
                  invoice.totals());
+  }
+
+  /**
+   * An EXTENDED invoice with a cash discount and a late payment penalty, whose periods of 14 days are
+   * replaced by the measure.
+   */
+  private static String withPeriod(String measure) {
+    String xml = PANIOLO.toXml(TestInvoices.builder(InvoiceTypeCode.CODE_380,
+                                                    "K-1")
+                                           .processControl(ProcessControl.facturXExtended())
+                                           .extended(ExtendedInformation.create()
+                                                                        .addPaymentTerm(new PaymentTerm("Skonto",
+                                                                                                        null,
+                                                                                                        null,
+                                                                                                        PaymentTermsAdjustment.of(14,
+                                                                                                                                  new BigDecimal("5")),
+                                                                                                        PaymentTermsAdjustment.of(14,
+                                                                                                                                  new BigDecimal("3"))))
+                                                                        .build())
+                                           .build(),
+                               InvoiceSyntax.CII);
+    String days = "<ram:BasisPeriodMeasure unitCode=\"DAY\">14</ram:BasisPeriodMeasure>";
+    assertEquals(3,
+                 xml.split(days,
+                           -1).length,
+                 xml);
+    return xml.replace(days,
+                       measure);
+  }
+
+  private static PaymentTerm term(ReadResult result) {
+    return result.invoice()
+                 .extended()
+                 .paymentTerms()
+                 .getFirst();
+  }
+
+  /**
+   * The unit was ignored: two weeks were read as two days. Without unit, the period is one in days.
+   */
+  @ParameterizedTest
+  @EnumSource(ReadMode.class)
+  void readsAPeriodInDaysOrWeeks(ReadMode mode) {
+    for (String measure : List.of("<ram:BasisPeriodMeasure unitCode=\"DAY\">14</ram:BasisPeriodMeasure>",
+                                  "<ram:BasisPeriodMeasure>14</ram:BasisPeriodMeasure>",
+                                  "<ram:BasisPeriodMeasure unitCode=\"WEE\">2</ram:BasisPeriodMeasure>")) {
+      var result = PANIOLO.read(withPeriod(measure),
+                                mode);
+      assertEquals(14,
+                   term(result).discount()
+                               .periodDays());
+      assertEquals(14,
+                   term(result).penalty()
+                               .periodDays());
+      assertEquals(List.of(),
+                   result.warnings());
+    }
+  }
+
+  /**
+   * A month was read as one day. It has no fixed number of days: strict reading rejects the document,
+   * although it is valid; lenient reading keeps discount and penalty without period and reports both.
+   */
+  @Test
+  void doesNotReadAMonthAsADay() {
+    String xml = withPeriod("<ram:BasisPeriodMeasure unitCode=\"MON\">1</ram:BasisPeriodMeasure>");
+    assertTrue(PANIOLO.validate(xml)
+                      .isValid());
+    var refused = assertThrows(IllegalArgumentException.class,
+                               () -> PANIOLO.read(xml));
+    assertTrue(refused.getMessage()
+                      .contains("1 MON"),
+               refused::getMessage);
+    for (var mode : List.of(ReadMode.LENIENT,
+                            ReadMode.LENIENT_KEEP_LINES)) {
+      var result = PANIOLO.read(xml,
+                                mode);
+      assertEquals(List.of(ReadWarning.CASH_DISCOUNT,
+                           ReadWarning.CASH_DISCOUNT),
+                   result.warnings()
+                         .stream()
+                         .map(ReadWarning::code)
+                         .toList());
+      assertNull(term(result).discount()
+                             .periodDays());
+      assertNull(term(result).penalty()
+                             .periodDays());
+      assertEquals(0,
+                   new BigDecimal("3").compareTo(term(result).discount()
+                                                             .percent()));
+      assertEquals(0,
+                   new BigDecimal("5").compareTo(term(result).penalty()
+                                                             .percent()));
+    }
   }
 }
