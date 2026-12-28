@@ -55,6 +55,9 @@ reference in `docs/api/<version>.md`.
 - `paniolo-mustang`: a base date other than the issue date and a stated amount other than the percentage of the base
   amount were dropped without a `MappingLoss` for an entry of `getCashDiscounts`. They are now reported as loss, so
   `toInvoice` refuses such an invoice.
+- `paniolo-mustang`: the period of a cash discount of a further payment term was dropped without a `MappingLoss` if it
+  had no base date. It is now kept in `PaymentTermsAdjustment.periodDays`; a unit that is not converted is reported, so
+  `toInvoice` refuses such an invoice. Periods in weeks are now converted to days instead of being reported as loss.
 - `<paniolo-viewer>` shows codes and file names in parentheses without a space before the closing one, `(58)`
   instead of `(58 )`. This concerns the payment means, the VAT category of a line, the document type, the name of
   the XML file in a PDF, and the reason codes of allowances and charges.
@@ -63,6 +66,8 @@ reference in `docs/api/<version>.md`.
 
 ### Documentation
 
+- `paniolo-mustang`: describe that Mustang's CII import drops a cash discount whose period is not in days, which the
+  adapter cannot report. See [Usage](paniolo-mustang/README.md#usage).
 - Link the guides, the live demo and the comparisons on the website from the README, the module READMEs and the
   documentation of validation, XML and PDF layout.
 - Correct the differences between Factur-X 1.09.2 and 1.10.0: `PEPPOL-EN16931-R008` (no empty elements) is

@@ -1992,8 +1992,8 @@ public final class MustangInvoiceAdapter {
 
     /**
      * The cash discount of the payment terms (BT-20), whose period counts from the issue date. A
-     * period from another base date keeps its end; a period in another unit than days is not
-     * converted.
+     * period from another base date keeps its end; a period in another unit than days or weeks is
+     * not converted.
      */
     private void cashDiscount(IZUGFeRDPaymentDiscountTerms discount,
                               List<CashDiscount> discounts) {
@@ -2010,8 +2010,8 @@ public final class MustangInvoiceAdapter {
              "the cash discount has no period; a cash discount of the payment terms (BT-20) needs one in days");
         return;
       }
-      if (!"DAY".equals(unit)) {
-        // A month has no fixed number of days.
+      Integer periodDays = periodDays(discount);
+      if (periodDays == null) {
         String reason = "cash discount periods are counted in days; the period of " + period + " " + unit + " is not converted";
         lost("IZUGFeRDPaymentDiscountTerms.getBasePeriodUnitCode",
              unit,
@@ -2032,11 +2032,11 @@ public final class MustangInvoiceAdapter {
         return;
       }
       if (base == null || base.equals(issue)) {
-        discounts.add(CashDiscount.of(period,
+        discounts.add(CashDiscount.of(periodDays,
                                       percent));
         return;
       }
-      LocalDate end  = base.plusDays(period);
+      LocalDate end  = base.plusDays(periodDays);
       long      days = issue == null ?
                        -1 :
                        ChronoUnit.DAYS.between(issue,
@@ -2048,10 +2048,10 @@ public final class MustangInvoiceAdapter {
         lost("IZUGFeRDPaymentDiscountTerms.getBaseDate",
              base,
              subject,
-             "the cash discount period counts from the issue date: " + period + " days from " + base + " end on " + end + " and are written as " + days + " days from the issue date " + issue);
+             "the cash discount period counts from the issue date: " + periodDays + " days from " + base + " end on " + end + " and are written as " + days + " days from the issue date " + issue);
         return;
       }
-      String reason = "the cash discount period of " + period + " days from " + base + " ends before the issue date and cannot count from it";
+      String reason = "the cash discount period of " + periodDays + " days from " + base + " ends before the issue date and cannot count from it";
       lost("IZUGFeRDPaymentDiscountTerms.getBaseDate",
            base,
            subject,
@@ -2064,6 +2064,21 @@ public final class MustangInvoiceAdapter {
            percent,
            subject,
            reason);
+    }
+
+    /**
+     * The period of a cash discount in days, or null if its unit is not converted: a week has seven
+     * days, but e.g. a month has no fixed number of days.
+     */
+    private static Integer periodDays(IZUGFeRDPaymentDiscountTerms discount) {
+      String unit = discount.getBasePeriodUnitCode();
+      if ("DAY".equals(unit)) {
+        return discount.getBasePeriodMeasure();
+      }
+      return "WEE".equals(unit) ?
+             Math.multiplyExact(discount.getBasePeriodMeasure(),
+                                7) :
+             null;
     }
 
     /**
@@ -2104,8 +2119,9 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
-     * The cash discount of an additional payment term as Mustang writes it: base date and period
-     * if the base date is set, the grand total as base amount, and the percentage.
+     * The cash discount of an additional payment term as Mustang writes it: base date, period, the
+     * grand total as base amount, and the percentage. The period is kept without base date, too, which
+     * Mustang does not write.
      */
     private PaymentTermsAdjustment paymentTermsDiscount(IZUGFeRDPaymentDiscountTerms discount,
                                                         String name) {
@@ -2116,10 +2132,9 @@ public final class MustangInvoiceAdapter {
                   IZUGFeRDPaymentDiscountTerms.class,
                   "the cash discount of " + name);
       Integer days = null;
-      if (discount.getBaseDate() != null) {
-        if ("DAY".equals(discount.getBasePeriodUnitCode())) {
-          days = discount.getBasePeriodMeasure();
-        } else {
+      if (discount.getBaseDate() != null || discount.getBasePeriodMeasure() != 0) {
+        days = periodDays(discount);
+        if (days == null) {
           String reason = "the cash discount period of " + name + " is counted in days; " + discount.getBasePeriodMeasure() + " " + discount.getBasePeriodUnitCode() + " are not converted";
           lost("IZUGFeRDPaymentDiscountTerms.getBasePeriodUnitCode",
                discount.getBasePeriodUnitCode(),

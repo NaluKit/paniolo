@@ -82,8 +82,9 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   `PaymentTerm` with description, due date, and cash discount (base date, days, the grand total
   as base amount, percentage); outside EXTENDED each further entry is reported as loss. The cash
   discount of the first entry counts from the issue date: a period from another base date is
-  recounted to the same end and its base date reported; a period in another unit than days is
-  reported and not converted. The `#SKONTO#` lines of the description become cash discounts and
+  recounted to the same end and its base date reported. A further entry keeps its period without base
+  date, too, which Mustang does not write. For every entry, weeks are converted to days; a period in
+  another unit, e.g. a month, is reported and not converted. The `#SKONTO#` lines of the description become cash discounts and
   are paired one to one with the equal entries of `getCashDiscounts`, which Mustang's import fills
   from the same lines, so each cash discount is written once; a line that names a cash discount but
   is not readable as one stays in the text and is reported.
@@ -96,6 +97,11 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   value if the invoice is an `org.mustangproject.Invoice`, no payment term has discount terms, and the value is
   the last base date in `getCashDiscounts`; any other differing value is reported. A base date other than the
   issue date, and an amount of a cash discount other than the percentage of its base amount, are reported.
+- **Cash discounts that Mustang's import drops.** Mustang's CII import (2.27.0) keeps the period of a cash
+  discount only with the unit `DAY`. For another or no unit it counts the days up to the due date of the
+  payment term; if the term has none, it drops the cash discount and keeps only the description. The adapter
+  does not see such a cash discount and cannot report it. Read the document with Paniolo instead, if this
+  matters.
 - **Accounts next to a direct debit.** Mustang's import keeps the accounts of an invoice with a direct
   debit at the recipient (`TradeParty.getBankDetails`, not part of the export interfaces): the
   debited account (BT-91) as well as accounts of the payee (BG-17), without stating which is which.
