@@ -59,8 +59,12 @@ public record ReadWarning(String code, String lineId, String message) {
    * e.g. with empty values or zero days; it was kept as text. The message names the line.
    *
    * <p>Also given for a cash discount of a ZUGFeRD 1.0 document, unless it is read into EXTENDED,
-   * whose base date is not the issue date: the period of the model counts from the issue date, and the
-   * base date was not kept. The message names both dates.
+   * whose base date is not the issue date, from which the period of the model counts, or whose amount
+   * is not the percentage of its base amount: the date or amount was not kept, and the message names it.
+   *
+   * <p>A period of such a cash discount or a late payment penalty in another unit than days or weeks,
+   * e.g. a month, is not converted. The period was not kept, outside EXTENDED the whole cash discount;
+   * strict reading rejects the document instead.
    */
   public static final String CASH_DISCOUNT  = "READ-CASH-DISCOUNT";
   /**

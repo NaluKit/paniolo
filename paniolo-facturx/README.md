@@ -246,7 +246,12 @@ byte[] extended = paniolo.migrateZugferd1(zugferd1Xml, FacturXProfile.EXTENDED);
   others as `READ-DUE-DATE`. The date until which a cash discount applies is the due date only outside
   EXTENDED and if the document states no other; otherwise it is reported there, as a `CashDiscount` keeps
   its period in days. This period counts from the issue date, so another base date of the cash discount is
-  reported as `READ-CASH-DISCOUNT` outside EXTENDED.
+  reported as `READ-CASH-DISCOUNT` outside EXTENDED, and so is an amount other than the percentage of its base
+  amount.
+- The period of a cash discount or late payment penalty is read in days; weeks are converted. Another unit,
+  e.g. a month, has no fixed number of days: strict reading, and so the migration, rejects the document.
+  Lenient reading reports it as `READ-CASH-DISCOUNT` and keeps the discount or penalty without period in
+  EXTENDED; outside EXTENDED it does not keep the cash discount, only its text.
 - Rejected: direct debits (ZUGFeRD 1.0 carries no mandate reference), charges on the gross price,
   and totals that do not match the content.
 - ZUGFeRD 1.0 itself is validated against its schema and Schematron (packaged in

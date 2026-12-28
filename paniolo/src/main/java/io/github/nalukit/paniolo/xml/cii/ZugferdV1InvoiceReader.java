@@ -55,6 +55,7 @@ import io.github.nalukit.paniolo.xml.util.XmlElement;
 import org.w3c.dom.Document;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -215,16 +216,14 @@ public final class ZugferdV1InvoiceReader
       context.negativePrices(extended);
     }
 
-    private static PaymentTermsAdjustment adjustment(XmlElement terms,
-                                                     String amountName) {
+    private PaymentTermsAdjustment adjustment(XmlElement terms,
+                                              String amountName) {
       if (terms == null) {
         return null;
       }
-      var days = terms.decimal("ram:BasisPeriodMeasure");
       return new PaymentTermsAdjustment(terms.basicDate("ram:BasisDateTime/udt:DateTimeString"),
-                                        days == null ?
-                                        null :
-                                        days.intValueExact(),
+                                        context.periodDays(terms,
+                                                           "the period"),
                                         terms.decimal("ram:BasisAmount"),
                                         terms.decimal("ram:CalculationPercent"),
                                         terms.decimal(amountName));
@@ -552,8 +551,7 @@ public final class ZugferdV1InvoiceReader
      * The plain terms carry BT-20 and BT-9, see {@link #dueDate(List)}; cash discounts become
      * {@link CashDiscount}s, or EXTENDED payment terms when the target is EXTENDED. A plain term with
      * another due date than BT-9 is an EXTENDED payment term as well. Outside EXTENDED the model has no
-     * place for it: strict reading rejects the document, lenient reading reports the date. The period of
-     * a {@link CashDiscount} counts from the issue date, so another base date is reported as well.
+     * place for it: strict reading rejects the document, lenient reading reports the date.
      */
     private void paymentTerms(Invoice.Builder builder,
                               LocalDate issueDate,
@@ -611,18 +609,18 @@ public final class ZugferdV1InvoiceReader
         if (penalty != null || partial != null) {
           throw new IllegalArgumentException("ZUGFeRD 1.0 late payment penalties and partial payments need the target profile EXTENDED");
         }
-        var days    = discount.decimal("ram:BasisPeriodMeasure");
         var percent = discount.decimal("ram:CalculationPercent");
-        if (days == null || percent == null) {
+        if (discount.decimal("ram:BasisPeriodMeasure") == null || percent == null) {
           throw new IllegalArgumentException("ZUGFeRD 1.0 cash discount without period or percentage needs the target profile EXTENDED");
         }
-        builder.addCashDiscount(new CashDiscount(days.intValueExact(),
-                                                 percent,
-                                                 discount.decimal("ram:BasisAmount")));
-        var baseDate = discount.basicDate("ram:BasisDateTime/udt:DateTimeString");
-        if (baseDate != null && !baseDate.equals(issueDate)) {
-          context.lost(ReadWarning.CASH_DISCOUNT,
-                       "Base date " + baseDate + " of the cash discount at " + term.location() + " is not kept: the period of " + days.intValueExact() + " days counts from the issue date " + issueDate + "; only the target profile EXTENDED keeps it");
+        Integer days = context.periodDays(discount,
+                                          "the cash discount of " + percent.toPlainString() + " percent");
+        if (days != null) {
+          cashDiscount(builder,
+                       issueDate,
+                       discount,
+                       days,
+                       percent);
         }
         if (!description.isBlank()) {
           texts.add(description);
@@ -635,6 +633,38 @@ public final class ZugferdV1InvoiceReader
       if (!texts.isEmpty()) {
         builder.paymentTerms(String.join("\n",
                                          texts));
+      }
+    }
+
+    /**
+     * Adds a cash discount outside EXTENDED. The period of a {@link CashDiscount} counts from the issue
+     * date and its amount is the percentage of the base amount, so another base date and another amount
+     * are reported.
+     */
+    private void cashDiscount(Invoice.Builder builder,
+                              LocalDate issueDate,
+                              XmlElement discount,
+                              int days,
+                              BigDecimal percent) {
+      var basis = discount.decimal("ram:BasisAmount");
+      builder.addCashDiscount(new CashDiscount(days,
+                                               percent,
+                                               basis));
+      var baseDate = discount.basicDate("ram:BasisDateTime/udt:DateTimeString");
+      if (baseDate != null && !baseDate.equals(issueDate)) {
+        context.lost(ReadWarning.CASH_DISCOUNT,
+                     "Base date " + baseDate + " of the cash discount at " + discount.location() + " is not kept: the period of " + days + " days counts from the issue date " + issueDate + "; only the target profile EXTENDED keeps it");
+      }
+      var amount = discount.decimal("ram:ActualDiscountAmount");
+      if (amount != null && (basis == null || basis.multiply(percent)
+                                                   .movePointLeft(2)
+                                                   .setScale(2,
+                                                             RoundingMode.HALF_UP)
+                                                   .compareTo(amount) != 0)) {
+        context.lost(ReadWarning.CASH_DISCOUNT,
+                     "Amount " + amount.toPlainString() + " of the cash discount at " + discount.location() + " is not kept: it is not the percentage " + percent.toPlainString() + " of " + (basis == null ?
+                                                                                                                                                                                      "a stated base amount" :
+                                                                                                                                                                                      "the base amount " + basis.toPlainString()) + "; only the target profile EXTENDED keeps it");
       }
     }
 

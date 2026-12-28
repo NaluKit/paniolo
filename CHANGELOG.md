@@ -38,9 +38,12 @@ reference in `docs/api/<version>.md`.
   without cash discount give the due date. Several different due dates are kept as additional payment terms in EXTENDED;
   outside EXTENDED strict reading and `migrateZugferd1` reject such a document, and lenient reading keeps the first date
   and reports the others as `READ-DUE-DATE`. See [ZUGFeRD 1.0](paniolo-facturx/README.md#zugferd-10).
-- Reading a ZUGFeRD 1.0 invoice outside EXTENDED reports a base date of a cash discount other than the issue date as
-  `READ-CASH-DISCOUNT`. It was dropped without a warning, although the period of a `CashDiscount` counts from the issue
-  date.
+- Reading a ZUGFeRD 1.0 invoice outside EXTENDED reports a base date of a cash discount other than the issue date, and an
+  amount other than the percentage of its base amount, as `READ-CASH-DISCOUNT`. Both were dropped without a warning,
+  although a `CashDiscount` counts its period from the issue date and has no amount.
+- Reading a ZUGFeRD 1.0 invoice no longer ignores the unit of the period of a cash discount or late payment penalty: a
+  month was read as one day and two weeks as two days. Weeks are now converted to days. A document with another unit is
+  rejected by strict reading and `migrateZugferd1`, and lenient reading reports it as `READ-CASH-DISCOUNT`.
 - `paniolo-mustang`: an invoice with several payment terms that Mustang imported from CII is no longer refused only
   because of their order. The adapter takes the only due date of the terms as BT-9, and it no longer reports `getDueDate`
   if Mustang's import has set it to the base date of a cash discount
