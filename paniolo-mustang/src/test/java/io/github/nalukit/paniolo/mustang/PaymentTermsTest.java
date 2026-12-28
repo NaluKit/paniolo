@@ -196,6 +196,7 @@ class PaymentTermsTest {
    */
   @Test
   void takesTheDueDateAfterACashDiscountAsMustangsOwnExport() {
+    // Mustang writes dates in the JVM default zone, so the due date starts and is read in it.
     Invoice invoice = mustangInvoice();
     invoice.setPaymentTermDescription(null)
            .setDueDate(null)
@@ -203,9 +204,11 @@ class PaymentTermsTest {
                                              null,
                                              discount()))
            .addPaymentTerms(new PaymentTerms("Zahlbar innerhalb von 14 Tagen",
-                                             date(2026,
-                                                  11,
-                                                  10)));
+                                             Date.from(LocalDate.of(2026,
+                                                                    11,
+                                                                    10)
+                                                                .atStartOfDay(ZoneId.systemDefault())
+                                                                .toInstant())));
     var provider = new ZUGFeRD2PullProvider();
     provider.setProfile(Profiles.getByName("EXTENDED"));
     provider.generateXML(invoice);
