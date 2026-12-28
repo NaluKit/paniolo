@@ -17,7 +17,9 @@
  */
 package io.github.nalukit.paniolo.validation;
 
+import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.model.common.ProcessControl;
+import io.github.nalukit.paniolo.model.common.References;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
 import io.github.nalukit.paniolo.rules.xrechnung.XrechnungRules;
 import io.github.nalukit.paniolo.xml.InvoiceXmlWriter;
@@ -25,11 +27,14 @@ import io.github.nalukit.paniolo.xml.cii.CiiInvoiceWriter;
 import io.github.nalukit.paniolo.xml.ubl.UblInvoiceWriter;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.FieldSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,6 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * their XRechnung version.
  */
 class XrechnungLegacyRulesTest {
+  private static final List<String> VERSIONS = List.copyOf(XrechnungRules.LEGACY_VERSIONS);
+
   static Stream<Arguments> versionsAndSyntaxes() {
     return XrechnungRules.LEGACY_VERSIONS.stream()
                                          .flatMap(version -> Stream.of(ValidationProfile.Syntax.values())
@@ -93,5 +100,51 @@ class XrechnungLegacyRulesTest {
                                                                        .getBytes(StandardCharsets.UTF_8));
     assertFalse(invalid.isValid(),
                 () -> version + " " + syntax + ": " + invalid.messages());
+  }
+
+  /**
+   * A credit note states the project reference (BT-11) as document of type 50. UBL-SR-43 of the releases
+   * for XRechnung 1.2 and 2.0 allows it only if the document element is written without prefix.
+   */
+  @ParameterizedTest
+  @FieldSource("VERSIONS")
+  void aCreditNoteWithPrefixCanStateItsProject(String version) {
+    String xml = new String(new UblInvoiceWriter().toBytes(InvoiceSamples.invoice()
+                                                                         .typeCode(InvoiceTypeCode.CODE_381)
+                                                                         .references(References.create()
+                                                                                               .projectReference("PROJECT-1")
+                                                                                               .build())
+                                                                         .addLine(InvoiceSamples.line("1",
+                                                                                                      "100",
+                                                                                                      InvoiceSamples.standard()))
+                                                                         .build()),
+                            StandardCharsets.UTF_8).replace(ProcessControl.XRECHNUNG_3,
+                                                            specificationId(version));
+    assertTrue(xml.contains("<cbc:DocumentTypeCode>50</cbc:DocumentTypeCode>"),
+               xml);
+    String prefixed = xml.replace("<CreditNote",
+                                  "<cn:CreditNote")
+                         .replace("</CreditNote",
+                                  "</cn:CreditNote")
+                         .replace("xmlns=",
+                                  "xmlns:cn=");
+    assertTrue(prefixed.contains("<cn:CreditNote") && !prefixed.contains("xmlns="),
+               prefixed);
+    var paniolo  = Paniolo.create();
+    var expected = paniolo.validate(xml);
+    var result   = paniolo.validate(prefixed);
+    assertTrue(expected.isValid(),
+               () -> version + ": " + expected.messages());
+    assertEquals(expected.messages(),
+                 result.messages());
+    assertTrue(result.isValid());
+
+    // The scheme identifier of another document type is still reported.
+    var other = paniolo.validate(prefixed.replace("<cbc:DocumentTypeCode>50<",
+                                                  "<cbc:DocumentTypeCode>51<"));
+    assertTrue(other.messages()
+                    .stream()
+                    .anyMatch(message -> "UBL-SR-43".equals(message.ruleId())),
+               () -> version + ": " + other.messages());
   }
 }

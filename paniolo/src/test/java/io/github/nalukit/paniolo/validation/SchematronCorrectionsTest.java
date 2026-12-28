@@ -42,13 +42,13 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The corrected expression occurs in the packaged rules only where it is expected. A new release that
- * corrects or changes the rule, or compares another name with its prefix, fails here.
+ * The corrected expressions occur in the packaged rules only where they are expected. A new release that
+ * corrects or changes such a rule, or compares another name as it is written, fails here.
  */
 class SchematronCorrectionsTest {
   private static final String  RAM         = "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100";
-  /** An expression that compares a complete name with one that has a prefix. */
-  private static final Pattern PREFIX_NAME = Pattern.compile("(?<![\\w.-])name\\([^()]*\\)\\s*!?=\\s*['\"][\\w.-]+:");
+  /** An expression that compares a name as it is written, with its prefix if it has one. */
+  private static final Pattern NAME        = Pattern.compile("(?<![\\w.-])name\\([^()]*\\)\\s*!?=\\s*['\"]");
   private static final String  TEMPLATE    = """
       <xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" %s>
         <xsl:output method="text"/>
@@ -56,6 +56,9 @@ class SchematronCorrectionsTest {
       </xsl:stylesheet>
       """;
 
+  /**
+   * The stylesheets with rules; those that only compile Schematron begin with {@code iso_}.
+   */
   private static List<Path> stylesheets()
       throws IOException {
     var roots = new ArrayList<Path>(List.of(XrechnungRules.bundle(),
@@ -71,14 +74,14 @@ class SchematronCorrectionsTest {
       try (Stream<Path> files = Files.walk(root)) {
         files.filter(path -> path.getFileName()
                                  .toString()
-                                 .matches(".*\\.xslt?"))
+                                 .matches("(?!iso_).*\\.xslt?"))
              .forEach(stylesheets::add);
       }
     }
     return stylesheets;
   }
 
-  private static int prefixNames(Document stylesheet) {
+  private static int names(Document stylesheet) {
     int count        = 0;
     var instructions = stylesheet.getElementsByTagNameNS("http://www.w3.org/1999/XSL/Transform",
                                                          "*");
@@ -86,9 +89,9 @@ class SchematronCorrectionsTest {
       var attributes = instructions.item(i)
                                    .getAttributes();
       for (int j = 0; j < attributes.getLength(); j++) {
-        if (PREFIX_NAME.matcher(attributes.item(j)
-                                          .getNodeValue())
-                       .find()) {
+        if (NAME.matcher(attributes.item(j)
+                                   .getNodeValue())
+                .find()) {
           count++;
         }
       }
@@ -97,7 +100,7 @@ class SchematronCorrectionsTest {
   }
 
   @Test
-  void onlyTheCurrentRulesOfXrechnungNeedTheCorrection()
+  void onlyTheKnownRulesNeedACorrection()
       throws Exception {
     var corrected = new ArrayList<String>();
     for (var path : stylesheets()) {
@@ -105,12 +108,12 @@ class SchematronCorrectionsTest {
       try (var input = Files.newInputStream(path)) {
         stylesheet = XmlDocuments.parse(input);
       }
-      int published = prefixNames(stylesheet);
+      int published = names(stylesheet);
       assertEquals(published,
                    SchematronCorrections.correct(stylesheet.getDocumentElement()),
                    path::toString);
       assertEquals(0,
-                   prefixNames(stylesheet),
+                   names(stylesheet),
                    path::toString);
       if (published > 0) {
         assertEquals(1,
@@ -120,8 +123,15 @@ class SchematronCorrectionsTest {
                           .toString());
       }
     }
-    assertEquals(List.of("XRechnung-CII-validation.xsl"),
-                 corrected);
+    // The releases for XRechnung 1.2 and 2.0 contain the rules for UBL twice.
+    assertEquals(List.of("EN16931-UBL-validation.xsl",
+                         "EN16931-UBL-validation.xsl",
+                         "EN16931-UBL-validation.xslt",
+                         "EN16931-UBL-validation.xslt",
+                         "XRechnung-CII-validation.xsl"),
+                 corrected.stream()
+                          .sorted()
+                          .toList());
   }
 
   /**

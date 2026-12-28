@@ -276,9 +276,9 @@ leaving it out. Rule `PEPPOL-EN16931-R008` (no empty elements) treats it differe
 - The prefix of the element does not matter. The rule in the KoSIT release `v2026-08-31` (XRechnung 3.0.2) exempts
   the element by its name with prefix, `name() = 'ram:ApplicableHeaderTradeDelivery'`, and so rejects the same invoice
   if it uses another prefix or a default namespace. When Paniolo loads the rule, it replaces this comparison by
-  `self::ram:ApplicableHeaderTradeDelivery`, which compares the namespace. This is the only place where Paniolo
-  corrects an official rule. The packaged file is unchanged, and other validators with the same release, such as the
-  KoSIT validator, may still reject such a document. Paniolo itself always writes the prefix `ram`.
+  `self::ram:ApplicableHeaderTradeDelivery`, which compares the namespace. The packaged file is
+  unchanged, and other validators with the same release, such as the KoSIT validator, may still reject such a
+  document. Paniolo itself always writes the prefix `ram`.
 
 As of 27 December 2026, no statement by FeRD on whether the warning is intended for this element is known; the
 question is open in [Mustangproject issue 1408](https://github.com/ZUGFeRD/mustangproject/issues/1408).
@@ -308,6 +308,11 @@ by BT-24.
 var older = ValidationProfile.xrechnung(XrechnungRules.legacyBundle("2.3"), ValidationProfile.Syntax.CII);
 var zf1   = ValidationProfile.zugferd1(FacturXRules.zugferd1());       // ZUGFeRD1p0.xsd, ZUGFeRD_1p0.xslt
 ```
+
+Rule `UBL-SR-43` of the releases for XRechnung 1.2 and 2.0 allows the project reference of a credit note
+(BT-11, document type 50) only if the document element has no prefix: `name(/*) = 'CreditNote'`. When Paniolo
+loads the rule, it uses `local-name(/*)` instead, as the rule itself does since XRechnung 2.1. This and the
+exemption of the [empty delivery group](#empty-delivery-group) are the only official rules that Paniolo corrects.
 
 The ZUGFeRD 1.0 Schematron reports elements ZUGFeRD 1.0 does not use as successful reports
 without flag. `ValidationProfile.UNFLAGGED_REPORTS` in `severityOverrides` sets the severity of

@@ -39,6 +39,16 @@ final class SchematronCorrections {
                                                                                                         null,
                                                                                                         null);
 
+  /**
+   * UBL-SR-43 of XRechnung 1.2.2 and 2.0.1: a credit note may state its project as document of type 50,
+   * but only if the document element is written without prefix. The replacement is the expression of the
+   * same rule since XRechnung 2.1.1; the schema has checked the namespace.
+   */
+  static final SchematronExpressions.Replacement CREDIT_NOTE = new SchematronExpressions.Replacement(Pattern.compile("(?<![\\w.:/-])name\\(/\\*\\)\\s*=\\s*'CreditNote'"),
+                                                                                                     "local-name(/*) = 'CreditNote'",
+                                                                                                     null,
+                                                                                                     null);
+
   private SchematronCorrections() {
   }
 
@@ -49,10 +59,13 @@ final class SchematronCorrections {
    * @return the number of changed attributes
    */
   static int correct(Element stylesheet) {
+    int changed = SchematronExpressions.replace(stylesheet,
+                                                CREDIT_NOTE);
     // The published expression is a text, so a stylesheet can have it without binding the prefix.
-    return stylesheet.lookupNamespaceURI("ram") == null ?
-           0 :
-           SchematronExpressions.replace(stylesheet,
-                                         EMPTY_DELIVERY);
+    if (stylesheet.lookupNamespaceURI("ram") != null) {
+      changed += SchematronExpressions.replace(stylesheet,
+                                               EMPTY_DELIVERY);
+    }
+    return changed;
   }
 }
