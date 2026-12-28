@@ -32,14 +32,17 @@ import io.github.nalukit.paniolo.model.common.value.Country;
 import io.github.nalukit.paniolo.model.common.value.InvoiceTypeCode;
 import io.github.nalukit.paniolo.model.common.value.PaymentMeansCode;
 import io.github.nalukit.paniolo.validation.Severity;
+import io.github.nalukit.paniolo.validation.ValidatedDocument;
 import io.github.nalukit.paniolo.validation.ValidationMessage;
 import io.github.nalukit.paniolo.validation.ValidationResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -234,6 +237,121 @@ class EmptyDeliveryElementTest {
                                              ""))
                        .isValid(),
                 "the CII schema D16B requires the element");
+  }
+
+  /**
+   * The same document with another prefix for the elements of the namespace {@code ram}; without prefix
+   * if it is empty.
+   */
+  private static String withPrefix(String xml,
+                                   String prefix) {
+    String name = prefix.isEmpty() ?
+                  "" :
+                  prefix + ":";
+    String changed = xml.replace("xmlns:ram=",
+                                 prefix.isEmpty() ?
+                                 "xmlns=" :
+                                 "xmlns:" + prefix + "=")
+                        .replace("<ram:",
+                                 "<" + name)
+                        .replace("</ram:",
+                                 "</" + name);
+    assertFalse(changed.contains("ram:"),
+                changed);
+    return changed;
+  }
+
+  private static Invoice invoice(ProcessControl processControl,
+                                 DeliveryInformation delivery) {
+    return TestInvoices.builder(InvoiceTypeCode.CODE_380,
+                                "R008-PREFIX-001")
+                       .processControl(processControl)
+                       .delivery(delivery)
+                       .invoicePeriod(PERIOD)
+                       .build();
+  }
+
+  /**
+   * The published KoSIT rule compares the name with its prefix; a prefix has no meaning in XML.
+   */
+  @ParameterizedTest
+  @ValueSource(strings = { "biz", "" })
+  void automaticValidationDoesNotDependOnThePrefix(String prefix) {
+    for (var processControl : List.of(ProcessControl.xrechnung(),
+                                      ProcessControl.en16931())) {
+      for (var delivery : Arrays.asList(null,
+                                        DeliveryInformation.create()
+                                                           .actualDeliveryDate(LocalDate.of(2026,
+                                                                                            10,
+                                                                                            26))
+                                                           .build())) {
+        String xml = PANIOLO.toXml(invoice(processControl,
+                                           delivery),
+                                   InvoiceSyntax.CII);
+        assertEquals(delivery == null,
+                     xml.contains(EMPTY));
+        byte[] changed  = withPrefix(xml,
+                                     prefix).getBytes(StandardCharsets.UTF_8);
+        var    expected = PANIOLO.validate(xml);
+        var    result   = PANIOLO.validate(changed);
+        assertTrue(result.isValid(),
+                   () -> result.messages().toString());
+        assertEquals(List.of(),
+                     emptyElements(result));
+        assertEquals(expected.messages(),
+                     result.messages());
+        assertEquals(PANIOLO.read(xml),
+                     PANIOLO.read(changed));
+        assertEquals(ValidatedDocument.of(changed),
+                     result.document(),
+                     "the result belongs to the document as it was passed");
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "ram", "biz", "" })
+  void otherEmptyElementsAreRejectedWithEveryPrefix(String prefix) {
+    String xml = PANIOLO.toXml(invoice(ProcessControl.xrechnung(),
+                                       null),
+                               InvoiceSyntax.CII)
+                        .replace(EMPTY,
+                                 "<ram:ApplicableHeaderTradeDelivery><ram:ShipToTradeParty/></ram:ApplicableHeaderTradeDelivery>");
+    var result = PANIOLO.validate(prefix.equals("ram") ?
+                                  xml :
+                                  withPrefix(xml,
+                                             prefix));
+    assertFalse(result.isValid());
+    assertEquals(List.of(Severity.FATAL),
+                 emptyElements(result));
+    assertTrue(result.messages()
+                     .stream()
+                     .filter(message -> R008.equals(message.ruleId()))
+                     .allMatch(message -> message.location()
+                                                 .contains("ShipToTradeParty")),
+               () -> result.messages().toString());
+  }
+
+  /**
+   * The warning of the Factur-X rules has another reason than the prefix and stays as reported.
+   */
+  @ParameterizedTest
+  @CsvSource({ "ZUGFERD_2_5, false, biz", "ZUGFERD_2_6, false, biz", "ZUGFERD_2_6, true, biz",
+               "ZUGFERD_2_5, false, ''", "ZUGFERD_2_6, false, ''", "ZUGFERD_2_6, true, ''" })
+  void facturXRulesWarnWithEveryPrefix(FacturXVersion version,
+                                       boolean en16931Check,
+                                       String prefix) {
+    var result = validate(version,
+                          en16931Check,
+                          FacturXProfile.EN16931,
+                          withPrefix(PANIOLO.toXml(invoice(FacturXProfile.EN16931,
+                                                           null),
+                                                   InvoiceSyntax.CII),
+                                     prefix));
+    assertTrue(result.isValid(),
+               () -> result.messages().toString());
+    assertEquals(List.of(Severity.WARNING),
+                 emptyElements(result));
   }
 
   /**

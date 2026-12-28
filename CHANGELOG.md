@@ -8,6 +8,12 @@ reference in `docs/api/<version>.md`.
 
 ### Fixed
 
+- The automatic validation no longer rejects a valid CII XRechnung without delivery data only because it uses another
+  prefix than `ram`, or a default namespace, for the same namespace. The KoSIT rule `PEPPOL-EN16931-R008` of
+  XRechnung 3.0.2 exempts the empty `ram:ApplicableHeaderTradeDelivery` by its name with prefix; Paniolo now compares
+  the namespace instead. For an EN 16931 invoice, where the rule only informs, this finding disappears as well. Other
+  empty elements and the warning of the Factur-X rules are reported as before, and the packaged rules are unchanged. See
+  [Empty delivery group](paniolo/docs/validation.md#empty-delivery-group).
 - `<paniolo-viewer>` shows codes and file names in parentheses without a space before the closing one, `(58)`
   instead of `(58 )`. This concerns the payment means, the VAT category of a line, the document type, the name of
   the XML file in a PDF, and the reason codes of allowances and charges.

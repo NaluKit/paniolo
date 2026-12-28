@@ -223,6 +223,7 @@ public final class InvoiceValidator {
         }
         streamline(root,
                    ruleStatistics);
+        SchematronCorrections.correct(root);
         SchematronExpressions.simplify(root);
         SchematronHoisting.hoist(root);
         SchematronContexts.select(root);

@@ -273,6 +273,12 @@ leaving it out. Rule `PEPPOL-EN16931-R008` (no empty elements) treats it differe
 - Do not add a delivery date or a deliver-to party only to avoid the warning. If the delivery date is
   known, state it with `delivery(...)`; the group is then not empty.
 - An `AcceptancePolicy` with `rejectOnWarnings()` rejects such an invoice.
+- The prefix of the element does not matter. The rule in the KoSIT release `v2026-08-31` (XRechnung 3.0.2) exempts
+  the element by its name with prefix, `name() = 'ram:ApplicableHeaderTradeDelivery'`, and so rejects the same invoice
+  if it uses another prefix or a default namespace. When Paniolo loads the rule, it replaces this comparison by
+  `self::ram:ApplicableHeaderTradeDelivery`, which compares the namespace. This is the only place where Paniolo
+  corrects an official rule. The packaged file is unchanged, and other validators with the same release, such as the
+  KoSIT validator, may still reject such a document. Paniolo itself always writes the prefix `ram`.
 
 As of 27 December 2026, no statement by FeRD on whether the warning is intended for this element is known; the
 question is open in [Mustangproject issue 1408](https://github.com/ZUGFeRD/mustangproject/issues/1408).
