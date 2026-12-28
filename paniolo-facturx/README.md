@@ -240,6 +240,13 @@ byte[] extended = paniolo.migrateZugferd1(zugferd1Xml, FacturXProfile.EXTENDED);
   target EXTENDED. Notes with several texts are joined. Allowances and charges without reason get
   "Allowance" or "Charge", as EN 16931 requires a reason. BASIC lines with only an amount get one
   price for the whole quantity.
+- The due date (BT-9) is the one of the payment terms without cash discount, whatever their order. If they
+  state several different ones, EXTENDED keeps them as additional payment terms; outside EXTENDED strict
+  reading, and so the migration, rejects the document, and lenient reading keeps the first and reports the
+  others as `READ-DUE-DATE`. The date until which a cash discount applies is the due date only outside
+  EXTENDED and if the document states no other; otherwise it is reported there, as a `CashDiscount` keeps
+  its period in days. This period counts from the issue date, so another base date of the cash discount is
+  reported as `READ-CASH-DISCOUNT` outside EXTENDED.
 - Rejected: direct debits (ZUGFeRD 1.0 carries no mandate reference), charges on the gross price,
   and totals that do not match the content.
 - ZUGFeRD 1.0 itself is validated against its schema and Schematron (packaged in

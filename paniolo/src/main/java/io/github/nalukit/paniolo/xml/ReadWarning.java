@@ -57,6 +57,10 @@ public record ReadWarning(String code, String lineId, String message) {
   /**
    * A payment terms line (BT-20) starts like an XRechnung cash discount but cannot be read as one,
    * e.g. with empty values or zero days; it was kept as text. The message names the line.
+   *
+   * <p>Also given for a cash discount of a ZUGFeRD 1.0 document, unless it is read into EXTENDED,
+   * whose base date is not the issue date: the period of the model counts from the issue date, and the
+   * base date was not kept. The message names both dates.
    */
   public static final String CASH_DISCOUNT  = "READ-CASH-DISCOUNT";
   /**
@@ -118,6 +122,11 @@ public record ReadWarning(String code, String lineId, String message) {
    * date in the text of the payment terms that Paniolo writes for credit notes. The model keeps one
    * due date: the header date before the structured {@code PaymentDueDate} before the text date. The
    * message names the location and both dates. Strict reading rejects the document instead.
+   *
+   * <p>The same applies to a ZUGFeRD 1.0 document with several payment terms that state different due
+   * dates, unless it is read into EXTENDED, which keeps them all; the first date is kept. A date until
+   * which a cash discount of such a document applies is reported in all modes if it differs from the
+   * due date, as the cash discount of the model keeps its period in days only.
    */
   public static final String DUE_DATE       = "READ-DUE-DATE";
   /**

@@ -1015,6 +1015,7 @@ result.warnings().forEach(w -> log(w.code(), w.lineId(), w.message()));
 | `READ-ALLOWANCE-CHARGE-TOTAL` | A total of allowances (BT-107) or charges (BT-108) that the listed document allowances and charges do not explain, e.g. the total alone of a ZUGFeRD 1.0 BASIC invoice | No allowance or charge is invented (amount, sign and reason would be guesses); the totals of the invoice differ from the document and `result.deviations()` lists BT-107 or BT-108 with the other totals that follow. Given in strict reading as well, which rejects the document by its VAT total |
 | `READ-PERIOD`         | An invoicing period (BG-14, BG-26) with a date that is no calendar date, e.g. `20139102`, or an end before its start                                                           | The period is dropped; strict reading rejects the document with the location                                                                                             |
 | `READ-DUE-DATE`       | UBL: the due date (BT-9) is stated in two places with different dates: header `DueDate`, `PaymentTerms/PaymentDueDate`, or the date in the payment terms text of a credit note | The first date in this order is kept; strict reading rejects the document with both dates                                                                                |
+| `READ-DUE-DATE`       | ZUGFeRD 1.0, unless read into EXTENDED: several payment terms state different due dates | The first date is kept; strict reading rejects the document with both dates. The end date of a cash discount that differs from the due date is reported in strict reading too, without rejection |
 
 Four warnings report values the model does not keep or interpret, or takes from somewhere else,
 without changing an amount.
@@ -1022,7 +1023,7 @@ They are given in **all** modes, so `isExact()` can be `false` after a strict re
 
 | Warning code                 | Reported value                                                                                                     |
 |------------------------------|--------------------------------------------------------------------------------------------------------------------|
-| `READ-CASH-DISCOUNT`         | A payment terms line (BT-20) that starts like an XRechnung cash discount but cannot be read as one; kept as text  |
+| `READ-CASH-DISCOUNT`         | A payment terms line (BT-20) that starts like an XRechnung cash discount but cannot be read as one; kept as text. ZUGFeRD 1.0, unless read into EXTENDED: a base date of a cash discount other than the issue date, from which the period of the model counts |
 | `READ-IDENTIFIER`            | An identifier the model does not keep, e.g. a further different VAT identifier or tax number, another deliver-to identifier (BT-71), or a payee identifier with the reserved scheme `SEPA` |
 | `READ-SPECIFICATION-VERSION` | A document of EN 16931:2026 (e.g. XRechnung 4.0), read with the business terms of EN 16931:2017                     |
 | `READ-TAX-CATEGORY`          | ZUGFeRD 1.0: no VAT category code where the model needs one. A rate above zero is the standard rate (S); a line, allowance, charge, or logistics service charge without VAT block belongs to the only VAT breakdown. A rate of zero or several breakdowns are rejected with the location, no category is guessed |

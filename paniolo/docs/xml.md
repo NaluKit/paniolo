@@ -75,7 +75,8 @@ keeps its gross and net price, and reports `READ-GROSS-PRICE-ADJUSTMENT`.
 In all modes, amounts and quantities must have the form of `xs:decimal`, without exponent.
 
 All modes report values the model does not keep or interpret, without changing an amount:
-`READ-CASH-DISCOUNT` (a payment terms line that looks like a cash discount, kept as text),
+`READ-CASH-DISCOUNT` (a payment terms line that looks like a cash discount, kept as text, or a base date of a
+ZUGFeRD 1.0 cash discount that is not kept),
 `READ-IDENTIFIER` (a further identifier of a business term with one identifier), and
 `READ-SPECIFICATION-VERSION` (a document of EN 16931:2026, read with the business terms of
 EN 16931:2017). The writers reject invoices whose specification identifier states EN 16931:2026.

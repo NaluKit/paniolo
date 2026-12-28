@@ -55,6 +55,7 @@ import io.github.nalukit.paniolo.xml.util.XmlElement;
 import org.w3c.dom.Document;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -494,6 +495,7 @@ public final class ZugferdV1InvoiceReader
         }
       }
       paymentTerms(builder,
+                   header.basicDate("ram:IssueDateTime/udt:DateTimeString"),
                    extendedInformation,
                    settlement.children("ram:SpecifiedTradePaymentTerms"));
       var means = settlement.children("ram:SpecifiedTradeSettlementPaymentMeans");
@@ -547,13 +549,19 @@ public final class ZugferdV1InvoiceReader
     }
 
     /**
-     * The first plain term carries BT-20 and BT-9; cash discounts become {@link CashDiscount}s,
-     * or EXTENDED payment terms when the target is EXTENDED.
+     * The plain terms carry BT-20 and BT-9, see {@link #dueDate(List)}; cash discounts become
+     * {@link CashDiscount}s, or EXTENDED payment terms when the target is EXTENDED. A plain term with
+     * another due date than BT-9 is an EXTENDED payment term as well. Outside EXTENDED the model has no
+     * place for it: strict reading rejects the document, lenient reading reports the date. The period of
+     * a {@link CashDiscount} counts from the issue date, so another base date is reported as well.
      */
     private void paymentTerms(Invoice.Builder builder,
+                              LocalDate issueDate,
                               ExtendedInformation.Builder extendedInformation,
                               List<XmlElement> terms) {
-      var texts = new ArrayList<String>();
+      var texts   = new ArrayList<String>();
+      var dueDate = dueDate(terms);
+      builder.dueDate(dueDate);
       for (var term : terms) {
         var discount = term.find("ram:ApplicableTradePaymentDiscountTerms");
         var penalty  = term.find("ram:ApplicableTradePaymentPenaltyTerms");
@@ -563,13 +571,28 @@ public final class ZugferdV1InvoiceReader
                                  .map(XmlElement::text)
                                  .filter(Objects::nonNull)
                                  .collect(Collectors.joining("\n"));
-        var due = term.basicDate("ram:DueDateDateTime/udt:DateTimeString");
-        if (discount == null && penalty == null && partial == null) {
+        var     due      = dueDate(term);
+        boolean otherDue = due != null && !due.equals(dueDate);
+        if (plain(term)) {
+          if (otherDue && extended) {
+            extendedInformation.addPaymentTerm(new PaymentTerm(description.isBlank() ?
+                                                               null :
+                                                               description,
+                                                               due,
+                                                               null,
+                                                               null,
+                                                               null));
+            continue;
+          }
+          if (otherDue) {
+            context.dueDateConflict(term,
+                                    "the first due date",
+                                    dueDate,
+                                    "a further due date (only the target profile EXTENDED keeps it)",
+                                    due);
+          }
           if (!description.isBlank()) {
             texts.add(description);
-          }
-          if (due != null) {
-            builder.dueDate(due);
           }
           continue;
         }
@@ -596,17 +619,65 @@ public final class ZugferdV1InvoiceReader
         builder.addCashDiscount(new CashDiscount(days.intValueExact(),
                                                  percent,
                                                  discount.decimal("ram:BasisAmount")));
+        var baseDate = discount.basicDate("ram:BasisDateTime/udt:DateTimeString");
+        if (baseDate != null && !baseDate.equals(issueDate)) {
+          context.lost(ReadWarning.CASH_DISCOUNT,
+                       "Base date " + baseDate + " of the cash discount at " + term.location() + " is not kept: the period of " + days.intValueExact() + " days counts from the issue date " + issueDate + "; only the target profile EXTENDED keeps it");
+        }
         if (!description.isBlank()) {
           texts.add(description);
         }
-        if (due != null) {
-          builder.dueDate(due);
+        if (otherDue) {
+          context.lost(ReadWarning.DUE_DATE,
+                       "Due date " + due + " at " + term.location() + " is the one of a cash discount, not of the invoice (BT-9), which is " + dueDate + "; the cash discount keeps its period in days only");
         }
       }
       if (!texts.isEmpty()) {
         builder.paymentTerms(String.join("\n",
                                          texts));
       }
+    }
+
+    /**
+     * The due date of the invoice (BT-9), whatever the order of the terms: the one of the first plain
+     * term, or the only one of the further plain terms. If they state several different ones, EXTENDED
+     * keeps them all in the payment terms and none is chosen; outside EXTENDED the first is taken. The
+     * date of a cash discount is taken only outside EXTENDED, if no plain term states one.
+     */
+    private LocalDate dueDate(List<XmlElement> terms) {
+      var plain = terms.stream()
+                       .filter(Reading::plain)
+                       .toList();
+      var dates = dueDates(plain);
+      if (dates.isEmpty()) {
+        return extended ?
+               null :
+               dueDates(terms).stream()
+                              .findFirst()
+                              .orElse(null);
+      }
+      return !extended || dates.size() == 1 || dueDate(plain.get(0)) != null ?
+             dates.get(0) :
+             null;
+    }
+
+    private static List<LocalDate> dueDates(List<XmlElement> terms) {
+      return terms.stream()
+                  .map(Reading::dueDate)
+                  .filter(Objects::nonNull)
+                  .distinct()
+                  .toList();
+    }
+
+    private static LocalDate dueDate(XmlElement term) {
+      return term.basicDate("ram:DueDateDateTime/udt:DateTimeString");
+    }
+
+    /**
+     * Returns true if the payment term has no cash discount, penalty, or partial amount.
+     */
+    private static boolean plain(XmlElement term) {
+      return term.find("ram:ApplicableTradePaymentDiscountTerms") == null && term.find("ram:ApplicableTradePaymentPenaltyTerms") == null && term.decimal("ram:PartialPaymentAmount") == null;
     }
 
     /**
