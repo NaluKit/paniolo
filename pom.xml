@@ -81,7 +81,7 @@
          plugin uses it and scripts/ci/check-owasp-db-age.sh reads the database with it -->
     <plugin.dependency-check.h2.version>2.5.252</plugin.dependency-check.h2.version>
     <plugin.download.version>2.2.0</plugin.download.version>
-    <plugin.enforcer.version>3.7.0</plugin.enforcer.version>
+    <plugin.enforcer.version>3.8.0</plugin.enforcer.version>
     <plugin.flatten.version>1.10.1</plugin.flatten.version>
     <plugin.gpg.version>3.2.8</plugin.gpg.version>
     <plugin.jar.version>3.5.1</plugin.jar.version>
