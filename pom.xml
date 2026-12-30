@@ -79,9 +79,9 @@
     <plugin.dependency-check.version>13.1.0</plugin.dependency-check.version>
     <!-- H2 driver of dependency-check-maven (driver.h2database.version of its parent POM); the
          plugin uses it and scripts/ci/check-owasp-db-age.sh reads the database with it -->
-    <plugin.dependency-check.h2.version>2.5.252</plugin.dependency-check.h2.version>
+    <plugin.dependency-check.h2.version>2.6.260</plugin.dependency-check.h2.version>
     <plugin.download.version>2.2.0</plugin.download.version>
-    <plugin.enforcer.version>3.7.0</plugin.enforcer.version>
+    <plugin.enforcer.version>3.8.0</plugin.enforcer.version>
     <plugin.flatten.version>1.10.1</plugin.flatten.version>
     <plugin.gpg.version>3.2.8</plugin.gpg.version>
     <plugin.jar.version>3.5.1</plugin.jar.version>
