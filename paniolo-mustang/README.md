@@ -91,7 +91,18 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
 - **Several payment terms.** If the first term states no due date and the further ones without cash discount
   state exactly one, that term gives BT-20 and BT-9, and the first one becomes an additional payment term; so
   the due date does not depend on the order. Several different due dates are kept, none is chosen, and a
-  differing `getDueDate` is reported. For an invoice with a cash discount term, Mustang's CII import sets
+  differing `getDueDate` is reported.
+- **End of a cash discount.** Mustang's CII import states the date until which a cash discount applies as due
+  date of its payment term, without saying that it is a cash discount term. The adapter recognizes the date by
+  `getDueDate` of the entries of `getCashDiscounts` and does not take it as BT-9; without another due date,
+  `Invoice.dueDate` is null. A net term with the same date still gives BT-9, and so does a date that
+  `IExportableTransaction.getDueDate` states, too. For the first term this applies only if the invoice looks
+  imported: an `org.mustangproject.Invoice` whose terms have no discount terms, and whose
+  `getPaymentTermDescription` is the first description of the terms. If the invoice has a due date, an additional
+  payment term keeps the end of the cash discount. Otherwise only the period of the cash discount states it,
+  because a reader would take the date of such a term as BT-9; an end that the period from the issue date does not
+  reach is then reported as loss.
+- **Base date of a cash discount.** For an invoice with a cash discount term, Mustang's CII import sets
   `getDueDate` to the base date of the cash discount
   ([issue 1410](https://github.com/ZUGFeRD/mustangproject/issues/1410)). The adapter does not report this
   value if the invoice is an `org.mustangproject.Invoice`, no payment term has discount terms, and the value is

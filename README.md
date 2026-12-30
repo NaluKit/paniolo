@@ -1932,18 +1932,33 @@ Supported release lines and how to report a vulnerability privately are describe
 
 ### Versioning and release cadence
 
-Paniolo follows [Semantic Versioning](https://semver.org/). There is no fixed release calendar;
-a version is released when its changes are ready.
+Paniolo uses version numbers based on [Semantic Versioning](https://semver.org/), with one exception:
+a minor release may contain small changes of the public API. Read the changelog before you update to a
+new minor version, and do not merge such updates unchecked.
 
-| Release | Version | When                                                                                                              |
-|---------|---------|-------------------------------------------------------------------------------------------------------------------|
-| Patch   | `x.y.Z` | Bug fixes and corrections. Released as needed, usually soon after the fix.                                        |
-| Minor   | `x.Y.0` | New features and improvements that stay backward compatible. Released when a meaningful set of changes is ready.  |
-| Major   | `X.0.0` | Changes that break the public API. Listed in the changelog with migration notes.                                  |
+| Release | Version | When                                                                                                        |
+|---------|---------|-------------------------------------------------------------------------------------------------------------|
+| Patch   | `x.y.Z` | Bug fixes and corrections. Released as needed, usually soon after the fix.                                  |
+| Minor   | `x.Y.0` | New features, improvements and small API changes. Collected and usually released every four to eight weeks. |
+| Major   | `X.0.0` | Large changes that break the public API. Collected and released rarely, usually not more than once a year.  |
 
-Only the latest release is supported (see [SECURITY.md](SECURITY.md)), so please update to it
-before reporting a bug. Planned work is tracked in the issue tracker; it is an intention, not a
-promise of a release date.
+- **Small API changes** are, for example, new components of a record or new constants of an enum. When a
+  record gets new components, its previous constructors stay. Record patterns, and a `switch` over an
+  enum without `default`, may have to be changed.
+- **Large changes** are, for example, removed or renamed classes and methods, other package or artifact
+  names, a higher Java version, or stored JSON that can no longer be read.
+- **Changed behavior:** stricter checks, new limits and new default versions of the validation rules are
+  part of a minor release only if the previous behavior can still be selected, as with
+  `facturXVersion(ZUGFERD_2_5)`; otherwise they wait for the next major release. Security fixes and
+  corrections of wrong results are exempt.
+- **Removals:** what is to be removed is marked as `@Deprecated` first and removed in the next major
+  release at the earliest.
+- **Migration notes:** the changelog says what to do for every release that needs changes in
+  applications, also for a minor release.
+
+The cadence is a guide, not a fixed calendar. Only the latest release is supported (see
+[SECURITY.md](SECURITY.md)), so please update to it before reporting a bug. Planned work is tracked in
+the issue tracker; it is an intention, not a promise of a release date.
 
 ## License
 

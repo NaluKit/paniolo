@@ -72,6 +72,10 @@ class DueDateOrderTest {
   private static final String    DUE_DATE      = "IExportableTransaction.getDueDate";
   private static final String    DISCOUNTS     = "IExportableTransaction.getCashDiscounts";
 
+  private static final List<CashDiscount> TEN_DAYS = List.of(new CashDiscount(10,
+                                                                              new BigDecimal("3.00"),
+                                                                              null));
+
   private static String term(String description,
                              String content) {
     return "<ram:SpecifiedTradePaymentTerms><ram:Description>" + description + "</ram:Description>" + content + "</ram:SpecifiedTradePaymentTerms>";
@@ -86,6 +90,11 @@ class DueDateOrderTest {
     return term(DISCOUNT_TEXT,
                 discountTerms(basisDate,
                               amount));
+  }
+
+  private static String discountUntil(String date) {
+    return term(DISCOUNT_TEXT,
+                dueDate(date) + "<ram:ApplicableTradePaymentDiscountTerms><ram:CalculationPercent>3.00</ram:CalculationPercent></ram:ApplicableTradePaymentDiscountTerms>");
   }
 
   private static String discountTerms(String basisDate,
@@ -305,24 +314,189 @@ class DueDateOrderTest {
 
   /**
    * The date until which a cash discount applies is no due date of the invoice, although Mustang's
-   * import states it as due date of the term.
+   * import states it as due date of the term. The period of the cash discount holds it; as date of an
+   * additional term without cash discount, a reader would take it as due date.
    */
   @Test
   void takesNoDateOfACashDiscountAsDueDate() {
-    var mapping = adapter().map(imported(TEXT,
-                                         term(DISCOUNT_TEXT,
-                                              dueDate("20261106") + discountTerms(null,
-                                                                                  "35.70"))));
+    var invoice = accepted(imported(TEXT,
+                                    term(DISCOUNT_TEXT,
+                                         dueDate("20261106") + discountTerms(null,
+                                                                             "35.70"))));
+    assertTerms(invoice,
+                TEXT_TEXT,
+                null,
+                plain(DISCOUNT_TEXT,
+                      null));
+    assertEquals(List.of(new CashDiscount(10,
+                                          new BigDecimal("3.00"),
+                                          new BigDecimal("1190.00"))),
+                 invoice.cashDiscounts());
+  }
+
+  /**
+   * A cash discount term that states only the percentage and the date until which it applies, as in
+   * the tests of Mustang's pull request 1412: the only due date is taken in every order, and none if
+   * there is only the cash discount.
+   */
+  @Test
+  void takesNoEndOfACashDiscountOfTheFirstTermAsDueDate() {
+    String discount = discountUntil("20261106");
+    var    end      = LocalDate.of(2026,
+                                   11,
+                                   6);
+    for (var terms : List.of(List.of(NET,
+                                     discount),
+                             List.of(discount,
+                                     NET))) {
+      var invoice = accepted(imported(terms.toArray(String[]::new)));
+      assertTerms(invoice,
+                  NET_TEXT,
+                  DUE,
+                  plain(DISCOUNT_TEXT,
+                        end));
+      assertEquals(TEN_DAYS,
+                   invoice.cashDiscounts());
+    }
+    var only = accepted(imported(discount));
+    assertTerms(only,
+                DISCOUNT_TEXT,
+                null);
+    assertEquals(TEN_DAYS,
+                 only.cashDiscounts());
+    var text = accepted(imported(discount,
+                                 TEXT));
+    assertTerms(text,
+                DISCOUNT_TEXT,
+                null,
+                plain(TEXT_TEXT,
+                      null));
+    assertEquals(TEN_DAYS,
+                 text.cashDiscounts());
+  }
+
+  /**
+   * The first term keeps the end of its cash discount as additional term, also without description.
+   */
+  @Test
+  void keepsTheEndOfACashDiscountWithoutDescription() {
+    var invoice = accepted(imported(discountUntil("20261106").replaceAll("<ram:Description>.*?</ram:Description>",
+                                                                         ""),
+                                    NET));
+    assertTerms(invoice,
+                NET_TEXT,
+                DUE,
+                plain(null,
+                      LocalDate.of(2026,
+                                   11,
+                                   6)));
+    assertEquals(TEN_DAYS,
+                 invoice.cashDiscounts());
+  }
+
+  /**
+   * A net term with the same date as the end of the cash discount is a due date of its own.
+   */
+  @Test
+  void keepsADueDateThatIsAlsoTheEndOfACashDiscount() {
+    String discount = discountUntil("20261210");
+    for (var terms : List.of(List.of(NET,
+                                     discount),
+                             List.of(discount,
+                                     NET),
+                             List.of(TEXT,
+                                     NET,
+                                     discount),
+                             List.of(TEXT,
+                                     discount,
+                                     NET))) {
+      var invoice = accepted(imported(terms.toArray(String[]::new)));
+      assertEquals(DUE,
+                   invoice.dueDate());
+      assertEquals(terms.size() - 1,
+                   invoice.extended()
+                          .paymentTerms()
+                          .size());
+    }
+  }
+
+  /**
+   * Several due dates next to the cash discount of the first term: none is chosen, and the one that
+   * Mustang states for the invoice is reported.
+   */
+  @Test
+  void refusesDifferentDueDatesAfterACashDiscount() {
+    var invoice = imported(discountUntil("20261106"),
+                           NET,
+                           LATER_NET);
+    var mapping = adapter().map(invoice);
     assertNull(mapping.invoice()
                       .dueDate());
-    assertEquals(LocalDate.of(2026,
-                              11,
-                              6),
-                 mapping.invoice()
-                        .extended()
-                        .paymentTerms()
-                        .getFirst()
+    assertEquals(List.of(DUE_DATE),
+                 getters(mapping));
+    assertThrows(IllegalArgumentException.class,
+                 () -> adapter().toInvoice(invoice));
+  }
+
+  /**
+   * The end of a cash discount that its period from the issue date does not reach is reported, if no
+   * payment term can hold it.
+   */
+  @Test
+  void reportsAnEndOfTheDiscountThatDiffersFromItsPeriod() {
+    String discount = term(DISCOUNT_TEXT,
+                           dueDate("20261110") + discountTerms(null,
+                                                               "35.70"));
+    for (var terms : List.of(List.of(discount),
+                             List.of(TEXT,
+                                     discount))) {
+      var mapping = adapter().map(imported(terms.toArray(String[]::new)));
+      assertNull(mapping.invoice()
                         .dueDate());
+      assertEquals(List.of(DISCOUNTS),
+                   getters(mapping));
+      assertEquals(LocalDate.of(2026,
+                                11,
+                                10),
+                   mapping.losses()
+                          .getFirst()
+                          .value());
+    }
+    assertTerms(accepted(imported(discount,
+                                  NET)),
+                NET_TEXT,
+                DUE,
+                plain(DISCOUNT_TEXT,
+                      LocalDate.of(2026,
+                                   11,
+                                   10)));
+  }
+
+  /**
+   * An invoice that was not imported states with getPaymentTerms the due date of the invoice, also if
+   * a cash discount ends on the same day.
+   */
+  @Test
+  void keepsTheDueDateOfAnInvoiceThatWasNotImported() {
+    var     day      = Date.from(DUE.atStartOfDay(ZONE)
+                                    .toInstant());
+    var     discount = new org.mustangproject.CashDiscount(new BigDecimal("2"),
+                                                           14).setDueDate(day);
+    Invoice invoice  = mustangInvoice();
+    invoice.setPaymentTermDescription(null)
+           .setDueDate(null)
+           .setPaymentTerms(new PaymentTerms(NET_TEXT,
+                                             day))
+           .addCashDiscount(discount);
+    assertEquals(DUE,
+                 adapter().map(invoice)
+                          .invoice()
+                          .dueDate());
+
+    Invoice stated = imported(discountUntil("20261210"));
+    stated.setDueDate(day);
+    assertEquals(DUE,
+                 accepted(stated).dueDate());
   }
 
   /**

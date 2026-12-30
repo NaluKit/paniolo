@@ -1546,9 +1546,14 @@ public final class MustangInvoiceAdapter {
       // Mustang's extended payment terms start with getPaymentTerms; Mustang writes the further ones
       // as additional payment terms, which only the profile EXTENDED has.
       var extendedTerms = list(t.getExtendedPaymentTerms());
+      // The dates that are only the end of a cash discount, never the due date of the invoice.
+      var     discountEnds = discountEnds(extendedTerms);
+      boolean firstEnds    = terms != null && discountEnds.contains(date(terms.getDueDate())) && importedTerms(extendedTerms);
       // The index of the term of the invoice; 0 is getPaymentTerms.
       int invoiceIndex = invoiceTerms(terms,
-                                      extendedTerms);
+                                      extendedTerms,
+                                      discountEnds,
+                                      firstEnds);
       var invoiceTerms = invoiceIndex == 0 ?
                          terms :
                          extendedTerms.get(invoiceIndex);
@@ -1558,11 +1563,14 @@ public final class MustangInvoiceAdapter {
                            invoiceTerms.getDescription();
       Date   due         = terms == null ?
                            t.getDueDate() :
+                           invoiceIndex == 0 && firstEnds ?
+                           null :
                            invoiceTerms.getDueDate();
       if (terms != null) {
         lost("IExportableTransaction.getPaymentTermDescription",
              t.getPaymentTermDescription() != null && !t.getPaymentTermDescription()
-                                                       .equals(terms.getDescription()) ?
+                                                       .equals(terms.getDescription()) && !t.getPaymentTermDescription()
+                                                                                            .equals(description) ?
              t.getPaymentTermDescription() :
              null,
              "the payment terms object (getPaymentTerms) has another description, which Mustang writes instead");
@@ -1607,6 +1615,10 @@ public final class MustangInvoiceAdapter {
         cashDiscountLine(discount,
                          discounts);
       }
+      var droppedEnds = new HashSet<LocalDate>();
+      if (invoiceIndex == 0 && firstEnds) {
+        droppedEnds.add(date(terms.getDueDate()));
+      }
       for (int index = 0; index < extendedTerms.size(); index++) {
         var term = extendedTerms.get(index);
         if (index == 0) {
@@ -1626,7 +1638,10 @@ public final class MustangInvoiceAdapter {
                        "-") :
                null,
                "Mustang writes the first extended payment term as getPaymentTerms; this one differs from getPaymentTerms and is not written by Mustang either");
-          if (invoiceIndex == 0 || firstText == null && terms.getDiscountTerms() == null) {
+          if (invoiceIndex == 0) {
+            continue;
+          }
+          if (firstText == null && terms.getDueDate() == null && terms.getDiscountTerms() == null) {
             continue;
           }
           // Another term is the one of the invoice: the first one is an additional term.
@@ -1654,15 +1669,22 @@ public final class MustangInvoiceAdapter {
         }
         var adjustment = paymentTermsDiscount(term.getDiscountTerms(),
                                               name);
-        if (text == null && term.getDueDate() == null && adjustment == null) {
+        LocalDate termDue = date(term.getDueDate());
+        if (due == null && term.getDiscountTerms() == null && discountEnds.contains(termDue)) {
+          // Without a due date of the invoice, a reader would take this date as the due date.
+          droppedEnds.add(termDue);
+          termDue = null;
+        }
+        if (text == null && termDue == null && adjustment == null) {
           continue;
         }
         info.addPaymentTerm(new PaymentTerm(text,
-                                            date(term.getDueDate()),
+                                            termDue,
                                             null,
                                             null,
                                             adjustment));
       }
+      reportDroppedEnds(droppedEnds);
       // A description without cash discount lines stays as it is; otherwise its lines become
       // structured cash discounts, as a reader of the written invoice gets them.
       builder.paymentTerms(stated.discounts()
@@ -1675,32 +1697,29 @@ public final class MustangInvoiceAdapter {
 
     /**
      * The payment term of the invoice (BT-20, BT-9): getPaymentTerms, as in Mustang's export. If it
-     * states no due date and the further terms without cash discount state exactly one, the first term
-     * with this date, as a reader of the written invoice takes it. Several different due dates give no
-     * reason to choose one of them.
+     * states no due date, or only the end of a cash discount, and the further terms without cash
+     * discount state exactly one due date, the first term with this date, as a reader of the written
+     * invoice takes it. Several different due dates give no reason to choose one of them.
      *
      * @param terms         getPaymentTerms, or null
      * @param extendedTerms getExtendedPaymentTerms, whose first entry is getPaymentTerms
+     * @param discountEnds  the dates that are only the end of a cash discount
+     * @param firstEnds     whether the date of getPaymentTerms is one of them
      * @return the index of the payment term in extendedTerms, 0 for getPaymentTerms
      */
     private int invoiceTerms(IZUGFeRDPaymentTerms terms,
-                             List<IZUGFeRDPaymentTerms> extendedTerms) {
-      if (terms == null || terms.getDueDate() != null) {
+                             List<IZUGFeRDPaymentTerms> extendedTerms,
+                             Set<LocalDate> discountEnds,
+                             boolean firstEnds) {
+      if (terms == null || terms.getDueDate() != null && !firstEnds) {
         return 0;
       }
-      // Mustang's import drops the cash discount of a term; the list keeps the date until which it
-      // applies.
-      var discountDates = list(t.getCashDiscounts()).stream()
-                                                    .map(discount -> date(value(discount,
-                                                                                "getDueDate",
-                                                                                Date.class)))
-                                                    .toList();
       int       result  = 0;
       LocalDate dueDate = null;
       for (int index = 1; index < extendedTerms.size(); index++) {
         var term = extendedTerms.get(index);
         var due  = date(term.getDueDate());
-        if (due == null || term.getDiscountTerms() != null || discountDates.contains(due) || due.equals(dueDate)) {
+        if (due == null || term.getDiscountTerms() != null || discountEnds.contains(due) || due.equals(dueDate)) {
           continue;
         }
         if (dueDate != null) {
@@ -1710,6 +1729,81 @@ public final class MustangInvoiceAdapter {
         dueDate = due;
       }
       return result;
+    }
+
+    /**
+     * The dates of the payment terms that are only the end of a cash discount: Mustang's import drops
+     * the cash discount of a term, but the list of cash discounts keeps the date until which it
+     * applies. A date that more terms than cash discounts state is also a due date, and so is one that
+     * getDueDate states, unless it is there as the base date of a cash discount.
+     */
+    private Set<LocalDate> discountEnds(List<IZUGFeRDPaymentTerms> extendedTerms) {
+      var stated = new ArrayList<LocalDate>();
+      for (var term : extendedTerms) {
+        if (term != null && term.getDueDate() != null) {
+          stated.add(date(term.getDueDate()));
+        }
+      }
+      var result = new HashSet<LocalDate>();
+      for (var discount : list(t.getCashDiscounts())) {
+        var end = date(value(discount,
+                             "getDueDate",
+                             Date.class));
+        if (end != null) {
+          result.add(end);
+          stated.remove(end);
+        }
+      }
+      // What is left has no cash discount.
+      stated.forEach(result::remove);
+      if (t.getDueDate() != null && !importedBaseDate(extendedTerms)) {
+        result.remove(date(t.getDueDate()));
+      }
+      return result;
+    }
+
+    /**
+     * Returns true if the payment terms look as Mustang's import of CII leaves them: an invoice of
+     * Mustang, whose terms have no cash discount, and whose description is the first one of the terms.
+     * Otherwise the due date of getPaymentTerms is the one that the application states.
+     */
+    private boolean importedTerms(List<IZUGFeRDPaymentTerms> extendedTerms) {
+      if (!(t instanceof org.mustangproject.Invoice) || extendedTerms.stream()
+                                                                     .anyMatch(term -> term == null || term.getDiscountTerms() != null)) {
+        return false;
+      }
+      String first = extendedTerms.stream()
+                                  .map(IZUGFeRDPaymentTerms::getDescription)
+                                  .filter(Objects::nonNull)
+                                  .findFirst()
+                                  .orElse("");
+      return first.equals(Objects.requireNonNullElse(t.getPaymentTermDescription(),
+                                                     ""));
+    }
+
+    /**
+     * Reports the ends of cash discounts that no payment term of the invoice holds, unless the period
+     * of the cash discount, which counts from the issue date, ends on the same day.
+     */
+    private void reportDroppedEnds(Set<LocalDate> ends) {
+      LocalDate issue = date(t.getIssueDate());
+      for (var discount : list(t.getCashDiscounts())) {
+        LocalDate end = date(value(discount,
+                                   "getDueDate",
+                                   Date.class));
+        if (end == null || !ends.contains(end)) {
+          continue;
+        }
+        Integer days = value(discount,
+                             "getDays",
+                             Integer.class);
+        if (issue == null || days == null || !end.equals(issue.plusDays(days))) {
+          lost("IExportableTransaction.getCashDiscounts",
+               end,
+               "the cash discount of the list of cash discounts",
+               "the cash discount applies until this date, but its period in the payment terms (BT-20), " + days + " days from the issue date, does not end on it");
+        }
+      }
     }
 
     /**

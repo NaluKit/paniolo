@@ -507,7 +507,7 @@ final class MustangFields {
       new FieldMapping("IExportableTransaction.getPaymentTerms",
                        FieldMapping.Status.MAPPED,
                        "BT-20, BT-9, Invoice.cashDiscounts",
-                       "if set, IZUGFeRDPaymentTerms getDescription and getDueDate win over getPaymentTermDescription and getDueDate, as in Mustang's export; getDiscountTerms as cash discount"),
+                       "if set, IZUGFeRDPaymentTerms getDescription and getDueDate win over getPaymentTermDescription and getDueDate, as in Mustang's export; getDiscountTerms as cash discount. A due date that Mustang's CII import states here although it is the end of a cash discount is not BT-9"),
       new FieldMapping("IZUGFeRDPaymentDiscountTerms.getCalculationPercentage",
                        FieldMapping.Status.MAPPED,
                        "CashDiscount.percent",

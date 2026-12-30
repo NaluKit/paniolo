@@ -52,6 +52,13 @@ reference in `docs/api/<version>.md`.
   ([Mustang issue 1410](https://github.com/ZUGFeRD/mustangproject/issues/1410)). Different due dates are still reported
   as loss, and so is a differing `getDueDate` of other implementations of `IExportableTransaction`. See
   [Several payment terms](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: the date until which a cash discount applies is no longer taken as due date of the invoice (BT-9).
+  Mustang's CII import states it as due date of the payment term. If the cash discount came first, the adapter took its
+  end instead of the net due date and `toInvoice` refused the invoice; if there was no net due date, the end of the cash
+  discount became `Invoice.dueDate` without a `MappingLoss`. Now the net due date is taken in every order, also if it is
+  the same day, and `Invoice.dueDate` is null without one. In that case an additional payment term no longer states the
+  end of a cash discount either, as the written CII would be read with it as due date; an end that differs from the
+  period of the cash discount is reported as loss. See [End of a cash discount](paniolo-mustang/README.md#usage).
 - `paniolo-mustang`: a base date other than the issue date and a stated amount other than the percentage of the base
   amount were dropped without a `MappingLoss` for an entry of `getCashDiscounts`. They are now reported as loss, so
   `toInvoice` refuses such an invoice.
@@ -81,6 +88,10 @@ reference in `docs/api/<version>.md`.
   historical performance studies from the current release results.
 - Record the fresh Paniolo 3.0.0 / Mustangproject 2.27.0 performance study of 26 December 2026,
   including allocation, parallel load, the fixed corpus, large invoices and explicit resource policies.
+- The README states a new versioning policy: small API changes, such as new components of a record, are part of a
+  minor release from now on, and a major release is reserved for large changes that are collected. Minor releases
+  usually appear every four to eight weeks. `check-release.sh` warns if a minor release has no migration notes. See
+  [Versioning and release cadence](README.md#versioning-and-release-cadence).
 
 ## [3.0.0] - 2026-12-26
 

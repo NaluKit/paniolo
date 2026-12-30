@@ -38,6 +38,8 @@
 #       repository) as source. SNAPSHOT resolution is disabled, so the example must build from
 #       the published release artifacts alone. Run this after the release was published.
 #
+# A warning (WARN) names something to check by hand; it does not fail the check.
+#
 # Exit code 0: all checks passed, 1: at least one check failed, 2: usage error.
 
 set -euo pipefail
@@ -66,6 +68,7 @@ done
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 REFERENCE="docs/api/$VERSION.md"
 FAILURES=0
+WARNINGS=0
 COMMIT=
 # major, minor, or patch; empty for a release with a qualifier, e.g. a release candidate.
 KIND=
@@ -88,6 +91,7 @@ if [[ -f $ROOT/CHANGELOG.md ]]; then
 fi
 
 ok() { echo "  ok    $*"; }
+warn() { echo "  WARN  $*"; WARNINGS=$((WARNINGS + 1)); }
 fail() { echo "  FAIL  $*"; FAILURES=$((FAILURES + 1)); }
 
 # Prints "file:line:version" for every io.github.nalukit dependency version in a file.
@@ -186,6 +190,13 @@ else
       ok "migration notes for the major release"
     else
       fail "CHANGELOG.md has no '### Migration to $VERSION'; the README promises it for a major release"
+    fi
+  elif [[ $KIND == minor ]]; then
+    # A minor release may contain small API changes; whether it does cannot be checked here.
+    if grep -Fxq "### Migration to $VERSION" "$ROOT/CHANGELOG.md"; then
+      ok "migration notes for the minor release"
+    else
+      warn "CHANGELOG.md has no '### Migration to $VERSION'; add it if applications have to change something"
     fi
   fi
   if grep -Fxq "[$VERSION]: https://github.com/NaluKit/paniolo/releases/tag/$VERSION" "$ROOT/CHANGELOG.md"; then
@@ -349,6 +360,9 @@ elif [[ $ARTIFACTS == true ]]; then
   fi
 fi
 
+if [[ $WARNINGS -gt 0 ]]; then
+  echo "$WARNINGS warning(s), check them by hand."
+fi
 if [[ $FAILURES -eq 0 ]]; then
   echo "All checks passed."
 else
