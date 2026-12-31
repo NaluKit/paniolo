@@ -1004,21 +1004,26 @@ function ciiDocument(d) {
 /**
  * Splits the payment terms as the Java reader does: terms with a partial amount, penalty, discount,
  * or payee are additional terms; the first plain term carries the payment terms text (BT-20) and
- * the due date (BT-9); further plain terms with text or date are additional terms too. A document
- * with additional terms only has no due date.
+ * the due date (BT-9). If it states no due date and the further plain terms state exactly one, the
+ * first term with this date carries both instead. Further plain terms with text or date are
+ * additional terms too. A document with additional terms only has no due date.
  */
 function ciiPaymentTerms(terms) {
     const structured = t => ['PartialPaymentAmount', 'ApplicableTradePaymentPenaltyTerms',
         'ApplicableTradePaymentDiscountTerms', 'PayeeTradeParty'].some(name => one(t, name));
-    let main;
+    const due = t => ciiDate(one(t, 'DueDateDateTime'));
+    const plain = terms.filter(t => !structured(t));
+    const dated = plain.filter(due);
+    const main = plain[0] && !due(plain[0]) && new Set(dated.map(due)).size === 1 ? dated[0] : plain[0];
     const additional = [];
     for (const term of terms) {
-        if (!structured(term) && !main) {
-            main = term;
-        } else if (structured(term) || txt(term, 'Description') || one(term, 'DueDateDateTime')) {
+        if (term === main) {
+            continue;
+        }
+        if (structured(term) || txt(term, 'Description') || one(term, 'DueDateDateTime')) {
             additional.push(clean({
                 description: txt(term, 'Description'),
-                dueDate: ciiDate(one(term, 'DueDateDateTime')),
+                dueDate: due(term),
                 partialAmount: txt(term, 'PartialPaymentAmount'),
                 discountPercent: txt(term, 'ApplicableTradePaymentDiscountTerms/CalculationPercent'),
                 discountAmount: txt(term, 'ApplicableTradePaymentDiscountTerms/ActualDiscountAmount'),
@@ -3576,8 +3581,7 @@ class Renderer {
         }
         const label = this.f.paymentMeans(pm.code);
         const known = label !== pm.code;
-        return html`${known ? label : pm.text || pm.code} <span class="muted">(${pm.code}
-                                                                              )</span>${known && pm.text && pm.text !== label ?
+        return html`${known ? label : pm.text || pm.code} <span class="muted">(${pm.code})</span>${known && pm.text && pm.text !== label ?
           html`
               <div class="muted small">${pm.text}</div>` : ''}`;
     }
@@ -3821,8 +3825,7 @@ class Renderer {
             [t.grossPrice, l.grossPrice !== undefined ? this.money(l.grossPrice) : ''],
             [t.priceDiscount, l.priceDiscount !== undefined ? this.money(l.priceDiscount) : ''],
             [t.requested, l.requestedQuantity !== undefined ? html`${f.number(l.requestedQuantity)} ${f.unit(l.unit)}` : ''],
-            [t.vat, l.taxCategory ? html`${f.taxCategory(l.taxCategory)} <span class="muted">(${l.taxCategory}
-                                                                                             )</span>${l.taxRate !== undefined ? html` · ${f.percent(l.taxRate)}` : ''}` : ''],
+            [t.vat, l.taxCategory ? html`${f.taxCategory(l.taxCategory)} <span class="muted">(${l.taxCategory})</span>${l.taxRate !== undefined ? html` · ${f.percent(l.taxRate)}` : ''}` : ''],
             [t.period, f.period(l.period)],
             [t.orderLine, this.isDespatch ? '' : l.orderLine],
             [t.lineDeliveryDate, f.date(l.deliveryDate)],
@@ -3943,13 +3946,11 @@ class Renderer {
                     <h3>${t.process}</h3>
                     ${this.facts([
                         [t.syntax, m.syntax],
-                        [t.container, m.container === 'PDF' ? html`PDF/A-3 <span class="muted">(${m.xmlFileName}
-                                                                                               )</span>` : 'XML'],
+                        [t.container, m.container === 'PDF' ? html`PDF/A-3 <span class="muted">(${m.xmlFileName})</span>` : 'XML'],
                         [t.specification, m.specification ? html`<span class="mono break">${m.specification}</span>` : ''],
                         [t.businessProcess, m.businessProcess ? html`
                             <span class="mono break">${m.businessProcess}</span>` : ''],
-                        [t.documentType, m.typeCode ? html`${this.f.documentType(m.typeCode)} <span class="muted">(${m.typeCode}
-                                                                                                                  )</span>` : ''],
+                        [t.documentType, m.typeCode ? html`${this.f.documentType(m.typeCode)} <span class="muted">(${m.typeCode})</span>` : ''],
                         [t.purpose, m.purposeCode],
                         [t.currency, m.currency],
                         [t.taxCurrency, m.taxCurrency],
@@ -4009,8 +4010,7 @@ class Renderer {
                             <td>
                                 <span class="pill ${a.charge ? 'charge' : 'allowance'}">${a.charge ? t.charge : t.allowance}</span>
                             </td>
-                            <td>${[a.reason, a.reasonCode ? html`<span class="muted">(${a.reasonCode}
-                                                                                     )</span>` : ''].filter(Boolean).map((x, i) => html`${i ? ' ' : ''}${x}`)}
+                            <td>${[a.reason, a.reasonCode ? html`<span class="muted">(${a.reasonCode})</span>` : ''].filter(Boolean).map((x, i) => html`${i ? ' ' : ''}${x}`)}
                             </td>
                             <td class="num">${a.base !== undefined ? this.money(a.base) : ''}</td>
                             <td class="num">${a.percent !== undefined ? this.f.percent(a.percent) : ''}</td>

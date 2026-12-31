@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xmlns="http://maven.apache.org/POM/4.0.0"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd"
+         child.project.url.inherit.append.path="false">
 
   <modelVersion>4.0.0</modelVersion>
 
@@ -12,12 +13,15 @@
 
   <name>paniolo-parent</name>
   <description>Java library for electronic invoice generation and validation</description>
-  <url>https://github.com/nalukit/paniolo</url>
+  <!-- The modules inherit these addresses unchanged; by default, Maven appends the artifact ID. -->
+  <url>https://www.nalukit.org/content/paniolo/index.html</url>
 
-  <scm>
+  <scm child.scm.connection.inherit.append.path="false"
+       child.scm.developerConnection.inherit.append.path="false"
+       child.scm.url.inherit.append.path="false">
     <connection>scm:git@github.com:nalukit/paniolo.git</connection>
     <developerConnection>scm:git:git@github.com:nalukit/paniolo.git</developerConnection>
-    <url>scm:git:https://github.com/nalukit/paniolo</url>
+    <url>https://github.com/NaluKit/paniolo</url>
   </scm>
 
   <issueManagement>
@@ -60,7 +64,7 @@
   </developers>
 
   <properties>
-    <revision>3.0.0</revision>
+    <revision>3.0.1</revision>
 
     <junit.version>6.1.3</junit.version>
     <saxon.version>13.1</saxon.version>
@@ -75,9 +79,9 @@
     <plugin.dependency-check.version>13.1.0</plugin.dependency-check.version>
     <!-- H2 driver of dependency-check-maven (driver.h2database.version of its parent POM); the
          plugin uses it and scripts/ci/check-owasp-db-age.sh reads the database with it -->
-    <plugin.dependency-check.h2.version>2.5.252</plugin.dependency-check.h2.version>
+    <plugin.dependency-check.h2.version>2.6.260</plugin.dependency-check.h2.version>
     <plugin.download.version>2.2.0</plugin.download.version>
-    <plugin.enforcer.version>3.7.0</plugin.enforcer.version>
+    <plugin.enforcer.version>3.8.0</plugin.enforcer.version>
     <plugin.flatten.version>1.10.1</plugin.flatten.version>
     <plugin.gpg.version>3.2.8</plugin.gpg.version>
     <plugin.jar.version>3.5.1</plugin.jar.version>

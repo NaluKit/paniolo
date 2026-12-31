@@ -171,15 +171,15 @@ done
 
 echo
 "$ROOT/scripts/release/check-release.sh" "$VERSION" || true
+echo "The checks of the texts to do by hand fail until these are completed."
 
 echo
 echo "To do by hand before the commit \"Add API reference for $VERSION\":"
 todo "CHANGELOG.md: describe the release under '## [$VERSION] - $DATE' (one sentence before the link)"
-todo "$REFERENCE: add the API changes since $PREVIOUS and check the quickstart and its expected output"
-if [[ $VERSION != *-* ]]; then
-  todo "$REFERENCE: $VERSION is a final release; reword the text about the release candidate"
-fi
-grep -n "release candidate\|Compared with\|Documentation revision\|release tag points to" "$REFERENCE" | sed 's/^/          /' || true
+todo "$REFERENCE: state the kind of the release (major, minor, or patch) and its stable line"
+todo "$REFERENCE: compare with $PREVIOUS, add the API changes since then, and remove the older ones"
+todo "$REFERENCE: check the quickstart and its expected output"
+grep -n " release\*\*\|Compared with\|Documentation revision" "$REFERENCE" | sed 's/^/          /' || true
 remaining=$(grep -n -F "$PREVIOUS" "${READMES[@]}" || true)
 if [[ -n $remaining ]]; then
   todo "READMEs still name $PREVIOUS; keep it where the text means that release:"

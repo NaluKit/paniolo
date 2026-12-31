@@ -23,7 +23,10 @@
 #
 #   scripts/release/check-release.sh <version>
 #       Static checks of the working tree. The CI build runs them for every pull request
-#       against main, so a release is checked before it is merged.
+#       against main, so a release is checked before it is merged. They fail for the texts that
+#       prepare-release.sh copies from the previous release until these are completed by hand: the
+#       introduction in CHANGELOG.md, and the kind of the release and the release it is compared
+#       with in docs/api/<version>.md.
 #
 #   scripts/release/check-release.sh <version> --site <dir>
 #       Additionally checks the Paniolo pages of the website. The website is maintained in the
@@ -34,6 +37,8 @@
 #       empty local Maven repository and only Maven Central (plus <url>, e.g. a staging
 #       repository) as source. SNAPSHOT resolution is disabled, so the example must build from
 #       the published release artifacts alone. Run this after the release was published.
+#
+# A warning (WARN) names something to check by hand; it does not fail the check.
 #
 # Exit code 0: all checks passed, 1: at least one check failed, 2: usage error.
 
@@ -63,9 +68,30 @@ done
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 REFERENCE="docs/api/$VERSION.md"
 FAILURES=0
+WARNINGS=0
 COMMIT=
+# major, minor, or patch; empty for a release with a qualifier, e.g. a release candidate.
+KIND=
+if [[ $VERSION =~ ^[0-9]+\.([0-9]+)\.([0-9]+)$ ]]; then
+  if [[ ${BASH_REMATCH[2]} != 0 ]]; then
+    KIND=patch
+  elif [[ ${BASH_REMATCH[1]} != 0 ]]; then
+    KIND=minor
+  else
+    KIND=major
+  fi
+fi
+# The release before this one: the next section of CHANGELOG.md.
+PREVIOUS=
+if [[ -f $ROOT/CHANGELOG.md ]]; then
+  PREVIOUS=$(awk -v heading="## [$VERSION] " '
+    index($0, heading) == 1 { inside = 1; next }
+    inside && /^## \[/ { sub(/^## \[/, ""); sub(/\].*/, ""); print; exit }
+  ' "$ROOT/CHANGELOG.md")
+fi
 
 ok() { echo "  ok    $*"; }
+warn() { echo "  WARN  $*"; WARNINGS=$((WARNINGS + 1)); }
 fail() { echo "  FAIL  $*"; FAILURES=$((FAILURES + 1)); }
 
 # Prints "file:line:version" for every io.github.nalukit dependency version in a file.
@@ -78,6 +104,16 @@ nalukit_versions() {
     }
     { pending-- }
   ' "$ROOT/$1"
+}
+
+# Prints the text of the release in CHANGELOG.md before its first heading, without the sentence that
+# prepare-release.sh writes.
+changelog_introduction() {
+  awk -v heading="## [$VERSION] " -v generated="See the [API reference for $VERSION](docs/api/$VERSION.md)." '
+    index($0, heading) == 1 { inside = 1; next }
+    inside && /^#/ { exit }
+    inside && $0 != generated && NF { print }
+  ' "$ROOT/CHANGELOG.md"
 }
 
 # Prints the first fenced block of the given language that contains the marker text.
@@ -144,6 +180,25 @@ else
   else
     fail "CHANGELOG.md has no section '## [$VERSION] - YYYY-MM-DD'"
   fi
+  if [[ -n $(changelog_introduction) ]]; then
+    ok "the section describes the release"
+  else
+    fail "CHANGELOG.md does not describe the release under '## [$VERSION]', before the link to the API reference"
+  fi
+  if [[ $KIND == major ]]; then
+    if grep -Fxq "### Migration to $VERSION" "$ROOT/CHANGELOG.md"; then
+      ok "migration notes for the major release"
+    else
+      fail "CHANGELOG.md has no '### Migration to $VERSION'; the README promises it for a major release"
+    fi
+  elif [[ $KIND == minor ]]; then
+    # A minor release may contain small API changes; whether it does cannot be checked here.
+    if grep -Fxq "### Migration to $VERSION" "$ROOT/CHANGELOG.md"; then
+      ok "migration notes for the minor release"
+    else
+      warn "CHANGELOG.md has no '### Migration to $VERSION'; add it if applications have to change something"
+    fi
+  fi
   if grep -Fxq "[$VERSION]: https://github.com/NaluKit/paniolo/releases/tag/$VERSION" "$ROOT/CHANGELOG.md"; then
     ok "link to the release $VERSION"
   else
@@ -164,6 +219,21 @@ if [[ -f $ROOT/$REFERENCE ]]; then
     ok "title names $VERSION"
   else
     fail "title of $REFERENCE does not name $VERSION"
+  fi
+  if [[ -n $KIND ]]; then
+    if grep -Fq "\`$VERSION\` is a **$KIND release**" "$ROOT/$REFERENCE"; then
+      ok "described as $KIND release"
+    else
+      fail "$REFERENCE does not say '\`$VERSION\` is a **$KIND release**'"
+    fi
+  fi
+  if [[ -n $PREVIOUS ]]; then
+    COMPARED=$(sed -nE 's/^Compared with \[([^]]+)\]\(([^)]+)\.md\).*/\1 \2/p' "$ROOT/$REFERENCE" | head -n 1)
+    if [[ $COMPARED == "$PREVIOUS $PREVIOUS" ]]; then
+      ok "compared with the previous release $PREVIOUS"
+    else
+      fail "$REFERENCE does not say 'Compared with [$PREVIOUS]($PREVIOUS.md)', found: ${COMPARED:-nothing}"
+    fi
   fi
   if grep -Eq "SNAPSHOT|0\.0\.0-|git archive" "$ROOT/$REFERENCE"; then
     fail "$REFERENCE refers to a SNAPSHOT, a local 0.0.0-<commit> coordinate or a source build:"
@@ -290,6 +360,9 @@ elif [[ $ARTIFACTS == true ]]; then
   fi
 fi
 
+if [[ $WARNINGS -gt 0 ]]; then
+  echo "$WARNINGS warning(s), check them by hand."
+fi
 if [[ $FAILURES -eq 0 ]]; then
   echo "All checks passed."
 else

@@ -12,6 +12,13 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.nalukit/paniolo.svg?colorB=44cc11)](https://central.sonatype.com/artifact/io.github.nalukit/paniolo)
 [![Build & Deploy](https://github.com/NaluKit/paniolo/actions/workflows/build.yaml/badge.svg?branch=main)](https://github.com/NaluKit/paniolo/actions/workflows/build.yaml)
 
+**[Website](https://www.nalukit.org/content/paniolo/index.html)** ·
+[Quickstart](https://www.nalukit.org/content/paniolo/quickstart.html) ·
+[Live demo](https://www.nalukit.org/content/paniolo/demo.html) ·
+[API reference](https://www.nalukit.org/content/paniolo/api.html) ·
+[Releases](https://www.nalukit.org/content/paniolo/releases.html) ·
+[Deutsch](https://www.nalukit.org/de/content/paniolo/index.html)
+
 Paniolo is a Java 21 library for electronic invoices and related business documents in Germany
 and the EU. It **creates, reads, converts, and validates** XRechnung and EN 16931 invoices in UBL
 and CII, Factur-X / ZUGFeRD hybrid PDFs, Order-X orders, and despatch advices (delivery notes).
@@ -27,10 +34,11 @@ ValidationResult result = paniolo.validate(xml);              // official KoSIT 
 Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFeRD 1.0 or a Factur-X PDF
 ```
 
+- [Guides on the website](#guides-on-the-website)
 - [What Paniolo can do](#what-paniolo-can-do)
 - [Scope](#scope)
 - [Installation](#installation)
-- [Versioned API reference and reproducible quickstart](docs/api/3.0.0.md)
+- [Versioned API reference and reproducible quickstart](docs/api/3.0.1.md)
 - [Using Paniolo](#using-paniolo): [send an invoice](#send-an-xrechnung),
   [receive an invoice](#receive-and-process-an-invoice), [Factur-X](#create-a-factur-x--zugferd-pdf),
   [ZUGFeRD 1.0](#migrate-zugferd-10), [Order-X](#orders-order-x),
@@ -44,6 +52,26 @@ Invoice received = paniolo.read(Files.readAllBytes(path));    // UBL, CII, ZUGFe
   [document sizes](#document-sizes-and-system-properties),
   [memory and heap sizing](#memory-and-heap-sizing), [logging](#logging), [building](#building-and-testing), [releases and security](#releases-and-security),
   [license](#license), [the name](#the-name)
+
+## Guides on the website
+
+The [Paniolo website](https://www.nalukit.org/content/paniolo/index.html) has step-by-step guides with complete, runnable examples and
+their output, in English and [German](https://www.nalukit.org/de/content/paniolo/index.html):
+
+| Task                                                  | English                                                                                          | German                                                                                              |
+|-------------------------------------------------------|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| Create an XRechnung                                   | [Create an XRechnung in Java](https://www.nalukit.org/content/paniolo/quickstart.html)           | [XRechnung in Java erstellen](https://www.nalukit.org/de/content/paniolo/quickstart.html)           |
+| Validate an XRechnung and fix typical rule violations | [Validate an XRechnung in Java](https://www.nalukit.org/content/paniolo/validate-xrechnung.html) | [XRechnung in Java validieren](https://www.nalukit.org/de/content/paniolo/validate-xrechnung.html)  |
+| Create a ZUGFeRD / Factur-X PDF                       | [Create a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/create-zugferd-pdf.html)  | [ZUGFeRD-PDF in Java erzeugen](https://www.nalukit.org/de/content/paniolo/create-zugferd-pdf.html)  |
+| Read a ZUGFeRD / Factur-X PDF and extract its XML     | [Read a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/read-zugferd-pdf.html)      | [ZUGFeRD-PDF in Java auslesen](https://www.nalukit.org/de/content/paniolo/read-zugferd-pdf.html)    |
+| Convert between UBL and CII                           | [Convert UBL to CII in Java](https://www.nalukit.org/content/paniolo/convert-ubl-cii.html)       | [UBL in CII umwandeln mit Java](https://www.nalukit.org/de/content/paniolo/convert-ubl-cii.html)    |
+| View an invoice in the browser                        | [XRechnung and ZUGFeRD viewer: live demo](https://www.nalukit.org/content/paniolo/demo.html)     | [Viewer für XRechnung und ZUGFeRD: Live-Demo](https://www.nalukit.org/de/content/paniolo/demo.html) |
+
+It also shows the [formats and modules](https://www.nalukit.org/content/paniolo/formats.html), the
+[performance comparison](https://www.nalukit.org/content/paniolo/comparison.html) and the
+[library comparison](https://www.nalukit.org/content/paniolo/library-comparison.html), and lists all
+[releases](https://www.nalukit.org/content/paniolo/releases.html). The website describes the latest release, this README the current
+source tree including unreleased features.
 
 ## The name
 
@@ -101,7 +129,8 @@ Beyond the formats, Paniolo:
   PDF of your own;
 - **shows** invoices, orders, and despatch advices in the browser with the web component
   `<paniolo-viewer>` of [`paniolo-visualizer`](paniolo-visualizer/README.md), which takes the
-  document as bytes (XML or PDF) and can be embedded in any web application;
+  document as bytes (XML or PDF) and can be embedded in any web application; try it in the
+  [live demo](https://www.nalukit.org/content/paniolo/demo.html);
 - **localizes** all code lists (units, countries, payment means, ...) in English and German;
 - **follows the Factur-X / ZUGFeRD releases**: ZUGFeRD 2.6 / Factur-X 1.10.0 by default, and
   ZUGFeRD 2.5 / Factur-X 1.09.2 for receivers that still check against the older rules, for writing
@@ -155,7 +184,8 @@ Supported:
 - JSON storage of invoices, orders, quotations, and despatch advices with the checks of the model (`paniolo-json`).
 - Migration of Mustang integrations: `paniolo-mustang` maps `org.mustangproject.Invoice` (any
   `IExportableTransaction`) to the model; built for Mustang 2.27.0, newer Mustang versions are
-  checked at runtime and in a test matrix.
+  checked at runtime and in a test matrix. Several identifiers of a party and the ship-to party of a
+  line, which only newer versions state, are mapped as well.
 
 Not included:
 
@@ -225,11 +255,11 @@ Technical references: [XRechnung](https://xeinkauf.de/xrechnung/),
 ## Installation
 
 For a complete, runnable example with a pinned source commit, exact Maven coordinates, and the
-expected output, see the [versioned API reference and reproducible quickstart](docs/api/3.0.0.md)
-(release `3.0.0` at `ffd1b3e65c88`). It also documents the facade, model, optional
+expected output, see the [versioned API reference and reproducible quickstart](docs/api/3.0.1.md)
+(release `3.0.1` at `4623ebb30c8e`). It also documents the facade, model, optional
 modules, validation results, and how to generate the full JavaDoc for that baseline.
 
-The reference above describes release `3.0.0` and uses its Maven Central artifacts. Each release
+The reference above describes release `3.0.1` and uses its Maven Central artifacts. Each release
 gets its own reference `docs/api/<version>.md` whose quickstart
 uses the published Maven Central artifacts of exactly that version (see
 [releases and security](#releases-and-security)).
@@ -240,12 +270,12 @@ Paniolo needs **Java 21** or newer, at build and at run time; there is no build 
 versions. If an application cannot leave Java 11 or 17, run Paniolo in its own Java 21 process (the
 [CLI](#command-line) or a small service around the facade) and exchange XML, PDF, or JSON with it.
 
-The Maven group ID is `io.github.nalukit`. The current release is `3.0.0` on Maven Central. The
+The Maven group ID is `io.github.nalukit`. The current release is `3.0.1` on Maven Central. The
 development version `HEAD-SNAPSHOT` is built with `mvn install` from the repository root (see
 [building](#building-and-testing)).
 This README and the module READMEs describe the current source tree, including unreleased
-features. Dependency snippets use the published release `3.0.0`; its exact API is documented
-in the [versioned reference](docs/api/3.0.0.md). To use the current source after `mvn install`,
+features. Dependency snippets use the published release `3.0.1`; its exact API is documented
+in the [versioned reference](docs/api/3.0.1.md). To use the current source after `mvn install`,
 use `HEAD-SNAPSHOT` consistently for all Paniolo dependencies, or set `-Drevision=<version>` when
 building and use that version throughout the application.
 
@@ -255,7 +285,7 @@ Most applications need only `paniolo`:
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>
-  <version>3.0.0</version>
+  <version>3.0.1</version>
 </dependency>
 ```
 
@@ -359,6 +389,9 @@ Validation checks whether the completed invoice satisfies the XRechnung rules. B
 accepted for XRechnung; UBL is common for Peppol and public authorities, CII is the syntax of
 Factur-X / ZUGFeRD.
 
+Step by step on the website: [create an XRechnung in Java](https://www.nalukit.org/content/paniolo/quickstart.html) and
+[validate it and fix typical rule violations](https://www.nalukit.org/content/paniolo/validate-xrechnung.html).
+
 ### Receive and process an invoice
 
 One call validates whatever you receive, and one reads it: UBL, CII, ZUGFeRD 1.0, or a hybrid PDF.
@@ -407,6 +440,8 @@ if (result.isValid()) {
   `PANIOLO-UNKNOWN-DOCUMENT` (with the root element), profile name `Unknown document`. Documents with
   a supported root element are validated the same in both modes.
 
+Step by step on the website: [read a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/read-zugferd-pdf.html).
+
 ### Create a Factur-X / ZUGFeRD PDF
 
 There are two ways to get the visual part. Either create the PDF/A document with your own
@@ -435,6 +470,8 @@ Choose the profile your recipient expects and the matching `ProcessControl` fact
 `facturXMinimum()`, `facturXBasicWl()`, `facturXBasic()`, `en16931()`, `facturXExtended()`, or
 `xrechnung()`. MINIMUM and BASIC WL have no lines and are only booking aids in Germany. See
 [Factur-X / ZUGFeRD](#factur-x--zugferd) and the [module README](paniolo-facturx/README.md).
+
+Step by step on the website: [create a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/create-zugferd-pdf.html).
 
 ### PDF profiles of `toPdf`
 
@@ -937,8 +974,10 @@ two cents are no rounding. Run [validation](#validating-xml) first for documents
 
 Empty optional elements, such as a seller written as `<ram:SellerTradeParty><ram:ID/>...`, an empty
 `ram:GlobalID`, `cbc:EndpointID`, or `cac:PartyIdentification/cbc:ID`, count as absent in all read
-modes and give no warning. EN 16931 and Factur-X allow them; XRechnung and Peppol forbid them
-(`PEPPOL-EN16931-R008`), which validation reports.
+modes and give no `ReadWarning`. XRechnung and Peppol forbid them (`PEPPOL-EN16931-R008`), which
+validation reports; the Factur-X rules for EN 16931 and EXTENDED report them as a warning. This also
+concerns the delivery group that CII requires even without delivery data, see
+[Empty delivery group](paniolo/docs/validation.md#empty-delivery-group).
 
 CII and ZUGFeRD 1.0 readers preserve schemes on party and deliver-to identifiers, including
 `schemeID` on `ram:ID`. A normalized CII export writes qualified identifiers as `ram:GlobalID`;
@@ -977,14 +1016,16 @@ result.warnings().forEach(w -> log(w.code(), w.lineId(), w.message()));
 | `READ-ALLOWANCE-CHARGE-TOTAL` | A total of allowances (BT-107) or charges (BT-108) that the listed document allowances and charges do not explain, e.g. the total alone of a ZUGFeRD 1.0 BASIC invoice | No allowance or charge is invented (amount, sign and reason would be guesses); the totals of the invoice differ from the document and `result.deviations()` lists BT-107 or BT-108 with the other totals that follow. Given in strict reading as well, which rejects the document by its VAT total |
 | `READ-PERIOD`         | An invoicing period (BG-14, BG-26) with a date that is no calendar date, e.g. `20139102`, or an end before its start                                                           | The period is dropped; strict reading rejects the document with the location                                                                                             |
 | `READ-DUE-DATE`       | UBL: the due date (BT-9) is stated in two places with different dates: header `DueDate`, `PaymentTerms/PaymentDueDate`, or the date in the payment terms text of a credit note | The first date in this order is kept; strict reading rejects the document with both dates                                                                                |
+| `READ-DUE-DATE`       | ZUGFeRD 1.0, unless read into EXTENDED: several payment terms state different due dates | The first date is kept; strict reading rejects the document with both dates. The end date of a cash discount that differs from the due date is reported in strict reading too, without rejection |
 
 Four warnings report values the model does not keep or interpret, or takes from somewhere else,
 without changing an amount.
-They are given in **all** modes, so `isExact()` can be `false` after a strict read as well:
+They are given in **all** modes, so `isExact()` can be `false` after a strict read as well. The only
+exception is a period in another unit than days or weeks, which strict reading rejects:
 
 | Warning code                 | Reported value                                                                                                     |
 |------------------------------|--------------------------------------------------------------------------------------------------------------------|
-| `READ-CASH-DISCOUNT`         | A payment terms line (BT-20) that starts like an XRechnung cash discount but cannot be read as one; kept as text  |
+| `READ-CASH-DISCOUNT`         | A payment terms line (BT-20) that starts like an XRechnung cash discount but cannot be read as one; kept as text. ZUGFeRD 1.0, unless read into EXTENDED: a base date of a cash discount other than the issue date, from which the period of the model counts, or an amount other than the percentage of its base amount. EXTENDED and ZUGFeRD 1.0: a period of a structured cash discount or penalty in another unit than days or weeks, e.g. a month; it is not converted, and strict reading rejects the document |
 | `READ-IDENTIFIER`            | An identifier the model does not keep, e.g. a further different VAT identifier or tax number, another deliver-to identifier (BT-71), or a payee identifier with the reserved scheme `SEPA` |
 | `READ-SPECIFICATION-VERSION` | A document of EN 16931:2026 (e.g. XRechnung 4.0), read with the business terms of EN 16931:2017                     |
 | `READ-TAX-CATEGORY`          | ZUGFeRD 1.0: no VAT category code where the model needs one. A rate above zero is the standard rate (S); a line, allowance, charge, or logistics service charge without VAT block belongs to the only VAT breakdown. A rate of zero or several breakdowns are rejected with the location, no category is guessed |
@@ -1036,6 +1077,8 @@ Factur-X / ZUGFeRD document, build the invoice with the identifier of the target
 `ProcessControl.en16931()` or `ProcessControl.facturXExtended()`, and choose a profile whose rules
 the content meets. Writing a profile rejects content that the profile cannot carry before any
 output is written (e.g. "Factur-X profile MINIMUM does not allow: …").
+
+Step by step on the website: [convert UBL to CII in Java](https://www.nalukit.org/content/paniolo/convert-ubl-cii.html).
 
 ### Importing received invoices with their original amounts
 
@@ -1347,7 +1390,7 @@ Hybrid invoices (a PDF/A-3 document with embedded CII XML) need the optional mod
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>3.0.0</version>
+  <version>3.0.1</version>
 </dependency>
 ```
 
@@ -1676,10 +1719,10 @@ but spends its time compiling rules instead of validating.
 
 Both properties are read once, when `Paniolo` is loaded.
 
-The [performance comparison](docs/performance-comparison.md) with Paniolo 2.0.1 and Mustangproject
-2.27.0 (25 December 2026) measures both official releases anew on fixed inputs. Eight separate
-Paniolo instances in one 512 MiB JVM validate 4,072.5 documents/s,
-P95 7.74 ms. Cache diagnostics and earlier release/SNAPSHOT
+The [performance comparison](docs/performance-comparison.md) with Paniolo 3.0.0 and Mustangproject
+2.27.0 (26 December 2026) measures both official releases anew on fixed inputs. Eight separate
+Paniolo instances in one 512 MiB JVM validate 4,247.8 documents/s,
+P95 7.29 ms. Cache diagnostics and earlier release/SNAPSHOT
 observations retain their own dates and configurations.
 
 ### Recommended configuration
@@ -1729,8 +1772,8 @@ in a separate batch job with its own heap instead of in the web application: it 
 most expensive rule set.
 
 **5. Container and JVM settings.** The container limit must cover more than the heap: in the
-1.6.0 study the `-Xmx512m` load runs reached a peak resident set of 740 MiB, and the `-Xmx2g` runs
-1,182 MiB, because metaspace, code cache, thread stacks and native libraries come on top.
+3.0.0 study the `-Xmx512m` load runs reached a peak resident set of 756 MiB, and the `-Xmx2g` runs
+1,192 MiB, because metaspace, code cache, thread stacks and native libraries come on top.
 
 ```text
 # Small service, XRechnung only; container limit 1 GiB
@@ -1857,9 +1900,9 @@ dependency. `scripts/mustang-matrix.sh` runs them against further Mustang versio
 before an application upgrades Mustang; see the [module README](paniolo-mustang/README.md#test-matrix).
 JMH benchmarks are in [`paniolo-benchmark`](paniolo-benchmark/README.md) (Maven profile
 `benchmark`). The [performance comparison](docs/performance-comparison.md) measures Paniolo
-2.0.1 and Mustangproject 2.27.0 anew (25 December 2026): import, validation, PDF embedding and
+3.0.0 and Mustangproject 2.27.0 anew (26 December 2026): import, validation, PDF embedding and
 extraction, parallel load, the fixed XML corpus and very large invoices. The 58.29 MiB invoice
-is valid in 20.316 s with Paniolo when the XML limit is explicitly raised to 256 MiB;
+completes a valid round trip in 19.982 s with Paniolo when the XML limit is explicitly raised to 256 MiB;
 the default is 20 MiB. The 300-s process limit, native phase timings and default-limit
 checks are documented separately. Historical studies remain dated.
 
@@ -1891,18 +1934,33 @@ Supported release lines and how to report a vulnerability privately are describe
 
 ### Versioning and release cadence
 
-Paniolo follows [Semantic Versioning](https://semver.org/). There is no fixed release calendar;
-a version is released when its changes are ready.
+Paniolo uses version numbers based on [Semantic Versioning](https://semver.org/), with one exception:
+a minor release may contain small changes of the public API. Read the changelog before you update to a
+new minor version, and do not merge such updates unchecked.
 
-| Release | Version | When                                                                                                              |
-|---------|---------|-------------------------------------------------------------------------------------------------------------------|
-| Patch   | `x.y.Z` | Bug fixes and corrections. Released as needed, usually soon after the fix.                                        |
-| Minor   | `x.Y.0` | New features and improvements that stay backward compatible. Released when a meaningful set of changes is ready.  |
-| Major   | `X.0.0` | Changes that break the public API. Listed in the changelog with migration notes.                                  |
+| Release | Version | When                                                                                                        |
+|---------|---------|-------------------------------------------------------------------------------------------------------------|
+| Patch   | `x.y.Z` | Bug fixes and corrections. Released as needed, usually soon after the fix.                                  |
+| Minor   | `x.Y.0` | New features, improvements and small API changes. Collected and usually released every four to eight weeks. |
+| Major   | `X.0.0` | Large changes that break the public API. Collected and released rarely, usually not more than once a year.  |
 
-Only the latest release is supported (see [SECURITY.md](SECURITY.md)), so please update to it
-before reporting a bug. Planned work is tracked in the issue tracker; it is an intention, not a
-promise of a release date.
+- **Small API changes** are, for example, new components of a record or new constants of an enum. When a
+  record gets new components, its previous constructors stay. Record patterns, and a `switch` over an
+  enum without `default`, may have to be changed.
+- **Large changes** are, for example, removed or renamed classes and methods, other package or artifact
+  names, a higher Java version, or stored JSON that can no longer be read.
+- **Changed behavior:** stricter checks, new limits and new default versions of the validation rules are
+  part of a minor release only if the previous behavior can still be selected, as with
+  `facturXVersion(ZUGFERD_2_5)`; otherwise they wait for the next major release. Security fixes and
+  corrections of wrong results are exempt.
+- **Removals:** what is to be removed is marked as `@Deprecated` first and removed in the next major
+  release at the earliest.
+- **Migration notes:** the changelog says what to do for every release that needs changes in
+  applications, also for a minor release.
+
+The cadence is a guide, not a fixed calendar. Only the latest release is supported (see
+[SECURITY.md](SECURITY.md)), so please update to it before reporting a bug. Planned work is tracked in
+the issue tracker; it is an intention, not a promise of a release date.
 
 ## License
 
@@ -1960,6 +2018,7 @@ web-site were traced and edited for the project; see the
 [branding README](docs/branding/README.md#origin-and-rights).
 
 ## To get in touch with the developer
+The documentation is on the [Paniolo website](https://www.nalukit.org/content/paniolo/index.html).
 Please visit us [nalu@element.io](https://app.element.io/#/room/#Nalukit42_Lobby:gitter.im) (former Gitter room).
 
 

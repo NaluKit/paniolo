@@ -168,6 +168,70 @@ class NewerMustangVersionTest {
   }
 
   /**
+   * The getters that the adapter reads by reflection exist but fail: each is a loss, not a missing value.
+   */
+  @Test
+  void reportsMappedGettersThatCannotBeRead() {
+    var failure = new IllegalStateException("not available");
+    // Without @Override: Mustang 2.26.0 does not have these getters.
+    var product = new Product("Beratung",
+                              null,
+                              "HUR",
+                              new BigDecimal("19")) {
+      public String getIndustryAssignedID() {
+        throw failure;
+      }
+    };
+    var invoice = new Invoice() {
+      public Date getTaxPointDate() {
+        throw failure;
+      }
+
+      public String getAccountingReference() {
+        throw failure;
+      }
+    };
+    var source = invoice(product);
+    invoice.setNumber(source.getNumber())
+           .setIssueDate(source.getIssueDate())
+           .setDueDate(source.getDueDate())
+           .setDeliveryDate(source.getDeliveryDate())
+           .setReferenceNumber(source.getReferenceNumber())
+           .setSender((TradeParty) source.getSender())
+           .setRecipient((TradeParty) source.getRecipient())
+           .addItem(new Item(product,
+                             new BigDecimal("100.00"),
+                             new BigDecimal("2")));
+    ((TradeParty) invoice.getSender()).getBankDetails()
+                                      .set(0,
+                                           new BankDetails("DE89370400440532013000",
+                                                           "COBADEFFXXX") {
+                                             public String getProprietaryID() {
+                                               throw failure;
+                                             }
+                                           });
+    var mapping = adapter().map(invoice);
+    // Each getter once, although the number of an account is read several times.
+    assertEquals(List.of("IExportableTransaction.getAccountingReference",
+                         "IExportableTransaction.getTaxPointDate",
+                         "IZUGFeRDExportableProduct.getIndustryAssignedID",
+                         "IZUGFeRDTradeSettlementPayment.getProprietaryID"),
+                 mapping.losses()
+                        .stream()
+                        .map(MappingLoss::getter)
+                        .sorted()
+                        .toList(),
+                 mapping.losses()::toString);
+    assertTrue(mapping.losses()
+                      .stream()
+                      .allMatch(loss -> loss.reason()
+                                            .contains("cannot be read") && loss.subject() != null),
+               mapping.losses()::toString);
+    assertThrows(IllegalArgumentException.class,
+                 () -> adapter().toInvoice(invoice));
+  }
+
+  /**
    * The export interfaces whose getters the adapter checks.
    */
   static final List<Class<?>> EXPORT_INTERFACES = List.of(IExportableTransaction.class,

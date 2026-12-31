@@ -236,6 +236,40 @@ public final class ReadContext {
   }
 
   /**
+   * Returns the period of a CII cash discount or late payment penalty in days. A week has seven days, a
+   * period without unit counts as one in days. Another unit is not converted, e.g. a month has no fixed
+   * number of days: strict reading rejects the document, lenient reading reports the period.
+   *
+   * @param terms   the discount or penalty terms
+   * @param notKept what lenient reading does not keep because of the unit, for the message
+   * @return the period in days, or null if there is none or its unit is not converted
+   * @throws IllegalArgumentException in strict reading if the unit is not converted
+   */
+  public Integer periodDays(XmlElement terms,
+                            String notKept) {
+    BigDecimal period = terms.decimal("ram:BasisPeriodMeasure");
+    if (period == null) {
+      return null;
+    }
+    String unit = terms.find("ram:BasisPeriodMeasure")
+                       .attribute("unitCode");
+    if (unit == null || unit.isBlank() || "DAY".equals(unit.strip())) {
+      return period.intValueExact();
+    }
+    if ("WEE".equals(unit.strip())) {
+      return period.multiply(BigDecimal.valueOf(7))
+                   .intValueExact();
+    }
+    String message = "Period of " + period.toPlainString() + " " + unit.strip() + " at " + terms.location() + " is not counted in days and is not converted";
+    if (mode == ReadMode.STRICT) {
+      throw new IllegalArgumentException(message);
+    }
+    lost(ReadWarning.CASH_DISCOUNT,
+         message + "; " + notKept + " is not kept");
+    return null;
+  }
+
+  /**
    * Handles a further payment means block that differs from the first one: strict reading rejects
    * the document, lenient reading reports the block without merging it into the payment
    * instruction.

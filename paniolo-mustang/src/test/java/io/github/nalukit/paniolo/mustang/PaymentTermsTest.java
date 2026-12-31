@@ -20,8 +20,10 @@ package io.github.nalukit.paniolo.mustang;
 import io.github.nalukit.paniolo.Paniolo;
 import io.github.nalukit.paniolo.config.FacturXProfile;
 import io.github.nalukit.paniolo.config.InvoiceSyntax;
+import io.github.nalukit.paniolo.model.common.CashDiscount;
 import io.github.nalukit.paniolo.model.common.ProcessControl;
 import io.github.nalukit.paniolo.model.extended.PaymentTerm;
+import io.github.nalukit.paniolo.model.extended.PaymentTermsAdjustment;
 import io.github.nalukit.paniolo.validation.Severity;
 import org.junit.jupiter.api.Test;
 import org.mustangproject.Invoice;
@@ -188,6 +190,50 @@ class PaymentTermsTest {
                          .paymentTerms());
   }
 
+  /**
+   * E28: a cash discount before the term with the due date, as Mustang's own export of the same
+   * invoice is read.
+   */
+  @Test
+  void takesTheDueDateAfterACashDiscountAsMustangsOwnExport() {
+    // Mustang writes dates in the JVM default zone, so the due date starts and is read in it.
+    Invoice invoice = mustangInvoice();
+    invoice.setPaymentTermDescription(null)
+           .setDueDate(null)
+           .addPaymentTerms(new PaymentTerms("Skonto",
+                                             null,
+                                             discount()))
+           .addPaymentTerms(new PaymentTerms("Zahlbar innerhalb von 14 Tagen",
+                                             Date.from(LocalDate.of(2026,
+                                                                    11,
+                                                                    10)
+                                                                .atStartOfDay(ZoneId.systemDefault())
+                                                                .toInstant())));
+    var provider = new ZUGFeRD2PullProvider();
+    provider.setProfile(Profiles.getByName("EXTENDED"));
+    provider.generateXML(invoice);
+    var exported = PANIOLO.read(provider.getXML());
+    var mapped = MustangInvoiceAdapter.builder()
+                                      .processControl(ProcessControl.facturXExtended())
+                                      .zone(ZoneId.systemDefault())
+                                      .build()
+                                      .toInvoice(invoice);
+    assertEquals("Zahlbar innerhalb von 14 Tagen",
+                 mapped.paymentTerms());
+    assertEquals(LocalDate.of(2026,
+                              11,
+                              10),
+                 mapped.dueDate());
+    assertEquals(exported.paymentTerms(),
+                 mapped.paymentTerms());
+    assertEquals(exported.dueDate(),
+                 mapped.dueDate());
+    assertEquals(exported.extended()
+                         .paymentTerms(),
+                 mapped.extended()
+                       .paymentTerms());
+  }
+
   @Test
   void reportsEachAdditionalTermOutsideExtended() {
     var mapping = MustangInvoiceAdapter.builder()
@@ -241,6 +287,16 @@ class PaymentTermsTest {
   private static IZUGFeRDPaymentDiscountTerms discount(String percent,
                                                        int period,
                                                        String unit) {
+    return discount(percent,
+                    period,
+                    unit,
+                    null);
+  }
+
+  private static IZUGFeRDPaymentDiscountTerms discount(String percent,
+                                                       int period,
+                                                       String unit,
+                                                       Date base) {
     return new IZUGFeRDPaymentDiscountTerms() {
       @Override
       public BigDecimal getCalculationPercentage() {
@@ -249,7 +305,7 @@ class PaymentTermsTest {
 
       @Override
       public Date getBaseDate() {
-        return null;
+        return base;
       }
 
       @Override
@@ -418,5 +474,141 @@ class PaymentTermsTest {
                                                                term.getDueDate(),
                                                                discount("3.0"))))
                          .isLossless());
+  }
+
+  /**
+   * The mapping of an invoice whose second payment term has the cash discount.
+   */
+  private static MustangMapping withFurther(IZUGFeRDPaymentDiscountTerms discount) {
+    Invoice invoice = mustangInvoice();
+    invoice.addPaymentTerms(new PaymentTerms("Zahlbar innerhalb von 14 Tagen",
+                                             date(2026,
+                                                  11,
+                                                  10)))
+           .addPaymentTerms(new PaymentTerms("Skonto",
+                                             null,
+                                             discount));
+    return extended().map(invoice);
+  }
+
+  private static PaymentTermsAdjustment furtherDiscount(MustangMapping mapping) {
+    return mapping.invoice()
+                  .extended()
+                  .paymentTerms()
+                  .getFirst()
+                  .discount();
+  }
+
+  /**
+   * The period of a further term was dropped without a loss if it had no base date. Weeks are
+   * converted, with and without base date.
+   */
+  @Test
+  void keepsThePeriodOfAFurtherTermInDaysOrWeeks() {
+    Date base = date(2026,
+                     10,
+                     28);
+    for (Date from : new Date[] { null,
+                                  base }) {
+      for (var discount : List.of(discount("2",
+                                           14,
+                                           "DAY",
+                                           from),
+                                  discount("2",
+                                           2,
+                                           "WEE",
+                                           from))) {
+        var mapping = withFurther(discount);
+        assertTrue(mapping.isLossless(),
+                   mapping.losses()::toString);
+        assertEquals(14,
+                     furtherDiscount(mapping).periodDays());
+        assertEquals(from == null ?
+                     null :
+                     LocalDate.of(2026,
+                                  10,
+                                  28),
+                     furtherDiscount(mapping).basisDate());
+      }
+    }
+  }
+
+  /**
+   * A month is not converted; without base date it was dropped without a loss.
+   */
+  @Test
+  void reportsThePeriodOfAFurtherTermInMonths() {
+    var mapping = withFurther(discount("2",
+                                       1,
+                                       "MON"));
+    assertEquals(List.of("IZUGFeRDPaymentDiscountTerms.getBasePeriodUnitCode",
+                         "IZUGFeRDPaymentDiscountTerms.getBasePeriodMeasure"),
+                 mapping.losses()
+                        .stream()
+                        .map(MappingLoss::getter)
+                        .toList());
+    assertNull(furtherDiscount(mapping).periodDays());
+  }
+
+  /**
+   * A further term with neither base date nor period has none to lose.
+   */
+  @Test
+  void acceptsAFurtherTermWithoutPeriod() {
+    for (String unit : new String[] { null,
+                                      "DAY",
+                                      "MON" }) {
+      var mapping = withFurther(discount("2",
+                                         0,
+                                         unit));
+      assertTrue(mapping.isLossless(),
+                 mapping.losses()::toString);
+      assertNull(furtherDiscount(mapping).periodDays());
+    }
+  }
+
+  /**
+   * The cash discount of the first term in weeks, counted from the issue date (27 October 2026) or
+   * recounted to the same end from another base date.
+   */
+  @Test
+  void convertsThePeriodOfTheFirstTermInWeeks() {
+    Invoice invoice = mustangInvoice();
+    invoice.addPaymentTerms(new PaymentTerms("Zahlbar innerhalb von 14 Tagen",
+                                             date(2026,
+                                                  11,
+                                                  10),
+                                             discount("2",
+                                                      1,
+                                                      "WEE")));
+    var mapping = extended().map(invoice);
+    assertTrue(mapping.isLossless(),
+               mapping.losses()::toString);
+    assertEquals(List.of(CashDiscount.of(7,
+                                         new BigDecimal("2"))),
+                 mapping.invoice()
+                        .cashDiscounts());
+
+    Invoice later = mustangInvoice();
+    later.addPaymentTerms(new PaymentTerms("Zahlbar innerhalb von 14 Tagen",
+                                           date(2026,
+                                                11,
+                                                10),
+                                           discount("2",
+                                                    1,
+                                                    "WEE",
+                                                    date(2026,
+                                                         10,
+                                                         28))));
+    var recounted = extended().map(later);
+    assertEquals(List.of(CashDiscount.of(8,
+                                         new BigDecimal("2"))),
+                 recounted.invoice()
+                          .cashDiscounts());
+    assertEquals(List.of("IZUGFeRDPaymentDiscountTerms.getBaseDate"),
+                 recounted.losses()
+                          .stream()
+                          .map(MappingLoss::getter)
+                          .toList());
   }
 }

@@ -7,7 +7,8 @@ Order-X, and any rules you compile yourself. It is based on Saxon-HE.
 > Most applications use the validation through the [`Paniolo`](../README.md) facade, which
 > detects the document type and selects the profile (`paniolo.validate(xml)`). Use
 > `InvoiceValidator` directly when you want to choose the profile yourself or validate without the
-> facade.
+> facade. The website has a complete example with typical rule violations and their fixes:
+> [validate an XRechnung in Java](https://www.nalukit.org/content/paniolo/validate-xrechnung.html).
 
 ## Validate against XRechnung
 
@@ -191,7 +192,10 @@ showed:
   `fatal` or `warning`. A directory with these two folders of the JAR works as well.
 - The 130 example invoices of the package (XML and hybrid PDFs, all profiles and XRECHNUNG) are
   valid without any finding, with 1.10.0 and with the packaged 1.09.2. Paniolo reads them all.
-- The profile schemas are unchanged except for one new EXTENDED element at the line,
+- The schemas of all five profiles make the delivery group of the document,
+  `ram:ApplicableHeaderTradeDelivery`, optional; 1.09.2 requires it. Paniolo writes it with both
+  releases, see [Empty delivery group](#empty-delivery-group). The other changes of the schemas
+  concern EXTENDED. There is one new element at the line,
   `EffectiveNetProductTradePrice` (BT-X-623 with the base quantity BT-X-624), which the model carries
   as `LineExtension.effectiveNetUnitPrice` and `effectiveNetPriceBaseQuantity`: the reader fills them,
   the EXTENDED writer states the element. Only the schema of 1.10.0 knows it, so such a document is
@@ -216,7 +220,8 @@ of 1.09.2 may no longer match. Known changes (of the assert ids of the five prof
 | `BR-AF-*`, `BR-AG-*` (BASIC WL to EXTENDED)        | `BR-IG-*`, `BR-IP-*`                                    |
 | `BR-FXEXT-AF-*`, `BR-FXEXT-AG-*` (EXTENDED)        | `BR-FXEXT-IG-*`, `BR-FXEXT-IP-*`                        |
 | `BR-FXEXT-S08b`                                    | `BR-FXEXT-S-08b`                                        |
-| `CII-SR-464`, `CII-SR-471`, `PEPPOL-EN16931-R008`  | no longer in the rules                                  |
+| `CII-SR-464`, `CII-SR-471`                         | no longer in the rules                                  |
+| `PEPPOL-EN16931-R008` (BASIC, EN 16931, EXTENDED)  | EN 16931 and EXTENDED only, still a warning             |
 | none                                               | `BR-CO-25`, `FX-SCH-A-002401`, `BR-FXEXT-13`, `-14`, `-27`, `BR-FXEXT-CO-32` and others |
 | reports without id (`SCHEMATRON-REPORT`)           | official ids `FX-SCH-R-…` with the flag `warning`       |
 
@@ -241,6 +246,42 @@ Check such documents with `FacturXVersion.ZUGFERD_2_5`. The tests
 `FacturXVersionTest`, `FacturXRuleVersionTest` and `FacturX110PackageTest` (all five profiles) cover this; the optional
 environment variable `PANIOLO_FACTURX_RULES` runs the tests of `paniolo-facturx` against another
 release. A check with KoSIT is not part of the tests.
+
+#### Empty delivery group
+
+An invoice without `delivery(...)`, for example for a service billed for a period, is written to CII with
+an empty delivery group:
+
+```xml
+<ram:ApplicableHeaderTradeDelivery/>
+```
+
+The CII schema D16B, which EN 16931 and XRechnung use, and the profile schemas of Factur-X 1.09.2
+require this element but none of its children. Only the profile schemas of Factur-X 1.10.0 allow
+leaving it out. Rule `PEPPOL-EN16931-R008` (no empty elements) treats it differently:
+
+| Check                                                      | Finding for the empty group     | Without the group |
+|------------------------------------------------------------|---------------------------------|-------------------|
+| Automatic check of EN 16931 and XRechnung (KoSIT rules)    | none, the rule exempts it       | invalid (XSD)     |
+| Factur-X 1.10.0, EN 16931 and EXTENDED                     | `PEPPOL-EN16931-R008`, warning  | valid             |
+| Factur-X 1.10.0, EN 16931 with `en16931Check(true)`        | `PEPPOL-EN16931-R008`, warning  | invalid (XSD)     |
+| Factur-X 1.10.0, BASIC                                     | none                            | valid             |
+| Factur-X 1.09.2, BASIC, EN 16931 and EXTENDED              | `PEPPOL-EN16931-R008`, warning  | invalid (XSD)     |
+
+- The invoice is valid in all these checks. Paniolo keeps the warning as the official rules state it, and
+  still reports other empty elements.
+- Do not add a delivery date or a deliver-to party only to avoid the warning. If the delivery date is
+  known, state it with `delivery(...)`; the group is then not empty.
+- An `AcceptancePolicy` with `rejectOnWarnings()` rejects such an invoice.
+- The prefix of the element does not matter. The rule in the KoSIT release `v2026-08-31` (XRechnung 3.0.2) exempts
+  the element by its name with prefix, `name() = 'ram:ApplicableHeaderTradeDelivery'`, and so rejects the same invoice
+  if it uses another prefix or a default namespace. When Paniolo loads the rule, it replaces this comparison by
+  `self::ram:ApplicableHeaderTradeDelivery`, which compares the namespace. The packaged file is
+  unchanged, and other validators with the same release, such as the KoSIT validator, may still reject such a
+  document. Paniolo itself always writes the prefix `ram`.
+
+As of 27 December 2026, no statement by FeRD on whether the warning is intended for this element is known; the
+question is open in [Mustangproject issue 1408](https://github.com/ZUGFeRD/mustangproject/issues/1408).
 
 The French profile EXTENDED-CTC-FR is checked in two steps, because its rules come from another
 package: the Factur-X EXTENDED schema alone, then the EXTENDED-CTC-FR Schematron of FNFE-MPE and,
@@ -267,6 +308,11 @@ by BT-24.
 var older = ValidationProfile.xrechnung(XrechnungRules.legacyBundle("2.3"), ValidationProfile.Syntax.CII);
 var zf1   = ValidationProfile.zugferd1(FacturXRules.zugferd1());       // ZUGFeRD1p0.xsd, ZUGFeRD_1p0.xslt
 ```
+
+Rule `UBL-SR-43` of the releases for XRechnung 1.2 and 2.0 allows the project reference of a credit note
+(BT-11, document type 50) only if the document element has no prefix: `name(/*) = 'CreditNote'`. When Paniolo
+loads the rule, it uses `local-name(/*)` instead, as the rule itself does since XRechnung 2.1. This and the
+exemption of the [empty delivery group](#empty-delivery-group) are the only official rules that Paniolo corrects.
 
 The ZUGFeRD 1.0 Schematron reports elements ZUGFeRD 1.0 does not use as successful reports
 without flag. `ValidationProfile.UNFLAGGED_REPORTS` in `severityOverrides` sets the severity of

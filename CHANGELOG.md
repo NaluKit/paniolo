@@ -6,9 +6,161 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-31
+
+Patch release that corrects how due dates, cash discounts, and late payment penalties of CII and ZUGFeRD 1.0
+invoices are read, and that maps more Mustang invoices completely. Two official rules no longer reject valid
+XRechnung documents because of a namespace prefix. The API does not change, but some documents whose values were
+read or mapped incompletely before are now rejected; see [Migration to 3.0.1](CHANGELOG.md#migration-to-301) and the
+[API reference for 3.0.1](docs/api/3.0.1.md).
+
+### Migration to 3.0.1
+
+The API does not change. Some documents whose values were read or mapped incompletely before are now rejected.
+Check these points before the update:
+
+- **Cash discounts and late payment penalties with a period in months.** Strict reading, the default of `read`,
+  and `migrateZugferd1` reject a structured period in another unit than days or weeks with an
+  `IllegalArgumentException`. This concerns Factur-X EXTENDED and ZUGFeRD 1.0, also valid documents; validation and
+  the `#SKONTO#` lines of XRechnung do not change.
+  - To accept such documents, read them with `ReadMode.LENIENT` and check the warning `READ-CASH-DISCOUNT`. A cash
+    discount or penalty of EXTENDED is kept without its period; for ZUGFeRD 1.0 outside EXTENDED only the text of
+    the cash discount is kept. Take the period from the original document.
+  - `migrateZugferd1` has no lenient mode. Read the document leniently and write the invoice as CII, on the command
+    line with `read --lenient FILE -o invoice.json` and `to-xml invoice.json --syntax CII`.
+  - Invoices that you have read with an earlier version and stored, e.g. as JSON, can state a wrong period: one day
+    instead of one month, or two days instead of two weeks. Read them again from the original document.
+- **ZUGFeRD 1.0 with several different due dates.** Strict reading and `migrateZugferd1` reject such a document
+  outside EXTENDED. Migrate it with `FacturXProfile.EXTENDED`, which keeps all dates, or read it with
+  `ReadMode.LENIENT`, which keeps the first one and reports the others as `READ-DUE-DATE`.
+- **`paniolo-mustang`** reports values as `MappingLoss` that it dropped without a message before, e.g. a base date of
+  a cash discount other than the issue date, or a credit transfer account without number. `toInvoice` refuses
+  such invoices; use `map` and check `losses()` to accept them. `Invoice.dueDate` is null if the Mustang
+  invoice states only the end of a cash discount.
+
+### Fixed
+
+- The automatic validation no longer rejects a valid CII XRechnung without delivery data only because it uses another
+  prefix than `ram`, or a default namespace, for the same namespace. The KoSIT rule `PEPPOL-EN16931-R008` of
+  XRechnung 3.0.2 exempts the empty `ram:ApplicableHeaderTradeDelivery` by its name with prefix; Paniolo now compares
+  the namespace instead. For an EN 16931 invoice, where the rule only informs, this finding disappears as well. Other
+  empty elements and the warning of the Factur-X rules are reported as before, and the packaged rules are unchanged. See
+  [Empty delivery group](paniolo/docs/validation.md#empty-delivery-group).
+- The automatic validation no longer rejects a UBL credit note of XRechnung 2.0 only because its document element has a
+  prefix and it states a project reference (BT-11, document type 50). For XRechnung 1.2 the same finding was a warning.
+  The rule `UBL-SR-43` of these old releases compared the name with its prefix; Paniolo now uses the expression that the
+  rule has since XRechnung 2.1. The packaged rules are unchanged.
+- `paniolo-mustang`: an account of the seller next to a direct debit with the same payment means code, e.g. `59`, no
+  longer replaces the direct debit. The adapter reported the direct debit as loss, so `toInvoice` refused the invoice;
+  now it maps the account to BG-17 next to the direct debit (BG-19) with mandate, creditor identifier, and debited
+  account. A different payment means code or text of such an account is reported as loss. If all accounts of the seller
+  state another code, e.g. `58`, the direct debit is still reported as loss. See
+  [Accounts next to a direct debit](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: the name and BIC of a credit transfer account with neither an IBAN nor a proprietary account
+  number were dropped without a `MappingLoss` if the invoice had another account, so `toInvoice` accepted the
+  invoice. They are now reported as loss.
+- The due date of a CII invoice (BT-9) no longer depends on the order of its payment terms. If the first plain term has
+  only text and the further plain terms state exactly one due date, `Invoice.dueDate` and `Invoice.paymentTerms` are now
+  those of the term with the date, and the text is kept in `ExtendedInformation.paymentTerms`; before, `dueDate` was
+  null and the date was found there only. Several different due dates are kept as before and none is chosen, and the base
+  date of a cash discount is never the due date. `<paniolo-viewer>` shows the same. See
+  [Profile EXTENDED](paniolo-facturx/README.md#profile-extended).
+- The due date of a ZUGFeRD 1.0 invoice (BT-9) no longer depends on the order of its payment terms. The reader took the
+  last date, also the one until which a cash discount applies, and dropped the others without a warning. Now the terms
+  without cash discount give the due date. Several different due dates are kept as additional payment terms in EXTENDED;
+  outside EXTENDED strict reading and `migrateZugferd1` reject such a document, and lenient reading keeps the first date
+  and reports the others as `READ-DUE-DATE`. See [ZUGFeRD 1.0](paniolo-facturx/README.md#zugferd-10).
+- Reading a ZUGFeRD 1.0 invoice outside EXTENDED reports a base date of a cash discount other than the issue date, and an
+  amount other than the percentage of its base amount, as `READ-CASH-DISCOUNT`. Both were dropped without a warning,
+  although a `CashDiscount` counts its period from the issue date and has no amount.
+- Reading a CII invoice of the profile EXTENDED or a ZUGFeRD 1.0 invoice no longer ignores the unit of the period of a
+  cash discount or late payment penalty: a month was read, and written again, as one day and two weeks as two days. Weeks
+  are now converted to days. A document with another unit is rejected by strict reading, the default of `read`, and by
+  `migrateZugferd1`, although it can be valid; lenient reading reports it as `READ-CASH-DISCOUNT`. See
+  [Profile EXTENDED](paniolo-facturx/README.md#profile-extended).
+- `paniolo-mustang`: an invoice with several payment terms that Mustang imported from CII is no longer refused only
+  because of their order. The adapter takes the only due date of the terms as BT-9, and it no longer reports `getDueDate`
+  if Mustang's import has set it to the base date of a cash discount
+  ([Mustang issue 1410](https://github.com/ZUGFeRD/mustangproject/issues/1410)). Different due dates are still reported
+  as loss, and so is a differing `getDueDate` of other implementations of `IExportableTransaction`. See
+  [Several payment terms](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: the date until which a cash discount applies is no longer taken as due date of the invoice (BT-9).
+  Mustang's CII import states it as due date of the payment term. If the cash discount came first, the adapter took its
+  end instead of the net due date and `toInvoice` refused the invoice; if there was no net due date, the end of the cash
+  discount became `Invoice.dueDate` without a `MappingLoss`. Now the net due date is taken in every order, also if it is
+  the same day, and `Invoice.dueDate` is null without one. In that case an additional payment term no longer states the
+  end of a cash discount either, as the written CII would be read with it as due date; an end that differs from the
+  period of the cash discount is reported as loss. See [End of a cash discount](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: a base date other than the issue date and a stated amount other than the percentage of the base
+  amount were dropped without a `MappingLoss` for an entry of `getCashDiscounts`. They are now reported as loss, so
+  `toInvoice` refuses such an invoice.
+- `paniolo-mustang`: the period of a cash discount of a further payment term was dropped without a `MappingLoss` if it
+  had no base date. It is now kept in `PaymentTermsAdjustment.periodDays`; a unit that is not converted is reported, so
+  `toInvoice` refuses such an invoice. Periods in weeks are now converted to days instead of being reported as loss.
+- `paniolo-mustang`: every identifier of a party is carried over if the Mustang version states them. Versions after
+  2.27.0 keep them in `TradeParty.getIdentifiers`, while `getID` and `getGlobalID` return only the last one without and
+  with scheme ([Mustang pull request 1418](https://github.com/ZUGFeRD/mustangproject/pull/1418)). The list is not part of
+  the export interfaces, so the adapter would have dropped the others without a `MappingLoss`. An identifier that the
+  target cannot carry, or a list that contradicts the two getters, is reported as loss. Nothing changes with Mustang
+  2.27.0, whose import does not keep the others. See [Several identifiers](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: a getter that the adapter reads by reflection and that fails is reported as loss, so `toInvoice`
+  refuses the invoice. This concerns `getAccountingReference`, `getTaxPointDate`, `getIndustryAssignedID`,
+  `getProprietaryID`, and `TradeParty.getIdentifiers`. An `IllegalStateException` was treated as if the invoice had no
+  such value, and any other exception ended `map`.
+- `paniolo-mustang`: the ship-to party of a line, which Mustang versions after 2.27.0 state in
+  `IZUGFeRDExportableItem.getLineShipTo`
+  ([Mustang pull request 1385](https://github.com/ZUGFeRD/mustangproject/pull/1385)), is mapped to
+  `LineExtension.shipTo` for the profiles EXTENDED and EXTENDED-CTC-FR. It was reported as loss, so `toInvoice` refused
+  such an invoice; for other profiles it still is. A party with only a name or an identifier is kept as it is. Nothing
+  changes with Mustang 2.27.0. See [Delivery](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: an invoicer, invoicee, ultimate ship-to party, or item seller of a line without address no longer
+  ends `map` with a `NullPointerException` for the profile EXTENDED, which requires none. The party is kept with its name
+  and identifiers; the values of an address without country, and of a party with neither name nor identifier, are
+  reported as loss.
+- `paniolo-mustang`: a seller, buyer, or tax representative without country, which EN 16931 requires, is rejected with an
+  `IllegalArgumentException` that names the party and the business term instead of a `NullPointerException`.
+- `paniolo-mustang`: the scheme of the location identifier of the ship-to party (BT-71-1) is mapped. It was reported as
+  loss, so `toInvoice` refused such an invoice.
+- `<paniolo-viewer>` shows codes and file names in parentheses without a space before the closing one, `(58)`
+  instead of `(58 )`. This concerns the payment means, the VAT category of a line, the document type, the name of
+  the XML file in a PDF, and the reason codes of allowances and charges.
+- The project and source code links in the POMs of the modules no longer lead to missing pages: Maven appended the
+  artifact ID to the inherited address. The project link now opens the [Paniolo website](https://www.nalukit.org/content/paniolo/index.html).
+
+### Documentation
+
+- The JavaDoc of `read`, `migrateZugferd1`, `ReadMode`, and `PaymentTermsAdjustment` and the guides for XML and CII
+  describe the units of cash discount periods and the due date. `InvoiceValidator` and the README of `paniolo-rules`
+  name the two official rules that Paniolo corrects, and `MustangInvoiceAdapter` the getters of newer Mustang versions.
+- The heap recommendations in the README use the peak memory of the 3.0.0 performance study.
+- `paniolo-mustang`: describe that Mustang's CII import drops a cash discount whose period is not in days, which the
+  adapter cannot report. See [Usage](paniolo-mustang/README.md#usage).
+- Link the guides, the live demo and the comparisons on the website from the README, the module READMEs and the
+  documentation of validation, XML and PDF layout.
+- Correct the differences between Factur-X 1.09.2 and 1.10.0: `PEPPOL-EN16931-R008` (no empty elements) is
+  gone from BASIC only and stays a warning in EN 16931 and EXTENDED, and the profile schemas of 1.10.0 no
+  longer require `ram:ApplicableHeaderTradeDelivery`.
+- Describe how the rules treat the empty delivery group of an invoice without delivery data: the Factur-X
+  rules report a warning, the KoSIT rules exempt the element, and the invoice is valid in both. The behavior
+  does not change; tests cover both Factur-X releases. See
+  [Empty delivery group](paniolo/docs/validation.md#empty-delivery-group).
+- Align the library comparison with the verified 3.0.0 performance and CI evidence, and separate
+  historical performance studies from the current release results.
+- Record the fresh Paniolo 3.0.0 / Mustangproject 2.27.0 performance study of 26 December 2026,
+  including allocation, parallel load, the fixed corpus, large invoices and explicit resource policies.
+- The README states a new versioning policy: small API changes, such as new components of a record, are part of a
+  minor release from now on, and a major release is reserved for large changes that are collected. Minor releases
+  usually appear every four to eight weeks. `check-release.sh` warns if a minor release has no migration notes. See
+  [Versioning and release cadence](README.md#versioning-and-release-cadence).
+
 ## [3.0.0] - 2026-12-26
 
-See the [API reference for 3.0.0](docs/api/3.0.0.md).
+Protects applications that process documents from others: it limits the size of PDFs, JSON, and findings, rejects
+PDFs with active content when XML is embedded into them, and keeps values of documents out of logs and error
+messages. Validation results state the digest of the validated file, and the visualizer shows a verdict only for
+a report that belongs to the document. It is a major release because the record `ValidationResult` has a new
+component and documents are handled more strictly; see
+[Migration to 3.0.0](CHANGELOG.md#migration-to-300) and the [API reference for 3.0.0](docs/api/3.0.0.md).
 
 ### Migration to 3.0.0
 
@@ -1503,7 +1655,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/3.0.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/3.0.1...HEAD
+[3.0.1]: https://github.com/NaluKit/paniolo/releases/tag/3.0.1
 [3.0.0]: https://github.com/NaluKit/paniolo/releases/tag/3.0.0
 [2.0.1]: https://github.com/NaluKit/paniolo/releases/tag/2.0.1
 [2.0.0]: https://github.com/NaluKit/paniolo/releases/tag/2.0.0

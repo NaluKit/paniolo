@@ -26,13 +26,17 @@ A preview with a watermark can use a placeholder invoice number such as `DRAFT`;
 still needs a non-blank number. The preview does not allocate a final number. Assign it before
 creating the final invoice; see [PDF profiles](../README.md#pdf-profiles-of-topdf).
 
+Guides with complete examples are on the website:
+[create a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/create-zugferd-pdf.html) and
+[read a ZUGFeRD PDF in Java](https://www.nalukit.org/content/paniolo/read-zugferd-pdf.html).
+
 ## Dependency
 
 ```xml
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-facturx</artifactId>
-  <version>3.0.0</version>
+  <version>3.0.1</version>
 </dependency>
 ```
 
@@ -236,6 +240,18 @@ byte[] extended = paniolo.migrateZugferd1(zugferd1Xml, FacturXProfile.EXTENDED);
   target EXTENDED. Notes with several texts are joined. Allowances and charges without reason get
   "Allowance" or "Charge", as EN 16931 requires a reason. BASIC lines with only an amount get one
   price for the whole quantity.
+- The due date (BT-9) is the one of the payment terms without cash discount, whatever their order. If they
+  state several different ones, EXTENDED keeps them as additional payment terms; outside EXTENDED strict
+  reading, and so the migration, rejects the document, and lenient reading keeps the first and reports the
+  others as `READ-DUE-DATE`. The date until which a cash discount applies is the due date only outside
+  EXTENDED and if the document states no other; otherwise it is reported there, as a `CashDiscount` keeps
+  its period in days. This period counts from the issue date, so another base date of the cash discount is
+  reported as `READ-CASH-DISCOUNT` outside EXTENDED, and so is an amount other than the percentage of its base
+  amount.
+- The period of a cash discount or late payment penalty is read in days; weeks are converted. Another unit,
+  e.g. a month, has no fixed number of days: strict reading, and so the migration, rejects the document.
+  Lenient reading reports it as `READ-CASH-DISCOUNT` and keeps the discount or penalty without period in
+  EXTENDED; outside EXTENDED it does not keep the cash discount, only its text.
 - Rejected: direct debits (ZUGFeRD 1.0 carries no mandate reference), charges on the gross price,
   and totals that do not match the content.
 - ZUGFeRD 1.0 itself is validated against its schema and Schematron (packaged in
@@ -414,7 +430,15 @@ the profile are checked by validation. Invoice seller and buyer addresses can co
 of it back; payment terms with a partial amount, discount, or penalty go to `extended()`, the first
 plain term to `paymentTerms` and `dueDate`; a term with its own payee is an EXTENDED term, too, and
 so is every further plain term with description or due date (e.g. instalments without amount, as
-Mustang writes them).
+Mustang writes them). If the first plain term has no due date and the further ones state exactly one,
+the term with this date goes to `paymentTerms` and `dueDate` instead, so the due date does not depend
+on the order; several different due dates stay in `extended()`. The base date of a cash discount is
+never the due date.
+
+The model keeps the period of a cash discount or late payment penalty in days (`periodDays`); the reader
+converts weeks. Another unit, e.g. a month, has no fixed number of days: strict reading rejects the
+document, although it is valid, and lenient reading keeps the discount or penalty without period and
+reports it as `READ-CASH-DISCOUNT`.
 
 With document allowances, charges, or logistics service charges, the writer splits the taxable
 amount of every VAT category (BT-116) into the amount of the regular lines of the category (`LineTotalBasisAmount`) and the rest

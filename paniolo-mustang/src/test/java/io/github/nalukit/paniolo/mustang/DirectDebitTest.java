@@ -261,18 +261,7 @@ class DirectDebitTest {
                                             "BYLADEM1001")),
                  mapped.paymentInstruction()
                        .creditTransfers());
-    for (var syntax : List.of(InvoiceSyntax.CII,
-                              InvoiceSyntax.UBL)) {
-      byte[] xml = PANIOLO.toBytes(mapped,
-                                   syntax);
-      assertEquals(mapped.paymentInstruction(),
-                   PANIOLO.read(xml)
-                          .paymentInstruction(),
-                   syntax::toString);
-      assertTrue(PANIOLO.validate(xml)
-                        .isValid(),
-                 syntax::toString);
-    }
+    assertKept(mapped);
   }
 
   @Test
@@ -469,6 +458,250 @@ class DirectDebitTest {
                           .paymentInstruction()
                           .creditTransfers()
                           .size());
+    }
+  }
+
+  /**
+   * An account at the seller next to a direct debit is the account of the payee: the role is known, so both
+   * are mapped, as Paniolo reads them from the document. The invoice is imported by Mustang with the debited
+   * account only, because Mustang 2.27.0 replaces it with the account of the payee if the document has both.
+   */
+  @Test
+  void mapsAnAccountOfTheSellerNextToTheDirectDebit() throws Exception {
+    for (var seller : List.of(means(OTHER,
+                                    "59",
+                                    "Lastschrift"),
+                              means(OTHER,
+                                    "59",
+                                    "Lastschrift").setBIC("BYLADEM1001")
+                                                  .setAccountName("Muster GmbH"),
+                              // the same account in both roles
+                              means(DEBITED,
+                                    "59",
+                                    "Lastschrift"))) {
+      var source = withDebit("Lastschrift",
+                             List.of());
+      source.setCreditorReferenceID("DE98ZZZ09999999999");
+      var importer = new ZUGFeRDInvoiceImporter();
+      importer.fromXML(new String(PANIOLO.toBytes(adapter.toInvoice(source),
+                                                  InvoiceSyntax.CII),
+                                  StandardCharsets.UTF_8));
+      var imported = importer.extractInvoice();
+      imported.getSender()
+              .addBankDetails(seller);
+
+      var mapped  = adapter.toInvoice(imported);
+      var payment = mapped.paymentInstruction();
+      assertEquals(PaymentMeansCode.CODE_59,
+                   payment.meansCode());
+      assertEquals("Lastschrift",
+                   payment.meansText());
+      assertEquals(new io.github.nalukit.paniolo.model.common.DirectDebit("M-1",
+                                                                          "DE98ZZZ09999999999",
+                                                                          DEBITED),
+                   payment.directDebit());
+      assertEquals(List.of(new CreditTransfer(seller.getIBAN(),
+                                              seller.getAccountName(),
+                                              seller.getBIC())),
+                   payment.creditTransfers());
+      assertKept(mapped);
+    }
+  }
+
+  /**
+   * The values of a new {@link BankDetails} are not stated by anybody, a code is only missing.
+   */
+  @Test
+  void acceptsAnAccountOfTheSellerWithoutAnotherPaymentMeans() {
+    for (var seller : List.of(new BankDetails(OTHER).setPaymentMeansCode("59"),
+                              means(OTHER,
+                                    "59",
+                                    null),
+                              means(OTHER,
+                                    null,
+                                    " "))) {
+      var payment = adapter.toInvoice(withSellerAccounts(seller))
+                           .paymentInstruction();
+      assertEquals(PaymentMeansCode.CODE_59,
+                   payment.meansCode());
+      assertEquals("Lastschrift",
+                   payment.meansText());
+      assertEquals(DEBITED,
+                   payment.directDebit()
+                          .debitedAccountId());
+      assertEquals(1,
+                   payment.creditTransfers()
+                          .size());
+    }
+  }
+
+  @Test
+  void reportsAnotherTextOfAnAccountOfTheSeller() {
+    Invoice invoice = withSellerAccounts(means(OTHER,
+                                               "59",
+                                               "Different text"));
+    var mapping = adapter.map(invoice);
+    assertEquals(List.of("IZUGFeRDTradeSettlementPayment.getPaymentMeansInformation"),
+                 getters(mapping));
+    assertEquals(List.of("Different text"),
+                 values(mapping));
+    var payment = mapping.invoice()
+                         .paymentInstruction();
+    assertEquals("Lastschrift",
+                 payment.meansText());
+    assertEquals(DEBITED,
+                 payment.directDebit()
+                        .debitedAccountId());
+    assertThrows(IllegalArgumentException.class,
+                 () -> adapter.toInvoice(invoice));
+  }
+
+  /**
+   * Another code next to an account with the code of the direct debit is reported, whatever the order.
+   */
+  @Test
+  void reportsAnotherCodeOfAnAccountOfTheSeller() {
+    var debit = means(OTHER,
+                      "59",
+                      "Lastschrift");
+    var other = means("DE89370400440532013000",
+                      "42",
+                      null);
+    for (var accounts : List.of(List.of(debit,
+                                        other),
+                                List.of(other,
+                                        debit))) {
+      Invoice invoice = withSellerAccounts(accounts.toArray(BankDetails[]::new));
+      var     mapping = adapter.map(invoice);
+      assertEquals(List.of("IZUGFeRDTradeSettlementPayment.getPaymentMeansCode"),
+                   getters(mapping));
+      assertEquals(List.of("42"),
+                   values(mapping));
+      var payment = mapping.invoice()
+                           .paymentInstruction();
+      assertEquals(PaymentMeansCode.CODE_59,
+                   payment.meansCode());
+      assertEquals(2,
+                   payment.creditTransfers()
+                          .size());
+      assertEquals(DEBITED,
+                   payment.directDebit()
+                          .debitedAccountId());
+      assertThrows(IllegalArgumentException.class,
+                   () -> adapter.toInvoice(invoice));
+    }
+  }
+
+  /**
+   * A credit transfer (58) and a direct debit (59) are two payment means: only one can be mapped. Mustang
+   * exports 58 for a new {@link BankDetails} at the seller, so its values are no exception here.
+   */
+  @Test
+  void reportsADirectDebitNextToACreditTransfer() {
+    for (var seller : List.of(new BankDetails(OTHER),
+                              means(OTHER,
+                                    "58",
+                                    null))) {
+      Invoice invoice = withSellerAccounts(seller);
+      var     mapping = adapter.map(invoice);
+      assertEquals(List.of("M-1"),
+                   values(mapping));
+      assertEquals(PaymentMeansCode.CODE_58,
+                   mapping.invoice()
+                          .paymentInstruction()
+                          .meansCode());
+      assertThrows(IllegalArgumentException.class,
+                   () -> adapter.toInvoice(invoice));
+    }
+  }
+
+  @Test
+  void reportsAnAccountOfTheSellerWithoutNumber() {
+    Invoice invoice = withSellerAccounts(new BankDetails(null,
+                                                         "BYLADEM1001").setAccountName("Muster GmbH")
+                                                                       .setPaymentMeansCode("59"));
+    var mapping = adapter.map(invoice);
+    assertEquals(List.of("Muster GmbH",
+                         "BYLADEM1001"),
+                 values(mapping));
+    assertEquals(DEBITED,
+                 mapping.invoice()
+                        .paymentInstruction()
+                        .directDebit()
+                        .debitedAccountId());
+  }
+
+  /**
+   * The role of the accounts at the recipient stays unknown, and further direct debits are still lost.
+   */
+  @Test
+  void reportsOtherAccountsAndDebitsNextToAnAccountOfTheSeller() {
+    Invoice invoice = withSellerAccounts(means(OTHER,
+                                               "59",
+                                               "Lastschrift"));
+    invoice.getRecipient()
+           .addBankDetails(new BankDetails("DE89370400440532013000"));
+    invoice.getSender()
+           .addDebitDetails(new DirectDebit(DEBITED,
+                                            "M-2"));
+    assertEquals(List.of("M-2",
+                         "DE89370400440532013000"),
+                 values(adapter.map(invoice)));
+  }
+
+  /**
+   * Without a direct debit as well, an account without number is reported, wherever it is in the list.
+   */
+  @Test
+  void reportsACreditTransferWithoutNumber() {
+    var complete = new BankDetails(OTHER);
+    var noNumber = new BankDetails(null,
+                                   "BYLADEM1001").setAccountName("Muster GmbH");
+    for (var accounts : List.of(List.of(complete,
+                                        noNumber),
+                                List.of(noNumber,
+                                        complete))) {
+      Invoice invoice = withTransfers(accounts.toArray(BankDetails[]::new));
+      var     mapping = adapter.map(invoice);
+      assertEquals(List.of("IZUGFeRDTradeSettlementPayment.getAccountName",
+                           "IZUGFeRDTradeSettlementPayment.getOwnBIC"),
+                   getters(mapping));
+      assertEquals(List.of("Muster GmbH",
+                           "BYLADEM1001"),
+                   values(mapping));
+      assertEquals(List.of(new CreditTransfer(OTHER,
+                                              null,
+                                              null)),
+                   mapping.invoice()
+                          .paymentInstruction()
+                          .creditTransfers());
+      assertThrows(IllegalArgumentException.class,
+                   () -> adapter.toInvoice(invoice));
+    }
+  }
+
+  private static Invoice withSellerAccounts(BankDetails... accounts) {
+    Invoice invoice = withDebit("Lastschrift",
+                                List.of());
+    for (var account : accounts) {
+      invoice.getSender()
+             .addBankDetails(account);
+    }
+    return invoice;
+  }
+
+  private static void assertKept(io.github.nalukit.paniolo.model.Invoice mapped) {
+    for (var syntax : List.of(InvoiceSyntax.CII,
+                              InvoiceSyntax.UBL)) {
+      byte[] xml = PANIOLO.toBytes(mapped,
+                                   syntax);
+      assertEquals(mapped.paymentInstruction(),
+                   PANIOLO.read(xml)
+                          .paymentInstruction(),
+                   syntax::toString);
+      assertTrue(PANIOLO.validate(xml)
+                        .isValid(),
+                 syntax::toString);
     }
   }
 

@@ -79,6 +79,10 @@ responses from the order model; see [Order-X](../../paniolo-facturx/README.md#or
 Advice), the delivery note the Mustang project embeds as `cida.xml`; see
 [Delivery note (CIDA)](../../paniolo-facturx/README.md#delivery-note-cida).
 
+The due date (BT-9) does not depend on the order of the payment terms, and weeks in the period of a
+structured cash discount or late payment penalty are converted to days. Strict reading rejects a period in
+another unit, e.g. a month; see [profile EXTENDED](../../paniolo-facturx/README.md#profile-extended).
+
 Writer and reader are stateless; create them once and share them between threads.
 
 For invoice construction, see the [shared model](../../paniolo-shared-model/README.md) and the

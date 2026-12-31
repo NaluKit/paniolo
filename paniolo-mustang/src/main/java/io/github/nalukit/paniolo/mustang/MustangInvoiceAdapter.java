@@ -67,6 +67,7 @@ import io.github.nalukit.paniolo.model.extended.TypedDocumentReference;
 import org.mustangproject.BankDetails;
 import org.mustangproject.FileAttachment;
 import org.mustangproject.IncludedNote;
+import org.mustangproject.SchemedID;
 import org.mustangproject.TradeParty;
 import org.mustangproject.ZUGFeRD.IAbsoluteValueProvider;
 import org.mustangproject.ZUGFeRD.IExportableTransaction;
@@ -134,14 +135,16 @@ import java.util.function.Predicate;
  * What Mustang itself does not state cannot be reported, e.g. that an account next to a direct debit
  * has two roles, see {@link Builder#recipientAccountsAsPayee(boolean)}.
  * {@link #FIELDS} documents the mapping of every getter. Content of the Factur-X profile EXTENDED
- * (fax numbers, invoicer and invoicee, line hierarchy, several price allowances, product
- * characteristics, ...) is carried over only if the target profile is EXTENDED.
+ * (fax numbers, invoicer and invoicee, ship-to party of a line, line hierarchy, several price
+ * allowances, product characteristics, ...) is carried over only if the target profile is EXTENDED.
  *
  * <p>Compiled and tested against Mustang 2.27.0; the application brings its own Mustang library.
  * Getters that the adapter maps and that Mustang 2.26.0 does not have (BT-19
  * {@code getAccountingReference}, BT-7 {@code getTaxPointDate}, {@code getIndustryAssignedID},
- * {@code getProprietaryID} of a credit transfer) are read by reflection, so 2.26.0 still works; every other
- * getter of the export interfaces it does not know is reported as loss if it carries a value.
+ * {@code getProprietaryID} of a credit transfer) are read by reflection, so 2.26.0 still works. The same
+ * applies to {@code TradeParty.getIdentifiers} (every identifier of a party) and {@code getLineShipTo} (ship-to
+ * party of a line) of versions after 2.27.0. Such a getter that fails is reported as loss. Every other
+ * getter of the export interfaces the adapter does not know is reported as loss if it carries a value.
  * Instances are immutable and thread-safe; the Mustang objects are only read.
  */
 public final class MustangInvoiceAdapter {
@@ -188,8 +191,9 @@ public final class MustangInvoiceAdapter {
    * @param transaction the Mustang invoice; must not be {@code null}
    * @return the invoice and the losses
    * @throws IllegalArgumentException if the Mustang invoice violates a check of the Paniolo model,
-   *                                  e.g. a missing invoice number, a missing VAT rate, or an
-   *                                  unknown code
+   *                                  e.g. a missing invoice number, a missing VAT rate, a
+   *                                  missing country of the seller, the buyer, or the tax
+   *                                  representative, or an unknown code
    */
   public MustangMapping map(IExportableTransaction transaction) {
     Objects.requireNonNull(transaction,
@@ -285,21 +289,18 @@ public final class MustangInvoiceAdapter {
       onlyExtended("IExportableTransaction.getInvoicer",
                    t.getInvoicer(),
                    "the invoicer",
-                   () -> info.invoicer(party(t.getInvoicer(),
-                                             "invoicer",
-                                             false)));
+                   () -> info.invoicer(extendedParty(t.getInvoicer(),
+                                                     "invoicer")));
       onlyExtended("IExportableTransaction.getInvoicee",
                    t.getInvoicee(),
                    "the invoicee",
-                   () -> info.invoicee(party(t.getInvoicee(),
-                                             "invoicee",
-                                             false)));
+                   () -> info.invoicee(extendedParty(t.getInvoicee(),
+                                                     "invoicee")));
       onlyExtended("IExportableTransaction.getEndCustomerDeliveryAddress",
                    t.getEndCustomerDeliveryAddress(),
                    "the ultimate ship-to party",
-                   () -> info.ultimateShipTo(party(t.getEndCustomerDeliveryAddress(),
-                                                   "ultimate ship-to party",
-                                                   false)));
+                   () -> info.ultimateShipTo(extendedParty(t.getEndCustomerDeliveryAddress(),
+                                                           "ultimate ship-to party")));
       builder.delivery(delivery());
       onlyExtended("IExportableTransaction.getDeliveryTypeCode",
                    t.getDeliveryTypeCode(),
@@ -374,7 +375,8 @@ public final class MustangInvoiceAdapter {
       Date taxPoint = newer(t,
                             IExportableTransaction.class,
                             "getTaxPointDate",
-                            Date.class);
+                            Date.class,
+                            "the invoice");
       if (taxPoint != null && t.getVATDueDateTypeCode() != null) {
         lost("IExportableTransaction.getTaxPointDate",
              taxPoint,
@@ -398,16 +400,39 @@ public final class MustangInvoiceAdapter {
     private Party party(IZUGFeRDExportableTradeParty party,
                         String role,
                         boolean seller) {
+      return party(party,
+                   role,
+                   seller,
+                   seller,
+                   address(party.getStreet(),
+                           party.getAdditionalAddress(),
+                           party.getAdditionalAddressExtension(),
+                           party.getZIP(),
+                           party.getLocation(),
+                           requiredCountry(party.getCountry(),
+                                           seller ?
+                                           "BT-40" :
+                                           "BT-55",
+                                           named(role,
+                                                 party))));
+    }
+
+    /**
+     * @param severalLocal true if the party may have several identifiers without scheme: the seller and,
+     *                     in EXTENDED, the item seller; Factur-X EXTENDED allows one for every other party
+     * @param address      the address, or null for a party that needs none
+     */
+    private Party party(IZUGFeRDExportableTradeParty party,
+                        String role,
+                        boolean seller,
+                        boolean severalLocal,
+                        Address address) {
       var builder = Party.create()
                          .name(party.getName())
-                         .address(address(party.getStreet(),
-                                          party.getAdditionalAddress(),
-                                          party.getAdditionalAddressExtension(),
-                                          party.getZIP(),
-                                          party.getLocation(),
-                                          party.getCountry()))
+                         .address(address)
                          .vatId(party.getVATID());
-      String name    = role + " " + party.getName();
+      String name    = named(role,
+                             party);
       String subject = "the " + name;
       unsupported(party,
                   IZUGFeRDExportableTradeParty.class,
@@ -425,10 +450,27 @@ public final class MustangInvoiceAdapter {
              subject,
              "EN 16931 has additional legal information for the seller only, not for the " + name);
       }
-      if (party.getGlobalID() != null) {
+      var     identifiers = identifiers(party,
+                                        subject);
+      boolean several     = seller || extended;
+      if (several && !identifiers.complete()
+                                 .isEmpty()) {
+        allIdentifiers(builder,
+                       identifiers.complete(),
+                       severalLocal ?
+                       null :
+                       localIdentifier(identifiers.complete(),
+                                       party.getID()),
+                       name);
+      } else if (identifiers.single() != null) {
+        builder.identifier(identifiers.single()
+                                      .id(),
+                           identifiers.single()
+                                      .schemeId());
+      } else if (party.getGlobalID() != null) {
         String  local  = party.getID();
         boolean second = local != null && !local.equals(party.getGlobalID());
-        if (second && (seller || extended)) {
+        if (second && several) {
           // The seller identifier (BT-29) is repeatable; EXTENDED keeps several identifiers of
           // every party.
           builder.identifier(local)
@@ -446,6 +488,14 @@ public final class MustangInvoiceAdapter {
         }
       } else {
         builder.identifier(party.getID());
+      }
+      if (!several || identifiers.complete()
+                                 .isEmpty()) {
+        furtherIdentifiers(identifiers,
+                           subject,
+                           several ?
+                           "getID or getGlobalID of the " + name + " states another identifier than getIdentifiers, which Mustang does not change with them; the identifiers of getID and getGlobalID are used, as in Mustang's export" :
+                           "EN 16931 has one identifier of the " + name + "; a further one needs the profile EXTENDED");
       }
       if (party.getUriUniversalCommunicationID() != null) {
         builder.electronicAddress(new ElectronicAddress(party.getUriUniversalCommunicationID(),
@@ -500,6 +550,169 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
+     * The identifiers that {@code TradeParty.getIdentifiers} of a Mustang version after
+     * {@value MustangGetters#RELEASE} states.
+     *
+     * @param complete all of them in the order of the invoice; empty if there are none, or if getID or
+     *                 getGlobalID states an identifier that is not among them
+     * @param single   the identifier for a target that has only one, if neither getID nor getGlobalID
+     *                 states any; otherwise null, and the target takes theirs
+     * @param further  those that neither getID, getGlobalID, nor {@code single} states
+     */
+    private record Identifiers(List<PartyIdentifier> complete, PartyIdentifier single, List<PartyIdentifier> further) {
+    }
+
+    /**
+     * Reads {@code TradeParty.getIdentifiers}, which is not part of the export interfaces. Mustang's
+     * import fills the list with every identifier of the party; getID and getGlobalID return only the
+     * last one without and with scheme, and their setters do not change the list.
+     */
+    private Identifiers identifiers(IZUGFeRDExportableTradeParty party,
+                                    String subject) {
+      List<?> list = party instanceof TradeParty ?
+                     newer(party,
+                           TradeParty.class,
+                           "getIdentifiers",
+                           List.class,
+                           subject) :
+                     null;
+      var complete = new ArrayList<PartyIdentifier>();
+      if (list != null) {
+        for (Object entry : list) {
+          if (!(entry instanceof SchemedID identifier)) {
+            lost("TradeParty.getIdentifiers",
+                 entry,
+                 subject,
+                 "the adapter does not know the type of this entry");
+            continue;
+          }
+          if (hasValue(identifier.getID())) {
+            complete.add(identifier(identifier.getID(),
+                                    identifier.getScheme()));
+          } else if (hasValue(identifier.getScheme())) {
+            lost("TradeParty.getIdentifiers",
+                 identifier.getScheme(),
+                 subject,
+                 "an entry has a scheme, but no identifier");
+          }
+        }
+      }
+      String  local   = party.getID();
+      String  global  = party.getGlobalID();
+      var     further = new ArrayList<>(complete);
+      boolean agrees  = true;
+      if (hasValue(global)) {
+        agrees = further.remove(identifier(global,
+                                           party.getGlobalIDScheme()));
+      }
+      if (hasValue(local)) {
+        // The same value in both getters is one identifier.
+        agrees &= further.remove(identifier(local,
+                                            null)) || local.equals(global);
+      }
+      PartyIdentifier single = null;
+      if (!hasValue(local) && !hasValue(global) && !further.isEmpty()) {
+        // As the getters would state it: the last one with scheme, otherwise the last one.
+        single = further.reversed()
+                        .stream()
+                        .filter(identifier -> identifier.schemeId() != null)
+                        .findFirst()
+                        .orElse(further.getLast());
+        further.remove(single);
+      }
+      return new Identifiers(agrees ?
+                             complete :
+                             List.of(),
+                             single,
+                             further);
+    }
+
+    private static PartyIdentifier identifier(String id,
+                                              String scheme) {
+      return new PartyIdentifier(id,
+                                 hasValue(scheme) ?
+                                 scheme :
+                                 null);
+    }
+
+    /**
+     * The identifier without scheme that a party keeps if it may have only one: that of getID, otherwise
+     * the last one, or null.
+     */
+    private static PartyIdentifier localIdentifier(List<PartyIdentifier> identifiers,
+                                                   String id) {
+      var local = identifiers.stream()
+                             .filter(identifier -> identifier.schemeId() == null)
+                             .toList();
+      return local.stream()
+                  .filter(identifier -> identifier.id()
+                                                  .equals(id))
+                  .findFirst()
+                  .orElse(local.isEmpty() ?
+                          null :
+                          local.getLast());
+    }
+
+    /**
+     * Maps the identifiers in the order of the invoice, as reading the invoice with Paniolo does. An
+     * identifier with the scheme SEPA is the creditor identifier (BT-90) and none of the party.
+     *
+     * @param onlyLocal the only identifier without scheme to map, the others are reported; null to map
+     *                  all of them
+     */
+    private void allIdentifiers(Party.Builder builder,
+                                List<PartyIdentifier> identifiers,
+                                PartyIdentifier onlyLocal,
+                                String name) {
+      String subject = "the " + name;
+      var    mapped  = new ArrayList<PartyIdentifier>();
+      for (var identifier : identifiers) {
+        if ("SEPA".equals(identifier.schemeId())) {
+          if (!identifier.id()
+                         .equals(t.getCreditorReferenceID())) {
+            lost("TradeParty.getIdentifiers",
+                 text(identifier),
+                 subject,
+                 "the scheme SEPA marks the creditor identifier (BT-90), which getCreditorReferenceID does not state");
+          }
+        } else if (onlyLocal != null && identifier.schemeId() == null && (!identifier.equals(onlyLocal) || mapped.contains(onlyLocal))) {
+          lost("TradeParty.getIdentifiers",
+               text(identifier),
+               subject,
+               "Factur-X EXTENDED has one identifier without scheme of the " + name);
+        } else {
+          mapped.add(identifier);
+        }
+      }
+      if (!mapped.isEmpty()) {
+        builder.identifier(mapped.getFirst()
+                                 .id(),
+                           mapped.getFirst()
+                                 .schemeId());
+        mapped.subList(1,
+                       mapped.size())
+              .forEach(builder::addAdditionalIdentifier);
+      }
+    }
+
+    private void furtherIdentifiers(Identifiers identifiers,
+                                    String subject,
+                                    String reason) {
+      for (var identifier : identifiers.further()) {
+        lost("TradeParty.getIdentifiers",
+             text(identifier),
+             subject,
+             reason);
+      }
+    }
+
+    private static String text(PartyIdentifier identifier) {
+      return identifier.schemeId() == null ?
+             identifier.id() :
+             identifier.id() + " (scheme " + identifier.schemeId() + ")";
+    }
+
+    /**
      * The seller of implementations that still use the {@code getOwn...} getters.
      */
     private Party legacySeller() {
@@ -510,7 +723,11 @@ public final class MustangInvoiceAdapter {
                                    null,
                                    t.getOwnZIP(),
                                    t.getOwnLocation(),
-                                   t.getOwnCountry()))
+                                   requiredCountry(t.getOwnCountry(),
+                                                   "BT-40",
+                                                   t.getOwnOrganisationName() == null ?
+                                                   "seller" :
+                                                   "seller " + t.getOwnOrganisationName())))
                   .vatId(t.getOwnVATID())
                   .taxId(t.getOwnTaxID())
                   .identifier(t.getOwnForeignOrganisationID())
@@ -536,15 +753,27 @@ public final class MustangInvoiceAdapter {
                          .equals(party.getID())) {
         mapped.add("getID");
       }
+      String subject = "the payee " + party.getName();
+      String reason  = "EN 16931 keeps name, one identifier, and legal registration of the payee " + party.getName() + " only";
       unmapped(party,
-               "the payee " + party.getName(),
-               "EN 16931 keeps name, one identifier, and legal registration of the payee " + party.getName() + " only",
+               subject,
+               reason,
                mapped);
+      var identifiers = identifiers(party,
+                                    subject);
+      var single      = identifiers.single();
+      furtherIdentifiers(identifiers,
+                         subject,
+                         reason);
       return Payee.create()
                   .name(party.getName())
-                  .identifier(global ?
+                  .identifier(single != null ?
+                              single.id() :
+                              global ?
                               party.getGlobalID() :
                               party.getID(),
+                              single != null ?
+                              single.schemeId() :
                               global ?
                               party.getGlobalIDScheme() :
                               null)
@@ -561,9 +790,11 @@ public final class MustangInvoiceAdapter {
       unsupported(party,
                   IZUGFeRDExportableTradeParty.class,
                   "the tax representative " + party.getName());
+      String subject = "the tax representative " + party.getName();
+      String reason  = "EN 16931 keeps name, VAT ID, and address of the tax representative " + party.getName() + " only";
       unmapped(party,
-               "the tax representative " + party.getName(),
-               "EN 16931 keeps name, VAT ID, and address of the tax representative " + party.getName() + " only",
+               subject,
+               reason,
                Set.of("getName",
                       "getVATID",
                       "getStreet",
@@ -572,6 +803,17 @@ public final class MustangInvoiceAdapter {
                       "getZIP",
                       "getLocation",
                       "getCountry"));
+      var identifiers = identifiers(party,
+                                    subject);
+      if (identifiers.single() != null) {
+        lost("TradeParty.getIdentifiers",
+             text(identifiers.single()),
+             subject,
+             reason);
+      }
+      furtherIdentifiers(identifiers,
+                         subject,
+                         reason);
       return SellerTaxRepresentativeParty.create()
                                          .name(party.getName())
                                          .vatId(party.getVATID())
@@ -580,7 +822,10 @@ public final class MustangInvoiceAdapter {
                                                           party.getAdditionalAddressExtension(),
                                                           party.getZIP(),
                                                           party.getLocation(),
-                                                          party.getCountry()))
+                                                          requiredCountry(party.getCountry(),
+                                                                          "BT-69",
+                                                                          named("tax representative",
+                                                                                party))))
                                          .build();
     }
 
@@ -597,18 +842,32 @@ public final class MustangInvoiceAdapter {
         unsupported(shipTo,
                     IZUGFeRDExportableTradeParty.class,
                     "the ship-to party " + shipTo.getName());
-        String  locationId = shipTo.getGlobalID() != null ?
+        String subject     = "the ship-to party " + shipTo.getName();
+        String reason      = "EN 16931 keeps name, location identifier, and address of the ship-to party " + shipTo.getName() + " only";
+        var    identifiers = identifiers(shipTo,
+                                         subject);
+        var    single      = identifiers.single();
+        String locationId  = single != null ?
+                             single.id() :
+                             shipTo.getGlobalID() != null ?
                              shipTo.getGlobalID() :
                              shipTo.getID();
-        Address address    = shipToAddress("IZUGFeRDExportableTradeParty.get",
-                                           shipTo.getStreet(),
-                                           shipTo.getAdditionalAddress(),
-                                           shipTo.getAdditionalAddressExtension(),
-                                           shipTo.getZIP(),
-                                           shipTo.getLocation(),
-                                           shipTo.getCountry());
+        String schemeId    = single != null ?
+                             single.schemeId() :
+                             shipTo.getGlobalID() != null ?
+                             shipTo.getGlobalIDScheme() :
+                             null;
+        Address address    = optionalAddress("IZUGFeRDExportableTradeParty.get",
+                                             "the address of the ship-to party",
+                                             shipTo.getStreet(),
+                                             shipTo.getAdditionalAddress(),
+                                             shipTo.getAdditionalAddressExtension(),
+                                             shipTo.getZIP(),
+                                             shipTo.getLocation(),
+                                             shipTo.getCountry());
         builder.partyName(shipTo.getName())
-               .locationId(locationId)
+               .locationId(locationId,
+                           schemeId)
                .address(address);
         var mapped = new HashSet<>(Set.of("getName",
                                           "getStreet",
@@ -620,27 +879,34 @@ public final class MustangInvoiceAdapter {
                                           shipTo.getGlobalID() != null ?
                                           "getGlobalID" :
                                           "getID"));
-        if (shipTo.getGlobalID() != null && shipTo.getGlobalID()
-                                                  .equals(shipTo.getID())) {
-          mapped.add("getID");
+        if (shipTo.getGlobalID() != null) {
+          mapped.add("getGlobalIDScheme");
+          if (shipTo.getGlobalID()
+                    .equals(shipTo.getID())) {
+            mapped.add("getID");
+          }
         }
         unmapped(shipTo,
-                 "the ship-to party " + shipTo.getName(),
-                 "EN 16931 keeps name, location identifier without scheme, and address of the ship-to party " + shipTo.getName() + " only",
+                 subject,
+                 reason,
                  mapped);
+        furtherIdentifiers(identifiers,
+                           subject,
+                           reason);
         if (t.getDeliveryDate() == null && shipTo.getName() == null && locationId == null && address == null) {
           return null;
         }
       } else if (t.getShipToOrganisationName() != null || t.getShipToStreet() != null) {
         builder.partyName(t.getShipToOrganisationName())
                .locationId(t.getShipToOrganisationID())
-               .address(shipToAddress("IExportableTransaction.getShipTo",
-                                      t.getShipToStreet(),
-                                      null,
-                                      null,
-                                      t.getShipToZIP(),
-                                      t.getShipToLocation(),
-                                      t.getShipToCountry()));
+               .address(optionalAddress("IExportableTransaction.getShipTo",
+                                        "the address of the ship-to party",
+                                        t.getShipToStreet(),
+                                        null,
+                                        null,
+                                        t.getShipToZIP(),
+                                        t.getShipToLocation(),
+                                        t.getShipToCountry()));
         if (t.getDeliveryDate() == null && t.getShipToOrganisationName() == null && t.getShipToOrganisationID() == null && t.getShipToCountry() == null) {
           return null;
         }
@@ -666,16 +932,17 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
-     * The deliver-to address (BG-15), or null without country (BT-80), which every address needs. The
-     * other values of an address without country are reported.
+     * The address of a party that needs none, e.g. the deliver-to address (BG-15), or null without
+     * country, which every address needs. The other values of an address without country are reported.
      */
-    private Address shipToAddress(String getters,
-                                  String street,
-                                  String additionalStreet,
-                                  String additionalLine,
-                                  String postalCode,
-                                  String city,
-                                  String country) {
+    private Address optionalAddress(String getters,
+                                    String subject,
+                                    String street,
+                                    String additionalStreet,
+                                    String additionalLine,
+                                    String postalCode,
+                                    String city,
+                                    String country) {
       if (country != null) {
         return address(street,
                        additionalStreet,
@@ -684,8 +951,7 @@ public final class MustangInvoiceAdapter {
                        city,
                        country);
       }
-      String subject = "the address of the ship-to party";
-      String reason  = "a deliver-to address needs a country (BT-80)";
+      String reason = "an address needs a country, e.g. BT-80 of the deliver-to address";
       lost(getters + "Street",
            street,
            subject,
@@ -721,10 +987,20 @@ public final class MustangInvoiceAdapter {
                     .additionalLine(additionalLine)
                     .postalCode(postalCode)
                     .city(city)
-                    .country(country == null ?
-                             null :
-                             Country.of(country))
+                    .country(Country.of(country))
                     .build();
+    }
+
+    /**
+     * The country of a party whose address EN 16931 requires: seller, buyer, and tax representative.
+     */
+    private static String requiredCountry(String country,
+                                          String term,
+                                          String party) {
+      if (country == null) {
+        throw new IllegalArgumentException("The country (" + term + ") of the " + party + " is missing; EN 16931 requires it");
+      }
+      return country;
     }
 
     // Lines
@@ -784,7 +1060,8 @@ public final class MustangInvoiceAdapter {
       String industryId = newer(product,
                                 IZUGFeRDExportableProduct.class,
                                 "getIndustryAssignedID",
-                                String.class);
+                                String.class,
+                                "the product of " + name);
       onlyExtended("IZUGFeRDExportableProduct.getIndustryAssignedID",
                    industryId,
                    "the industry item identifier of " + name,
@@ -1112,9 +1389,73 @@ public final class MustangInvoiceAdapter {
       onlyExtended("IZUGFeRDExportableItem.getLineSeller",
                    lineSeller,
                    "the item seller of " + name,
-                   () -> lineExtension.itemSeller(party(lineSeller,
-                                                        "item seller of " + name,
-                                                        false)));
+                   () -> lineExtension.itemSeller(extendedParty(lineSeller,
+                                                                "item seller of " + name,
+                                                                true)));
+      // Mustang after 2.27.0: the ship-to party of the line.
+      var lineShipTo = newer(item,
+                             IZUGFeRDExportableItem.class,
+                             "getLineShipTo",
+                             IZUGFeRDExportableTradeParty.class,
+                             name);
+      onlyExtended("IZUGFeRDExportableItem.getLineShipTo",
+                   lineShipTo,
+                   "the ship-to party of " + name,
+                   () -> lineExtension.shipTo(extendedParty(lineShipTo,
+                                                            "ship-to party of " + name)));
+    }
+
+    /**
+     * A further party of the profile EXTENDED, e.g. the invoicer or the ship-to party of a line, or null
+     * if it has neither a name nor an identifier; its other values are reported then. Other than seller
+     * and buyer it needs no address, and nothing is taken from another party.
+     */
+    private Party extendedParty(IZUGFeRDExportableTradeParty party,
+                                String role) {
+      return extendedParty(party,
+                           role,
+                           false);
+    }
+
+    private Party extendedParty(IZUGFeRDExportableTradeParty party,
+                                String role,
+                                boolean severalLocal) {
+      String  subject = "the " + named(role,
+                                       party);
+      var     legal   = party.getLegalOrganisation();
+      boolean legalId = legal != null && legal.getSchemedID() != null && legal.getSchemedID()
+                                                                              .getID() != null;
+      if (party.getName() == null && party.getID() == null && party.getGlobalID() == null && !legalId && identifiers(party,
+                                                                                                                     subject).complete()
+                                                                                                                             .isEmpty()) {
+        unsupported(party,
+                    IZUGFeRDExportableTradeParty.class,
+                    subject);
+        unmapped(party,
+                 subject,
+                 subject + " needs a name or an identifier",
+                 Set.of());
+        return null;
+      }
+      return party(party,
+                   role,
+                   false,
+                   severalLocal,
+                   optionalAddress("IZUGFeRDExportableTradeParty.get",
+                                   "the address of " + subject,
+                                   party.getStreet(),
+                                   party.getAdditionalAddress(),
+                                   party.getAdditionalAddressExtension(),
+                                   party.getZIP(),
+                                   party.getLocation(),
+                                   party.getCountry()));
+    }
+
+    private static String named(String role,
+                                IZUGFeRDExportableTradeParty party) {
+      return party.getName() == null ?
+             role :
+             role + " " + party.getName();
     }
 
     private void hierarchy(IZUGFeRDExportableItem item,
@@ -1239,7 +1580,8 @@ public final class MustangInvoiceAdapter {
       }
       var builder = PaymentInstruction.create()
                                       .remittanceInformation(t.getPaymentReference());
-      if (!payments.isEmpty()) {
+      if (!payments.isEmpty() && !nextToDirectDebit(payments,
+                                                    debits)) {
         var first = payments.getFirst();
         builder.meansCode(PaymentMeansCode.of(first.getPaymentMeansCode()))
                .meansText(meansText(first));
@@ -1247,9 +1589,8 @@ public final class MustangInvoiceAdapter {
           unsupported(payment,
                       IZUGFeRDTradeSettlementPayment.class,
                       "a credit transfer");
-          creditTransfer(builder,
-                         payment,
-                         "IZUGFeRDTradeSettlementPayment");
+          payeeAccount(builder,
+                       payment);
           if (payment != first && !Objects.equals(payment.getPaymentMeansCode(),
                                                   first.getPaymentMeansCode())) {
             lost("IZUGFeRDTradeSettlementPayment.getPaymentMeansCode",
@@ -1273,7 +1614,7 @@ public final class MustangInvoiceAdapter {
           lost("IExportableTransaction.getTradeSettlement",
                firstOf(debit.getMandate(),
                        debit.getIBAN()),
-               "the invoice has a credit transfer; EN 16931 has one payment means per invoice, the direct debit is lost");
+               "the invoice has a credit transfer with another payment means code; EN 16931 has one payment means per invoice, the direct debit is lost");
         }
         lost("IExportableTransaction.getCreditorReferenceID",
              t.getCreditorReferenceID(),
@@ -1291,6 +1632,11 @@ public final class MustangInvoiceAdapter {
                      other.getIBAN()),
              "EN 16931 has one direct debit per invoice; the first one is used");
       }
+      for (var payment : payments) {
+        sellerAccount(builder,
+                      payment,
+                      debit);
+      }
       recipientAccounts(builder,
                         debit);
       return builder.meansCode(PaymentMeansCode.of(debit.getPaymentMeansCode()))
@@ -1302,6 +1648,76 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
+     * Whether the accounts of the seller are accounts of the payee (BG-17) next to the direct debit (BG-19):
+     * at least one of them has the payment means code of the direct debit or none. If all state another code,
+     * e.g. {@code 58}, the invoice has two payment means, and EN 16931 has one.
+     */
+    private static boolean nextToDirectDebit(List<IZUGFeRDTradeSettlementPayment> payments,
+                                             List<IZUGFeRDTradeSettlementDebit> debits) {
+      return !debits.isEmpty() && payments.stream()
+                                          .anyMatch(payment -> !differs(payment.getPaymentMeansCode(),
+                                                                        debits.getFirst()
+                                                                              .getPaymentMeansCode()));
+    }
+
+    /**
+     * Adds an account of the seller next to a direct debit as account of the payee (BG-17). A payment means
+     * code (BT-81) or text (BT-82) that differs from the direct debit is reported.
+     */
+    private void sellerAccount(PaymentInstruction.Builder builder,
+                               IZUGFeRDTradeSettlementPayment account,
+                               IZUGFeRDTradeSettlementDebit debit) {
+      unsupported(account,
+                  IZUGFeRDTradeSettlementPayment.class,
+                  "a credit transfer");
+      Object number  = accountNumber(account);
+      String subject = number == null ?
+                       "a credit transfer" :
+                       "the credit transfer account " + number;
+      payeeAccount(builder,
+                   account);
+      if (differs(account.getPaymentMeansCode(),
+                  debit.getPaymentMeansCode())) {
+        lost("IZUGFeRDTradeSettlementPayment.getPaymentMeansCode",
+             account.getPaymentMeansCode(),
+             subject,
+             "EN 16931 has one payment means code per invoice; " + debit.getPaymentMeansCode() + " of the direct debit is used");
+      }
+      if (!hasPresetText(account) && differs(meansText(account),
+                                             debit.getPaymentMeansInformation())) {
+        lost(account.getPaymentMeansInformation() != null ?
+             "IZUGFeRDTradeSettlementPayment.getPaymentMeansInformation" :
+             "IZUGFeRDTradeSettlementPayment.getOwnPaymentInfoText",
+             meansText(account),
+             subject,
+             "EN 16931 has one payment means text per invoice; that of the direct debit is used");
+      }
+    }
+
+    /**
+     * Adds an account of the seller as account of the payee (BG-17). Without a number it is no account, and
+     * its name and BIC are reported.
+     */
+    private void payeeAccount(PaymentInstruction.Builder builder,
+                              IZUGFeRDTradeSettlementPayment account) {
+      if (creditTransfer(builder,
+                         account,
+                         "IZUGFeRDTradeSettlementPayment")) {
+        return;
+      }
+      String subject = "a credit transfer";
+      String reason  = "an account of the payee needs an IBAN or a proprietary account number";
+      lost("IZUGFeRDTradeSettlementPayment.getAccountName",
+           account.getAccountName(),
+           subject,
+           reason);
+      lost("IZUGFeRDTradeSettlementPayment.getOwnBIC",
+           account.getOwnBIC(),
+           subject,
+           reason);
+    }
+
+    /**
      * Adds the account as account of the payee (BG-17).
      *
      * @return whether the account has a number and was added
@@ -1309,10 +1725,7 @@ public final class MustangInvoiceAdapter {
     private boolean creditTransfer(PaymentInstruction.Builder builder,
                                    IZUGFeRDTradeSettlementPayment account,
                                    String getters) {
-      String proprietary = newer(account,
-                                 IZUGFeRDTradeSettlementPayment.class,
-                                 "getProprietaryID",
-                                 String.class);
+      String proprietary = proprietaryId(account);
       if (proprietary != null && proprietary.isBlank()) {
         proprietary = null;
       }
@@ -1370,10 +1783,7 @@ public final class MustangInvoiceAdapter {
                reason);
         }
         lost("TradeParty.getBankDetails.getProprietaryID",
-             newer(account,
-                   IZUGFeRDTradeSettlementPayment.class,
-                   "getProprietaryID",
-                   String.class),
+             proprietaryId(account),
              subject,
              reason);
         lost("TradeParty.getBankDetails.getAccountName",
@@ -1440,10 +1850,15 @@ public final class MustangInvoiceAdapter {
 
     private Object accountNumber(IZUGFeRDTradeSettlementPayment account) {
       return firstOf(account.getOwnIBAN(),
-                     newer(account,
-                           IZUGFeRDTradeSettlementPayment.class,
-                           "getProprietaryID",
-                           String.class));
+                     proprietaryId(account));
+    }
+
+    private String proprietaryId(IZUGFeRDTradeSettlementPayment account) {
+      return newer(account,
+                   IZUGFeRDTradeSettlementPayment.class,
+                   "getProprietaryID",
+                   String.class,
+                   "a credit transfer account");
     }
 
     private static boolean differs(String value,
@@ -1468,35 +1883,68 @@ public final class MustangInvoiceAdapter {
                     IZUGFeRDPaymentTerms.class,
                     "the payment terms");
       }
+      // Mustang's extended payment terms start with getPaymentTerms; Mustang writes the further ones
+      // as additional payment terms, which only the profile EXTENDED has.
+      var extendedTerms = list(t.getExtendedPaymentTerms());
+      // The dates that are only the end of a cash discount, never the due date of the invoice.
+      var     discountEnds = discountEnds(extendedTerms);
+      boolean firstEnds    = terms != null && discountEnds.contains(date(terms.getDueDate())) && importedTerms(extendedTerms);
+      // The index of the term of the invoice; 0 is getPaymentTerms.
+      int invoiceIndex = invoiceTerms(terms,
+                                      extendedTerms,
+                                      discountEnds,
+                                      firstEnds);
+      var invoiceTerms = invoiceIndex == 0 ?
+                         terms :
+                         extendedTerms.get(invoiceIndex);
       // As in Mustang's export: the payment terms object wins over description and due date.
       String description = terms == null ?
                            t.getPaymentTermDescription() :
-                           terms.getDescription();
+                           invoiceTerms.getDescription();
       Date   due         = terms == null ?
                            t.getDueDate() :
-                           terms.getDueDate();
+                           invoiceIndex == 0 && firstEnds ?
+                           null :
+                           invoiceTerms.getDueDate();
       if (terms != null) {
         lost("IExportableTransaction.getPaymentTermDescription",
              t.getPaymentTermDescription() != null && !t.getPaymentTermDescription()
-                                                       .equals(terms.getDescription()) ?
+                                                       .equals(terms.getDescription()) && !t.getPaymentTermDescription()
+                                                                                            .equals(description) ?
              t.getPaymentTermDescription() :
              null,
              "the payment terms object (getPaymentTerms) has another description, which Mustang writes instead");
         lost("IExportableTransaction.getDueDate",
              t.getDueDate() != null && !Objects.equals(date(t.getDueDate()),
-                                                       date(terms.getDueDate())) ?
+                                                       date(due)) && !importedBaseDate(extendedTerms) ?
              t.getDueDate() :
              null,
-             "the payment terms object (getPaymentTerms) has another due date, which Mustang writes instead");
+             (invoiceIndex == 0 ?
+              "the payment terms object (getPaymentTerms)" :
+              "the only payment term with a due date (getExtendedPaymentTerms)") + " has another due date, which Mustang writes instead");
       }
       builder.dueDate(date(due));
-      var stated    = statedCashDiscounts(description,
-                                          terms == null ?
-                                          "IExportableTransaction.getPaymentTermDescription" :
-                                          "IExportableTransaction.getPaymentTerms");
+      var stated = statedCashDiscounts(description,
+                                       terms == null ?
+                                       "IExportableTransaction.getPaymentTermDescription" :
+                                       "IExportableTransaction.getPaymentTerms");
+      var statedDiscounts = new ArrayList<CashDiscount>();
+      // The cash discount lines of the first term belong to the invoice, also if a later term
+      // carries the due date.
+      String firstText = null;
+      if (invoiceIndex > 0) {
+        var first = statedCashDiscounts(terms.getDescription(),
+                                        "IExportableTransaction.getPaymentTerms");
+        statedDiscounts.addAll(first.discounts());
+        firstText = first.discounts()
+                         .isEmpty() ?
+                    terms.getDescription() :
+                    first.text();
+      }
+      statedDiscounts.addAll(stated.discounts());
       var discounts = new ArrayList<CashDiscount>();
-      if (terms != null && terms.getDiscountTerms() != null) {
-        var discount = terms.getDiscountTerms();
+      if (terms != null && invoiceTerms.getDiscountTerms() != null) {
+        var discount = invoiceTerms.getDiscountTerms();
         unsupported(discount,
                     IZUGFeRDPaymentDiscountTerms.class,
                     "the cash discount terms");
@@ -1507,9 +1955,10 @@ public final class MustangInvoiceAdapter {
         cashDiscountLine(discount,
                          discounts);
       }
-      // Mustang's extended payment terms start with getPaymentTerms; Mustang writes the further ones
-      // as additional payment terms, which only the profile EXTENDED has.
-      var extendedTerms = list(t.getExtendedPaymentTerms());
+      var droppedEnds = new HashSet<LocalDate>();
+      if (invoiceIndex == 0 && firstEnds) {
+        droppedEnds.add(date(terms.getDueDate()));
+      }
       for (int index = 0; index < extendedTerms.size(); index++) {
         var term = extendedTerms.get(index);
         if (index == 0) {
@@ -1529,14 +1978,29 @@ public final class MustangInvoiceAdapter {
                        "-") :
                null,
                "Mustang writes the first extended payment term as getPaymentTerms; this one differs from getPaymentTerms and is not written by Mustang either");
+          if (invoiceIndex == 0) {
+            continue;
+          }
+          if (firstText == null && terms.getDueDate() == null && terms.getDiscountTerms() == null) {
+            continue;
+          }
+          // Another term is the one of the invoice: the first one is an additional term.
+          term = terms;
+        }
+        String text = index == 0 ?
+                      firstText :
+                      term.getDescription();
+        String name = "the payment term " + (index + 1) + (text == null ?
+                                                           "" :
+                                                           " (" + text + ")");
+        if (index > 0) {
+          unsupported(term,
+                      IZUGFeRDPaymentTerms.class,
+                      name);
+        }
+        if (index > 0 && index == invoiceIndex) {
           continue;
         }
-        String name = "the payment term " + (index + 1) + (term.getDescription() == null ?
-                                                           "" :
-                                                           " (" + term.getDescription() + ")");
-        unsupported(term,
-                    IZUGFeRDPaymentTerms.class,
-                    name);
         if (!extended) {
           lost("IExportableTransaction.getExtendedPaymentTerms",
                name,
@@ -1545,23 +2009,165 @@ public final class MustangInvoiceAdapter {
         }
         var adjustment = paymentTermsDiscount(term.getDiscountTerms(),
                                               name);
-        if (term.getDescription() == null && term.getDueDate() == null && adjustment == null) {
+        LocalDate termDue = date(term.getDueDate());
+        if (due == null && term.getDiscountTerms() == null && discountEnds.contains(termDue)) {
+          // Without a due date of the invoice, a reader would take this date as the due date.
+          droppedEnds.add(termDue);
+          termDue = null;
+        }
+        if (text == null && termDue == null && adjustment == null) {
           continue;
         }
-        info.addPaymentTerm(new PaymentTerm(term.getDescription(),
-                                            date(term.getDueDate()),
+        info.addPaymentTerm(new PaymentTerm(text,
+                                            termDue,
                                             null,
                                             null,
                                             adjustment));
       }
+      reportDroppedEnds(droppedEnds);
       // A description without cash discount lines stays as it is; otherwise its lines become
       // structured cash discounts, as a reader of the written invoice gets them.
       builder.paymentTerms(stated.discounts()
                                  .isEmpty() ?
                            description :
                            stated.text())
-             .cashDiscounts(mergedCashDiscounts(stated.discounts(),
+             .cashDiscounts(mergedCashDiscounts(statedDiscounts,
                                                 discounts));
+    }
+
+    /**
+     * The payment term of the invoice (BT-20, BT-9): getPaymentTerms, as in Mustang's export. If it
+     * states no due date, or only the end of a cash discount, and the further terms without cash
+     * discount state exactly one due date, the first term with this date, as a reader of the written
+     * invoice takes it. Several different due dates give no reason to choose one of them.
+     *
+     * @param terms         getPaymentTerms, or null
+     * @param extendedTerms getExtendedPaymentTerms, whose first entry is getPaymentTerms
+     * @param discountEnds  the dates that are only the end of a cash discount
+     * @param firstEnds     whether the date of getPaymentTerms is one of them
+     * @return the index of the payment term in extendedTerms, 0 for getPaymentTerms
+     */
+    private int invoiceTerms(IZUGFeRDPaymentTerms terms,
+                             List<IZUGFeRDPaymentTerms> extendedTerms,
+                             Set<LocalDate> discountEnds,
+                             boolean firstEnds) {
+      if (terms == null || terms.getDueDate() != null && !firstEnds) {
+        return 0;
+      }
+      int       result  = 0;
+      LocalDate dueDate = null;
+      for (int index = 1; index < extendedTerms.size(); index++) {
+        var term = extendedTerms.get(index);
+        var due  = date(term.getDueDate());
+        if (due == null || term.getDiscountTerms() != null || discountEnds.contains(due) || due.equals(dueDate)) {
+          continue;
+        }
+        if (dueDate != null) {
+          return 0;
+        }
+        result  = index;
+        dueDate = due;
+      }
+      return result;
+    }
+
+    /**
+     * The dates of the payment terms that are only the end of a cash discount: Mustang's import drops
+     * the cash discount of a term, but the list of cash discounts keeps the date until which it
+     * applies. A date that more terms than cash discounts state is also a due date, and so is one that
+     * getDueDate states, unless it is there as the base date of a cash discount.
+     */
+    private Set<LocalDate> discountEnds(List<IZUGFeRDPaymentTerms> extendedTerms) {
+      var stated = new ArrayList<LocalDate>();
+      for (var term : extendedTerms) {
+        if (term != null && term.getDueDate() != null) {
+          stated.add(date(term.getDueDate()));
+        }
+      }
+      var result = new HashSet<LocalDate>();
+      for (var discount : list(t.getCashDiscounts())) {
+        var end = date(value(discount,
+                             "getDueDate",
+                             Date.class));
+        if (end != null) {
+          result.add(end);
+          stated.remove(end);
+        }
+      }
+      // What is left has no cash discount.
+      stated.forEach(result::remove);
+      if (t.getDueDate() != null && !importedBaseDate(extendedTerms)) {
+        result.remove(date(t.getDueDate()));
+      }
+      return result;
+    }
+
+    /**
+     * Returns true if the payment terms look as Mustang's import of CII leaves them: an invoice of
+     * Mustang, whose terms have no cash discount, and whose description is the first one of the terms.
+     * Otherwise the due date of getPaymentTerms is the one that the application states.
+     */
+    private boolean importedTerms(List<IZUGFeRDPaymentTerms> extendedTerms) {
+      if (!(t instanceof org.mustangproject.Invoice) || extendedTerms.stream()
+                                                                     .anyMatch(term -> term == null || term.getDiscountTerms() != null)) {
+        return false;
+      }
+      String first = extendedTerms.stream()
+                                  .map(IZUGFeRDPaymentTerms::getDescription)
+                                  .filter(Objects::nonNull)
+                                  .findFirst()
+                                  .orElse("");
+      return first.equals(Objects.requireNonNullElse(t.getPaymentTermDescription(),
+                                                     ""));
+    }
+
+    /**
+     * Reports the ends of cash discounts that no payment term of the invoice holds, unless the period
+     * of the cash discount, which counts from the issue date, ends on the same day.
+     */
+    private void reportDroppedEnds(Set<LocalDate> ends) {
+      LocalDate issue = date(t.getIssueDate());
+      for (var discount : list(t.getCashDiscounts())) {
+        LocalDate end = date(value(discount,
+                                   "getDueDate",
+                                   Date.class));
+        if (end == null || !ends.contains(end)) {
+          continue;
+        }
+        Integer days = value(discount,
+                             "getDays",
+                             Integer.class);
+        if (issue == null || days == null || !end.equals(issue.plusDays(days))) {
+          lost("IExportableTransaction.getCashDiscounts",
+               end,
+               "the cash discount of the list of cash discounts",
+               "the cash discount applies until this date, but its period in the payment terms (BT-20), " + days + " days from the issue date, does not end on it");
+        }
+      }
+    }
+
+    /**
+     * Returns true if getDueDate is not the due date of the invoice but the base date of a cash
+     * discount: Mustang's import of CII (2.27, issue 1410) sets it so if the last payment term has a
+     * cash discount. It is recognized narrowly: an invoice of Mustang, whose payment terms have no
+     * cash discount, as the import drops it there, and the last base date of the list of cash
+     * discounts. The base date itself is not lost by that, see {@link #cashDiscountLine}.
+     */
+    private boolean importedBaseDate(List<IZUGFeRDPaymentTerms> extendedTerms) {
+      if (!(t instanceof org.mustangproject.Invoice) || extendedTerms.stream()
+                                                                     .anyMatch(term -> term == null || term.getDiscountTerms() != null)) {
+        return false;
+      }
+      LocalDate base = null;
+      for (var discount : list(t.getCashDiscounts())) {
+        var stated = date(value(discount,
+                                "getBasisDateTime",
+                                Date.class));
+        if (stated != null) {
+          base = stated;
+        }
+      }
+      return base != null && base.equals(date(t.getDueDate()));
     }
 
     /**
@@ -1690,7 +2296,12 @@ public final class MustangInvoiceAdapter {
                                                                                     .get(0)
                                                                                     .reason());
       }
-      BigDecimal basis   = basisAmount(discount);
+      BigDecimal basis   = value(discount,
+                                 "getBasisAmount",
+                                 BigDecimal.class);
+      baseDateAndAmount(discount,
+                        basis,
+                        subject);
       if (basis == null) {
         discounts.addAll(parsed);
         return;
@@ -1737,17 +2348,59 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
-     * The base amount of a cash discount object, or null if it has none or its class has no getter
-     * for it (older Mustang versions). The getter is called through the nearest public class that
-     * declares it, so a non-public subclass does not hide it; a getter that cannot be called is
-     * reported as loss, never treated as a missing base amount.
+     * Reports what the cash discount of the model does not hold: a base date other than the issue
+     * date, from which its period counts, and an amount other than the percentage of the base amount.
      */
-    private BigDecimal basisAmount(IZUGFeRDCashDiscount discount) {
+    private void baseDateAndAmount(IZUGFeRDCashDiscount discount,
+                                   BigDecimal basis,
+                                   String subject) {
+      LocalDate base = date(value(discount,
+                                  "getBasisDateTime",
+                                  Date.class));
+      if (base != null && !base.equals(date(t.getIssueDate()))) {
+        lost("IExportableTransaction.getCashDiscounts",
+             base,
+             subject,
+             "the cash discount period of the payment terms (BT-20) counts from the issue date, not from this base date");
+      }
+      // Asked only if it is set: otherwise the getter calculates the amount and stores it in the object.
+      if (!Boolean.TRUE.equals(value(discount,
+                                     "hasSetActualAmount",
+                                     Boolean.class))) {
+        return;
+      }
+      BigDecimal amount  = value(discount,
+                                 "getActualAmount",
+                                 BigDecimal.class);
+      BigDecimal percent = value(discount,
+                                 "getPercent",
+                                 BigDecimal.class);
+      if (amount != null && (basis == null || percent == null || basis.multiply(percent)
+                                                                      .movePointLeft(2)
+                                                                      .setScale(2,
+                                                                                RoundingMode.HALF_UP)
+                                                                      .compareTo(amount) != 0)) {
+        lost("IExportableTransaction.getCashDiscounts",
+             amount,
+             subject,
+             "the cash discount of the payment terms (BT-20) has no amount, and this one is not the percentage of the base amount");
+      }
+    }
+
+    /**
+     * A value of a cash discount object that is not part of the interface, or null if it has none or
+     * its class has no such getter (older Mustang versions). The getter is called through the nearest
+     * public class that declares it, so a non-public subclass does not hide it; a getter that cannot
+     * be called is reported as loss, never treated as a missing value.
+     */
+    private <T> T value(IZUGFeRDCashDiscount discount,
+                        String name,
+                        Class<T> valueType) {
       Method getter = null;
       for (Class<?> type = discount.getClass(); type != null && getter == null; type = type.getSuperclass()) {
         if (Modifier.isPublic(type.getModifiers())) {
           try {
-            getter = type.getMethod("getBasisAmount");
+            getter = type.getMethod(name);
           } catch (NoSuchMethodException e) {
             // Not declared by this class: try its superclass.
           }
@@ -1757,23 +2410,24 @@ public final class MustangInvoiceAdapter {
         return null;
       }
       try {
-        return getter.invoke(discount) instanceof BigDecimal amount ?
-               amount :
+        Object value = getter.invoke(discount);
+        return valueType.isInstance(value) ?
+               valueType.cast(value) :
                null;
       } catch (ReflectiveOperationException | RuntimeException e) {
         lost("IExportableTransaction.getCashDiscounts",
              discount.getClass()
                      .getName(),
              "the cash discount of the list of cash discounts",
-             "the base amount (getBasisAmount) cannot be read: " + e);
+             name + " cannot be read: " + e);
         return null;
       }
     }
 
     /**
      * The cash discount of the payment terms (BT-20), whose period counts from the issue date. A
-     * period from another base date keeps its end; a period in another unit than days is not
-     * converted.
+     * period from another base date keeps its end; a period in another unit than days or weeks is
+     * not converted.
      */
     private void cashDiscount(IZUGFeRDPaymentDiscountTerms discount,
                               List<CashDiscount> discounts) {
@@ -1790,8 +2444,8 @@ public final class MustangInvoiceAdapter {
              "the cash discount has no period; a cash discount of the payment terms (BT-20) needs one in days");
         return;
       }
-      if (!"DAY".equals(unit)) {
-        // A month has no fixed number of days.
+      Integer periodDays = periodDays(discount);
+      if (periodDays == null) {
         String reason = "cash discount periods are counted in days; the period of " + period + " " + unit + " is not converted";
         lost("IZUGFeRDPaymentDiscountTerms.getBasePeriodUnitCode",
              unit,
@@ -1812,11 +2466,11 @@ public final class MustangInvoiceAdapter {
         return;
       }
       if (base == null || base.equals(issue)) {
-        discounts.add(CashDiscount.of(period,
+        discounts.add(CashDiscount.of(periodDays,
                                       percent));
         return;
       }
-      LocalDate end  = base.plusDays(period);
+      LocalDate end  = base.plusDays(periodDays);
       long      days = issue == null ?
                        -1 :
                        ChronoUnit.DAYS.between(issue,
@@ -1828,10 +2482,10 @@ public final class MustangInvoiceAdapter {
         lost("IZUGFeRDPaymentDiscountTerms.getBaseDate",
              base,
              subject,
-             "the cash discount period counts from the issue date: " + period + " days from " + base + " end on " + end + " and are written as " + days + " days from the issue date " + issue);
+             "the cash discount period counts from the issue date: " + periodDays + " days from " + base + " end on " + end + " and are written as " + days + " days from the issue date " + issue);
         return;
       }
-      String reason = "the cash discount period of " + period + " days from " + base + " ends before the issue date and cannot count from it";
+      String reason = "the cash discount period of " + periodDays + " days from " + base + " ends before the issue date and cannot count from it";
       lost("IZUGFeRDPaymentDiscountTerms.getBaseDate",
            base,
            subject,
@@ -1844,6 +2498,21 @@ public final class MustangInvoiceAdapter {
            percent,
            subject,
            reason);
+    }
+
+    /**
+     * The period of a cash discount in days, or null if its unit is not converted: a week has seven
+     * days, but e.g. a month has no fixed number of days.
+     */
+    private static Integer periodDays(IZUGFeRDPaymentDiscountTerms discount) {
+      String unit = discount.getBasePeriodUnitCode();
+      if ("DAY".equals(unit)) {
+        return discount.getBasePeriodMeasure();
+      }
+      return "WEE".equals(unit) ?
+             Math.multiplyExact(discount.getBasePeriodMeasure(),
+                                7) :
+             null;
     }
 
     /**
@@ -1884,8 +2553,9 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
-     * The cash discount of an additional payment term as Mustang writes it: base date and period
-     * if the base date is set, the grand total as base amount, and the percentage.
+     * The cash discount of an additional payment term as Mustang writes it: base date, period, the
+     * grand total as base amount, and the percentage. The period is kept without base date, too, which
+     * Mustang does not write.
      */
     private PaymentTermsAdjustment paymentTermsDiscount(IZUGFeRDPaymentDiscountTerms discount,
                                                         String name) {
@@ -1896,10 +2566,9 @@ public final class MustangInvoiceAdapter {
                   IZUGFeRDPaymentDiscountTerms.class,
                   "the cash discount of " + name);
       Integer days = null;
-      if (discount.getBaseDate() != null) {
-        if ("DAY".equals(discount.getBasePeriodUnitCode())) {
-          days = discount.getBasePeriodMeasure();
-        } else {
+      if (discount.getBaseDate() != null || discount.getBasePeriodMeasure() != 0) {
+        days = periodDays(discount);
+        if (days == null) {
           String reason = "the cash discount period of " + name + " is counted in days; " + discount.getBasePeriodMeasure() + " " + discount.getBasePeriodUnitCode() + " are not converted";
           lost("IZUGFeRDPaymentDiscountTerms.getBasePeriodUnitCode",
                discount.getBasePeriodUnitCode(),
@@ -1936,7 +2605,8 @@ public final class MustangInvoiceAdapter {
                               .buyerAccountingReference(newer(t,
                                                               IExportableTransaction.class,
                                                               "getAccountingReference",
-                                                              String.class));
+                                                              String.class,
+                                                              "the invoice"));
       var object = t.getObjectIdentifierReferencedDocument();
       if (object != null) {
         builder.invoicedObjectId(object.getIssuerAssignedID())
@@ -2184,12 +2854,14 @@ public final class MustangInvoiceAdapter {
 
     /**
      * The value of a getter that only Mustang versions after {@value MustangGetters#RELEASE} have,
-     * or null if the Mustang version at runtime has no such getter.
+     * or null if the Mustang version at runtime has no such getter. A getter that exists but cannot be
+     * read, or returns another type, is reported as loss and never treated as a missing value.
      */
     private <T> T newer(Object target,
                         Class<?> type,
                         String getter,
-                        Class<T> result) {
+                        Class<T> result,
+                        String subject) {
       Method method;
       try {
         method = type.getMethod(getter);
@@ -2202,16 +2874,33 @@ public final class MustangInvoiceAdapter {
           return null;
         }
       }
+      String name = type.getSimpleName() + "." + getter;
       Object value;
       try {
         value = invoke(method,
                        target);
-      } catch (IllegalStateException e) {
+      } catch (RuntimeException e) {
+        var loss = new MappingLoss(name,
+                                   "the getter of " + subject + " cannot be read: " + e,
+                                   subject,
+                                   null);
+        // The number of an account is read several times.
+        if (!losses.contains(loss)) {
+          losses.add(loss);
+        }
         return null;
       }
-      return result.isInstance(value) ?
-             result.cast(value) :
-             null;
+      if (result.isInstance(value)) {
+        return result.cast(value);
+      }
+      if (hasValue(value)) {
+        lost(name,
+             value,
+             subject,
+             "the adapter expects " + result.getSimpleName() + ", not " + value.getClass()
+                                                                               .getName());
+      }
+      return null;
     }
 
     /**
@@ -2577,6 +3266,8 @@ public final class MustangInvoiceAdapter {
      * {@code cac:PayerFinancialAccount} and states the account of the payee instead. XRechnung does
      * not allow accounts of the payee next to a direct debit ({@code BR-DE-25-b}); the adapter maps
      * them anyway, and the validation reports it. Without a direct debit the option has no effect.
+     * Accounts at the seller are not concerned: next to a direct debit with the same payment means code,
+     * they are accounts of the payee whatever the option says.
      *
      * <p>An invoice has one payment means code (BT-81) and text (BT-82), those of the direct debit. Whatever
      * the option says, a different code or text of an account is reported as loss, except for the values

@@ -2,7 +2,8 @@
 
 The package `io.github.nalukit.paniolo.xml` of [`paniolo`](../README.md) contains the shared XML
 writer and reader interfaces and XML utilities used by the [UBL](ubl.md) and [CII](cii.md)
-adapters. Applications using the `Paniolo` facade do not need them directly.
+adapters. Applications using the `Paniolo` facade do not need them directly; the website shows how to
+[convert UBL to CII with the facade](https://www.nalukit.org/content/paniolo/convert-ubl-cii.html).
 
 ## Writer interface
 
@@ -74,10 +75,16 @@ keeps its gross and net price, and reports `READ-GROSS-PRICE-ADJUSTMENT`.
 In all modes, amounts and quantities must have the form of `xs:decimal`, without exponent.
 
 All modes report values the model does not keep or interpret, without changing an amount:
-`READ-CASH-DISCOUNT` (a payment terms line that looks like a cash discount, kept as text),
-`READ-IDENTIFIER` (a further identifier of a business term with one identifier), and
+`READ-CASH-DISCOUNT` (a payment terms line that looks like a cash discount, kept as text, or a base date or amount
+of a ZUGFeRD 1.0 cash discount that is not kept; a period in months, also in Factur-X EXTENDED, is reported by
+lenient reading only and rejected by strict reading),
+`READ-DUE-DATE` (the end of a ZUGFeRD 1.0 cash discount that differs from the due date; different due dates
+are reported by lenient reading only),
+`READ-IDENTIFIER` (a further identifier of a business term with one identifier),
 `READ-SPECIFICATION-VERSION` (a document of EN 16931:2026, read with the business terms of
-EN 16931:2017). The writers reject invoices whose specification identifier states EN 16931:2026.
+EN 16931:2017), and `READ-TAX-CATEGORY` (a VAT category that a ZUGFeRD 1.0 document does not state and the
+reader derives). All codes are listed in
+[Reading an invoice](../../README.md#reading-an-invoice). The writers reject invoices whose specification identifier states EN 16931:2026.
 
 `ReadResult.stated()` retains the stated amounts and `deviations()` lists differences from the
 model, including totals not compared by strict reading. `isExact()` checks only whether there

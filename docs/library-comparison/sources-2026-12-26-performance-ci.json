@@ -1,0 +1,85 @@
+{
+  "review_date": "2026-12-26",
+  "timezone": "Europe/Berlin",
+  "checked_at": "2026-12-26T14:40:34.652719+01:00",
+  "method": "Comparison documentation correction using the completed, independently verified 3.0.0 release study. No new performance or product test execution; the published CI archive was rehashed and recounted again for this correction.",
+  "supplements": "sources-2026-12-26.json",
+  "external_catalogue_review_date": "2026-12-24",
+  "reference_commits": {
+    "Paniolo 3.0.0": "2868ec46fbfbea56002e086d0ae88747de730387",
+    "Mustangproject 2.27.0": "41bbf47dcd72590bb01e8308ae3defaeb8134d64"
+  },
+  "performance": {
+    "study_date": "2026-12-26",
+    "paniolo": "3.0.0",
+    "mustang": "2.27.0",
+    "jmh_measurement_jvms": 72,
+    "load_jvms": 36,
+    "clean_load_jvms": 36,
+    "time_mean_lower_cells": 14,
+    "allocation_lower_cells": 15,
+    "total_cells": 15,
+    "document": "../performance-comparison.md",
+    "archive": "Leistungsvergleich-2026-12-26-3.0.0-2.27.0",
+    "manifest_sha256": "72aacabb51584e38a2d4cd166face96ee1989136840985ece4d54871e75d6656"
+  },
+  "release_test_evidence": {
+    "version": "3.0.0",
+    "release_tag_commit": "2868ec46fbfbea56002e086d0ae88747de730387",
+    "workflow": "https://github.com/NaluKit/paniolo/blob/3.0.0/.github/workflows/build.yaml",
+    "workflow_sha256": "80ef00aea8f4b4143887c4f69f9ae7d810b5aae7181c85d602381bd72b1bd2d0",
+    "run_id": 51944665728,
+    "run_url": "https://github.com/NaluKit/paniolo/actions/runs/51944665728",
+    "run_conclusion": "success",
+    "archive_file_hashes_verified": 799,
+    "test_jobs": [
+      {
+        "job": "test-reports-jdk21",
+        "tests": 2132,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1,
+        "skippedCases": [
+          {
+            "case": "io.github.nalukit.paniolo.cli.LicenseNoticesIT.sbomStatesTheBsd3ClauseLicenseOfStaxUtils",
+            "reason": "no reason stated"
+          }
+        ],
+        "toolVersionsRecorded": true
+      },
+      {
+        "job": "test-reports-jdk25",
+        "tests": 2132,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1,
+        "skippedCases": [
+          {
+            "case": "io.github.nalukit.paniolo.cli.LicenseNoticesIT.sbomStatesTheBsd3ClauseLicenseOfStaxUtils",
+            "reason": "no reason stated"
+          }
+        ],
+        "toolVersionsRecorded": true
+      },
+      {
+        "job": "visualizer-browser-reports",
+        "tests": 78,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "skippedCases": [],
+        "toolVersionsRecorded": true
+      }
+    ],
+    "outer_evidence_sha256": {
+      "paniolo-3.0.0-test-evidence.json": "63d420cbb5a22e540944fe7ca2b2c733a46c566769815afb30adb13d1bf32a97",
+      "paniolo-3.0.0-test-evidence.tar.gz": "c48002cb6a614da4411e2b435717191beadd8fb02b79c650b1693d07e9360399"
+    },
+    "scope": "Published release CI results independently checked; not a new local reactor or viewer test run"
+  },
+  "historical_evidence": {
+    "previous_source_register_unchanged": true,
+    "previous_performance_measurements_unchanged": true,
+    "feature_origins_and_older_migration_versions_retained": true
+  }
+}

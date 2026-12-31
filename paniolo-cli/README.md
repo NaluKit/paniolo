@@ -28,16 +28,16 @@ For daily use, put a small wrapper on the `PATH`, e.g. `~/bin/paniolo`:
 
 ```sh
 #!/bin/sh
-exec java -jar /opt/paniolo/paniolo-cli-3.0.0-all.jar "$@"
+exec java -jar /opt/paniolo/paniolo-cli-3.0.1-all.jar "$@"
 ```
 
 The default source build uses `HEAD-SNAPSHOT`; replace the wrapper's file name with the version
 you built or downloaded. To build a different version, add `-Drevision=<version>` to Maven.
 The examples below describe the current source; the released API is documented in the
-[versioned reference](../docs/api/3.0.0.md).
+[versioned reference](../docs/api/3.0.1.md).
 
 The build attaches this jar with the classifier `all`; the plain artifact `paniolo-cli` contains
-only the CLI classes. The release `3.0.0` is available as a download from GitHub Packages (see
+only the CLI classes. The release `3.0.1` is available as a download from GitHub Packages (see
 below); see also the [installation status](../README.md#installation).
 
 Unlike the library modules, `paniolo-cli` is **not published to Maven Central**. The CI workflow
@@ -86,8 +86,8 @@ case-insensitive (`--profile en16931`).
 
 - **Input**: the commands that write a document (`to-xml`, `to-facturx`, `order to-xml`, ...) accept the
   [Paniolo JSON](../paniolo-json/README.md) of the model or any document the facade can read; the input
-  is read strictly, so a document with deviating amounts is rejected instead of being written with other
-  amounts. To convert such a document on purpose, run `read --lenient FILE -o invoice.json` (warnings and
+  is read strictly, so a document with deviating amounts, or with a cash discount period in months, is rejected
+  instead of being written with other values. To convert such a document on purpose, run `read --lenient FILE -o invoice.json` (warnings and
   deviations go to standard error; `--keep-line-values` rejects a changed price or quantity,
   `--fail-on-deviation` any listed amount difference, including a retained BT-131 within price-rounding
   tolerance) and `to-xml` on the JSON. `to-xml` converts between UBL and CII through the model. `read`

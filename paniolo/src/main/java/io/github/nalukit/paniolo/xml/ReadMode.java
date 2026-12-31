@@ -31,7 +31,8 @@ public enum ReadMode {
   /**
    * Rejects a line amount beyond the rounding tolerance of its net price, or a stated VAT total
    * (BT-110) or amount due (BT-115) that differs from the model, with an
-   * {@link IllegalArgumentException}. Stated line and VAT amounts within the model's rounding
+   * {@link IllegalArgumentException}. A structured cash discount or late payment penalty whose period is
+   * neither in days nor in weeks is rejected as well. Stated line and VAT amounts within the model's rounding
    * tolerances are retained. This is not a guarantee of lossless import: other stated totals and
    * retained line amounts can still appear in {@link ReadResult#deviations()}, and values the model
    * does not keep can produce warnings, e.g. {@link ReadWarning#IDENTIFIER}.

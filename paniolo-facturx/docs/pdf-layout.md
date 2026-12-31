@@ -8,6 +8,9 @@ Paniolo renders the pages, writes the XML, and embeds it. It is based on Apache 
 the text in IBM Plex Sans, which the module packages (see [Fonts](#fonts)); there is no further
 dependency to add.
 
+The [live demo](https://www.nalukit.org/content/paniolo/demo.html) on the website shows a rendered invoice and a
+validation report as PDF.
+
 ## Usage
 
 ```java

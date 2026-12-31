@@ -29,7 +29,8 @@ import java.time.LocalDate;
  * terms of the invoice (BT-20, due date BT-9). It carries a partial amount, a cash discount, a
  * penalty, or its own payee, or just a further description or due date, e.g. an instalment
  * without amount. The first plain term of an invoice belongs to {@code Invoice.paymentTerms} and
- * {@code Invoice.dueDate}.
+ * {@code Invoice.dueDate}; if it has no due date and the further plain terms state exactly one, the
+ * reader takes the term with this date instead.
  *
  * @param description   text of the term, or null
  * @param dueDate       due date of the partial amount, or null

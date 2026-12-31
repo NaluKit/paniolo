@@ -261,9 +261,13 @@ final class MustangGetters {
 
   /**
    * Getters of Mustang versions after {@link #RELEASE} that the adapter maps; it reads them by
-   * reflection. Empty as long as the adapter maps no getter that {@link #RELEASE} does not have.
+   * reflection. {@code TradeParty} is a class, not an export interface: the adapter reads its getter
+   * without the check for unknown getters, which covers the interfaces only.
    */
-  static final Map<String, Set<String>> NEWER_GETTERS = Map.of();
+  static final Map<String, Set<String>> NEWER_GETTERS = Map.of("TradeParty",
+                                                               Set.of("getIdentifiers"),
+                                                               "IZUGFeRDExportableItem",
+                                                               Set.of("getLineShipTo"));
 
   private MustangGetters() {
   }
