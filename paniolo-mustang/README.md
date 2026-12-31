@@ -49,7 +49,7 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
 - **Target profile.** `processControl(...)` sets BT-24 of the mapped invoices, e.g.
   `ProcessControl.en16931()` or `ProcessControl.facturXExtended()`; the business process (BT-23)
   is Mustang's `getBusinessProcessId()`, otherwise the target profile's. Content of the Factur-X
-  profile EXTENDED (fax numbers, invoicer, invoicee, ultimate ship-to party, delivery note
+  profile EXTENDED (fax numbers, invoicer, invoicee, ultimate ship-to party, ship-to party of a line, delivery note
   references, line hierarchy, several price allowances and charges with reasons, product
   characteristics and instances, sequence numbers of allowances, the conversion rate with its
   date, a second identifier of other parties than the seller) is carried over only for EXTENDED.
@@ -178,6 +178,14 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   information (BG-13). A ship-to party without address, as Mustang's UBL import creates it if the invoice
   states only the delivery date, the name, or the location identifier, is mapped with the values it has. An
   address without country (BT-80) is not mapped; its values are reported as loss.
+- **Delivery of a line.** Mustang versions after 2.27.0 state the ship-to party of a line in
+  `IZUGFeRDExportableItem.getLineShipTo`. For EXTENDED and EXTENDED-CTC-FR it becomes `LineExtension.shipTo`, otherwise
+  it is reported as loss. A name or an identifier is enough; nothing is taken from the ship-to party of the invoice or
+  of another line. The values of an address without country, and of a party with neither name nor identifier, are
+  reported as loss. The same applies to the invoicer, the invoicee, and the ultimate ship-to party of the invoice,
+  and to the item seller of a line.
+- **Seller, buyer, and tax representative need a country.** EN 16931 requires it (BT-40, BT-55, BT-69). An invoice without
+  it is rejected with an `IllegalArgumentException` that names the party.
 - **Field reference.** `MustangInvoiceAdapter.FIELDS` lists every getter of Mustang's export
   interfaces with its EN 16931 business term, Paniolo field, and status: `MAPPED`, `EXTENDED`
   (EXTENDED only), `DECISION` (changed representation), or `LOST`.
@@ -193,6 +201,10 @@ and handles newer versions explicitly:
   identifier), and `IZUGFeRDTradeSettlementPayment.getProprietaryID` (proprietary account number). With 2.26.0 these getters do not exist and nothing changes.
 - `TradeParty.getIdentifiers`, which 2.27.0 does not have, is read by reflection, too. It belongs to the class and not to
   an export interface, so the check for unknown getters below does not cover it.
+- `IZUGFeRDExportableItem.getLineShipTo` (ship-to party of a line, EXTENDED), which 2.27.0 does not have, is read by
+  reflection as well.
+- A getter that is read by reflection and fails, or returns another type than expected, is reported as `MappingLoss`
+  with its exception or value. Only a getter that does not exist, or that returns no value, counts as absent.
 - A credit transfer account is either an IBAN or a proprietary account number. A source with only
   a proprietary number becomes `CreditTransfer.proprietary(...)` (CII `ram:ProprietaryID`). If the
   source has both, the IBAN is used and the proprietary number is reported as `MappingLoss` with
@@ -232,6 +244,8 @@ and handles newer versions explicitly:
 `DirectDebitTest` checks direct debits, also those read by Mustang's own CII and UBL import, and the
 accounts next to them in both roles, `MissingDeliveryTest` checks invoices without delivery date,
 ship-to party, or address of it, also read by Mustang's own UBL import,
+`LineShipToTest` checks the ship-to party of the lines with an item that has the getter of newer Mustang versions, and
+with Mustang's own CII import if the Mustang version has it (skipped with 2.27.0),
 `PartyIdentifiersTest` checks several identifiers of each party with a class that has the list of newer Mustang
 versions, and with Mustang's own CII and UBL import if the Mustang version has it (skipped with 2.27.0),
 `NewerMustangVersionTest` reproduces newer Mustang versions with sub-interfaces (mapped newer

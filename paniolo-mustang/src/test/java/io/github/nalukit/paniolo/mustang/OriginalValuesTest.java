@@ -822,6 +822,122 @@ class OriginalValuesTest {
   }
 
   /**
+   * The further parties of EXTENDED need no address: Mustang's import states a party with only a name or an
+   * identifier without one.
+   */
+  @Test
+  void keepsExtendedPartiesWithoutAddress() {
+    Invoice mustang = mustangInvoice();
+    mustang.setInvoicer(new TradeParty().setName("Rechnungssteller AG"))
+           .setInvoicee(new TradeParty().setName("Zentrale GmbH")
+                                        .setID("INV-1"));
+    mustang.setEndCustomerDeliveryAddress(new TradeParty().setID("END-1"));
+    ((Item) mustang.getZFItems()[0]).setLineSeller(new TradeParty().setName("Händler GmbH")
+                                                                   .setID("SELLER-1"));
+    var mapping = extended().map(mustang);
+    assertTrue(mapping.isLossless(),
+               mapping.losses()::toString);
+    var parties = mapping.invoice()
+                         .extended();
+    assertEquals("Rechnungssteller AG",
+                 parties.invoicer()
+                        .name());
+    assertNull(parties.invoicer()
+                      .address());
+    assertEquals("INV-1",
+                 parties.invoicee()
+                        .identifier());
+    assertNull(parties.invoicee()
+                      .address());
+    assertEquals("END-1",
+                 parties.ultimateShipTo()
+                        .identifier());
+    assertNull(parties.ultimateShipTo()
+                      .name());
+    assertNull(parties.ultimateShipTo()
+                      .address());
+    var itemSeller = mapping.invoice()
+                            .lines()
+                            .getFirst()
+                            .extended()
+                            .itemSeller();
+    assertEquals("Händler GmbH",
+                 itemSeller.name());
+    assertEquals("SELLER-1",
+                 itemSeller.identifier());
+    assertNull(itemSeller.address());
+    validExtended(mapping.invoice());
+    assertEquals(parties,
+                 PANIOLO.read(PANIOLO.toBytes(mapping.invoice(),
+                                              InvoiceSyntax.CII))
+                        .extended());
+    assertEquals(itemSeller,
+                 PANIOLO.read(PANIOLO.toBytes(mapping.invoice(),
+                                              InvoiceSyntax.CII))
+                        .lines()
+                        .getFirst()
+                        .extended()
+                        .itemSeller());
+
+    // The values of an address without country, and of a party without name and identifier, are reported.
+    mustang.setInvoicer(new TradeParty().setName("Rechnungssteller AG")
+                                        .setLocation("Köln"));
+    mustang.setEndCustomerDeliveryAddress(new TradeParty().setCountry("DE"));
+    mapping = extended().map(mustang);
+    assertEquals("Köln",
+                 loss(mapping,
+                      "IZUGFeRDExportableTradeParty.getLocation",
+                      "the address of the invoicer Rechnungssteller AG").value());
+    assertEquals("DE",
+                 loss(mapping,
+                      "IZUGFeRDExportableTradeParty.getCountry",
+                      "the ultimate ship-to party").value());
+    assertNull(mapping.invoice()
+                      .extended()
+                      .ultimateShipTo());
+    refused(extended(),
+            mustang,
+            "IZUGFeRDExportableTradeParty.getLocation");
+  }
+
+  /**
+   * EN 16931 requires the country of the seller, the buyer, and the tax representative: the message names the
+   * party and the business term, for every profile.
+   */
+  @Test
+  void namesThePartyWithoutCountry() {
+    for (var adapter : List.of(MustangInvoiceAdapter.create(),
+                               extended())) {
+      Invoice seller = mustangInvoice();
+      seller.setSender(new TradeParty().setName("Lieferant GmbH")
+                                       .setVATID("DE123456788"));
+      assertMissingCountry(adapter,
+                           seller,
+                           "The country (BT-40) of the seller Lieferant GmbH is missing; EN 16931 requires it");
+      Invoice buyer = mustangInvoice();
+      buyer.setRecipient(new TradeParty().setID("K-1")
+                                         .setLocation("Hamburg"));
+      assertMissingCountry(adapter,
+                           buyer,
+                           "The country (BT-55) of the buyer is missing; EN 16931 requires it");
+      Invoice representative = mustangInvoice();
+      representative.setTaxRepresentative(new TradeParty().setName("Vertreter GmbH")
+                                                          .setVATID("ATU99999999"));
+      assertMissingCountry(adapter,
+                           representative,
+                           "The country (BT-69) of the tax representative Vertreter GmbH is missing; EN 16931 requires it");
+    }
+  }
+
+  private static void assertMissingCountry(MustangInvoiceAdapter adapter,
+                                           Invoice invoice,
+                                           String message) {
+    assertEquals(message,
+                 assertThrows(IllegalArgumentException.class,
+                              () -> adapter.map(invoice)).getMessage());
+  }
+
+  /**
    * P01-19 and P01-20: tax number and additional legal information of other parties than the
    * seller.
    */

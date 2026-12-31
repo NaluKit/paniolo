@@ -71,6 +71,22 @@ reference in `docs/api/<version>.md`.
   the export interfaces, so the adapter would have dropped the others without a `MappingLoss`. An identifier that the
   target cannot carry, or a list that contradicts the two getters, is reported as loss. Nothing changes with Mustang
   2.27.0, whose import does not keep the others. See [Several identifiers](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: a getter that the adapter reads by reflection and that fails is reported as loss, so `toInvoice`
+  refuses the invoice. This concerns `getAccountingReference`, `getTaxPointDate`, `getIndustryAssignedID`,
+  `getProprietaryID`, and `TradeParty.getIdentifiers`. An `IllegalStateException` was treated as if the invoice had no
+  such value, and any other exception ended `map`.
+- `paniolo-mustang`: the ship-to party of a line, which Mustang versions after 2.27.0 state in
+  `IZUGFeRDExportableItem.getLineShipTo`
+  ([Mustang pull request 1385](https://github.com/ZUGFeRD/mustangproject/pull/1385)), is mapped to
+  `LineExtension.shipTo` for the profiles EXTENDED and EXTENDED-CTC-FR. It was reported as loss, so `toInvoice` refused
+  such an invoice; for other profiles it still is. A party with only a name or an identifier is kept as it is. Nothing
+  changes with Mustang 2.27.0. See [Delivery](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: an invoicer, invoicee, ultimate ship-to party, or item seller of a line without address no longer
+  ends `map` with a `NullPointerException` for the profile EXTENDED, which requires none. The party is kept with its name
+  and identifiers; the values of an address without country, and of a party with neither name nor identifier, are
+  reported as loss.
+- `paniolo-mustang`: a seller, buyer, or tax representative without country, which EN 16931 requires, is rejected with an
+  `IllegalArgumentException` that names the party and the business term instead of a `NullPointerException`.
 - `paniolo-mustang`: the scheme of the location identifier of the ship-to party (BT-71-1) is mapped. It was reported as
   loss, so `toInvoice` refused such an invoice.
 - `<paniolo-viewer>` shows codes and file names in parentheses without a space before the closing one, `(58)`

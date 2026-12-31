@@ -189,8 +189,9 @@ public final class MustangInvoiceAdapter {
    * @param transaction the Mustang invoice; must not be {@code null}
    * @return the invoice and the losses
    * @throws IllegalArgumentException if the Mustang invoice violates a check of the Paniolo model,
-   *                                  e.g. a missing invoice number, a missing VAT rate, or an
-   *                                  unknown code
+   *                                  e.g. a missing invoice number, a missing VAT rate, a
+   *                                  missing country of the seller, the buyer, or the tax
+   *                                  representative, or an unknown code
    */
   public MustangMapping map(IExportableTransaction transaction) {
     Objects.requireNonNull(transaction,
@@ -286,21 +287,18 @@ public final class MustangInvoiceAdapter {
       onlyExtended("IExportableTransaction.getInvoicer",
                    t.getInvoicer(),
                    "the invoicer",
-                   () -> info.invoicer(party(t.getInvoicer(),
-                                             "invoicer",
-                                             false)));
+                   () -> info.invoicer(extendedParty(t.getInvoicer(),
+                                                     "invoicer")));
       onlyExtended("IExportableTransaction.getInvoicee",
                    t.getInvoicee(),
                    "the invoicee",
-                   () -> info.invoicee(party(t.getInvoicee(),
-                                             "invoicee",
-                                             false)));
+                   () -> info.invoicee(extendedParty(t.getInvoicee(),
+                                                     "invoicee")));
       onlyExtended("IExportableTransaction.getEndCustomerDeliveryAddress",
                    t.getEndCustomerDeliveryAddress(),
                    "the ultimate ship-to party",
-                   () -> info.ultimateShipTo(party(t.getEndCustomerDeliveryAddress(),
-                                                   "ultimate ship-to party",
-                                                   false)));
+                   () -> info.ultimateShipTo(extendedParty(t.getEndCustomerDeliveryAddress(),
+                                                           "ultimate ship-to party")));
       builder.delivery(delivery());
       onlyExtended("IExportableTransaction.getDeliveryTypeCode",
                    t.getDeliveryTypeCode(),
@@ -375,7 +373,8 @@ public final class MustangInvoiceAdapter {
       Date taxPoint = newer(t,
                             IExportableTransaction.class,
                             "getTaxPointDate",
-                            Date.class);
+                            Date.class,
+                            "the invoice");
       if (taxPoint != null && t.getVATDueDateTypeCode() != null) {
         lost("IExportableTransaction.getTaxPointDate",
              taxPoint,
@@ -402,27 +401,36 @@ public final class MustangInvoiceAdapter {
       return party(party,
                    role,
                    seller,
-                   seller);
+                   seller,
+                   address(party.getStreet(),
+                           party.getAdditionalAddress(),
+                           party.getAdditionalAddressExtension(),
+                           party.getZIP(),
+                           party.getLocation(),
+                           requiredCountry(party.getCountry(),
+                                           seller ?
+                                           "BT-40" :
+                                           "BT-55",
+                                           named(role,
+                                                 party))));
     }
 
     /**
      * @param severalLocal true if the party may have several identifiers without scheme: the seller and,
      *                     in EXTENDED, the item seller; Factur-X EXTENDED allows one for every other party
+     * @param address      the address, or null for a party that needs none
      */
     private Party party(IZUGFeRDExportableTradeParty party,
                         String role,
                         boolean seller,
-                        boolean severalLocal) {
+                        boolean severalLocal,
+                        Address address) {
       var builder = Party.create()
                          .name(party.getName())
-                         .address(address(party.getStreet(),
-                                          party.getAdditionalAddress(),
-                                          party.getAdditionalAddressExtension(),
-                                          party.getZIP(),
-                                          party.getLocation(),
-                                          party.getCountry()))
+                         .address(address)
                          .vatId(party.getVATID());
-      String name    = role + " " + party.getName();
+      String name    = named(role,
+                             party);
       String subject = "the " + name;
       unsupported(party,
                   IZUGFeRDExportableTradeParty.class,
@@ -563,12 +571,17 @@ public final class MustangInvoiceAdapter {
                      newer(party,
                            TradeParty.class,
                            "getIdentifiers",
-                           List.class) :
+                           List.class,
+                           subject) :
                      null;
       var complete = new ArrayList<PartyIdentifier>();
       if (list != null) {
         for (Object entry : list) {
           if (!(entry instanceof SchemedID identifier)) {
+            lost("TradeParty.getIdentifiers",
+                 entry,
+                 subject,
+                 "the adapter does not know the type of this entry");
             continue;
           }
           if (hasValue(identifier.getID())) {
@@ -708,7 +721,11 @@ public final class MustangInvoiceAdapter {
                                    null,
                                    t.getOwnZIP(),
                                    t.getOwnLocation(),
-                                   t.getOwnCountry()))
+                                   requiredCountry(t.getOwnCountry(),
+                                                   "BT-40",
+                                                   t.getOwnOrganisationName() == null ?
+                                                   "seller" :
+                                                   "seller " + t.getOwnOrganisationName())))
                   .vatId(t.getOwnVATID())
                   .taxId(t.getOwnTaxID())
                   .identifier(t.getOwnForeignOrganisationID())
@@ -803,7 +820,10 @@ public final class MustangInvoiceAdapter {
                                                           party.getAdditionalAddressExtension(),
                                                           party.getZIP(),
                                                           party.getLocation(),
-                                                          party.getCountry()))
+                                                          requiredCountry(party.getCountry(),
+                                                                          "BT-69",
+                                                                          named("tax representative",
+                                                                                party))))
                                          .build();
     }
 
@@ -835,13 +855,14 @@ public final class MustangInvoiceAdapter {
                              shipTo.getGlobalID() != null ?
                              shipTo.getGlobalIDScheme() :
                              null;
-        Address address    = shipToAddress("IZUGFeRDExportableTradeParty.get",
-                                           shipTo.getStreet(),
-                                           shipTo.getAdditionalAddress(),
-                                           shipTo.getAdditionalAddressExtension(),
-                                           shipTo.getZIP(),
-                                           shipTo.getLocation(),
-                                           shipTo.getCountry());
+        Address address    = optionalAddress("IZUGFeRDExportableTradeParty.get",
+                                             "the address of the ship-to party",
+                                             shipTo.getStreet(),
+                                             shipTo.getAdditionalAddress(),
+                                             shipTo.getAdditionalAddressExtension(),
+                                             shipTo.getZIP(),
+                                             shipTo.getLocation(),
+                                             shipTo.getCountry());
         builder.partyName(shipTo.getName())
                .locationId(locationId,
                            schemeId)
@@ -876,13 +897,14 @@ public final class MustangInvoiceAdapter {
       } else if (t.getShipToOrganisationName() != null || t.getShipToStreet() != null) {
         builder.partyName(t.getShipToOrganisationName())
                .locationId(t.getShipToOrganisationID())
-               .address(shipToAddress("IExportableTransaction.getShipTo",
-                                      t.getShipToStreet(),
-                                      null,
-                                      null,
-                                      t.getShipToZIP(),
-                                      t.getShipToLocation(),
-                                      t.getShipToCountry()));
+               .address(optionalAddress("IExportableTransaction.getShipTo",
+                                        "the address of the ship-to party",
+                                        t.getShipToStreet(),
+                                        null,
+                                        null,
+                                        t.getShipToZIP(),
+                                        t.getShipToLocation(),
+                                        t.getShipToCountry()));
         if (t.getDeliveryDate() == null && t.getShipToOrganisationName() == null && t.getShipToOrganisationID() == null && t.getShipToCountry() == null) {
           return null;
         }
@@ -908,16 +930,17 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
-     * The deliver-to address (BG-15), or null without country (BT-80), which every address needs. The
-     * other values of an address without country are reported.
+     * The address of a party that needs none, e.g. the deliver-to address (BG-15), or null without
+     * country, which every address needs. The other values of an address without country are reported.
      */
-    private Address shipToAddress(String getters,
-                                  String street,
-                                  String additionalStreet,
-                                  String additionalLine,
-                                  String postalCode,
-                                  String city,
-                                  String country) {
+    private Address optionalAddress(String getters,
+                                    String subject,
+                                    String street,
+                                    String additionalStreet,
+                                    String additionalLine,
+                                    String postalCode,
+                                    String city,
+                                    String country) {
       if (country != null) {
         return address(street,
                        additionalStreet,
@@ -926,8 +949,7 @@ public final class MustangInvoiceAdapter {
                        city,
                        country);
       }
-      String subject = "the address of the ship-to party";
-      String reason  = "a deliver-to address needs a country (BT-80)";
+      String reason = "an address needs a country, e.g. BT-80 of the deliver-to address";
       lost(getters + "Street",
            street,
            subject,
@@ -963,10 +985,20 @@ public final class MustangInvoiceAdapter {
                     .additionalLine(additionalLine)
                     .postalCode(postalCode)
                     .city(city)
-                    .country(country == null ?
-                             null :
-                             Country.of(country))
+                    .country(Country.of(country))
                     .build();
+    }
+
+    /**
+     * The country of a party whose address EN 16931 requires: seller, buyer, and tax representative.
+     */
+    private static String requiredCountry(String country,
+                                          String term,
+                                          String party) {
+      if (country == null) {
+        throw new IllegalArgumentException("The country (" + term + ") of the " + party + " is missing; EN 16931 requires it");
+      }
+      return country;
     }
 
     // Lines
@@ -1026,7 +1058,8 @@ public final class MustangInvoiceAdapter {
       String industryId = newer(product,
                                 IZUGFeRDExportableProduct.class,
                                 "getIndustryAssignedID",
-                                String.class);
+                                String.class,
+                                "the product of " + name);
       onlyExtended("IZUGFeRDExportableProduct.getIndustryAssignedID",
                    industryId,
                    "the industry item identifier of " + name,
@@ -1354,10 +1387,73 @@ public final class MustangInvoiceAdapter {
       onlyExtended("IZUGFeRDExportableItem.getLineSeller",
                    lineSeller,
                    "the item seller of " + name,
-                   () -> lineExtension.itemSeller(party(lineSeller,
-                                                        "item seller of " + name,
-                                                        false,
-                                                        true)));
+                   () -> lineExtension.itemSeller(extendedParty(lineSeller,
+                                                                "item seller of " + name,
+                                                                true)));
+      // Mustang after 2.27.0: the ship-to party of the line.
+      var lineShipTo = newer(item,
+                             IZUGFeRDExportableItem.class,
+                             "getLineShipTo",
+                             IZUGFeRDExportableTradeParty.class,
+                             name);
+      onlyExtended("IZUGFeRDExportableItem.getLineShipTo",
+                   lineShipTo,
+                   "the ship-to party of " + name,
+                   () -> lineExtension.shipTo(extendedParty(lineShipTo,
+                                                            "ship-to party of " + name)));
+    }
+
+    /**
+     * A further party of the profile EXTENDED, e.g. the invoicer or the ship-to party of a line, or null
+     * if it has neither a name nor an identifier; its other values are reported then. Other than seller
+     * and buyer it needs no address, and nothing is taken from another party.
+     */
+    private Party extendedParty(IZUGFeRDExportableTradeParty party,
+                                String role) {
+      return extendedParty(party,
+                           role,
+                           false);
+    }
+
+    private Party extendedParty(IZUGFeRDExportableTradeParty party,
+                                String role,
+                                boolean severalLocal) {
+      String  subject = "the " + named(role,
+                                       party);
+      var     legal   = party.getLegalOrganisation();
+      boolean legalId = legal != null && legal.getSchemedID() != null && legal.getSchemedID()
+                                                                              .getID() != null;
+      if (party.getName() == null && party.getID() == null && party.getGlobalID() == null && !legalId && identifiers(party,
+                                                                                                                     subject).complete()
+                                                                                                                             .isEmpty()) {
+        unsupported(party,
+                    IZUGFeRDExportableTradeParty.class,
+                    subject);
+        unmapped(party,
+                 subject,
+                 subject + " needs a name or an identifier",
+                 Set.of());
+        return null;
+      }
+      return party(party,
+                   role,
+                   false,
+                   severalLocal,
+                   optionalAddress("IZUGFeRDExportableTradeParty.get",
+                                   "the address of " + subject,
+                                   party.getStreet(),
+                                   party.getAdditionalAddress(),
+                                   party.getAdditionalAddressExtension(),
+                                   party.getZIP(),
+                                   party.getLocation(),
+                                   party.getCountry()));
+    }
+
+    private static String named(String role,
+                                IZUGFeRDExportableTradeParty party) {
+      return party.getName() == null ?
+             role :
+             role + " " + party.getName();
     }
 
     private void hierarchy(IZUGFeRDExportableItem item,
@@ -1627,10 +1723,7 @@ public final class MustangInvoiceAdapter {
     private boolean creditTransfer(PaymentInstruction.Builder builder,
                                    IZUGFeRDTradeSettlementPayment account,
                                    String getters) {
-      String proprietary = newer(account,
-                                 IZUGFeRDTradeSettlementPayment.class,
-                                 "getProprietaryID",
-                                 String.class);
+      String proprietary = proprietaryId(account);
       if (proprietary != null && proprietary.isBlank()) {
         proprietary = null;
       }
@@ -1688,10 +1781,7 @@ public final class MustangInvoiceAdapter {
                reason);
         }
         lost("TradeParty.getBankDetails.getProprietaryID",
-             newer(account,
-                   IZUGFeRDTradeSettlementPayment.class,
-                   "getProprietaryID",
-                   String.class),
+             proprietaryId(account),
              subject,
              reason);
         lost("TradeParty.getBankDetails.getAccountName",
@@ -1758,10 +1848,15 @@ public final class MustangInvoiceAdapter {
 
     private Object accountNumber(IZUGFeRDTradeSettlementPayment account) {
       return firstOf(account.getOwnIBAN(),
-                     newer(account,
-                           IZUGFeRDTradeSettlementPayment.class,
-                           "getProprietaryID",
-                           String.class));
+                     proprietaryId(account));
+    }
+
+    private String proprietaryId(IZUGFeRDTradeSettlementPayment account) {
+      return newer(account,
+                   IZUGFeRDTradeSettlementPayment.class,
+                   "getProprietaryID",
+                   String.class,
+                   "a credit transfer account");
     }
 
     private static boolean differs(String value,
@@ -2508,7 +2603,8 @@ public final class MustangInvoiceAdapter {
                               .buyerAccountingReference(newer(t,
                                                               IExportableTransaction.class,
                                                               "getAccountingReference",
-                                                              String.class));
+                                                              String.class,
+                                                              "the invoice"));
       var object = t.getObjectIdentifierReferencedDocument();
       if (object != null) {
         builder.invoicedObjectId(object.getIssuerAssignedID())
@@ -2756,12 +2852,14 @@ public final class MustangInvoiceAdapter {
 
     /**
      * The value of a getter that only Mustang versions after {@value MustangGetters#RELEASE} have,
-     * or null if the Mustang version at runtime has no such getter.
+     * or null if the Mustang version at runtime has no such getter. A getter that exists but cannot be
+     * read, or returns another type, is reported as loss and never treated as a missing value.
      */
     private <T> T newer(Object target,
                         Class<?> type,
                         String getter,
-                        Class<T> result) {
+                        Class<T> result,
+                        String subject) {
       Method method;
       try {
         method = type.getMethod(getter);
@@ -2774,16 +2872,33 @@ public final class MustangInvoiceAdapter {
           return null;
         }
       }
+      String name = type.getSimpleName() + "." + getter;
       Object value;
       try {
         value = invoke(method,
                        target);
-      } catch (IllegalStateException e) {
+      } catch (RuntimeException e) {
+        var loss = new MappingLoss(name,
+                                   "the getter of " + subject + " cannot be read: " + e,
+                                   subject,
+                                   null);
+        // The number of an account is read several times.
+        if (!losses.contains(loss)) {
+          losses.add(loss);
+        }
         return null;
       }
-      return result.isInstance(value) ?
-             result.cast(value) :
-             null;
+      if (result.isInstance(value)) {
+        return result.cast(value);
+      }
+      if (hasValue(value)) {
+        lost(name,
+             value,
+             subject,
+             "the adapter expects " + result.getSimpleName() + ", not " + value.getClass()
+                                                                               .getName());
+      }
+      return null;
     }
 
     /**

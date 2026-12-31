@@ -84,6 +84,28 @@ class PartyIdentifiersTest {
     }
   }
 
+  /**
+   * A party whose list exists but cannot be read.
+   */
+  public static final class UnreadableParty
+      extends TradeParty {
+    private final RuntimeException failure;
+
+    UnreadableParty(String name,
+                    RuntimeException failure) {
+      super(name,
+            "Musterstraße 1",
+            "10115",
+            "Berlin",
+            "DE");
+      this.failure = failure;
+    }
+
+    public List<SchemedID> getIdentifiers() {
+      throw failure;
+    }
+  }
+
   private static MustangInvoiceAdapter adapter(ProcessControl target) {
     return MustangInvoiceAdapter.builder()
                                 .processControl(target)
@@ -123,7 +145,7 @@ class PartyIdentifiersTest {
     return party;
   }
 
-  private static Invoice withSeller(ListedParty seller) {
+  private static Invoice withSeller(TradeParty seller) {
     var invoice  = mustangInvoice();
     var original = (TradeParty) invoice.getSender();
     seller.setVATID(original.getVATID());
@@ -246,6 +268,55 @@ class PartyIdentifiersTest {
                                                                             none)))
                                       .seller()));
     }
+  }
+
+  @Test
+  void reportsAListThatCannotBeRead() {
+    for (var failure : List.of(new IllegalStateException("identifier list unavailable"),
+                               new UnsupportedOperationException("identifier list unavailable"))) {
+      // The old getters state two of possibly more identifiers: they are kept, but not as the whole.
+      var seller = new UnreadableParty("Muster GmbH",
+                                       failure);
+      seller.setID("ID-2")
+            .addGlobalID(new SchemedID("0060",
+                                       "123456789"));
+      var invoice = withSeller(seller);
+      var mapping = plain().map(invoice);
+      assertEquals(List.of("ID-2/null",
+                           "123456789/0060"),
+                   identifiers(mapping.invoice()
+                                      .seller()));
+      assertEquals(1,
+                   mapping.losses()
+                          .size(),
+                   mapping.losses()::toString);
+      var loss = mapping.losses()
+                        .getFirst();
+      assertEquals(LIST,
+                   loss.getter());
+      assertEquals("the seller Muster GmbH",
+                   loss.subject());
+      assertTrue(loss.reason()
+                     .contains("cannot be read") && loss.reason()
+                                                        .contains("identifier list unavailable"),
+                 loss::reason);
+      refused(plain(),
+              invoice);
+    }
+    // Every other role, too, also without any value of the old getters.
+    var failure = new IllegalStateException("identifier list unavailable");
+    refused(plain(),
+            mustangInvoice().setRecipient(new UnreadableParty("Kunde GmbH",
+                                                              failure)));
+    refused(plain(),
+            mustangInvoice().setPayee(new UnreadableParty("Factoring AG",
+                                                          failure)));
+    refused(plain(),
+            mustangInvoice().setDeliveryAddress(new UnreadableParty("Lager Nord",
+                                                                    failure)));
+    refused(plain(),
+            mustangInvoice().setTaxRepresentative(new UnreadableParty("Steuer Vertretung GmbH",
+                                                                      failure).setVATID("ATU99999999")));
   }
 
   @Test

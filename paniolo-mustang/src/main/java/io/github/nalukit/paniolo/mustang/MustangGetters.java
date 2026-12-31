@@ -265,7 +265,9 @@ final class MustangGetters {
    * without the check for unknown getters, which covers the interfaces only.
    */
   static final Map<String, Set<String>> NEWER_GETTERS = Map.of("TradeParty",
-                                                               Set.of("getIdentifiers"));
+                                                               Set.of("getIdentifiers"),
+                                                               "IZUGFeRDExportableItem",
+                                                               Set.of("getLineShipTo"));
 
   private MustangGetters() {
   }
