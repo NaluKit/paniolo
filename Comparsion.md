@@ -9,7 +9,7 @@ consequences noted below. Other candidates retain the **24 December 2026** revie
 in the [catalogue](docs/library-comparison/catalogue.md); they were not reviewed again.
 
 The [performance comparison](docs/performance-comparison.md) reports fresh measurements of
-Paniolo 3.0.1 and Mustangproject 2.27.0 from 31 December 2026: 72 JMH measurement JVMs and
+Paniolo 3.0.1 and Mustangproject 2.27.0 from the afternoon repeat on 31 December 2026: 72 JMH measurement JVMs and
 36 of 36 load phases without execution errors. Paniolo has the lower time mean in
 14 of 15 task/size cells and lower allocation in 15 of 15. The CI section uses independently
 verified 3.0.1 release evidence. Earlier measurements retain their original dates in the
@@ -282,11 +282,15 @@ are not added as unique tests, and not every release asset was independently reb
 
 Sources: [Paniolo 3.0.1 workflow](https://github.com/NaluKit/paniolo/blob/3.0.1/.github/workflows/build.yaml),
 [release assets](https://github.com/NaluKit/paniolo/releases/tag/3.0.1),
-[3.0.1 performance and CI register](docs/library-comparison/sources-2026-12-31-performance-ci.json),
+[3.0.1 performance and CI register](docs/library-comparison/sources-2026-12-31-repeat-performance-ci.json),
 [Mustang tagged workflow](https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/.github/workflows/maven.yml).
 Evidence of automation does not establish a general correctness, security or performance winner.
 
 ## Sources and review method
+
+The [31 December afternoon performance repeat and CI supplement](docs/library-comparison/sources-2026-12-31-repeat-performance-ci.json)
+records the fresh 3.0.1 measurements and independently verified release test evidence.
+Other external-library reviews retain their stated dates.
 
 The [31 December performance and CI supplement](docs/library-comparison/sources-2026-12-31-performance-ci.json)
 records the fresh 3.0.1 measurements and independently verified release test evidence.

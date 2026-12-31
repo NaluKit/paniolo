@@ -8,8 +8,9 @@ reference in `docs/api/<version>.md`.
 
 ### Documentation
 
-- Record the fresh Paniolo 3.0.1 / Mustangproject 2.27.0 performance study of 31 December 2026,
-  including allocation, parallel load, the fixed corpus, large invoices and explicit resource policies.
+- Repeat the full Paniolo 3.0.1 / Mustangproject 2.27.0 study on the afternoon of 31 December 2026,
+  including allocation, parallel load, the fixed corpus, large invoices and explicit resource policies;
+  preserve the first run and compare variation between identical release versions.
 
 ### Migration to the next release
 ## [3.0.1] - 2026-12-31

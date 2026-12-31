@@ -12,10 +12,10 @@ Navigation: [deutsche Matrix](index.html), [englische Matrix](feature-matrix.htm
 Das [Quellenregister vom 31.12.](sources-2026-12-31.json) dokumentiert den Patch-Abgleich;
 das [Register vom 24.12.](sources-2026-12-24.json) bleibt Grundlage der 41 Bibliotheksquellen.
 Der [Performancevergleich](../performance-comparison.md) enthält frische Messungen für
-Paniolo 3.0.1 und Mustang 2.27.0 vom 31. Dezember 2026: 72 JMH-Mess-JVMs und
+Paniolo 3.0.1 und Mustang 2.27.0 vom Nachmittag des 31. Dezember 2026: 72 JMH-Mess-JVMs und
 36 von 36 Lastphasen ohne Ausführungsfehler. Paniolo hat in 14 von 15 Aufgaben-/Größenfällen
 das niedrigere Zeitmittel und in 15 von 15 die geringere Allokation. Die CI-Zahlen unten
-gehören zum unabhängig geprüften 3.0.1-Release. Das [ergänzende Quellenregister](sources-2026-12-31-performance-ci.json)
+gehören zum unabhängig geprüften 3.0.1-Release. Das [ergänzende Quellenregister](sources-2026-12-31-repeat-performance-ci.json)
 belegt diese Aktualisierung; frühere Messreihen bleiben gesondert als Historie erhalten.
 
 ## Patch-Update auf Paniolo 3.0.1
@@ -261,7 +261,7 @@ kein vollständiger Rebuild aller Release-Artefakte. Die PR-/Zeitplanjobs des Pu
 Quellen: [Paniolo-3.0.1-Workflow](https://github.com/NaluKit/paniolo/blob/3.0.1/.github/workflows/build.yaml),
 [erfolgreicher Release-Lauf](https://github.com/NaluKit/paniolo/actions/runs/52954072397),
 [Release-Dateien](https://github.com/NaluKit/paniolo/releases/tag/3.0.1),
-[Performance-/CI-Quellenregister](sources-2026-12-31-performance-ci.json),
+[Performance-/CI-Quellenregister](sources-2026-12-31-repeat-performance-ci.json),
 [Mustang-CI](https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/.github/workflows/maven.yml).
 
 ## Auswahl nach Anforderung und Vorgehen
