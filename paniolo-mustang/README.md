@@ -15,12 +15,12 @@ and the [measured performance](https://www.nalukit.org/content/paniolo/compariso
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-mustang</artifactId>
-  <version>3.0.0</version>
+  <version>3.0.1</version>
 </dependency>
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo</artifactId>            <!-- to write and validate the mapped invoice -->
-  <version>3.0.0</version>
+  <version>3.0.1</version>
 </dependency>
 ```
 
