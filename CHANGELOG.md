@@ -6,6 +6,30 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Migration to the next release
+
+The API does not change. Some documents whose values were read or mapped incompletely before are now rejected.
+Check these points before the update:
+
+- **Cash discounts and late payment penalties with a period in months.** Strict reading, the default of `read`,
+  and `migrateZugferd1` reject a structured period in another unit than days or weeks with an
+  `IllegalArgumentException`. This concerns Factur-X EXTENDED and ZUGFeRD 1.0, also valid documents; validation and
+  the `#SKONTO#` lines of XRechnung do not change.
+  - To accept such documents, read them with `ReadMode.LENIENT` and check the warning `READ-CASH-DISCOUNT`. A cash
+    discount or penalty of EXTENDED is kept without its period; for ZUGFeRD 1.0 outside EXTENDED only the text of
+    the cash discount is kept. Take the period from the original document.
+  - `migrateZugferd1` has no lenient mode. Read the document leniently and write the invoice as CII, on the command
+    line with `read --lenient FILE -o invoice.json` and `to-xml invoice.json --syntax CII`.
+  - Invoices that you have read with an earlier version and stored, e.g. as JSON, can state a wrong period: one day
+    instead of one month, or two days instead of two weeks. Read them again from the original document.
+- **ZUGFeRD 1.0 with several different due dates.** Strict reading and `migrateZugferd1` reject such a document
+  outside EXTENDED. Migrate it with `FacturXProfile.EXTENDED`, which keeps all dates, or read it with
+  `ReadMode.LENIENT`, which keeps the first one and reports the others as `READ-DUE-DATE`.
+- **`paniolo-mustang`** reports values as `MappingLoss` that it dropped without a message before, e.g. a base date of
+  a cash discount other than the issue date, or a credit transfer account without number. `toInvoice` refuses
+  such invoices; use `map` and check `losses()` to accept them. `Invoice.dueDate` is null if the Mustang
+  invoice states only the end of a cash discount.
+
 ### Fixed
 
 - The automatic validation no longer rejects a valid CII XRechnung without delivery data only because it uses another
