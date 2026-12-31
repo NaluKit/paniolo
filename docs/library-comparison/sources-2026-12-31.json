@@ -1,0 +1,57 @@
+{
+  "review_date": "2026-12-31",
+  "timezone": "Europe/Berlin",
+  "checked_at": "2026-12-31T12:39:31.895244+01:00",
+  "method": "Paniolo-only patch-version update. Public API/model/JSON/rule packages and feature categories unchanged; documented reading, mapping and migration corrections noted. No new external-library review, benchmark or CI-archive recount.",
+  "previous_source_register": "sources-2026-12-26.json",
+  "retained_performance_ci_register": "sources-2026-12-26-performance-ci.json",
+  "external_catalogue_review_date": "2026-12-24",
+  "reference_commits": {
+    "Paniolo 3.0.1": "d3b71ee9e4289f97eb56238e4a5627f5a570f22f",
+    "Mustangproject 2.27.0": "41bbf47dcd72590bb01e8308ae3defaeb8134d64"
+  },
+  "release": {
+    "tag_name": "3.0.1",
+    "target_commitish": "d3b71ee9e4289f97eb56238e4a5627f5a570f22f",
+    "published_at": "2026-12-31T11:21:39Z",
+    "url": "https://github.com/NaluKit/paniolo/releases/tag/3.0.1",
+    "draft": false,
+    "prerelease": false
+  },
+  "selected_file_contents": [
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.1/README.md",
+      "commit": "d3b71ee9e4289f97eb56238e4a5627f5a570f22f",
+      "sha256": "8778f93ec547932e85641b6b5f308835c2062e67d3f52a6da52d5dabba4124ba",
+      "snapshot_method": "git show at the public tag, also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.1/CHANGELOG.md",
+      "commit": "d3b71ee9e4289f97eb56238e4a5627f5a570f22f",
+      "sha256": "c88ef79fb59d7edc73040d06e9791f182ed938a5d19a41b70065f7c559e46510",
+      "snapshot_method": "git show at the public tag, also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.1/docs/api/3.0.1.md",
+      "commit": "d3b71ee9e4289f97eb56238e4a5627f5a570f22f",
+      "sha256": "832e60cff5ad385f7104b85f2c2623303daca121c586c80c7a2ea9ee6199bb03",
+      "snapshot_method": "git show at the public tag, also reviewed through GitHub"
+    },
+    {
+      "source": "https://github.com/NaluKit/paniolo/blob/3.0.1/test-paniolo-invoice-corpus/README.md",
+      "commit": "d3b71ee9e4289f97eb56238e4a5627f5a570f22f",
+      "sha256": "1a36139e3fe9c698c23f45ad1d7fa899ebd9c9726944aa02ce3e4eef0fa517f6",
+      "snapshot_method": "git show at the public tag, also reviewed through GitHub"
+    }
+  ],
+  "performance": {
+    "new_measurements": false,
+    "retained_release": "Paniolo 3.0.0 / Mustangproject 2.27.0",
+    "study_date": "2026-12-26"
+  },
+  "release_test_evidence": {
+    "new_release_archive_downloaded_or_recounted": false,
+    "retained_verified_release": "3.0.0",
+    "checked_on": "2026-12-26"
+  }
+}

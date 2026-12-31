@@ -6,6 +6,11 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Documentation
+
+- Record the fresh Paniolo 3.0.1 / Mustangproject 2.27.0 performance study of 31 December 2026,
+  including allocation, parallel load, the fixed corpus, large invoices and explicit resource policies.
+
 ### Migration to the next release
 
 The API does not change. Some documents whose values were read or mapped incompletely before are now rejected.

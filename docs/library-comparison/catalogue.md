@@ -1,7 +1,7 @@
 # Java-Bibliotheken für E-Rechnungen: Funktionsvergleich
 
-Paniolo aktualisiert am **26. Dezember 2026** auf **3.0.0**
-(`2868ec46fbfbea56002e086d0ae88747de730387`). Vergleichsreferenz bleibt
+Paniolo aktualisiert am **31. Dezember 2026** auf **3.0.1**
+(`d3b71ee9e4289f97eb56238e4a5627f5a570f22f`). Vergleichsreferenz bleibt
 **Mustangproject 2.27.0** (`41bbf47dcd72590bb01e8308ae3defaeb8134d64`).
 Dokumentfamilien und Funktionskategorien bleiben gleich; geänderte Annahmegrenzen und
 Integrationsregeln von 3.0.0 stehen unten. Die übrigen Bibliotheken behalten Versionen und
@@ -9,16 +9,29 @@ Belegstand vom **24. Dezember 2026**; es gab keine erneute Gesamtrecherche.
 
 Navigation: [deutsche Matrix](index.html), [englische Matrix](feature-matrix.html),
 [Paniolo/Mustang im Detail](../../Comparsion.md).
-Das [Quellenregister vom 26.12.](sources-2026-12-26.json) dokumentiert den Paniolo-Abgleich;
+Das [Quellenregister vom 31.12.](sources-2026-12-31.json) dokumentiert den Patch-Abgleich;
 das [Register vom 24.12.](sources-2026-12-24.json) bleibt Grundlage der 41 Bibliotheksquellen.
-Der [Performancevergleich](../performance-comparison.md) enthält neue Messungen für
-Paniolo 3.0.0 und Mustang 2.27.0 vom 26. Dezember: 72 JMH-Mess-JVMs und 36 fehlerfreie
-Lastphasen. Paniolo hat in 14 von 15 Aufgaben-/Größenfällen das niedrigere Zeitmittel und
-in allen 15 die geringere Allokation. Die CI-Zahlen unten gehören zum unabhängig geprüften
-3.0.0-Release. Das [ergänzende Quellenregister](sources-2026-12-26-performance-ci.json)
+Der [Performancevergleich](../performance-comparison.md) enthält frische Messungen für
+Paniolo 3.0.1 und Mustang 2.27.0 vom 31. Dezember 2026: 72 JMH-Mess-JVMs und
+36 von 36 Lastphasen ohne Ausführungsfehler. Paniolo hat in 14 von 15 Aufgaben-/Größenfällen
+das niedrigere Zeitmittel und in 15 von 15 die geringere Allokation. Die CI-Zahlen unten
+gehören zum unabhängig geprüften 3.0.1-Release. Das [ergänzende Quellenregister](sources-2026-12-31-performance-ci.json)
 belegt diese Aktualisierung; frühere Messreihen bleiben gesondert als Historie erhalten.
 
-## Änderungen für Paniolo 3.0.0
+## Patch-Update auf Paniolo 3.0.1
+
+API, Modell, JSON-Format, Regelpakete und Funktionskategorien bleiben gegenüber 3.0.0 gleich.
+Korrigiert sind Fälligkeiten, Skontofristen und weitere Mustang-Zuordnungen. STRICT und
+`migrateZugferd1` weisen strukturierte Fristen in anderen Einheiten als Tagen oder Wochen
+(etwa Monaten) nun ab. Außerhalb EXTENDED werden auch mehrere verschiedene ZUGFeRD-1-Fälligkeiten
+abgewiesen; auch gültige Dokumente können betroffen sein. LENIENT meldet
+`READ-CASH-DISCOUNT` / `READ-DUE-DATE`. Weitere zuvor
+stillschweigende Adapterverluste werden als `MappingLoss` gemeldet. Die
+[Migrationshinweise](https://github.com/NaluKit/paniolo/blob/3.0.1/CHANGELOG.md#migration-to-301)
+und die [API 3.0.1](https://github.com/NaluKit/paniolo/blob/3.0.1/docs/api/3.0.1.md) erläutern die Fälle.
+Neue Messungen oder CI-Nachzählungen für 3.0.1 gehören nicht zu diesem Update.
+
+## Beibehaltene Änderungen aus Paniolo 3.0.0
 
 - Die unterstützten Formate und Profile bleiben gleich. PDF/JSON sind standardmäßig auf
   100 MiB begrenzt, JSON zusätzlich auf 5.000.000 Tokens; Schematron endet nach 10.000 Befunden.
@@ -40,7 +53,7 @@ Quellen: [3.0.0-Release](https://github.com/NaluKit/paniolo/releases/tag/3.0.0),
 [Migration](https://github.com/NaluKit/paniolo/blob/3.0.0/CHANGELOG.md#migration-to-300),
 [API](https://github.com/NaluKit/paniolo/blob/3.0.0/docs/api/3.0.0.md).
 
-## Beibehaltene Funktionen in Paniolo 3.0.0
+## Beibehaltene Funktionen in Paniolo 3.0.1
 
 Die folgenden Fähigkeiten wurden in 2.0.0 eingeführt und gelten weiterhin.
 
@@ -70,7 +83,7 @@ Legende: **✓** dokumentiert vorhanden; **T** Teilumfang oder zusätzliche Komp
 **P** ausdrücklich geplant. Ein Fragezeichen ist kein nachgewiesenes Fehlen.
 Bei Konik beziehen sich positive Angaben ausschließlich auf die ältere ZUGFeRD-Generation.
 
-| Fähigkeit | Paniolo 3.0.0 | Mustang 2.27.0 | ESJ 1.3.0 | invoice4j 0.5.0 | Imixs 1.0.3 | Gallop | phlox 0.7.0 | Konik (EOL) |
+| Fähigkeit | Paniolo 3.0.1 | Mustang 2.27.0 | ESJ 1.3.0 | invoice4j 0.5.0 | Imixs 1.0.3 | Gallop | phlox 0.7.0 | Konik (EOL) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Fachliches Rechnungsmodell | ✓ unveränderlich | ✓ Klassen/Interfaces | ✓ semantisches JSON | ✓ unveränderlich | ✓ Template-/DOM-Modell | ✓ Eingabemodell | ✓ Darstellungsmodell | ✓ Legacy |
 | CII-Rechnungsdaten lesen | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | T ältere Syntax |
@@ -95,7 +108,7 @@ Bei Konik beziehen sich positive Angaben ausschließlich auf die ältere ZUGFeRD
 | Frei austauschbare Darstellungstemplates | – begrenzte Layoutoptionen | T XSLT-Pipeline | ✓ Templateablauf | ? | – | – | ✓ | ? |
 | PDF/A-3a und PDF/UA | – eingebautes Layout | ? | ? | ? | – | – | ✓ mit geeigneten Fonts/Optionen | ? |
 
-Quellen dieser Matrix: [Paniolo 3.0.0](https://github.com/NaluKit/paniolo/blob/3.0.0/README.md),
+Quellen dieser Matrix: [Paniolo 3.0.1](https://github.com/NaluKit/paniolo/blob/3.0.1/README.md),
 [Mustang 2.27.0](https://github.com/ZUGFeRD/mustangproject/tree/core-2.27.0),
 [ESJ 1.3.0](https://github.com/bsnsoft/esj/blob/v1.3.0/README.md),
 [invoice4j 0.5.0](https://github.com/jcodeforge/invoice4j/blob/v0.5.0/README.md),
@@ -110,7 +123,7 @@ Quellen dieser Matrix: [Paniolo 3.0.0](https://github.com/NaluKit/paniolo/blob/3
 
 | Projekt / geprüfte Basis | Verfügbarkeit, Java, Lizenz | Abgleich mit Paniolo |
 | --- | --- | --- |
-| [Paniolo 3.0.0](https://github.com/NaluKit/paniolo/releases/tag/3.0.0) | Veröffentlicht; Java 21; Apache-2.0 | Gemeinsames unveränderliches Modell; direkte UBL-/CII-Wege, Berechnung, Regeln, optionale PDF-/Viewer-/JSON-/Adaptermodule; auch Aufträge, Angebote und Lieferscheine. |
+| [Paniolo 3.0.1](https://github.com/NaluKit/paniolo/releases/tag/3.0.1) | Veröffentlicht; Java 21; Apache-2.0 | Gemeinsames unveränderliches Modell; direkte UBL-/CII-Wege, Berechnung, Regeln, optionale PDF-/Viewer-/JSON-/Adaptermodule; auch Aufträge, Angebote und Lieferscheine. |
 | [Mustangproject 2.27.0](https://github.com/ZUGFeRD/mustangproject/releases/tag/core-2.27.0) | Veröffentlicht; Java-11-Compilerziel; Apache-2.0 | Sehr breite Überschneidung; Exportinterfaces für vorhandene Anwendungsobjekte, ZUGFeRD-1-Ausgabe. UBL-Ausgabe über Konvertierung. Neue CII-Visualisierung und ZUGFeRD 2.6. |
 | [ESJ 1.3.0](https://github.com/bsnsoft/esj/tree/v1.3.0) | Veröffentlicht; Java-17-Compilerziel; Apache-2.0 | Semantisches BT/BG-JSON, XML, Berechnung, Profil-/EN-Prüfungen, PDF/A-3b, HTML, CLI und B2C-Overlay; REST/OpenAPI-Dienst als Vorschau. 1.3.0 ergänzt Factur-X-1.10-Profilregeln und Peppol-Pack-Rezepte. GROUP/INFORMATION-Zeilen werden mit Diagnose ausgelassen. EN16931:2026 ist eine partielle Vorschau ohne XML-Bindings; keine vollständige Feldgleichheit. |
 | [invoice4j 0.5.0](https://github.com/jcodeforge/invoice4j/tree/v0.5.0) | Veröffentlicht; Java 23; Apache-2.0 | Rechnungsmodell, Berechnung, CII/UBL, XSD/KoSIT/Genericode, PDF-Integration. Peppol und Signaturen sind Roadmap. Sichtbare PDF-Seiten nicht allein durch ein Einbettungsbeispiel belegt. |
@@ -195,12 +208,12 @@ Allgemeine PDF/A-Konvertierung und digitale Signaturen sind getrennte Fähigkeit
 | [en16931-data-extractor](https://github.com/svanteschubert/en16931-data-extractor) | Extrahiert Standard-/Syntaxbindungstabellen; kein Reader für eingehende Rechnungen. |
 | [e-invoice-eu](https://github.com/gflohr/e-invoice-eu), [Appky/einvoice](https://github.com/Appky/einvoice), [horstoeko/zugferd](https://github.com/horstoeko/zugferd) | TypeScript beziehungsweise PHP; fallen trotz ähnlicher Features nicht unter Java-Bibliotheken. |
 
-## Paniolo 3.0.0 gegenüber Mustangproject 2.27.0
+## Paniolo 3.0.1 gegenüber Mustangproject 2.27.0
 
 Beide bieten Erstellung, Lesen, Validierung, Berechnung, XML/PDF, Order-X und Lieferscheine.
 **Die früheren 24 zusätzlichen Mustang-Extraktionen waren Order-X-Dokumente; Paniolo
 kann alle 24 ebenfalls extrahieren. Daraus besteht kein Extraktionsnachteil.** Diese
-Kontrolle wurde am 26. Dezember mit Paniolo 3.0.0 und Mustang 2.27.0 wiederholt; sie beweist
+Kontrolle wurde am 31. Dezember mit Paniolo 3.0.1 und Mustang 2.27.0 wiederholt; sie beweist
 keine vollständige Order-X-EXTENDED-Feldparität. Die aktuellen und historischen
 Messreihen samt Extraktionsabgrenzung stehen im [Performancebericht](../performance-comparison.md).
 
@@ -210,7 +223,7 @@ ein älteres Java-Ziel und neue ZUGFeRD-1-Dokumente. Der Paniolo-Adapter ist jet
 2.27.0 gebaut und berücksichtigt korrigierte Skontobasen, doppelte Skontoeinträge und dokumentierte
 Produkte ohne Steuersatz. Unklare Abbildungen bleiben als `MappingLoss` sichtbar.
 
-Paniolo 3.0.0 wählt Factur-X 1.10 als Standard und kann auch den Writer für 2.5 konfigurieren.
+Paniolo 3.0.1 wählt Factur-X 1.10 als Standard und kann auch den Writer für 2.5 konfigurieren.
 Preise inklusive Umsatzsteuer und alte/neue Preisgruppen sind zusätzliche EXTENDED-Inhalte.
 Mustang 2.27.0 unterstützt ebenfalls ZUGFeRD 2.6 und CII-HTML-/PDF-Visualisierung; daraus
 folgt keine vollständige Feldgleichheit. Seine im Release behobenen Probleme werden nicht als
@@ -218,7 +231,7 @@ fortbestehende Nachteile übernommen.
 
 Grenzen bleiben AS4-/KSeF-Übermittlung, weitere Länderformatmodelle, freie PDF-Templates und
 eingebaute PDF/UA-Erstellung; Order-X EXTENDED hat dokumentierte COMFORT-Feldgrenzen.
-Der [386-Dateien-Korpus](https://github.com/NaluKit/paniolo/blob/3.0.0/test-paniolo-invoice-corpus/README.md)
+Der [386-Dateien-Korpus](https://github.com/NaluKit/paniolo/blob/3.0.1/test-paniolo-invoice-corpus/README.md)
 nennt jetzt 291 angenommene und 95 abgewiesene Dateien sowie vier gültige, nicht importierbare
 Fälle (Kategorie B und drei ZUGFeRD-1-COMFORT-Fälle). Das Verhältnis ändert sich durch die
 Regelbasis; es ist keine gemessene Fehlerquote. Dokumentierte Fidelity-Ausnahmen, etwa leere
@@ -226,28 +239,29 @@ Anhänge und nicht darstellbare Exporte in die andere Syntax, bleiben gesondert 
 
 ## Release-Prozess und CI/CD
 
-**Nachweis für Paniolo 3.0.0 vom 26. Dezember.** Das veröffentlichte Testarchiv wurde
+**Nachweis für Paniolo 3.0.1 vom 31. Dezember.** Das veröffentlichte Testarchiv wurde
 im Rahmen der Release-Messreihe unabhängig gehasht und nachgezählt.
 
-| Aspekt | Paniolo 3.0.0 | Mustangproject 2.27.0 |
+| Aspekt | Paniolo 3.0.1 | Mustangproject 2.27.0 |
 | --- | --- | --- |
 | Build und Regressionen | Java 21/25, Rechnungskorpus, separater Viewer-/Browserjob | Java 11 und Maven verify bei Push/PR im Release-Workflow |
 | Release-Gates | Deployment wartet auf Verifikation, Skriptprüfungen, Release-Probelauf, Abhängigkeitsprüfung und Browsertests | Gleichwertiger Gate-Verbund im gelesenen Tag nicht belegt |
 | Nachweise | Modul-SBOMs einschließlich gebündelter Fonts/Regeln/Komponenten, SHA-256, Test-Evidence, Abhängigkeitsbericht, Provenance | Das GitHub-Release stellt kein entsprechendes Nachweispaket bereit |
-| Beobachteter Ablauf | Push-Lauf 51944665728 am Releasecommit erfolgreich, einschließlich Deployment | Öffentlicher Release-/Workflowstand geprüft; keine Aussage über interne Prozesse |
+| Beobachteter Ablauf | Push-Lauf 52954072397 am Releasecommit erfolgreich, einschließlich Deployment | Öffentlicher Release-/Workflowstand geprüft; keine Aussage über interne Prozesse |
 
-Die äußeren Prüfsummen und alle **799 Dateihashes** des veröffentlichten Testarchivs
-wurden bestätigt. Je Java-Version sind **2.132 Surefire-/Failsafe-Einzelfälle** dokumentiert,
-davon ein bedingter SBOM-Test übersprungen, ohne Fehler/Fehlschläge. Der Viewer-/Browserjob
-hat **78 fehlerfreie Fälle** ohne Skips. Jobzahlen werden nicht als eindeutige Gesamtsumme
-addiert. Das sind veröffentlichte Release-Nachweise, kein neuer lokaler Vollreaktor-/Viewer-Test
-und kein vollständiger Rebuild aller Release-Artefakte. Die PR-/Zeitplanjobs des Push-Laufs
-waren bedingt übersprungen.
+Die äußeren Prüfsummen und alle **827 Dateihashes** des veröffentlichten Testarchivs
+wurden bestätigt. Je Java-Version sind **2.250 Surefire-/Failsafe-Einzelfälle** dokumentiert,
+davon **5 übersprungen**, ohne Fehler/Fehlschläge. Übersprungen werden der bedingte SBOM-Test
+und vier Adapter-Importprüfungen für APIs, die Mustang 2.27.0 noch nicht anbietet. Dies belegt
+keine erfolgreiche Integration dieser neueren APIs mit 2.27.0. Der Viewer-/Browserjob hat
+**80 fehlerfreie Fälle** ohne Skips. Jobzahlen werden nicht als eindeutige Gesamtsumme addiert.
+Das sind veröffentlichte Release-Nachweise, kein neuer lokaler Vollreaktor-/Viewer-Test und
+kein vollständiger Rebuild aller Release-Artefakte. Die PR-/Zeitplanjobs des Push-Laufs waren bedingt übersprungen.
 
-Quellen: [Paniolo-3.0.0-Workflow](https://github.com/NaluKit/paniolo/blob/3.0.0/.github/workflows/build.yaml),
-[erfolgreicher Release-Lauf](https://github.com/NaluKit/paniolo/actions/runs/51944665728),
-[Release-Dateien](https://github.com/NaluKit/paniolo/releases/tag/3.0.0),
-[Performance-/CI-Quellenregister](sources-2026-12-26-performance-ci.json),
+Quellen: [Paniolo-3.0.1-Workflow](https://github.com/NaluKit/paniolo/blob/3.0.1/.github/workflows/build.yaml),
+[erfolgreicher Release-Lauf](https://github.com/NaluKit/paniolo/actions/runs/52954072397),
+[Release-Dateien](https://github.com/NaluKit/paniolo/releases/tag/3.0.1),
+[Performance-/CI-Quellenregister](sources-2026-12-31-performance-ci.json),
 [Mustang-CI](https://github.com/ZUGFeRD/mustangproject/blob/core-2.27.0/.github/workflows/maven.yml).
 
 ## Auswahl nach Anforderung und Vorgehen
