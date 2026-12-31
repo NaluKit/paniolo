@@ -29,7 +29,7 @@ component and the document, e.g. for archives or e-mails; the CLI does the same 
 <dependency>
   <groupId>io.github.nalukit</groupId>
   <artifactId>paniolo-visualizer</artifactId>
-  <version>3.0.0</version>
+  <version>3.0.1</version>
 </dependency>
 ```
 

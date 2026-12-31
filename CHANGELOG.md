@@ -6,7 +6,15 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
-### Migration to the next release
+## [3.0.1] - 2026-12-31
+
+Patch release that corrects how due dates, cash discounts, and late payment penalties of CII and ZUGFeRD 1.0
+invoices are read, and that maps more Mustang invoices completely. Two official rules no longer reject valid
+XRechnung documents because of a namespace prefix. The API does not change, but some documents whose values were
+read or mapped incompletely before are now rejected; see [Migration to 3.0.1](CHANGELOG.md#migration-to-301) and the
+[API reference for 3.0.1](docs/api/3.0.1.md).
+
+### Migration to 3.0.1
 
 The API does not change. Some documents whose values were read or mapped incompletely before are now rejected.
 Check these points before the update:
@@ -1647,7 +1655,8 @@ Second release candidate. See the [API reference for 1.0.0-rc02](docs/api/1.0.0-
 First release candidate, published to Maven Central under the group ID `io.github.nalukit`. See
 the [API reference for 1.0.0-rc01](docs/api/1.0.0-rc01.md).
 
-[Unreleased]: https://github.com/NaluKit/paniolo/compare/3.0.0...HEAD
+[Unreleased]: https://github.com/NaluKit/paniolo/compare/3.0.1...HEAD
+[3.0.1]: https://github.com/NaluKit/paniolo/releases/tag/3.0.1
 [3.0.0]: https://github.com/NaluKit/paniolo/releases/tag/3.0.0
 [2.0.1]: https://github.com/NaluKit/paniolo/releases/tag/2.0.1
 [2.0.0]: https://github.com/NaluKit/paniolo/releases/tag/2.0.0
