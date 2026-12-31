@@ -333,6 +333,8 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 | `CashDiscount.getAsXRechnung` | mapped | Invoice.cashDiscounts | CashDiscount.parse |
 | `CashDiscount.getAsCII` | lost | - | the same discount as text; not needed |
 
+`TradeParty.getIdentifiers()` of Mustang versions after 2.27.0 is not part of the export interfaces. It states every identifier of an imported party, while `getID` and `getGlobalID` return only the last one without and with scheme. The adapter maps the list and reports what the target cannot carry; see [several identifiers](../paniolo-mustang/README.md#usage). Own mapping code has to read the list itself.
+
 `TradeParty.getBankDetails()` of the recipient is not part of the export interfaces. Next to a direct debit, Mustang's import keeps the debited account and accounts of the payee there without their role. The adapter reports every account other than the debited one as loss. An account with the same IBAN is taken as a copy of the debited account and is not reported, even if the source stated it as account of the payee, too. If the application knows that the accounts are those of the payee, e.g. because Mustang read the invoice from UBL, `MustangInvoiceAdapter.builder().recipientAccountsAsPayee(true)` maps them to BG-17 next to the direct debit. A payment means code or text of these accounts that differs from the direct debit is reported as loss; see [accounts next to a direct debit](../paniolo-mustang/README.md#usage). Accounts at the seller with the payment means code of the direct debit are accounts of the payee and need no option.
 
 ### References

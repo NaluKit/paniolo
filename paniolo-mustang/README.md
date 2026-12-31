@@ -55,6 +55,24 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   date, a second identifier of other parties than the seller) is carried over only for EXTENDED.
   The seller keeps an identifier next to its global identifier in every profile (BT-29 is
   repeatable).
+- **Several identifiers.** Mustang versions after 2.27.0 keep every identifier of an imported party in
+  `TradeParty.getIdentifiers`; `getID` and `getGlobalID` return only the last one without and with scheme. The
+  adapter maps the list in its order:
+
+  | Party                              | Identifiers mapped                                        |
+  |------------------------------------|-----------------------------------------------------------|
+  | seller; item seller (EXTENDED)     | all                                                       |
+  | other parties in EXTENDED          | all with scheme, one without (that of `getID`)            |
+  | buyer outside EXTENDED             | one: that of `getGlobalID`, otherwise that of `getID`     |
+  | payee, ship-to party               | one in every profile, as for the buyer                    |
+  | tax representative                 | none                                                      |
+
+  Every other identifier is reported as loss. The setters of `getID` and `getGlobalID` do not change the list: if one
+  of them states an identifier that is not in the list, the adapter uses the getters, as Mustang's export does, and
+  reports the other entries of the list. An entry with the scheme `SEPA` is the creditor identifier (BT-90) and no
+  identifier of the seller; it is reported unless `getCreditorReferenceID` states it. Without the list, or if it is
+  empty, the adapter uses the two getters. Mustang 2.27.0 drops the other identifiers during its import, which the
+  adapter cannot see; read the document with Paniolo instead, if this matters.
 - **Dates.** Mustang works with `java.util.Date`; `zone(...)` is the time zone those dates refer
   to (Mustang itself uses the JVM default).
 - **No silent losses.** Every value without counterpart in the target profile is a
@@ -173,6 +191,8 @@ and handles newer versions explicitly:
   buyer accounting reference), `getTaxPointDate` (BT-7 VAT point date; reported as loss if BT-8 is
   set as well), and `IZUGFeRDExportableProduct.getIndustryAssignedID` (EXTENDED industry item
   identifier), and `IZUGFeRDTradeSettlementPayment.getProprietaryID` (proprietary account number). With 2.26.0 these getters do not exist and nothing changes.
+- `TradeParty.getIdentifiers`, which 2.27.0 does not have, is read by reflection, too. It belongs to the class and not to
+  an export interface, so the check for unknown getters below does not cover it.
 - A credit transfer account is either an IBAN or a proprietary account number. A source with only
   a proprietary number becomes `CreditTransfer.proprietary(...)` (CII `ram:ProprietaryID`). If the
   source has both, the IBAN is used and the proprietary number is reported as `MappingLoss` with
@@ -212,6 +232,8 @@ and handles newer versions explicitly:
 `DirectDebitTest` checks direct debits, also those read by Mustang's own CII and UBL import, and the
 accounts next to them in both roles, `MissingDeliveryTest` checks invoices without delivery date,
 ship-to party, or address of it, also read by Mustang's own UBL import,
+`PartyIdentifiersTest` checks several identifiers of each party with a class that has the list of newer Mustang
+versions, and with Mustang's own CII and UBL import if the Mustang version has it (skipped with 2.27.0),
 `NewerMustangVersionTest` reproduces newer Mustang versions with sub-interfaces (mapped newer
 getters, an unknown getter with value is reported), and `MustangLatestTest` checks the newer data
 on the real classes of a newer Mustang version against Mustang's own export (skipped with 2.26.0).

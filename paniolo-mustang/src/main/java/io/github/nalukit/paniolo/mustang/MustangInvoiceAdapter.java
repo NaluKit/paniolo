@@ -67,6 +67,7 @@ import io.github.nalukit.paniolo.model.extended.TypedDocumentReference;
 import org.mustangproject.BankDetails;
 import org.mustangproject.FileAttachment;
 import org.mustangproject.IncludedNote;
+import org.mustangproject.SchemedID;
 import org.mustangproject.TradeParty;
 import org.mustangproject.ZUGFeRD.IAbsoluteValueProvider;
 import org.mustangproject.ZUGFeRD.IExportableTransaction;
@@ -398,6 +399,20 @@ public final class MustangInvoiceAdapter {
     private Party party(IZUGFeRDExportableTradeParty party,
                         String role,
                         boolean seller) {
+      return party(party,
+                   role,
+                   seller,
+                   seller);
+    }
+
+    /**
+     * @param severalLocal true if the party may have several identifiers without scheme: the seller and,
+     *                     in EXTENDED, the item seller; Factur-X EXTENDED allows one for every other party
+     */
+    private Party party(IZUGFeRDExportableTradeParty party,
+                        String role,
+                        boolean seller,
+                        boolean severalLocal) {
       var builder = Party.create()
                          .name(party.getName())
                          .address(address(party.getStreet(),
@@ -425,10 +440,27 @@ public final class MustangInvoiceAdapter {
              subject,
              "EN 16931 has additional legal information for the seller only, not for the " + name);
       }
-      if (party.getGlobalID() != null) {
+      var     identifiers = identifiers(party,
+                                        subject);
+      boolean several     = seller || extended;
+      if (several && !identifiers.complete()
+                                 .isEmpty()) {
+        allIdentifiers(builder,
+                       identifiers.complete(),
+                       severalLocal ?
+                       null :
+                       localIdentifier(identifiers.complete(),
+                                       party.getID()),
+                       name);
+      } else if (identifiers.single() != null) {
+        builder.identifier(identifiers.single()
+                                      .id(),
+                           identifiers.single()
+                                      .schemeId());
+      } else if (party.getGlobalID() != null) {
         String  local  = party.getID();
         boolean second = local != null && !local.equals(party.getGlobalID());
-        if (second && (seller || extended)) {
+        if (second && several) {
           // The seller identifier (BT-29) is repeatable; EXTENDED keeps several identifiers of
           // every party.
           builder.identifier(local)
@@ -446,6 +478,14 @@ public final class MustangInvoiceAdapter {
         }
       } else {
         builder.identifier(party.getID());
+      }
+      if (!several || identifiers.complete()
+                                 .isEmpty()) {
+        furtherIdentifiers(identifiers,
+                           subject,
+                           several ?
+                           "getID or getGlobalID of the " + name + " states another identifier than getIdentifiers, which Mustang does not change with them; the identifiers of getID and getGlobalID are used, as in Mustang's export" :
+                           "EN 16931 has one identifier of the " + name + "; a further one needs the profile EXTENDED");
       }
       if (party.getUriUniversalCommunicationID() != null) {
         builder.electronicAddress(new ElectronicAddress(party.getUriUniversalCommunicationID(),
@@ -500,6 +540,164 @@ public final class MustangInvoiceAdapter {
     }
 
     /**
+     * The identifiers that {@code TradeParty.getIdentifiers} of a Mustang version after
+     * {@value MustangGetters#RELEASE} states.
+     *
+     * @param complete all of them in the order of the invoice; empty if there are none, or if getID or
+     *                 getGlobalID states an identifier that is not among them
+     * @param single   the identifier for a target that has only one, if neither getID nor getGlobalID
+     *                 states any; otherwise null, and the target takes theirs
+     * @param further  those that neither getID, getGlobalID, nor {@code single} states
+     */
+    private record Identifiers(List<PartyIdentifier> complete, PartyIdentifier single, List<PartyIdentifier> further) {
+    }
+
+    /**
+     * Reads {@code TradeParty.getIdentifiers}, which is not part of the export interfaces. Mustang's
+     * import fills the list with every identifier of the party; getID and getGlobalID return only the
+     * last one without and with scheme, and their setters do not change the list.
+     */
+    private Identifiers identifiers(IZUGFeRDExportableTradeParty party,
+                                    String subject) {
+      List<?> list = party instanceof TradeParty ?
+                     newer(party,
+                           TradeParty.class,
+                           "getIdentifiers",
+                           List.class) :
+                     null;
+      var complete = new ArrayList<PartyIdentifier>();
+      if (list != null) {
+        for (Object entry : list) {
+          if (!(entry instanceof SchemedID identifier)) {
+            continue;
+          }
+          if (hasValue(identifier.getID())) {
+            complete.add(identifier(identifier.getID(),
+                                    identifier.getScheme()));
+          } else if (hasValue(identifier.getScheme())) {
+            lost("TradeParty.getIdentifiers",
+                 identifier.getScheme(),
+                 subject,
+                 "an entry has a scheme, but no identifier");
+          }
+        }
+      }
+      String  local   = party.getID();
+      String  global  = party.getGlobalID();
+      var     further = new ArrayList<>(complete);
+      boolean agrees  = true;
+      if (hasValue(global)) {
+        agrees = further.remove(identifier(global,
+                                           party.getGlobalIDScheme()));
+      }
+      if (hasValue(local)) {
+        // The same value in both getters is one identifier.
+        agrees &= further.remove(identifier(local,
+                                            null)) || local.equals(global);
+      }
+      PartyIdentifier single = null;
+      if (!hasValue(local) && !hasValue(global) && !further.isEmpty()) {
+        // As the getters would state it: the last one with scheme, otherwise the last one.
+        single = further.reversed()
+                        .stream()
+                        .filter(identifier -> identifier.schemeId() != null)
+                        .findFirst()
+                        .orElse(further.getLast());
+        further.remove(single);
+      }
+      return new Identifiers(agrees ?
+                             complete :
+                             List.of(),
+                             single,
+                             further);
+    }
+
+    private static PartyIdentifier identifier(String id,
+                                              String scheme) {
+      return new PartyIdentifier(id,
+                                 hasValue(scheme) ?
+                                 scheme :
+                                 null);
+    }
+
+    /**
+     * The identifier without scheme that a party keeps if it may have only one: that of getID, otherwise
+     * the last one, or null.
+     */
+    private static PartyIdentifier localIdentifier(List<PartyIdentifier> identifiers,
+                                                   String id) {
+      var local = identifiers.stream()
+                             .filter(identifier -> identifier.schemeId() == null)
+                             .toList();
+      return local.stream()
+                  .filter(identifier -> identifier.id()
+                                                  .equals(id))
+                  .findFirst()
+                  .orElse(local.isEmpty() ?
+                          null :
+                          local.getLast());
+    }
+
+    /**
+     * Maps the identifiers in the order of the invoice, as reading the invoice with Paniolo does. An
+     * identifier with the scheme SEPA is the creditor identifier (BT-90) and none of the party.
+     *
+     * @param onlyLocal the only identifier without scheme to map, the others are reported; null to map
+     *                  all of them
+     */
+    private void allIdentifiers(Party.Builder builder,
+                                List<PartyIdentifier> identifiers,
+                                PartyIdentifier onlyLocal,
+                                String name) {
+      String subject = "the " + name;
+      var    mapped  = new ArrayList<PartyIdentifier>();
+      for (var identifier : identifiers) {
+        if ("SEPA".equals(identifier.schemeId())) {
+          if (!identifier.id()
+                         .equals(t.getCreditorReferenceID())) {
+            lost("TradeParty.getIdentifiers",
+                 text(identifier),
+                 subject,
+                 "the scheme SEPA marks the creditor identifier (BT-90), which getCreditorReferenceID does not state");
+          }
+        } else if (onlyLocal != null && identifier.schemeId() == null && (!identifier.equals(onlyLocal) || mapped.contains(onlyLocal))) {
+          lost("TradeParty.getIdentifiers",
+               text(identifier),
+               subject,
+               "Factur-X EXTENDED has one identifier without scheme of the " + name);
+        } else {
+          mapped.add(identifier);
+        }
+      }
+      if (!mapped.isEmpty()) {
+        builder.identifier(mapped.getFirst()
+                                 .id(),
+                           mapped.getFirst()
+                                 .schemeId());
+        mapped.subList(1,
+                       mapped.size())
+              .forEach(builder::addAdditionalIdentifier);
+      }
+    }
+
+    private void furtherIdentifiers(Identifiers identifiers,
+                                    String subject,
+                                    String reason) {
+      for (var identifier : identifiers.further()) {
+        lost("TradeParty.getIdentifiers",
+             text(identifier),
+             subject,
+             reason);
+      }
+    }
+
+    private static String text(PartyIdentifier identifier) {
+      return identifier.schemeId() == null ?
+             identifier.id() :
+             identifier.id() + " (scheme " + identifier.schemeId() + ")";
+    }
+
+    /**
      * The seller of implementations that still use the {@code getOwn...} getters.
      */
     private Party legacySeller() {
@@ -536,15 +734,27 @@ public final class MustangInvoiceAdapter {
                          .equals(party.getID())) {
         mapped.add("getID");
       }
+      String subject = "the payee " + party.getName();
+      String reason  = "EN 16931 keeps name, one identifier, and legal registration of the payee " + party.getName() + " only";
       unmapped(party,
-               "the payee " + party.getName(),
-               "EN 16931 keeps name, one identifier, and legal registration of the payee " + party.getName() + " only",
+               subject,
+               reason,
                mapped);
+      var identifiers = identifiers(party,
+                                    subject);
+      var single      = identifiers.single();
+      furtherIdentifiers(identifiers,
+                         subject,
+                         reason);
       return Payee.create()
                   .name(party.getName())
-                  .identifier(global ?
+                  .identifier(single != null ?
+                              single.id() :
+                              global ?
                               party.getGlobalID() :
                               party.getID(),
+                              single != null ?
+                              single.schemeId() :
                               global ?
                               party.getGlobalIDScheme() :
                               null)
@@ -561,9 +771,11 @@ public final class MustangInvoiceAdapter {
       unsupported(party,
                   IZUGFeRDExportableTradeParty.class,
                   "the tax representative " + party.getName());
+      String subject = "the tax representative " + party.getName();
+      String reason  = "EN 16931 keeps name, VAT ID, and address of the tax representative " + party.getName() + " only";
       unmapped(party,
-               "the tax representative " + party.getName(),
-               "EN 16931 keeps name, VAT ID, and address of the tax representative " + party.getName() + " only",
+               subject,
+               reason,
                Set.of("getName",
                       "getVATID",
                       "getStreet",
@@ -572,6 +784,17 @@ public final class MustangInvoiceAdapter {
                       "getZIP",
                       "getLocation",
                       "getCountry"));
+      var identifiers = identifiers(party,
+                                    subject);
+      if (identifiers.single() != null) {
+        lost("TradeParty.getIdentifiers",
+             text(identifiers.single()),
+             subject,
+             reason);
+      }
+      furtherIdentifiers(identifiers,
+                         subject,
+                         reason);
       return SellerTaxRepresentativeParty.create()
                                          .name(party.getName())
                                          .vatId(party.getVATID())
@@ -597,9 +820,21 @@ public final class MustangInvoiceAdapter {
         unsupported(shipTo,
                     IZUGFeRDExportableTradeParty.class,
                     "the ship-to party " + shipTo.getName());
-        String  locationId = shipTo.getGlobalID() != null ?
+        String subject     = "the ship-to party " + shipTo.getName();
+        String reason      = "EN 16931 keeps name, location identifier, and address of the ship-to party " + shipTo.getName() + " only";
+        var    identifiers = identifiers(shipTo,
+                                         subject);
+        var    single      = identifiers.single();
+        String locationId  = single != null ?
+                             single.id() :
+                             shipTo.getGlobalID() != null ?
                              shipTo.getGlobalID() :
                              shipTo.getID();
+        String schemeId    = single != null ?
+                             single.schemeId() :
+                             shipTo.getGlobalID() != null ?
+                             shipTo.getGlobalIDScheme() :
+                             null;
         Address address    = shipToAddress("IZUGFeRDExportableTradeParty.get",
                                            shipTo.getStreet(),
                                            shipTo.getAdditionalAddress(),
@@ -608,7 +843,8 @@ public final class MustangInvoiceAdapter {
                                            shipTo.getLocation(),
                                            shipTo.getCountry());
         builder.partyName(shipTo.getName())
-               .locationId(locationId)
+               .locationId(locationId,
+                           schemeId)
                .address(address);
         var mapped = new HashSet<>(Set.of("getName",
                                           "getStreet",
@@ -620,14 +856,20 @@ public final class MustangInvoiceAdapter {
                                           shipTo.getGlobalID() != null ?
                                           "getGlobalID" :
                                           "getID"));
-        if (shipTo.getGlobalID() != null && shipTo.getGlobalID()
-                                                  .equals(shipTo.getID())) {
-          mapped.add("getID");
+        if (shipTo.getGlobalID() != null) {
+          mapped.add("getGlobalIDScheme");
+          if (shipTo.getGlobalID()
+                    .equals(shipTo.getID())) {
+            mapped.add("getID");
+          }
         }
         unmapped(shipTo,
-                 "the ship-to party " + shipTo.getName(),
-                 "EN 16931 keeps name, location identifier without scheme, and address of the ship-to party " + shipTo.getName() + " only",
+                 subject,
+                 reason,
                  mapped);
+        furtherIdentifiers(identifiers,
+                           subject,
+                           reason);
         if (t.getDeliveryDate() == null && shipTo.getName() == null && locationId == null && address == null) {
           return null;
         }
@@ -1114,7 +1356,8 @@ public final class MustangInvoiceAdapter {
                    "the item seller of " + name,
                    () -> lineExtension.itemSeller(party(lineSeller,
                                                         "item seller of " + name,
-                                                        false)));
+                                                        false,
+                                                        true)));
     }
 
     private void hierarchy(IZUGFeRDExportableItem item,

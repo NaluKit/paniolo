@@ -65,6 +65,14 @@ reference in `docs/api/<version>.md`.
 - `paniolo-mustang`: the period of a cash discount of a further payment term was dropped without a `MappingLoss` if it
   had no base date. It is now kept in `PaymentTermsAdjustment.periodDays`; a unit that is not converted is reported, so
   `toInvoice` refuses such an invoice. Periods in weeks are now converted to days instead of being reported as loss.
+- `paniolo-mustang`: every identifier of a party is carried over if the Mustang version states them. Versions after
+  2.27.0 keep them in `TradeParty.getIdentifiers`, while `getID` and `getGlobalID` return only the last one without and
+  with scheme ([Mustang pull request 1418](https://github.com/ZUGFeRD/mustangproject/pull/1418)). The list is not part of
+  the export interfaces, so the adapter would have dropped the others without a `MappingLoss`. An identifier that the
+  target cannot carry, or a list that contradicts the two getters, is reported as loss. Nothing changes with Mustang
+  2.27.0, whose import does not keep the others. See [Several identifiers](paniolo-mustang/README.md#usage).
+- `paniolo-mustang`: the scheme of the location identifier of the ship-to party (BT-71-1) is mapped. It was reported as
+  loss, so `toInvoice` refused such an invoice.
 - `<paniolo-viewer>` shows codes and file names in parentheses without a space before the closing one, `(58)`
   instead of `(58 )`. This concerns the payment means, the VAT category of a line, the document type, the name of
   the XML file in a PDF, and the reason codes of allowances and charges.
