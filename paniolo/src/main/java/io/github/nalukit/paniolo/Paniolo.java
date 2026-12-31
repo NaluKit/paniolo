@@ -1477,6 +1477,10 @@ public final class Paniolo
    * with the business terms of EN 16931:2017 ({@code READ-SPECIFICATION-VERSION}). These warnings are
    * dropped here; use {@link #read(String, ReadMode)} to see them.
    *
+   * <p>A structured cash discount or late payment penalty (Factur-X EXTENDED, ZUGFeRD 1.0) whose period
+   * is neither in days nor in weeks, e.g. a month, is rejected, although the document can be valid: the
+   * model keeps the period in days. {@link ReadMode#LENIENT} reports it instead.
+   *
    * @param xml the invoice XML; must not be {@code null}
    * @return the invoice
    * @throws IllegalArgumentException if the XML is malformed, has an unsupported root element,
@@ -1504,8 +1508,9 @@ public final class Paniolo
    * {@link ReadResult#deviations()}. For larger differences, the mode decides what happens:
    * <ul>
    *   <li>{@link ReadMode#STRICT} &ndash; rejects a line beyond price-rounding tolerance, or a
-   *       differing VAT total or amount due, with an {@link IllegalArgumentException}. Other totals
-   *       are compared and listed as deviations. This is what {@link #read(String)} does.</li>
+   *       differing VAT total or amount due, with an {@link IllegalArgumentException}, and also the
+   *       period of a structured cash discount or late payment penalty that is neither in days nor in
+   *       weeks. Other totals are compared and listed as deviations. This is what {@link #read(String)} does.</li>
    *   <li>{@link ReadMode#LENIENT} &ndash; the document is read anyway: the net price of a line is
    *       recalculated from its stated net amount, or its quantity negated, and calculated totals
    *       are kept. Every supported change
@@ -1519,7 +1524,8 @@ public final class Paniolo
    * <p>In every mode, {@link ReadResult#warnings()} also reports values the model does not keep or
    * interpret, without changing any amount:
    * {@link io.github.nalukit.paniolo.xml.ReadWarning#CASH_DISCOUNT} for a payment terms line that
-   * looks like a cash discount but is kept as text,
+   * looks like a cash discount but is kept as text, or for a base date or amount of a ZUGFeRD 1.0 cash
+   * discount that is not kept,
    * {@link io.github.nalukit.paniolo.xml.ReadWarning#IDENTIFIER} for an identifier beyond the one the
    * model keeps, and {@link io.github.nalukit.paniolo.xml.ReadWarning#SPECIFICATION_VERSION} for a
    * document of EN 16931:2026 (e.g. XRechnung 4.0), which is read with the business terms of
@@ -3869,6 +3875,10 @@ public final class Paniolo
    *
    * <p>If a document has content its corresponding profile does not allow (e.g. a BASIC document with
    * contacts), migrate it into a higher profile with {@link #migrateZugferd1(byte[], FacturXProfile)}.
+   *
+   * <p>The document is read in {@link ReadMode#STRICT}. Payment terms with several different due dates are
+   * kept only by {@link FacturXProfile#EXTENDED}; for another profile the document is rejected. The period
+   * of a cash discount in another unit than days or weeks, e.g. a month, is rejected for every profile.
    *
    * @param document the ZUGFeRD 1.0 XML or PDF; must not be {@code null}
    * @return the migrated CII XML or Factur-X PDF

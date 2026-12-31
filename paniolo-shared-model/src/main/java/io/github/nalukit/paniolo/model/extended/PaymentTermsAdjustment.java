@@ -29,7 +29,7 @@ import java.time.LocalDate;
  * EXTENDED. At least the percentage or the amount is required.
  *
  * @param basisDate   date the period starts from, or null for the invoice date
- * @param periodDays  period in days, or null
+ * @param periodDays  period in days, or null; the readers convert weeks to days, but no other unit
  * @param basisAmount amount the percentage applies to, or null
  * @param percent     discount or penalty percentage, or null
  * @param amount      discount or penalty amount, or null

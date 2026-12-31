@@ -86,8 +86,8 @@ case-insensitive (`--profile en16931`).
 
 - **Input**: the commands that write a document (`to-xml`, `to-facturx`, `order to-xml`, ...) accept the
   [Paniolo JSON](../paniolo-json/README.md) of the model or any document the facade can read; the input
-  is read strictly, so a document with deviating amounts is rejected instead of being written with other
-  amounts. To convert such a document on purpose, run `read --lenient FILE -o invoice.json` (warnings and
+  is read strictly, so a document with deviating amounts, or with a cash discount period in months, is rejected
+  instead of being written with other values. To convert such a document on purpose, run `read --lenient FILE -o invoice.json` (warnings and
   deviations go to standard error; `--keep-line-values` rejects a changed price or quantity,
   `--fail-on-deviation` any listed amount difference, including a retained BT-131 within price-rounding
   tolerance) and `to-xml` on the JSON. `to-xml` converts between UBL and CII through the model. `read`

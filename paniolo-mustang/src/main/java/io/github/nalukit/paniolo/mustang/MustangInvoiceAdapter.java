@@ -135,14 +135,16 @@ import java.util.function.Predicate;
  * What Mustang itself does not state cannot be reported, e.g. that an account next to a direct debit
  * has two roles, see {@link Builder#recipientAccountsAsPayee(boolean)}.
  * {@link #FIELDS} documents the mapping of every getter. Content of the Factur-X profile EXTENDED
- * (fax numbers, invoicer and invoicee, line hierarchy, several price allowances, product
- * characteristics, ...) is carried over only if the target profile is EXTENDED.
+ * (fax numbers, invoicer and invoicee, ship-to party of a line, line hierarchy, several price
+ * allowances, product characteristics, ...) is carried over only if the target profile is EXTENDED.
  *
  * <p>Compiled and tested against Mustang 2.27.0; the application brings its own Mustang library.
  * Getters that the adapter maps and that Mustang 2.26.0 does not have (BT-19
  * {@code getAccountingReference}, BT-7 {@code getTaxPointDate}, {@code getIndustryAssignedID},
- * {@code getProprietaryID} of a credit transfer) are read by reflection, so 2.26.0 still works; every other
- * getter of the export interfaces it does not know is reported as loss if it carries a value.
+ * {@code getProprietaryID} of a credit transfer) are read by reflection, so 2.26.0 still works. The same
+ * applies to {@code TradeParty.getIdentifiers} (every identifier of a party) and {@code getLineShipTo} (ship-to
+ * party of a line) of versions after 2.27.0. Such a getter that fails is reported as loss. Every other
+ * getter of the export interfaces the adapter does not know is reported as loss if it carries a value.
  * Instances are immutable and thread-safe; the Mustang objects are only read.
  */
 public final class MustangInvoiceAdapter {

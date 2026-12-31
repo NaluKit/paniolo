@@ -70,7 +70,13 @@ import java.util.Map;
  * execution; otherwise all configured stylesheets run in order, even if an earlier stylesheet reports
  * errors. They end with the {@code FATAL} finding {@value #FINDINGS} when they have reported more
  * findings together than {@link Paniolo#MAX_FINDINGS} allows.
- * Created with {@link #InvoiceValidator(ValidationProfile, boolean)} and {@code true}, every result
+ *
+ * <p>Two official KoSIT rules compare an element name with its prefix, so their result depends on how the
+ * document is written: {@code PEPPOL-EN16931-R008} for the empty delivery group in CII, and
+ * {@code UBL-SR-43} of the releases for XRechnung 1.2 and 2.0. The validator compares the namespace or the
+ * local name instead; the files of the profile are not changed.
+ *
+ * <p>Created with {@link #InvoiceValidator(ValidationProfile, boolean)} and {@code true}, every result
  * also carries {@link ValidationStatistics}; its stylesheet list is empty if none ran.
  */
 public final class InvoiceValidator {

@@ -97,6 +97,10 @@ reference in `docs/api/<version>.md`.
 
 ### Documentation
 
+- The JavaDoc of `read`, `migrateZugferd1`, `ReadMode`, and `PaymentTermsAdjustment` and the guides for XML and CII
+  describe the units of cash discount periods and the due date. `InvoiceValidator` and the README of `paniolo-rules`
+  name the two official rules that Paniolo corrects, and `MustangInvoiceAdapter` the getters of newer Mustang versions.
+- The heap recommendations in the README use the peak memory of the 3.0.0 performance study.
 - `paniolo-mustang`: describe that Mustang's CII import drops a cash discount whose period is not in days, which the
   adapter cannot report. See [Usage](paniolo-mustang/README.md#usage).
 - Link the guides, the live demo and the comparisons on the website from the README, the module READMEs and the

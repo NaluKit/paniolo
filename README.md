@@ -184,7 +184,8 @@ Supported:
 - JSON storage of invoices, orders, quotations, and despatch advices with the checks of the model (`paniolo-json`).
 - Migration of Mustang integrations: `paniolo-mustang` maps `org.mustangproject.Invoice` (any
   `IExportableTransaction`) to the model; built for Mustang 2.27.0, newer Mustang versions are
-  checked at runtime and in a test matrix.
+  checked at runtime and in a test matrix. Several identifiers of a party and the ship-to party of a
+  line, which only newer versions state, are mapped as well.
 
 Not included:
 
@@ -1019,7 +1020,8 @@ result.warnings().forEach(w -> log(w.code(), w.lineId(), w.message()));
 
 Four warnings report values the model does not keep or interpret, or takes from somewhere else,
 without changing an amount.
-They are given in **all** modes, so `isExact()` can be `false` after a strict read as well:
+They are given in **all** modes, so `isExact()` can be `false` after a strict read as well. The only
+exception is a period in another unit than days or weeks, which strict reading rejects:
 
 | Warning code                 | Reported value                                                                                                     |
 |------------------------------|--------------------------------------------------------------------------------------------------------------------|
@@ -1770,8 +1772,8 @@ in a separate batch job with its own heap instead of in the web application: it 
 most expensive rule set.
 
 **5. Container and JVM settings.** The container limit must cover more than the heap: in the
-1.6.0 study the `-Xmx512m` load runs reached a peak resident set of 740 MiB, and the `-Xmx2g` runs
-1,182 MiB, because metaspace, code cache, thread stacks and native libraries come on top.
+3.0.0 study the `-Xmx512m` load runs reached a peak resident set of 756 MiB, and the `-Xmx2g` runs
+1,192 MiB, because metaspace, code cache, thread stacks and native libraries come on top.
 
 ```text
 # Small service, XRechnung only; container limit 1 GiB

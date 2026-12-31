@@ -58,7 +58,10 @@ var validator = new InvoiceValidator(
 | `legacyVersion(version)`       | Full XRechnung version of that release, e.g. `2.3.1` for `2.3`                                                  |
 
 The archive is stored unchanged in the JAR. Its SHA-256 is verified when the module is
-built and again on every extraction. Give only the application write access to a persistent
+built and again on every extraction. The validation of `paniolo` corrects the comparison of an element
+name in two of these rules when it loads them, not in the files; see
+[Empty delivery group](../paniolo/docs/validation.md#empty-delivery-group) and
+[older XRechnung versions](../paniolo/docs/validation.md#validate-older-xrechnung-versions-and-zugferd-10). Give only the application write access to a persistent
 directory, because its files are the rules that run.
 
 `bundle()` is synchronized: concurrent callers in one class loader get the same directory,
@@ -100,7 +103,7 @@ checked against the rules of 2017: validation reports `EN16931-2026-NOT-SUPPORTE
 with `READ-SPECIFICATION-VERSION`, and writing is rejected. This stays until the official
 artefacts of the 2026 edition are published.
 
-State of the official artefacts on 12 November 2026:
+State of the official artefacts on 31 December 2026:
 
 | Source                                                                                                      | Latest release                         | Covers                                                                |
 |-------------------------------------------------------------------------------------------------------------|----------------------------------------|-----------------------------------------------------------------------|
