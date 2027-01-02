@@ -15,6 +15,14 @@ reference in `docs/api/<version>.md`.
   `UBL-SR-44` does not allow, were not noticed; strict reading now rejects them, and lenient reading keeps the first one
   and reports the others as `READ-PAYMENT-MEANS`. The report of a block that is not merged now names its reference, too.
 
+- `paniolo-mustang`: the date of the despatch advice reference (BT-16) was dropped without a `MappingLoss`, so `toInvoice`
+  accepted the invoice. The same applied to the date of the sales order (BT-14), the tender or lot (BT-17), and the
+  invoiced object (BT-18), and to every other value than the ID of these documents, the purchase order (BT-13), and the
+  contract (BT-12), e.g. a line ID, name, or attachment. They are now reported as loss. The type codes 50 and 130, which
+  Mustang always sets for BT-17 and BT-18, are not. An ID of `getDespatchAdviceReferencedDocumentID` is now used if the
+  document of the despatch advice has none, and reported if the document states another one. See
+  [References to other documents](paniolo-mustang/README.md#usage).
+
 ### Changed
 
 - `paniolo-mustang`: the receiving advice reference (BT-15) is carried over if the Mustang version states it. A version
@@ -22,6 +30,10 @@ reference in `docs/api/<version>.md`.
   ([Mustang pull request 1424](https://github.com/ZUGFeRD/mustangproject/pull/1424)); before, the adapter reported the
   reference as loss, so `toInvoice` refused the invoice. Its date and every other value than the ID are still reported as
   loss. With Mustang 2.27.0 nothing changes. See [Receiving advice reference](paniolo-mustang/README.md#usage).
+
+- The monthly workflow that deletes old workflow runs now deletes all completed runs older than 30 days. Before, it kept
+  the 6 newest of these old runs for each workflow, so the runs of rarely started workflows stayed for months. Release
+  assets are not affected.
 
 ### Documentation
 
@@ -37,6 +49,9 @@ The API does not change. Check this point before the update:
   payment means blocks of the same payment means state different `PaymentID` values with an `IllegalArgumentException`.
   Such a document violates `UBL-SR-44` and is invalid. To accept it, read it with `ReadMode.LENIENT` and check the
   warning `READ-PAYMENT-MEANS`, which names the reference that is not kept.
+- **`paniolo-mustang`** reports the date and the other values of referenced documents as `MappingLoss` that it dropped
+  without a message before, e.g. the date of the despatch advice, which Mustang reads from a CII invoice of the profile
+  EXTENDED. `toInvoice` refuses such invoices; use `map` and check `losses()` to accept them.
 
 ## [3.0.1] - 2026-12-31
 

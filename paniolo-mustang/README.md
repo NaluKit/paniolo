@@ -184,6 +184,12 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   of another line. The values of an address without country, and of a party with neither name nor identifier, are
   reported as loss. The same applies to the invoicer, the invoicee, and the ultimate ship-to party of the invoice,
   and to the item seller of a line.
+- **References to other documents.** Of the purchase order, sales order, contract, despatch advice, receiving advice,
+  and tender or lot (BT-12 to BT-17) the model keeps the ID, of the invoiced object (BT-18) the ID and its scheme. Every
+  other value of the document is reported as loss in every profile: date, line ID, type code, name, reference type code,
+  URI, and attachment. The type codes 50 (BT-17) and 130 (BT-18), which Mustang always sets, follow from the business term
+  and are not reported. A blank ID counts as absent. An ID of the deprecated `getDespatchAdviceReferencedDocumentID`
+  is used if the document states none; another one is reported.
 - **Receiving advice reference.** Mustang versions after 2.27.0 state it in
   `IExportableTransaction.getReceivingAdviceReferencedDocument`. Its ID becomes `References.receivingAdviceReference`
   (BT-15), separate from the despatch advice reference (BT-16) and from the references of the lines. The model keeps the
@@ -254,6 +260,8 @@ accounts next to them in both roles, `MissingDeliveryTest` checks invoices witho
 ship-to party, or address of it, also read by Mustang's own UBL import,
 `LineShipToTest` checks the ship-to party of the lines with an item that has the getter of newer Mustang versions, and
 with Mustang's own CII import if the Mustang version has it (skipped with 2.27.0),
+`HeaderReferencesTest` checks the references of the invoice to other documents, also those read by Mustang's own CII and
+UBL import,
 `ReceivingAdviceTest` checks the receiving advice reference with an invoice that has the getter of newer Mustang versions,
 and with Mustang's own CII and UBL import if the Mustang version has it (skipped with 2.27.0),
 `PartyIdentifiersTest` checks several identifiers of each party with a class that has the list of newer Mustang

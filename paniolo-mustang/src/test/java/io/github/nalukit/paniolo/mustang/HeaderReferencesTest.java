@@ -226,11 +226,11 @@ class HeaderReferencesTest {
                                                                 .setAttachmentBinaryObject(attachment));
       var mapping = adapter(target).map(source);
       var values  = new ArrayList<Object>(List.of("7",
-                                                            "632",
-                                                            "Dokument",
-                                                            "ALO",
-                                                            "https://example.org/document",
-                                                            attachment));
+                                                  "632",
+                                                  "Dokument",
+                                                  "ALO",
+                                                  "https://example.org/document",
+                                                  attachment));
       if (reference.typeCode != null) {
         // Mustang's setter replaces it.
         values.remove("632");
@@ -404,8 +404,8 @@ class HeaderReferencesTest {
         var mapped = adapter.toInvoice(imported(PANIOLO.toBytes(written,
                                                                 syntax)));
         for (var reference : Reference.values()) {
-          // Mustang's import does not read BT-18 from UBL.
-          if (syntax == InvoiceSyntax.CII || reference != Reference.INVOICED_OBJECT) {
+          // Mustang 2.27.0 does not read the contract (BT-12) and the invoiced object (BT-18) from UBL.
+          if (syntax == InvoiceSyntax.CII || reference != Reference.CONTRACT && reference != Reference.INVOICED_OBJECT) {
             assertEquals(reference.name(),
                          reference.id(mapped),
                          syntax::toString);
