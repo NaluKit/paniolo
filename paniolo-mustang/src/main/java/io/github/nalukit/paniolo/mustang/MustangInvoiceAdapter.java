@@ -67,6 +67,7 @@ import io.github.nalukit.paniolo.model.extended.TypedDocumentReference;
 import org.mustangproject.BankDetails;
 import org.mustangproject.FileAttachment;
 import org.mustangproject.IncludedNote;
+import org.mustangproject.ReferencedDocument;
 import org.mustangproject.SchemedID;
 import org.mustangproject.TradeParty;
 import org.mustangproject.ZUGFeRD.IAbsoluteValueProvider;
@@ -142,9 +143,10 @@ import java.util.function.Predicate;
  * Getters that the adapter maps and that Mustang 2.26.0 does not have (BT-19
  * {@code getAccountingReference}, BT-7 {@code getTaxPointDate}, {@code getIndustryAssignedID},
  * {@code getProprietaryID} of a credit transfer) are read by reflection, so 2.26.0 still works. The same
- * applies to {@code TradeParty.getIdentifiers} (every identifier of a party) and {@code getLineShipTo} (ship-to
- * party of a line) of versions after 2.27.0. Such a getter that fails is reported as loss. Every other
- * getter of the export interfaces the adapter does not know is reported as loss if it carries a value.
+ * applies to {@code TradeParty.getIdentifiers} (every identifier of a party), {@code getLineShipTo} (ship-to
+ * party of a line), and {@code getReceivingAdviceReferencedDocument} (BT-15) of versions after 2.27.0. Such a
+ * getter that fails is reported as loss. Every other getter of the export interfaces the adapter does not
+ * know is reported as loss if it carries a value.
  * Instances are immutable and thread-safe; the Mustang objects are only read.
  */
 public final class MustangInvoiceAdapter {
@@ -2592,41 +2594,58 @@ public final class MustangInvoiceAdapter {
     // References, notes, attachments
 
     private References references() {
+      var object   = t.getObjectIdentifierReferencedDocument();
+      var objectId = referenceId("IExportableTransaction.getObjectIdentifierReferencedDocument",
+                                 object,
+                                 "the invoiced object reference",
+                                 "BT-18",
+                                 "130",
+                                 true);
       var builder = References.create()
-                              .purchaseOrderReference(id(t.getBuyerOrderReferencedDocument()))
-                              .salesOrderReference(id(t.getSellerOrderReferencedDocument()))
-                              .contractReference(id(t.getContractReferencedDocument()))
+                              .purchaseOrderReference(referenceId("IExportableTransaction.getBuyerOrderReferencedDocument",
+                                                                  t.getBuyerOrderReferencedDocument(),
+                                                                  "the purchase order reference",
+                                                                  "BT-13"))
+                              .salesOrderReference(referenceId("IExportableTransaction.getSellerOrderReferencedDocument",
+                                                               t.getSellerOrderReferencedDocument(),
+                                                               "the sales order reference",
+                                                               "BT-14"))
+                              .contractReference(referenceId("IExportableTransaction.getContractReferencedDocument",
+                                                             t.getContractReferencedDocument(),
+                                                             "the contract reference",
+                                                             "BT-12"))
                               .projectReference(t.getSpecifiedProcuringProjectID())
-                              .despatchAdviceReference(t.getDespatchAdviceReferencedDocument() != null ?
-                                                       id(t.getDespatchAdviceReferencedDocument()) :
-                                                       t.getDespatchAdviceReferencedDocumentID())
-                              .tenderOrLotReference(id(t.getTenderReferencedDocument()))
+                              .despatchAdviceReference(despatchAdvice())
+                              // Mustang after 2.27.0: the receiving advice reference (BT-15).
+                              .receivingAdviceReference(referenceId("IExportableTransaction.getReceivingAdviceReferencedDocument",
+                                                                    newer(t,
+                                                                          IExportableTransaction.class,
+                                                                          "getReceivingAdviceReferencedDocument",
+                                                                          IReferencedDocument.class,
+                                                                          "the invoice"),
+                                                                    "the receiving advice reference",
+                                                                    "BT-15"))
+                              .tenderOrLotReference(referenceId("IExportableTransaction.getTenderReferencedDocument",
+                                                                t.getTenderReferencedDocument(),
+                                                                "the tender or lot reference",
+                                                                "BT-17",
+                                                                "50",
+                                                                false))
+                              .invoicedObjectId(objectId)
+                              .invoicedObjectSchemeId(objectId != null && hasValue(object.getReferenceTypeCode()) ?
+                                                      object.getReferenceTypeCode() :
+                                                      null)
                               // Mustang after 2.26.0: the buyer accounting reference (BT-19).
                               .buyerAccountingReference(newer(t,
                                                               IExportableTransaction.class,
                                                               "getAccountingReference",
                                                               String.class,
                                                               "the invoice"));
-      var object = t.getObjectIdentifierReferencedDocument();
-      if (object != null) {
-        builder.invoicedObjectId(object.getIssuerAssignedID())
-               .invoicedObjectSchemeId(object.getReferenceTypeCode());
-      }
-      String order = "the purchase order reference " + Objects.requireNonNullElse(id(t.getBuyerOrderReferencedDocument()),
-                                                                                  "");
       lost("IExportableTransaction.getBuyerOrderReferencedDocumentIssueDateTime",
            t.getBuyerOrderReferencedDocumentIssueDateTime(),
-           order.strip(),
+           ("the purchase order reference " + Objects.requireNonNullElse(id(t.getBuyerOrderReferencedDocument()),
+                                                                         "")).strip(),
            "EN 16931 has no date of the purchase order reference");
-      lost("IExportableTransaction.getBuyerOrderReferencedDocument",
-           issueDate(t.getBuyerOrderReferencedDocument()),
-           order.strip(),
-           "EN 16931 has no date of the purchase order reference");
-      lost("IExportableTransaction.getContractReferencedDocument",
-           issueDate(t.getContractReferencedDocument()),
-           ("the contract reference " + Objects.requireNonNullElse(id(t.getContractReferencedDocument()),
-                                                                   "")).strip(),
-           "EN 16931 has no date of the contract reference");
       lost("IExportableTransaction.getSpecifiedProcuringProjectName",
            t.getSpecifiedProcuringProjectName(),
            ("the project " + Objects.requireNonNullElse(t.getSpecifiedProcuringProjectID(),
@@ -2637,6 +2656,99 @@ public final class MustangInvoiceAdapter {
                                          .build()) ?
              null :
              references;
+    }
+
+    /**
+     * The despatch advice reference (BT-16), or null. Without an ID in the document, the deprecated getter
+     * states it; a differing value of that getter is reported as loss.
+     */
+    private String despatchAdvice() {
+      String id     = referenceId("IExportableTransaction.getDespatchAdviceReferencedDocument",
+                                  t.getDespatchAdviceReferencedDocument(),
+                                  "the despatch advice reference",
+                                  "BT-16");
+      String single = t.getDespatchAdviceReferencedDocumentID();
+      if (!hasValue(single)) {
+        return id;
+      }
+      if (id != null && !id.equals(single)) {
+        lost("IExportableTransaction.getDespatchAdviceReferencedDocumentID",
+             single,
+             "the despatch advice reference " + id,
+             "the document states another ID of the despatch advice reference (BT-16), which is kept");
+      }
+      return id == null ?
+             single :
+             id;
+    }
+
+    private String referenceId(String getter,
+                               IReferencedDocument document,
+                               String subject,
+                               String term) {
+      return referenceId(getter,
+                         document,
+                         subject,
+                         term,
+                         null,
+                         false);
+    }
+
+    /**
+     * The ID of a document of which the model keeps nothing else, or null if it states none. Every other
+     * value of the document is reported as loss.
+     *
+     * @param typeCode the type code that follows from the business term and that Mustang's setter and its
+     *                 import always set, so that it is no loss, or null
+     * @param scheme   whether the model keeps the reference type code as scheme of the ID
+     */
+    private String referenceId(String getter,
+                               IReferencedDocument document,
+                               String subject,
+                               String term,
+                               String typeCode,
+                               boolean scheme) {
+      if (document == null) {
+        return null;
+      }
+      String id = hasValue(document.getIssuerAssignedID()) ?
+                  document.getIssuerAssignedID() :
+                  null;
+      var others = new LinkedHashMap<String, Object>();
+      others.put("date",
+                 document.getFormattedIssueDateTime());
+      others.put("line ID",
+                 document.getLineID());
+      if (typeCode == null || !typeCode.equals(document.getTypeCode())) {
+        others.put("type code",
+                   document.getTypeCode());
+      }
+      others.put("name",
+                 document.getName());
+      if (!scheme || id == null) {
+        others.put("reference type code",
+                   document.getReferenceTypeCode());
+      }
+      if (document instanceof ReferencedDocument mustang) {
+        // Not part of the interface.
+        others.put("URI",
+                   mustang.getUriID());
+        others.put("attachment",
+                   mustang.getAttachmentBinaryObject());
+      }
+      others.forEach((name, value) -> {
+        if (hasValue(value)) {
+          lost(getter,
+               value,
+               id == null ?
+               subject + " without ID" :
+               subject + " " + id,
+               subject + " (" + term + ") of the model has an ID" + (scheme ?
+                                                                       " and its scheme" :
+                                                                       "") + " only; its " + name + " is not kept");
+        }
+      });
+      return id;
     }
 
     private void precedingInvoices(Invoice.Builder builder) {
@@ -2815,12 +2927,6 @@ public final class MustangInvoiceAdapter {
       return document == null ?
              null :
              document.getIssuerAssignedID();
-    }
-
-    private static Date issueDate(IReferencedDocument document) {
-      return document == null ?
-             null :
-             document.getFormattedIssueDateTime();
     }
 
     private LocalDate date(Date date) {

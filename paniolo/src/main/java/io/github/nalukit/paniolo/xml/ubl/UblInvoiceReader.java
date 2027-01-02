@@ -65,6 +65,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -270,8 +271,9 @@ public final class UblInvoiceReader
                                                                         first))
                                     .meansText(code == null ?
                                                null :
-                                               code.attribute("name"))
-                                    .remittanceInformation(first.text("cbc:PaymentID"));
+                                               code.attribute("name"));
+    // The blocks that make up the payment instruction; each may state the payment reference (BT-83).
+    var merged = new ArrayList<XmlElement>();
     for (int index = 0; index < means.size(); index++) {
       var mean    = means.get(index);
       var account = mean.find("cac:PayeeFinancialAccount");
@@ -294,17 +296,20 @@ public final class UblInvoiceReader
                                                                                                                account.text("cbc:ID")) + ", BIC " + (account == null ?
                                                                                                                                                      null :
                                                                                                                                                      account.text("cac:FinancialInstitutionBranch/cbc:ID")) + ", card " +
-                                  mean.text("cac:CardAccount/cbc:PrimaryAccountNumberID") + ", mandate " + mean.text("cac:PaymentMandate/cbc:ID") + ") differs from payment means 1 (code " + (code == null ?
+                                  mean.text("cac:CardAccount/cbc:PrimaryAccountNumberID") + ", mandate " + mean.text("cac:PaymentMandate/cbc:ID") + ", reference " + mean.text("cbc:PaymentID") + ") differs from payment means 1 (code " + (code == null ?
                                                                                                                                                                                                 null :
                                                                                                                                                                                                 code.text()) + ")");
         continue;
       }
+      merged.add(mean);
       if (account != null) {
         builder.addCreditTransfer(new CreditTransfer(account.text("cbc:ID"),
                                                      account.text("cbc:Name"),
                                                      account.text("cac:FinancialInstitutionBranch/cbc:ID")));
       }
     }
+    builder.remittanceInformation(remittanceInformation(merged,
+                                                        context));
     var card = first.find("cac:CardAccount");
     if (card != null) {
       builder.paymentCard(new PaymentCardInformation(card.text("cbc:PrimaryAccountNumberID"),
@@ -317,6 +322,35 @@ public final class UblInvoiceReader
                                           mandate.text("cac:PayerFinancialAccount/cbc:ID")));
     }
     return builder.build();
+  }
+
+  /**
+   * Returns the payment reference (BT-83) of the merged payment means blocks, whichever block states
+   * it, or null. Blank references count as absent and repeated ones once; another reference than the
+   * first one is a conflict: strict reading rejects it, lenient reading reports it.
+   */
+  private static String remittanceInformation(List<XmlElement> means,
+                                              ReadContext context) {
+    var references = new LinkedHashMap<String, XmlElement>();
+    for (var mean : means) {
+      for (var reference : mean.children("cbc:PaymentID")) {
+        if (reference.text() != null) {
+          references.putIfAbsent(reference.text(),
+                                 reference);
+        }
+      }
+    }
+    String kept = null;
+    for (var reference : references.entrySet()) {
+      if (kept == null) {
+        kept = reference.getKey();
+      } else {
+        context.paymentReferenceConflict(reference.getValue(),
+                                         kept,
+                                         reference.getKey());
+      }
+    }
+    return kept;
   }
 
   private static String creditorId(XmlElement party) {

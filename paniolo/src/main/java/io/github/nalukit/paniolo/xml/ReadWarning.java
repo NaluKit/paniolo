@@ -80,6 +80,10 @@ public record ReadWarning(String code, String lineId, String message) {
    * A further payment means block states another payment means, text, card, or mandate than the
    * first one; the model keeps one payment instruction (BG-16), so the block was not merged. The
    * message names its values.
+   *
+   * <p>Also given for a UBL document whose payment means blocks state different payment references
+   * (BT-83): the first one is kept, and the message names both. Strict reading rejects the document
+   * instead.
    */
   public static final String PAYMENT_MEANS  = "READ-PAYMENT-MEANS";
   /**

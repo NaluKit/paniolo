@@ -184,6 +184,12 @@ Invoice invoice = adapter.toInvoice(mustangInvoice);   // throws if any value wo
   of another line. The values of an address without country, and of a party with neither name nor identifier, are
   reported as loss. The same applies to the invoicer, the invoicee, and the ultimate ship-to party of the invoice,
   and to the item seller of a line.
+- **Receiving advice reference.** Mustang versions after 2.27.0 state it in
+  `IExportableTransaction.getReceivingAdviceReferencedDocument`. Its ID becomes `References.receivingAdviceReference`
+  (BT-15), separate from the despatch advice reference (BT-16) and from the references of the lines. The model keeps the
+  ID only: the date, also in EXTENDED, and every other value of the document are reported as loss. A document without
+  values, or with a blank ID, gives no reference. MINIMUM, BASIC WL, and BASIC have no BT-15; the writer refuses an
+  invoice that states it.
 - **Seller, buyer, and tax representative need a country.** EN 16931 requires it (BT-40, BT-55, BT-69). An invoice without
   it is rejected with an `IllegalArgumentException` that names the party.
 - **Field reference.** `MustangInvoiceAdapter.FIELDS` lists every getter of Mustang's export
@@ -203,6 +209,8 @@ and handles newer versions explicitly:
   an export interface, so the check for unknown getters below does not cover it.
 - `IZUGFeRDExportableItem.getLineShipTo` (ship-to party of a line, EXTENDED), which 2.27.0 does not have, is read by
   reflection as well.
+- `IExportableTransaction.getReceivingAdviceReferencedDocument` (BT-15 receiving advice reference), which 2.27.0 does not
+  have, is read by reflection as well.
 - A getter that is read by reflection and fails, or returns another type than expected, is reported as `MappingLoss`
   with its exception or value. Only a getter that does not exist, or that returns no value, counts as absent.
 - A credit transfer account is either an IBAN or a proprietary account number. A source with only
@@ -246,6 +254,8 @@ accounts next to them in both roles, `MissingDeliveryTest` checks invoices witho
 ship-to party, or address of it, also read by Mustang's own UBL import,
 `LineShipToTest` checks the ship-to party of the lines with an item that has the getter of newer Mustang versions, and
 with Mustang's own CII import if the Mustang version has it (skipped with 2.27.0),
+`ReceivingAdviceTest` checks the receiving advice reference with an invoice that has the getter of newer Mustang versions,
+and with Mustang's own CII and UBL import if the Mustang version has it (skipped with 2.27.0),
 `PartyIdentifiersTest` checks several identifiers of each party with a class that has the list of newer Mustang
 versions, and with Mustang's own CII and UBL import if the Mustang version has it (skipped with 2.27.0),
 `NewerMustangVersionTest` reproduces newer Mustang versions with sub-interfaces (mapped newer

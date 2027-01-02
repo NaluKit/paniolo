@@ -288,6 +288,28 @@ public final class ReadContext {
   }
 
   /**
+   * Handles a payment reference (BT-83) that differs from the one of another payment means block:
+   * strict reading rejects the document, lenient reading keeps the first reference and reports the
+   * other.
+   *
+   * @param location the element of the other reference
+   * @param kept     the kept reference
+   * @param other    the reference not kept
+   * @throws IllegalArgumentException in strict reading
+   */
+  public void paymentReferenceConflict(XmlElement location,
+                                       String kept,
+                                       String other) {
+    String message = "Payment reference (BT-83) at " + location.location() + ": '" + other + "' differs from '" + kept + "' stated before";
+    if (mode == ReadMode.STRICT) {
+      throw new IllegalArgumentException(message);
+    }
+    warnings.add(new ReadWarning(ReadWarning.PAYMENT_MEANS,
+                                 null,
+                                 message + "; the model keeps one payment reference, '" + other + "' is not kept"));
+  }
+
+  /**
    * Returns the payment means code (BT-81) of a payment means block. A block without code, which
    * ZUGFeRD 1.0 allows, is read as {@code 1} (instrument not defined) and reported as
    * {@link ReadWarning#PAYMENT_MEANS}; no other code is guessed from the accounts. Where the syntax

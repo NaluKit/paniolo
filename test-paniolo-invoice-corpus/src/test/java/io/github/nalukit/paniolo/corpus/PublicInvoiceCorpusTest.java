@@ -18,6 +18,7 @@
 package io.github.nalukit.paniolo.corpus;
 
 import io.github.nalukit.paniolo.Paniolo;
+import io.github.nalukit.paniolo.config.InvoiceSyntax;
 import io.github.nalukit.paniolo.config.UnknownDocumentHandling;
 import io.github.nalukit.paniolo.validation.Severity;
 import io.github.nalukit.paniolo.validation.InvoiceValidator;
@@ -151,6 +152,19 @@ class PublicInvoiceCorpusTest {
         () -> assertEquals(sample.readError(), actualReadDetail, "Known read limitation changed"),
         () -> assertEquals(sample.automaticValid(), Boolean.toString(automatic.isValid()),
             "Automatic facade profile selection changed"));
+  }
+
+  /** Two payment means blocks with the same payment reference (BT-83) give one reference in CII. */
+  @Test
+  void writesTheRepeatedPaymentReferenceOnce() throws IOException {
+    var invoice = PANIOLO.read(Files.readAllBytes(
+        CORPUS.resolve("kosit/src/test/business-cases/standard/03.07a-INVOICE_ubl.xml")), ReadMode.STRICT).invoice();
+    assertEquals("Deb. 12345 / Fact. 9876543", invoice.paymentInstruction().remittanceInformation());
+    assertEquals(2, invoice.paymentInstruction().creditTransfers().size());
+    String cii = PANIOLO.toXml(invoice, InvoiceSyntax.CII);
+    assertEquals(2, cii.split("<ram:PaymentReference>", -1).length);
+    assertTrue(PANIOLO.validate(cii).isValid());
+    assertEquals(invoice, PANIOLO.read(cii));
   }
 
   private static String clean(String value) {

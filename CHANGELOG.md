@@ -6,6 +6,23 @@ reference in `docs/api/<version>.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Reading UBL keeps the payment reference (BT-83) whichever payment means block states it. The reader took the
+  `PaymentID` of the first `PaymentMeans` only: if a valid invoice or credit note with several accounts stated it in
+  another block, `PaymentInstruction.remittanceInformation` was null and the written CII had no `ram:PaymentReference`,
+  without a warning. Equal references are kept once, and blank ones count as absent. Different references, which
+  `UBL-SR-44` does not allow, were not noticed; strict reading now rejects them, and lenient reading keeps the first one
+  and reports the others as `READ-PAYMENT-MEANS`. The report of a block that is not merged now names its reference, too.
+
+### Changed
+
+- `paniolo-mustang`: the receiving advice reference (BT-15) is carried over if the Mustang version states it. A version
+  after 2.27.0 is expected to add `IExportableTransaction.getReceivingAdviceReferencedDocument`
+  ([Mustang pull request 1424](https://github.com/ZUGFeRD/mustangproject/pull/1424)); before, the adapter reported the
+  reference as loss, so `toInvoice` refused the invoice. Its date and every other value than the ID are still reported as
+  loss. With Mustang 2.27.0 nothing changes. See [Receiving advice reference](paniolo-mustang/README.md#usage).
+
 ### Documentation
 
 - Repeat the full Paniolo 3.0.1 / Mustangproject 2.27.0 study on the afternoon of 31 December 2026,
@@ -13,6 +30,14 @@ reference in `docs/api/<version>.md`.
   preserve the first run and compare variation between identical release versions.
 
 ### Migration to the next release
+
+The API does not change. Check this point before the update:
+
+- **UBL documents with different payment references.** Strict reading, the default of `read`, rejects a document whose
+  payment means blocks of the same payment means state different `PaymentID` values with an `IllegalArgumentException`.
+  Such a document violates `UBL-SR-44` and is invalid. To accept it, read it with `ReadMode.LENIENT` and check the
+  warning `READ-PAYMENT-MEANS`, which names the reference that is not kept.
+
 ## [3.0.1] - 2026-12-31
 
 Patch release that corrects how due dates, cash discounts, and late payment penalties of CII and ZUGFeRD 1.0

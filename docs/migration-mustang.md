@@ -337,6 +337,8 @@ Status: *mapped* â€“ direct counterpart, possibly with conversion; *decision* â€
 
 `IZUGFeRDExportableItem.getLineShipTo()` of Mustang versions after 2.27.0 states the ship-to party of a line. The adapter maps it to `LineExtension.shipTo` for EXTENDED and EXTENDED-CTC-FR and reports it as loss for other profiles; see [delivery of a line](../paniolo-mustang/README.md#usage).
 
+`IExportableTransaction.getReceivingAdviceReferencedDocument()` of Mustang versions after 2.27.0 states the receiving advice reference (BT-15). The adapter maps its ID to `References.receivingAdviceReference` and reports its date and every other value as loss; see [receiving advice reference](../paniolo-mustang/README.md#usage).
+
 `TradeParty.getBankDetails()` of the recipient is not part of the export interfaces. Next to a direct debit, Mustang's import keeps the debited account and accounts of the payee there without their role. The adapter reports every account other than the debited one as loss. An account with the same IBAN is taken as a copy of the debited account and is not reported, even if the source stated it as account of the payee, too. If the application knows that the accounts are those of the payee, e.g. because Mustang read the invoice from UBL, `MustangInvoiceAdapter.builder().recipientAccountsAsPayee(true)` maps them to BG-17 next to the direct debit. A payment means code or text of these accounts that differs from the direct debit is reported as loss; see [accounts next to a direct debit](../paniolo-mustang/README.md#usage). Accounts at the seller with the payment means code of the direct debit are accounts of the payee and need no option.
 
 ### References

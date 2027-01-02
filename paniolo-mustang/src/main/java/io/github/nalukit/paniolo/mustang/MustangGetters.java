@@ -264,7 +264,9 @@ final class MustangGetters {
    * reflection. {@code TradeParty} is a class, not an export interface: the adapter reads its getter
    * without the check for unknown getters, which covers the interfaces only.
    */
-  static final Map<String, Set<String>> NEWER_GETTERS = Map.of("TradeParty",
+  static final Map<String, Set<String>> NEWER_GETTERS = Map.of("IExportableTransaction",
+                                                               Set.of("getReceivingAdviceReferencedDocument"),
+                                                               "TradeParty",
                                                                Set.of("getIdentifiers"),
                                                                "IZUGFeRDExportableItem",
                                                                Set.of("getLineShipTo"));

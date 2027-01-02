@@ -49,7 +49,7 @@ places), scaled by the absolute quantity / base quantity, plus half a cent for t
 `ReadMode.LENIENT` recalculates the net price of such lines,
 keeps the calculated totals, drops allowance reason codes outside UNTDID 5189 that come with a
 reason text and percentages without base amount, keeps only the first of differing payment means
-blocks, turns ZUGFeRD 1.0 text-only lines into notes, and reports each deviation as a
+blocks and of differing payment references (UBL `PaymentID`, BT-83), turns ZUGFeRD 1.0 text-only lines into notes, and reports each deviation as a
 `ReadWarning`: `READ-LINE-NET-PRICE`, `READ-TAX-TOTAL`, `READ-PAYABLE-AMOUNT`, `READ-REASON-CODE`,
 `READ-PERCENTAGE`, `READ-PAYMENT-MEANS`, and `READ-TEXT-LINE`. The CII reader keeps insurance tax
 (`TypeCode=AAM`) separately from VAT in `ExtendedInformation.otherTaxes` and
